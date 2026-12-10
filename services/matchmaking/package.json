@@ -1,0 +1,11 @@
+{
+  "name": "@proxima/matchmaking",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "In-memory, engine-independent matchmaking and dedicated-server allocation foundation",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test"
+  }
+}

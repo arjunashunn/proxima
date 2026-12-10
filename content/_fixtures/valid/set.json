@@ -1,0 +1,72 @@
+[
+  {
+    "stable_id": "proxima.item.testfixture.sample_rifle_item",
+    "family": "item", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "category": "weapon", "weapon_ref": "proxima.weapon.testfixture.sample_rifle"
+  },
+  {
+    "stable_id": "proxima.item.testfixture.sample_ammo_item",
+    "family": "item", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "category": "ammo", "ammo_ref": "proxima.ammo.testfixture.sample_ammo"
+  },
+  {
+    "stable_id": "proxima.item.testfixture.sample_scope_item",
+    "family": "item", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "category": "attachment", "attachment_ref": "proxima.attachment.testfixture.sample_scope"
+  },
+  {
+    "stable_id": "proxima.ammo.testfixture.sample_ammo",
+    "family": "ammo", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "item_ref": "proxima.item.testfixture.sample_ammo_item", "caliber_class": "tbd_class"
+  },
+  {
+    "stable_id": "proxima.weapon.testfixture.sample_rifle",
+    "family": "weapon", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "item_ref": "proxima.item.testfixture.sample_rifle_item",
+    "firing_modes": ["tbd_mode"],
+    "ammo_refs": ["proxima.ammo.testfixture.sample_ammo"],
+    "attachment_slots": ["optic"]
+  },
+  {
+    "stable_id": "proxima.attachment.testfixture.sample_scope",
+    "family": "attachment", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "item_ref": "proxima.item.testfixture.sample_scope_item", "slot": "optic",
+    "compatible_weapon_refs": ["proxima.weapon.testfixture.sample_rifle"]
+  },
+  {
+    "stable_id": "proxima.guard.testfixture.sample_guard",
+    "family": "guard", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "weapon_refs": ["proxima.weapon.testfixture.sample_rifle"],
+    "map_refs": ["proxima.map.testfixture.sample_map"]
+  },
+  {
+    "stable_id": "proxima.loot.testfixture.sample_placement",
+    "family": "loot", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "map_ref": "proxima.map.testfixture.sample_map", "placement_source_class": "tbd_class",
+    "candidate_item_refs": ["proxima.item.testfixture.sample_ammo_item"]
+  },
+  {
+    "stable_id": "proxima.map.testfixture.sample_map",
+    "family": "map", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/valid/set.json",
+    "provenance": { "origin": "TEST-ONLY fixture; not real content", "test_only": true },
+    "guard_refs": ["proxima.guard.testfixture.sample_guard"],
+    "loot_refs": ["proxima.loot.testfixture.sample_placement"]
+  }
+]

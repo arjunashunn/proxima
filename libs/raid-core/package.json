@@ -1,0 +1,13 @@
+{
+  "name": "@proxima/raid-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-independent deterministic raid domain logic for Proxima.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

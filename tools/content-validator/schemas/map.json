@@ -1,0 +1,12 @@
+{
+  "family": "map",
+  "supported_schema_major": 1,
+  "extends": "common.json#/definitions/envelope",
+  "required": ["guard_refs", "loot_refs"],
+  "properties": {
+        "family": { "const": "map" },
+        "guard_refs": { "type": "array", "items": { "$ref": "common.json#/definitions/stableId", "x-ref": "guard" } },
+        "loot_refs": { "type": "array", "items": { "$ref": "common.json#/definitions/stableId", "x-ref": "loot" } }
+  },
+  "additionalProperties": false
+}

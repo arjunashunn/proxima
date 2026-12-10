@@ -1,0 +1,15 @@
+{
+  "family": "item",
+  "supported_schema_major": 1,
+  "extends": "common.json#/definitions/envelope",
+  "required": ["category"],
+  "properties": {
+        "family": { "const": "item" },
+        "category": { "type": "string", "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$" },
+        "subtype": { "type": "string", "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$" },
+        "weapon_ref": { "$ref": "common.json#/definitions/stableId", "x-ref": "weapon" },
+        "ammo_ref": { "$ref": "common.json#/definitions/stableId", "x-ref": "ammo" },
+        "attachment_ref": { "$ref": "common.json#/definitions/stableId", "x-ref": "attachment" }
+  },
+  "additionalProperties": false
+}

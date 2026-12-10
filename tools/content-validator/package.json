@@ -1,0 +1,9 @@
+{
+  "name": "proxima-content-validator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-independent content definition validator (zero dependencies)",
+  "bin": { "proxima-validate": "bin/validate.js" },
+  "scripts": { "test": "node --test" }
+}

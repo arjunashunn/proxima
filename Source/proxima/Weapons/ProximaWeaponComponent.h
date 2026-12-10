@@ -1,0 +1,162 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "ProximaWeaponComponent.generated.h"
+
+class UProximaInventoryComponent;
+
+DECLARE_DELEGATE_RetVal_OneParam(bool, FProximaWeaponEligibilityCheck, const AActor*);
+
+UENUM(BlueprintType)
+enum class EProximaWeaponState : uint8
+{
+    Unconfigured,
+    Ready,
+    Reloading,
+    Disabled
+};
+
+UENUM(BlueprintType)
+enum class EProximaBallisticPolicy : uint8
+{
+    Unconfigured,
+    ServerTrace,
+    ServerProjectile
+};
+
+USTRUCT(BlueprintType)
+struct PROXIMA_API FProximaAcceptedShot
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly)
+    FGuid ShotId;
+
+    UPROPERTY(BlueprintReadOnly)
+    FGuid RequestId;
+
+    UPROPERTY(BlueprintReadOnly)
+    FGuid RaidInstanceId;
+
+    UPROPERTY(BlueprintReadOnly)
+    TObjectPtr<AActor> Attacker;
+
+    UPROPERTY(BlueprintReadOnly)
+    FGuid WeaponInstanceId;
+
+    UPROPERTY(BlueprintReadOnly)
+    FName DefinitionId;
+
+    UPROPERTY(BlueprintReadOnly)
+    FVector Origin = FVector::ZeroVector;
+
+    UPROPERTY(BlueprintReadOnly)
+    FVector_NetQuantizeNormal AimDirection;
+
+    UPROPERTY(BlueprintReadOnly)
+    EProximaBallisticPolicy BallisticPolicy = EProximaBallisticPolicy::Unconfigured;
+
+    UPROPERTY(BlueprintReadOnly)
+    int64 ServerSequence = 0;
+
+    UPROPERTY(BlueprintReadOnly)
+    double ServerTimeSeconds = 0.0;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FProximaWeaponActionResolved, FGuid, RequestId, FName, Result);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FProximaAcceptedShotEvent, const FProximaAcceptedShot&, Shot);
+
+UCLASS(ClassGroup=(Weapons), BlueprintType, Blueprintable, meta=(BlueprintSpawnableComponent))
+class PROXIMA_API UProximaWeaponComponent : public UActorComponent
+{
+    GENERATED_BODY()
+
+public:
+    UProximaWeaponComponent();
+
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+    void SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+
+    bool ConfigureWeapon(FGuid RaidInstanceId, FGuid WeaponInstanceId, FName DefinitionId, int32 Capacity, int32 InitialLoadedAmmo,
+        float InFireInterval, float InReloadDuration, FName InAmmoDefinitionId, EProximaBallisticPolicy InBallisticPolicy);
+
+    UFUNCTION(BlueprintCallable, Category="Weapons")
+    void RequestFire(FGuid RequestId, FVector_NetQuantizeNormal AimDirection);
+
+    UFUNCTION(BlueprintCallable, Category="Weapons")
+    void RequestReload(FGuid OperationId);
+
+    UFUNCTION(BlueprintCallable, Category="Weapons")
+    void RequestCancelReload(FGuid OperationId);
+
+    UFUNCTION(BlueprintCallable, Category="Weapons")
+    void DisableWeapon(FName Reason);
+
+    UPROPERTY(BlueprintAssignable, Category="Weapons")
+    FProximaWeaponActionResolved OnActionResolved;
+
+    UPROPERTY(BlueprintAssignable, Category="Weapons")
+    FProximaAcceptedShotEvent OnAcceptedShot;
+
+protected:
+    UPROPERTY(ReplicatedUsing=OnRep_WeaponState, BlueprintReadOnly, Category="Weapons")
+    EProximaWeaponState State = EProximaWeaponState::Unconfigured;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Weapons")
+    int32 LoadedAmmo = 0;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Weapons")
+    int64 ServerSequence = 0;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Weapons")
+    FGuid ActiveReloadOperationId;
+
+private:
+    struct FShotRequestRecord
+    {
+        FVector AimDirection = FVector::ZeroVector;
+        FName Result;
+    };
+
+    FGuid RaidInstanceId;
+    FGuid WeaponInstanceId;
+    FName DefinitionId;
+    FName AmmoDefinitionId;
+    int32 Capacity = 0;
+    float FireInterval = 0.0f;
+    float ReloadDuration = 0.0f;
+    EProximaBallisticPolicy BallisticPolicy = EProximaBallisticPolicy::Unconfigured;
+    double NextFireTime = 0.0;
+    FGuid ActiveReloadRequestId;
+    TMap<FGuid, FGuid> ReloadRequestByOperation;
+    int32 ReservedAmmo = 0;
+    TWeakObjectPtr<UProximaInventoryComponent> ReloadInventory;
+    TMap<FGuid, FShotRequestRecord> ShotRequests;
+    TMap<FGuid, FName> ReloadResults;
+    TMap<FGuid, FName> CancelReloadResults;
+    FTimerHandle ReloadTimerHandle;
+    FProximaWeaponEligibilityCheck EligibilityValidator;
+
+    UFUNCTION(Server, Reliable)
+    void ServerRequestFire(FGuid RequestId, FVector_NetQuantizeNormal AimDirection);
+
+    UFUNCTION(Server, Reliable)
+    void ServerRequestReload(FGuid OperationId);
+
+    UFUNCTION(Server, Reliable)
+    void ServerRequestCancelReload(FGuid OperationId);
+
+    UFUNCTION()
+    void OnRep_WeaponState();
+
+    UFUNCTION(Client, Reliable)
+    void ClientActionResolved(FGuid RequestId, FName Result);
+
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    void CompleteReload();
+    void NotifyActionResolved(FGuid RequestId, FName Result);
+};
+

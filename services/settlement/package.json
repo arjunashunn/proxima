@@ -1,0 +1,11 @@
+{
+  "name": "@proxima/settlement",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Raid-result settlement service (ports and adapters, in-memory adapter only)",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test"
+  }
+}

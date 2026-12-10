@@ -1,0 +1,12 @@
+{
+  "family": "ammo",
+  "supported_schema_major": 1,
+  "extends": "common.json#/definitions/envelope",
+  "required": ["item_ref", "caliber_class"],
+  "properties": {
+        "family": { "const": "ammo" },
+        "item_ref": { "$ref": "common.json#/definitions/stableId", "x-ref": "item" },
+        "caliber_class": { "type": "string", "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$" }
+  },
+  "additionalProperties": false
+}

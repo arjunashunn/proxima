@@ -1,0 +1,36 @@
+{
+  "definitions": {
+    "stableId": {
+      "type": "string",
+      "pattern": "^proxima\\.(item|weapon|ammo|attachment|loot|guard|map)\\.[a-z0-9]+(_[a-z0-9]+)*\\.[a-z0-9]+(_[a-z0-9]+)*$"
+    },
+    "lifecycleState": {
+      "enum": ["proposed", "review", "approved", "deprecated", "retired", "rejected"]
+    },
+    "envelope": {
+      "type": "object",
+      "required": ["stable_id", "family", "revision", "schema_version", "lifecycle_state", "owner", "canonical_source", "provenance"],
+      "properties": {
+        "stable_id": { "$ref": "common.json#/definitions/stableId" },
+        "family": { "enum": ["item", "weapon", "ammo", "attachment", "loot", "guard", "map"] },
+        "revision": { "type": "integer", "minimum": 1 },
+        "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+        "lifecycle_state": { "$ref": "common.json#/definitions/lifecycleState" },
+        "owner": { "type": "string", "minLength": 1 },
+        "canonical_source": { "type": "string", "minLength": 1 },
+        "superseded_by": { "$ref": "common.json#/definitions/stableId" },
+        "localization_keys": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "asset_refs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "provenance": {
+          "type": "object",
+          "required": ["origin"],
+          "properties": {
+            "origin": { "type": "string", "minLength": 1 },
+            "test_only": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

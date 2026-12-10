@@ -1,0 +1,23 @@
+[
+  {
+    "stable_id": "proxima.item.testfixture.dup",
+    "family": "item", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/invalid/broken.json",
+    "provenance": { "origin": "TEST-ONLY invalid fixture", "test_only": true },
+    "category": "misc", "ammo_ref": "proxima.ammo.testfixture.missing"
+  },
+  {
+    "stable_id": "proxima.item.testfixture.dup",
+    "family": "item", "revision": 1, "schema_version": "1.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/invalid/broken.json",
+    "provenance": { "origin": "TEST-ONLY invalid fixture", "test_only": true },
+    "category": "misc"
+  },
+  {
+    "stable_id": "proxima.item.testfixture.future",
+    "family": "item", "revision": 1, "schema_version": "2.0", "lifecycle_state": "proposed",
+    "owner": "test-only", "canonical_source": "content/_fixtures/invalid/broken.json",
+    "provenance": { "origin": "TEST-ONLY invalid fixture", "test_only": true },
+    "category": "misc"
+  }
+]
