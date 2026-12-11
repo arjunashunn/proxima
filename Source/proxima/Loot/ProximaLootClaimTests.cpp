@@ -75,11 +75,11 @@ namespace
 		FLootParticipant P;
 		P.Controller = TestWorld.World->SpawnActor<APlayerController>();
 		P.Pawn = TestWorld.World->SpawnActor<APawn>();
-		AActor* DestinationActor = TestWorld.World->SpawnActor<AActor>();
-		if (!P.Controller || !P.Pawn || !DestinationActor)
+		if (!P.Controller || !P.Pawn)
 		{
 			return P;
 		}
+		P.Pawn->SetReplicates(true);
 		P.Controller->InitPlayerState();
 		APlayerState* PlayerState = P.Controller->GetPlayerState<APlayerState>();
 		if (!PlayerState)
@@ -91,7 +91,7 @@ namespace
 		P.Extraction = TestWorld.AddComponent<UProximaExtractionComponent>(P.Pawn);
 		P.Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(P.Pawn);
 		P.Interaction = TestWorld.AddComponent<UProximaInteractionComponent>(P.Pawn);
-		P.Destination = TestWorld.AddComponent<UProximaInventoryContainerComponent>(DestinationActor);
+		P.Destination = TestWorld.AddComponent<UProximaInventoryContainerComponent>(P.Pawn);
 		FProximaParticipantId ParticipantId;
 		ParticipantId.Value = FString::Printf(TEXT("loot-test-%d"), PlayerId);
 		if (!P.Extraction->BindParticipantIdentity(ParticipantId) || !P.Extraction->SetParticipantEligible(true) ||
@@ -136,8 +136,19 @@ bool FProximaLootClaimTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Raid activates"), GameMode->ActivateRaid());
 	TestTrue(TEXT("Registered participant is eligible"), GameMode->IsActiveParticipant(First.Pawn));
+	TestTrue(TEXT("Destination is a replicated component on the participant pawn"),
+		First.Destination->GetOwner() == First.Pawn && First.Destination->GetIsReplicated() && First.Pawn->GetIsReplicated());
 	First.Interaction->MaxInteractionRange = 1000.0f;
 	Second.Interaction->MaxInteractionRange = 1000.0f;
+	First.Interaction->SynchronizeAuthoritySession();
+	Second.Interaction->SynchronizeAuthoritySession();
+	const FGuid FirstSession = First.Interaction->InteractionSessionId;
+	const FGuid SecondSession = Second.Interaction->InteractionSessionId;
+	if (!TestTrue(TEXT("First participant has a server-issued interaction session"), FirstSession.IsValid()) ||
+		!TestTrue(TEXT("Second participant has a server-issued interaction session"), SecondSession.IsValid()))
+	{
+		return false;
+	}
 
 	AProximaLootSource* Loot = TestWorld.World->SpawnActor<AProximaLootSource>();
 	if (!Loot)
@@ -163,42 +174,52 @@ bool FProximaLootClaimTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("Loot contents are not replicated as public world state"), Loot->Contents->GetIsReplicated());
 
-	Second.Interaction->ServerRequestLootSearch_Implementation(Loot, 1);
+	Second.Interaction->ServerRequestLootSearch_Implementation(Loot, SecondSession, 1);
 	TestTrue(TEXT("Unconfigured request rate policy denies search"), Loot->Searchers.IsEmpty());
 	First.Interaction->SetLootRequestValidator(FProximaLootRequestValidator::CreateLambda([](const APawn*) { return true; }));
 	Second.Interaction->SetLootRequestValidator(FProximaLootRequestValidator::CreateLambda([](const APawn*) { return true; }));
-	First.Interaction->ServerRequestLootSearch_Implementation(Loot, 1);
+	First.Interaction->ServerRequestLootSearch_Implementation(Loot, FirstSession, 1);
 	TestTrue(TEXT("Unconfigured access policy denies search"), Loot->Searchers.IsEmpty());
 	bool bAccessAllowed = true;
 	Loot->SetLootAccessValidator(FProximaLootAccessValidator::CreateLambda(
 		[&bAccessAllowed](const APawn*, const AProximaLootSource*) { return bAccessAllowed; }));
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), 2);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), FirstSession, 2);
 	TestEqual(TEXT("Taking without searching grants nothing"), First.Destination->GetItems().Num(), 0);
 	First.Interaction->MaxInteractionRange = 0.0f;
-	First.Interaction->ServerRequestLootSearch_Implementation(Loot, 3);
+	First.Interaction->ServerRequestLootSearch_Implementation(Loot, FirstSession, 3);
 	TestTrue(TEXT("Unconfigured range denies search"), Loot->Searchers.IsEmpty());
 	First.Interaction->MaxInteractionRange = 1000.0f;
-	First.Interaction->ServerRequestLootSearch_Implementation(Loot, 4);
-	Second.Interaction->ServerRequestLootSearch_Implementation(Loot, 2);
+	First.Interaction->ServerRequestLootSearch_Implementation(Loot, FirstSession, 4);
+	Second.Interaction->ServerRequestLootSearch_Implementation(Loot, SecondSession, 2);
 	TestEqual(TEXT("Eligible participants can search"), Loot->Searchers.Num(), 2);
 
 	APawn* Intruder = TestWorld.World->SpawnActor<APawn>();
-	if (!Intruder)
+	APlayerController* IntruderController = TestWorld.World->SpawnActor<APlayerController>();
+	if (!Intruder || !IntruderController)
 	{
 		AddError(TEXT("Could not spawn the unregistered pawn."));
 		return false;
 	}
+	IntruderController->InitPlayerState();
+	IntruderController->Possess(Intruder);
 	UProximaInteractionComponent* IntruderInteraction = TestWorld.AddComponent<UProximaInteractionComponent>(Intruder);
 	IntruderInteraction->MaxInteractionRange = 1000.0f;
 	IntruderInteraction->SetLootRequestValidator(FProximaLootRequestValidator::CreateLambda([](const APawn*) { return true; }));
-	IntruderInteraction->ServerRequestLootSearch_Implementation(Loot, 1);
+	IntruderInteraction->SynchronizeAuthoritySession();
+	TestTrue(TEXT("Unregistered pawn has a valid interaction session"), IntruderInteraction->InteractionSessionId.IsValid());
+	IntruderInteraction->ServerRequestLootSearch_Implementation(Loot, IntruderInteraction->InteractionSessionId, 1);
 	TestEqual(TEXT("Unregistered pawn cannot search"), Loot->Searchers.Num(), 2);
 
+	FGuid WrongSession = FirstSession;
+	WrongSession.A ^= 1;
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), WrongSession, 5);
+	TestEqual(TEXT("Wrong session cannot advance request sequence"), First.Interaction->LastLootRequestId, 4u);
+	TestEqual(TEXT("Wrong session cannot claim"), First.Destination->GetItems().Num(), 0);
 	bAccessAllowed = false;
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), 5);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), FirstSession, 5);
 	TestEqual(TEXT("Revoked loot policy denies take"), Loot->Contents->GetItems().Num(), 1);
 	bAccessAllowed = true;
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), 6);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), FirstSession, 6);
 	TestEqual(TEXT("Missing inventory policy denies take"), Loot->Contents->GetItems().Num(), 1);
 
 	First.Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateLambda(
@@ -222,9 +243,14 @@ bool FProximaLootClaimTest::RunTest(const FString& Parameters)
 		[](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*, const FProximaInventoryItem&) { return true; }));
 	Second.Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateLambda(
 		[](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*, const FProximaInventoryItem&) { return true; }));
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, Foreign->GetContainerId(), FGuid::NewGuid(), 7);
+	TestTrue(TEXT("Server can register the other participant's same-raid container for access validation"),
+		First.Inventory->RegisterContainer(Second.Destination));
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, Second.Destination->GetContainerId(), FGuid::NewGuid(), FirstSession, 7);
+	TestEqual(TEXT("Claim cannot place loot in another participant's container"), Second.Destination->GetItems().Num(), 0);
+	TestEqual(TEXT("Unauthorized destination leaves source intact"), Loot->Contents->GetItems().Num(), 1);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, Foreign->GetContainerId(), FGuid::NewGuid(), FirstSession, 8);
 	TestEqual(TEXT("Cross-raid destination grants nothing"), Foreign->GetItems().Num(), 0);
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), 7);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), FirstSession, 8);
 	TestEqual(TEXT("Replayed request ID cannot claim"), First.Destination->GetItems().Num(), 0);
 
 	First.Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateLambda(
@@ -233,14 +259,14 @@ bool FProximaLootClaimTest::RunTest(const FString& Parameters)
 			First.Extraction->SetParticipantEligible(false);
 			return true;
 		}));
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), 8);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), FGuid::NewGuid(), FirstSession, 9);
 	TestEqual(TEXT("Lost eligibility before commit prevents grant"), First.Destination->GetItems().Num(), 0);
 	TestEqual(TEXT("Lost eligibility leaves source intact"), Loot->Contents->GetItems().Num(), 1);
 	TestTrue(TEXT("Participant can regain eligibility before terminalization"), First.Extraction->SetParticipantEligible(true));
 	First.Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateLambda(
 		[](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*, const FProximaInventoryItem&) { return true; }));
 	const FGuid OperationId = FGuid::NewGuid();
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), OperationId, 9);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), OperationId, FirstSession, 10);
 	TestEqual(TEXT("Validated claim consumes source"), Loot->Contents->GetItems().Num(), 0);
 	TestEqual(TEXT("Validated claim transfers exactly one item"), First.Destination->GetItems().Num(), 1);
 	if (First.Destination->GetItems().Num() == 1)
@@ -248,8 +274,8 @@ bool FProximaLootClaimTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Provenance survives claim"), First.Destination->GetItems()[0].ProvenanceSource, Item.ProvenanceSource);
 		TestTrue(TEXT("Claim operation is recorded"), First.Destination->GetItems()[0].TransferHistory.Contains(OperationId));
 	}
-	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), OperationId, 10);
-	Second.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, Second.Destination->GetContainerId(), FGuid::NewGuid(), 3);
+	First.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, First.Destination->GetContainerId(), OperationId, FirstSession, 11);
+	Second.Interaction->ServerRequestLootTake_Implementation(Loot, Item.InstanceId, Second.Destination->GetContainerId(), FGuid::NewGuid(), SecondSession, 3);
 	TestEqual(TEXT("Replay does not duplicate"), First.Destination->GetItems().Num(), 1);
 	TestEqual(TEXT("Contested item cannot be claimed twice"), Second.Destination->GetItems().Num(), 0);
 
