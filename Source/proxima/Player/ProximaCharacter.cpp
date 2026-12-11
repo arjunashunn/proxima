@@ -47,6 +47,24 @@ void AProximaCharacter::PossessedBy(AController* NewController)
 		ThreatWarningComponent->ResetThreatSources();
 	}
 	Super::PossessedBy(NewController);
+	if (HealthComponent && HealthComponent->IsEliminated())
+	{
+		ApplyEliminationRestrictions();
+	}
+}
+
+void AProximaCharacter::Restart()
+{
+	Super::Restart();
+	if (HealthComponent && HealthComponent->IsEliminated())
+	{
+		ApplyEliminationRestrictions();
+	}
+}
+
+bool AProximaCharacter::IsMoveInputIgnored() const
+{
+	return (HealthComponent && HealthComponent->IsEliminated()) || Super::IsMoveInputIgnored();
 }
 
 void AProximaCharacter::UnPossessed()
@@ -162,8 +180,26 @@ bool AProximaCharacter::IsRaidShotEligible(const FProximaAcceptedShot& Shot) con
 		FVector(Shot.AimDirection).Equals(Controller->GetControlRotation().Vector(), KINDA_SMALL_NUMBER);
 }
 
+void AProximaCharacter::ApplyEliminationRestrictions()
+{
+	StopJumping();
+	ConsumeMovementInputVector();
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	SetActorEnableCollision(false);
+}
+
 void AProximaCharacter::HandleEliminated(AActor* DamageSource)
 {
+	if (!HealthComponent || !HealthComponent->IsEliminated())
+	{
+		return;
+	}
+
+	ApplyEliminationRestrictions();
 	if (!HasAuthority())
 	{
 		return;

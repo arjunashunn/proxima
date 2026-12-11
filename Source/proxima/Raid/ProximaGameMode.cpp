@@ -60,12 +60,17 @@ bool AProximaGameMode::TransitionRaidPhase(EProximaRaidPhase NewPhase)
 		return false;
 	}
 
+	if (NewPhase == EProximaRaidPhase::Closing)
+	{
+		return BeginRaidClosing();
+	}
+
 	if (NewPhase == EProximaRaidPhase::Active && !HasEligibleParticipant())
 	{
 		return false;
 	}
 
-	return TransitionRaidPhaseInternal(NewPhase);
+	return TransitionRaidPhaseInternal(NewPhase, TEXT("RaidClosing"));
 }
 
 bool AProximaGameMode::ActivateRaid()
@@ -75,7 +80,46 @@ bool AProximaGameMode::ActivateRaid()
 
 bool AProximaGameMode::BeginRaidClosing()
 {
-	return TransitionRaidPhase(EProximaRaidPhase::Closing);
+	if (!HasAuthority())
+	{
+		return false;
+	}
+
+	AProximaGameState* RaidGameState = GetProximaGameState();
+	if (!RaidGameState)
+	{
+		return false;
+	}
+
+	if (RaidGameState->RaidPhase == EProximaRaidPhase::Complete)
+	{
+		return true;
+	}
+
+	if (RegisteredParticipants.IsEmpty())
+	{
+		return false;
+	}
+
+	if (RaidGameState->RaidPhase == EProximaRaidPhase::Active || RaidGameState->RaidPhase == EProximaRaidPhase::Paused)
+	{
+		if (!TransitionRaidPhaseInternal(EProximaRaidPhase::Closing, TEXT("RaidClosed")))
+		{
+			return false;
+		}
+	}
+	else if (RaidGameState->RaidPhase != EProximaRaidPhase::Closing)
+	{
+		return false;
+	}
+
+	if (!FinalizeUnresolvedParticipants(EProximaRaidOutcome::Abandoned, TEXT("RaidClosedUnextracted")))
+	{
+		return false;
+	}
+
+	UpdateRaidCompletionState();
+	return GetProximaGameState() && GetProximaGameState()->RaidPhase == EProximaRaidPhase::Complete;
 }
 
 bool AProximaGameMode::CompleteRaid()
@@ -92,7 +136,7 @@ bool AProximaGameMode::CompleteRaid()
 		return false;
 	}
 
-	return TransitionRaidPhaseInternal(EProximaRaidPhase::Complete);
+	return TransitionRaidPhaseInternal(EProximaRaidPhase::Complete, TEXT("RaidClosed"));
 }
 
 bool AProximaGameMode::AbortRaid()
@@ -110,7 +154,7 @@ bool AProximaGameMode::AbortRaid()
 
 	if (RaidGameState->RaidPhase == EProximaRaidPhase::Active || RaidGameState->RaidPhase == EProximaRaidPhase::Paused)
 	{
-		if (!TransitionRaidPhaseInternal(EProximaRaidPhase::Closing))
+		if (!TransitionRaidPhaseInternal(EProximaRaidPhase::Closing, TEXT("RaidAborted")))
 		{
 			return false;
 		}
@@ -122,30 +166,12 @@ bool AProximaGameMode::AbortRaid()
 		return false;
 	}
 
-	for (const TPair<FString, TWeakObjectPtr<UProximaExtractionComponent>>& Entry : RegisteredParticipants)
+	if (!FinalizeUnresolvedParticipants(EProximaRaidOutcome::Aborted, TEXT("RaidAborted")))
 	{
-		if (FinalizedResults.Contains(Entry.Key))
-		{
-			continue;
-		}
-
-		FProximaParticipantId ParticipantId;
-		ParticipantId.Value = Entry.Key;
-		FProximaIdempotencyKey IdempotencyKey;
-		IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-		if (!StoreFinalizedResult(ParticipantId, EProximaRaidOutcome::Aborted, TEXT("RaidAborted"), IdempotencyKey))
-		{
-			return false;
-		}
-
-		if (UProximaExtractionComponent* Participant = Entry.Value.Get())
-		{
-			Participant->bParticipantEligible = false;
-			Participant->CancelOnServer(TEXT("RaidAborted"));
-		}
+		return false;
 	}
 
-	return TransitionRaidPhaseInternal(EProximaRaidPhase::Aborted);
+	return TransitionRaidPhaseInternal(EProximaRaidPhase::Aborted, TEXT("RaidAborted"));
 }
 
 bool AProximaGameMode::FinalizeParticipantOutcome(UProximaExtractionComponent* Participant, EProximaRaidOutcome Outcome, const FString& Reason)
@@ -405,7 +431,7 @@ bool AProximaGameMode::StoreFinalizedResult(const FProximaParticipantId& Partici
 	return true;
 }
 
-bool AProximaGameMode::TransitionRaidPhaseInternal(EProximaRaidPhase NewPhase)
+bool AProximaGameMode::TransitionRaidPhaseInternal(EProximaRaidPhase NewPhase, const TCHAR* ExtractionCancellationReason)
 {
 	if (!HasAuthority())
 	{
@@ -421,7 +447,7 @@ bool AProximaGameMode::TransitionRaidPhaseInternal(EProximaRaidPhase NewPhase)
 	RaidGameState->SetAuthoritativeRaidState(RaidGameState->RaidInstanceId, NewPhase, RaidGameState->RaidSequence + 1);
 	if (NewPhase == EProximaRaidPhase::Closing || NewPhase == EProximaRaidPhase::Aborted)
 	{
-		CancelActiveExtractions();
+		CancelActiveExtractions(ExtractionCancellationReason);
 	}
 	return true;
 }
@@ -441,7 +467,7 @@ void AProximaGameMode::UpdateRaidCompletionState()
 
 	if (RaidGameState->RaidPhase == EProximaRaidPhase::Active || RaidGameState->RaidPhase == EProximaRaidPhase::Paused)
 	{
-		if (!TransitionRaidPhaseInternal(EProximaRaidPhase::Closing))
+		if (!TransitionRaidPhaseInternal(EProximaRaidPhase::Closing, TEXT("RaidClosed")))
 		{
 			return;
 		}
@@ -453,14 +479,47 @@ void AProximaGameMode::UpdateRaidCompletionState()
 	}
 }
 
-void AProximaGameMode::CancelActiveExtractions()
+bool AProximaGameMode::FinalizeUnresolvedParticipants(EProximaRaidOutcome Outcome, const FString& Reason)
+{
+	if (!HasAuthority() || (Outcome != EProximaRaidOutcome::Abandoned && Outcome != EProximaRaidOutcome::Aborted))
+	{
+		return false;
+	}
+
+	for (const TPair<FString, TWeakObjectPtr<UProximaExtractionComponent>>& Entry : RegisteredParticipants)
+	{
+		if (FinalizedResults.Contains(Entry.Key))
+		{
+			continue;
+		}
+
+		FProximaParticipantId ParticipantId;
+		ParticipantId.Value = Entry.Key;
+		FProximaIdempotencyKey IdempotencyKey;
+		IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+		if (!StoreFinalizedResult(ParticipantId, Outcome, Reason, IdempotencyKey))
+		{
+			return false;
+		}
+
+		if (UProximaExtractionComponent* Participant = Entry.Value.Get())
+		{
+			Participant->bParticipantEligible = false;
+			Participant->CancelOnServer(Outcome == EProximaRaidOutcome::Aborted ? TEXT("RaidAborted") : TEXT("RaidClosed"));
+		}
+	}
+
+	return true;
+}
+
+void AProximaGameMode::CancelActiveExtractions(const TCHAR* Reason)
 {
 	for (const TPair<FString, TWeakObjectPtr<UProximaExtractionComponent>>& Entry : RegisteredParticipants)
 	{
 		if (UProximaExtractionComponent* Participant = Entry.Value.Get())
 		{
 			Participant->bParticipantEligible = false;
-			Participant->CancelOnServer(TEXT("RaidClosing"));
+			Participant->CancelOnServer(Reason);
 		}
 	}
 }

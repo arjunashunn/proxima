@@ -239,7 +239,7 @@ bool FProximaHitscanPreconsumptionTest::RunTest(const FString& Parameters)
         UProximaWeaponComponent* Weapon = nullptr;
         UProximaHitscanComponent* Hitscan = nullptr;
     };
-    auto MakeShooter = [&](const bool bPlayer = false, const EProximaBallisticPolicy Policy = EProximaBallisticPolicy::ServerTrace)
+    auto MakeShooter = [&](const bool bPlayer = false)
     {
         FShooter Shooter;
         AActor* Owner = nullptr;
@@ -262,7 +262,7 @@ bool FProximaHitscanPreconsumptionTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Server shooter eligibility installed"), Shooter.Weapon->SetEligibilityValidator(
             FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; })));
         TestTrue(TEXT("Shooter weapon initialized"), Shooter.Weapon->ConfigureWeapon(RaidId, WeaponId, DefinitionId,
-            2, 2, 1.0f, 1.0f, TEXT("TestAmmo"), Policy));
+            2, 2, 1.0f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
         return Shooter;
     };
     auto Fire = [](const FShooter& Shooter)
@@ -310,12 +310,30 @@ bool FProximaHitscanPreconsumptionTest::RunTest(const FString& Parameters)
     Fire(Player);
     TestEqual(TEXT("Authorized player with matching consumer can fire"), Ammo(Player), 1);
 
-    FShooter Projectile = MakeShooter(false, EProximaBallisticPolicy::ServerProjectile);
-    TestTrue(TEXT("Hitscan consumer configured for unsupported projectile weapon"), Projectile.Hitscan->ConfigureHitscan(
-        Projectile.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
+    AActor* ProjectileOwner = TestWorld.World->SpawnActor<AActor>();
+    UProximaHealthComponent* ProjectileHealth = TestWorld.Add<UProximaHealthComponent>(ProjectileOwner);
+    UProximaWeaponComponent* ProjectileWeapon = TestWorld.Add<UProximaWeaponComponent>(ProjectileOwner);
+    UProximaHitscanComponent* ProjectileHitscan = TestWorld.Add<UProximaHitscanComponent>(ProjectileOwner);
+    TestTrue(TEXT("Projectile test health initialized"), ProjectileHealth->InitializeHealth(10.0f));
+    TestTrue(TEXT("Projectile test eligibility installed"), ProjectileWeapon->SetEligibilityValidator(
+        FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; })));
+    TestFalse(TEXT("Unsupported projectile configuration is rejected"), ProjectileWeapon->ConfigureWeapon(
+        RaidId, WeaponId, DefinitionId, 2, 2, 1.0f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerProjectile));
+    TestFalse(TEXT("Rejected configuration does not bind identities"), ProjectileWeapon->MatchesConfiguration(RaidId, WeaponId));
+    TestEqual(TEXT("Rejected configuration does not load ammo"), AmmoProperty->GetPropertyValue_InContainer(ProjectileWeapon), 0);
+    ProjectileWeapon->RequestFire(FGuid::NewGuid(), FVector(1, 0, 0));
+    TestEqual(TEXT("Rejected configuration cannot fire"), AmmoProperty->GetPropertyValue_InContainer(ProjectileWeapon), 0);
+
+    const FGuid TraceRaidId = FGuid::NewGuid();
+    const FGuid TraceWeaponId = FGuid::NewGuid();
+    TestTrue(TEXT("A valid trace can be configured after rejection"), ProjectileWeapon->ConfigureWeapon(
+        TraceRaidId, TraceWeaponId, DefinitionId, 2, 2, 1.0f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
+    TestTrue(TEXT("Trace uses its own authoritative identities"), ProjectileWeapon->MatchesConfiguration(TraceRaidId, TraceWeaponId));
+    TestTrue(TEXT("Trace consumer configured"), ProjectileHitscan->ConfigureHitscan(
+        ProjectileWeapon, TraceRaidId, TraceWeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
         true, true, ShotPolicy, TargetPolicy));
-    Fire(Projectile);
-    TestEqual(TEXT("Unsupported projectile cannot consume ammo"), Ammo(Projectile), 2);
+    ProjectileWeapon->RequestFire(FGuid::NewGuid(), FVector(1, 0, 0));
+    TestEqual(TEXT("Valid trace fires normally"), AmmoProperty->GetPropertyValue_InContainer(ProjectileWeapon), 1);
 
     FShooter UnboundShot = MakeShooter();
     TestTrue(TEXT("Shot validator test configured"), UnboundShot.Hitscan->ConfigureHitscan(

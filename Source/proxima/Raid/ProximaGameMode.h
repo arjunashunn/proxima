@@ -59,9 +59,10 @@ private:
 	bool FindParticipantId(const UProximaExtractionComponent* Participant, FProximaParticipantId& OutParticipantId) const;
 	bool RecordExtractionOutcome(UProximaExtractionComponent* Participant);
 	bool StoreFinalizedResult(const FProximaParticipantId& ParticipantId, EProximaRaidOutcome Outcome, const FString& Reason, const FProximaIdempotencyKey& IdempotencyKey);
-	bool TransitionRaidPhaseInternal(EProximaRaidPhase NewPhase);
+	bool TransitionRaidPhaseInternal(EProximaRaidPhase NewPhase, const TCHAR* ExtractionCancellationReason);
 	void UpdateRaidCompletionState();
-	void CancelActiveExtractions();
+	bool FinalizeUnresolvedParticipants(EProximaRaidOutcome Outcome, const FString& Reason);
+	void CancelActiveExtractions(const TCHAR* Reason);
 
 	TMap<FString, TWeakObjectPtr<UProximaExtractionComponent>> RegisteredParticipants;
 	TMap<TWeakObjectPtr<APlayerController>, FProximaParticipantId> ParticipantIdsByController;

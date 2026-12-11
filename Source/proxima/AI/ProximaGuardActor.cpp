@@ -28,7 +28,8 @@ bool FProximaGuardActorConfig::IsValid() const
         FMath::IsFinite(HitscanRange) && HitscanRange >= Behavior.AttackRange &&
         FMath::IsFinite(HitscanDamage) && HitscanDamage > 0.0f &&
         IsValidChannel(HitscanChannel) && IsValidChannel(IncomingDamageChannel) &&
-        MaxShotTransactions >= InitialAmmo && bApprovedTracePolicy && bApprovedNoMitigation;
+        MaxShotTransactions >= InitialAmmo && bApprovedTracePolicy && bApprovedNoMitigation &&
+        (!bEnablePatrol || Patrol.IsValid());
 }
 
 AProximaGuardActor::AProximaGuardActor()
@@ -44,6 +45,7 @@ AProximaGuardActor::AProximaGuardActor()
     Health = CreateDefaultSubobject<UProximaGuardHealthComponent>(TEXT("GuardHealth"));
     Weapon = CreateDefaultSubobject<UProximaWeaponComponent>(TEXT("GuardWeapon"));
     Hitscan = CreateDefaultSubobject<UProximaHitscanComponent>(TEXT("GuardHitscan"));
+    Patrol = CreateDefaultSubobject<UProximaGuardPatrolComponent>(TEXT("GuardPatrol"));
 }
 
 void AProximaGuardActor::PostInitializeComponents()
@@ -61,7 +63,8 @@ bool AProximaGuardActor::ConfigureGuard(const FProximaGuardActorConfig& Config, 
         !Config.IsValid() || !Policies.IsBound() || !Raid || !Raid->RaidInstanceId.TryToGuid(CurrentRaidId) ||
         CurrentRaidId != Config.RaidId || !IsValid(Guard) || !Guard->IsRegistered() || Guard->IsActive() ||
         !IsValid(Health) || !Health->IsRegistered() || !IsValid(Weapon) || !Weapon->IsRegistered() ||
-        !IsValid(Hitscan) || !Hitscan->IsRegistered() || !IsValid(Collision) || !Collision->IsRegistered())
+        !IsValid(Hitscan) || !Hitscan->IsRegistered() || !IsValid(Collision) || !Collision->IsRegistered() ||
+        (Config.bEnablePatrol && (!IsValid(Patrol) || !Patrol->IsRegistered() || Patrol->IsActive())))
     {
         return false;
     }
@@ -80,7 +83,9 @@ bool AProximaGuardActor::ConfigureGuard(const FProximaGuardActorConfig& Config, 
             FProximaHitscanTargetValidator::CreateUObject(this, &AProximaGuardActor::IsTargetEligible)) &&
         Weapon->ConfigureWeapon(Config.RaidId, Config.WeaponId, Config.WeaponDefinition, Config.Capacity,
             Config.InitialAmmo, Config.WeaponFireInterval, Config.ReloadDuration, Config.AmmoDefinition,
-            EProximaBallisticPolicy::ServerTrace);
+            EProximaBallisticPolicy::ServerTrace) &&
+        (!Config.bEnablePatrol || Patrol->ConfigurePatrol(Config.Patrol, Guard,
+            FProximaGuardPatrolEligibility::CreateUObject(this, &AProximaGuardActor::CanAct)));
     if (!bInstalled || !IsValid(this) || IsActorBeingDestroyed() || Health->IsEliminated() || Health->GetHealth() <= 0.0f)
     {
         DisableGuard();
@@ -92,7 +97,12 @@ bool AProximaGuardActor::ConfigureGuard(const FProximaGuardActorConfig& Config, 
     Collision->SetCollisionResponseToChannel(Config.IncomingDamageChannel, ECR_Block);
     Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     bConfigured = true;
+    SetReplicateMovement(Config.bEnablePatrol);
     Guard->Activate(true);
+    if (Config.bEnablePatrol)
+    {
+        Patrol->Activate(true);
+    }
     return true;
 }
 
@@ -148,6 +158,10 @@ void AProximaGuardActor::DisableGuard()
     if (IsValid(Guard))
     {
         Guard->Deactivate();
+    }
+    if (IsValid(Patrol))
+    {
+        Patrol->Deactivate();
     }
     if (IsValid(Weapon))
     {

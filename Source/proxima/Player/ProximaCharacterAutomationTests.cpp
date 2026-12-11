@@ -5,6 +5,7 @@
 #include "Engine/URL.h"
 #include "Engine/World.h"
 #include "Inventory/ProximaInventoryComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
@@ -126,10 +127,34 @@ bool FProximaCharacterEliminationAutomationTest::RunTest(const FString& Paramete
 	}
 	DamageLimit->SetPropertyValue_InContainer(Health, 10.0f);
 
+	UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+	if (!TestNotNull(TEXT("Character movement exists"), Movement))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Movement->SetMovementMode(MOVE_Flying);
+	Movement->Velocity = FVector(100.0f, 0.0f, 0.0f);
+	Character->AddMovementInput(FVector::ForwardVector);
+	TestFalse(TEXT("Living character accepts movement input"), Character->IsMoveInputIgnored());
+	TestFalse(TEXT("Living character has pending movement input"), Character->GetPendingMovementInputVector().IsNearlyZero());
+	TestTrue(TEXT("Nonlethal damage accepted"), Health->ApplyDamageTransaction(FGuid::NewGuid(), nullptr, 1.0f));
+	TestTrue(TEXT("Nonlethal damage preserves movement"), Movement->MovementMode == MOVE_Flying);
+	TestTrue(TEXT("Nonlethal damage preserves collision"), Character->GetActorEnableCollision());
+
 	Weapon->RequestReload(FGuid::NewGuid());
 	TestFalse(TEXT("Reload holds reserve ammo"), Inventory->ReserveAmmo(Ammo.DefinitionId, 3, FGuid::NewGuid(), Reserved));
-	TestTrue(TEXT("Lethal server damage accepted"), Health->ApplyDamageTransaction(FGuid::NewGuid(), nullptr, 10.0f));
+	TestTrue(TEXT("Lethal server damage accepted"), Health->ApplyDamageTransaction(FGuid::NewGuid(), nullptr, 9.0f));
 	TestTrue(TEXT("Character eliminated"), Health->IsEliminated());
+	TestTrue(TEXT("Elimination disables authoritative movement"), Movement->MovementMode == MOVE_None);
+	TestTrue(TEXT("Elimination stops existing velocity"), Movement->Velocity.IsNearlyZero());
+	TestTrue(TEXT("Elimination clears pending movement"), Character->GetPendingMovementInputVector().IsNearlyZero());
+	TestTrue(TEXT("Eliminated character ignores movement input"), Character->IsMoveInputIgnored());
+	Character->AddMovementInput(FVector::ForwardVector);
+	TestTrue(TEXT("New movement input is ignored"), Character->GetPendingMovementInputVector().IsNearlyZero());
+	TestFalse(TEXT("Eliminated character no longer blocks collision"), Character->GetActorEnableCollision());
+	TestTrue(TEXT("Elimination keeps the controller for raid callbacks"), Character->GetController() == Controller);
+	TestTrue(TEXT("Killed outcome still reaches the raid"), Extraction->FinalizedResult.Outcome == EProximaRaidOutcome::Killed);
 	const FGuid CheckReservation = FGuid::NewGuid();
 	TestTrue(TEXT("Elimination releases reload reservation"), Inventory->ReserveAmmo(Ammo.DefinitionId, 3, CheckReservation, Reserved));
 	TestEqual(TEXT("All ammo remains available"), Reserved, 3);
@@ -143,8 +168,19 @@ bool FProximaCharacterEliminationAutomationTest::RunTest(const FString& Paramete
 	TestTrue(TEXT("No reload committed ammo"),
 		Container->GetItems().Num() == 1 && Container->GetItems()[0].Quantity == 3);
 	TestTrue(TEXT("Post-elimination check reservation released"), Inventory->ReleaseAmmoReservation(PostEliminationCheck));
+	Movement->SetMovementMode(MOVE_Flying);
+	Movement->Velocity = FVector(100.0f, 0.0f, 0.0f);
+	Character->SetActorEnableCollision(true);
+	Character->AddMovementInput(FVector::ForwardVector, 1.0f, true);
+	Character->Restart();
+	TestTrue(TEXT("Restart re-applies terminal movement restrictions"), Movement->MovementMode == MOVE_None);
+	TestTrue(TEXT("Restart clears forced pending input"), Character->GetPendingMovementInputVector().IsNearlyZero());
+	TestTrue(TEXT("Restart stops velocity"), Movement->Velocity.IsNearlyZero());
+	TestFalse(TEXT("Restart does not restore collision"), Character->GetActorEnableCollision());
 	Controller->UnPossess();
 	Controller->Possess(Character);
+	TestTrue(TEXT("Repossessing does not restore movement"), Movement->MovementMode == MOVE_None);
+	TestFalse(TEXT("Repossessing does not restore collision"), Character->GetActorEnableCollision());
 	Weapon->RequestReload(FGuid::NewGuid());
 	TestTrue(TEXT("Repossessing an eliminated character cannot revive its weapon"),
 		Inventory->ReserveAmmo(Ammo.DefinitionId, 3, FGuid::NewGuid(), Reserved));

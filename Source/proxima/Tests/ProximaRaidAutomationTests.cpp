@@ -331,10 +331,21 @@ bool FProximaRaidResultPrivacyAutomationTest::RunTest(const FString& Parameters)
 
 	TArray<FLifetimeProperty> LifetimeProperties;
 	Extraction->GetLifetimeReplicatedProps(LifetimeProperties);
+	const FProperty* FinalizedResultProperty = FindFProperty<FProperty>(
+		Extraction->GetClass(), FName(TEXT("FinalizedResult")));
+	TestNotNull(TEXT("Finalized result is a reflected property"), FinalizedResultProperty);
+	if (!FinalizedResultProperty)
+	{
+		return false;
+	}
+	TestTrue(TEXT("Finalized result is marked for network replication"),
+		FinalizedResultProperty->HasAnyPropertyFlags(CPF_Net));
+
+	const uint16 FinalizedResultRepIndex = FinalizedResultProperty->RepIndex;
 	const FLifetimeProperty* FinalizedResultReplication = LifetimeProperties.FindByPredicate(
-		[](const FLifetimeProperty& Property)
+		[FinalizedResultRepIndex](const FLifetimeProperty& LifetimeProperty)
 		{
-			return Property.Property && Property.Property->GetFName() == FName(TEXT("FinalizedResult"));
+			return LifetimeProperty.RepIndex == FinalizedResultRepIndex;
 		});
 	TestNotNull(TEXT("Finalized result participates in replication"), FinalizedResultReplication);
 	if (FinalizedResultReplication)

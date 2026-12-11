@@ -24,7 +24,7 @@ enum class EProximaBallisticPolicy : uint8
 {
     Unconfigured,
     ServerTrace,
-    ServerProjectile
+    ServerProjectile // Reserved; weapon configuration currently supports ServerTrace only.
 };
 
 USTRUCT(BlueprintType)

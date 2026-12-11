@@ -3,7 +3,11 @@
 The character owns health, inventory, weapon and raid extraction components. A
 server-side health elimination disables the weapon, which releases any pending
 reload reservation, and submits a `Killed` raid outcome for the character's
-registered participant identity. `AProximaGameMode::Logout` records a
+registered participant identity. It also stops movement, ignores movement input,
+and disables actor collision so the eliminated pawn does not obstruct the raid.
+The replicated elimination event applies the same restrictions on clients;
+restart or re-possession does not clear them. Collision-dependent corpse
+interaction requires a separate approved design. `AProximaGameMode::Logout` records a
 `Disconnected` outcome from the server-cached identity bound at registration.
 
 A trusted server integration must call `BindRaidParticipantIdentity` with the

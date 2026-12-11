@@ -1,6 +1,6 @@
 # Prototype guard integration
 
-`AProximaGuardActor` is a native, asset-independent stationary guard that
+`AProximaGuardActor` is a native, asset-independent guard that
 composes the guard decision, health, weapon, hitscan and query-only sphere
 components. It has no mesh or other presentation. An unconfigured actor has
 no collision and does not act. The server must call `ConfigureGuard` after
@@ -26,7 +26,31 @@ stops acting and removes its warning source. Other systems must not configure
 or attach another resolver to its weapon. Player health damage limits and
 weapon/ballistics compatibility remain external prerequisites.
 
-`UProximaGuardComponent` is the underlying stationary decision component.
+Patrol is optional and disabled by default. To enable it, set `bEnablePatrol`
+and explicitly supply `Patrol`: a post in guard-center world coordinates,
+ordered guard-center waypoints, positive speed, acceptance radius and waypoint
+pause, nonnegative center offset above the nav surface, and an obstacle trace
+channel. These are prototype inputs, not production tuning. Install the
+NavigationSystem module and a generated server navmesh suitable for the guard
+sphere. Configure the map's obstacles to block the selected trace channel and
+choose an offset that keeps the sphere clear of the nav surface. Paths use
+the default nav data; validate the agent dimensions and avoid unsupported
+off-mesh traversal in the map.
+
+The server patrols only while the guard is idle. After engagement, combat
+recovery, or an inactive raid it navigates back to its post before resuming the
+route. It follows complete navigation paths and sweeps the sphere on the
+configured obstacle channel before each non-teleporting move. A missing nav
+system rejects patrol setup; a missing/partial path or blocked sweep stops
+patrol permanently for that actor, rather than retrying or moving through
+geometry. Patrol failure does not grant combat authority or disclose targets.
+The actor replicates normal movement only when patrol is enabled; patrol paths,
+target references, and decision state are server-only. Clients can of course
+observe the guard's resulting motion. Dedicated-server navmesh, dynamic
+obstacles, collision profiles and movement replication still require runtime
+verification.
+
+`UProximaGuardComponent` is the underlying decision component.
 All settings under **Prototype** are intentionally zero by default,
 not approved balance. Configure positive sight/attack ranges, sensing, warning,
 attack and rejection-retry intervals, and a candidate cap (1–64). Attack range
@@ -74,10 +98,9 @@ Replication can coalesce a short warning or deliver it late, so dedicated-server
 testing is required; the signal is not a guaranteed client-visible minimum
 warning time.
 
-No movement, last-known-position investigation, patrol, return-to-home, squad
-behavior, or hidden-target replication is implemented. No AI or navigation
-module dependency is required; the existing Core, CoreUObject and Engine
-dependencies are used.
+No target pursuit, last-known-position investigation, squad behavior, or
+hidden-target replication is implemented. `NavigationSystem` is a private
+module dependency; no AIController or AI module is required.
 
 Run `Proxima.AI.Guard` automation tests in an engine-enabled build. Integration
 still requires tests for dedicated-server authority, lifecycle/target removal,

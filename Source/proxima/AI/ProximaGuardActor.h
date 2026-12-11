@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "AI/ProximaGuardComponent.h"
+#include "AI/ProximaGuardPatrolComponent.h"
 #include "Ballistics/ProximaHitscanComponent.h"
 #include "ProximaGuardActor.generated.h"
 
@@ -30,6 +31,8 @@ struct PROXIMA_API FProximaGuardActorConfig
     int32 MaxShotTransactions = 0;
     bool bApprovedTracePolicy = false;
     bool bApprovedNoMitigation = false;
+    bool bEnablePatrol = false;
+    FProximaGuardPatrolConfig Patrol;
 
     bool IsValid() const;
 };
@@ -88,6 +91,9 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category="Proxima|Guard")
     TObjectPtr<UProximaHitscanComponent> Hitscan;
+
+    UPROPERTY(VisibleAnywhere, Category="Proxima|Guard")
+    TObjectPtr<UProximaGuardPatrolComponent> Patrol;
 
     FGuid RaidId;
     FProximaGuardActorPolicies BoundPolicies;

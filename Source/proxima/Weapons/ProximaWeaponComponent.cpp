@@ -133,7 +133,7 @@ bool UProximaWeaponComponent::ConfigureWeapon(const FGuid InRaidInstanceId, cons
     if (!GetOwner() || !GetOwner()->HasAuthority() || State != EProximaWeaponState::Unconfigured || !InRaidInstanceId.IsValid() || !InWeaponInstanceId.IsValid() ||
         InDefinitionId.IsNone() || InAmmoDefinitionId.IsNone() || InCapacity <= 0 || InitialLoadedAmmo < 0 || InitialLoadedAmmo > InCapacity ||
         !FMath::IsFinite(InFireInterval) || InFireInterval <= 0.0f || !FMath::IsFinite(InReloadDuration) || InReloadDuration <= 0.0f ||
-        (InBallisticPolicy != EProximaBallisticPolicy::ServerTrace && InBallisticPolicy != EProximaBallisticPolicy::ServerProjectile))
+        InBallisticPolicy != EProximaBallisticPolicy::ServerTrace)
     {
         return false;
     }

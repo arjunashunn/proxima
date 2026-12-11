@@ -26,6 +26,8 @@ public:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void UnPossessed() override;
+	virtual void Restart() override;
+	virtual bool IsMoveInputIgnored() const override;
 
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	UProximaInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
@@ -89,6 +91,7 @@ protected:
 	void HandleEliminated(AActor* DamageSource);
 
 private:
+	void ApplyEliminationRestrictions();
 	bool IsRaidWeaponEligible(const AActor* Actor) const;
 	bool IsRaidShotEligible(const FProximaAcceptedShot& Shot) const;
 	bool HasActiveWeaponRaid() const;
