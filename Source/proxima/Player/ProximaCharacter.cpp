@@ -59,6 +59,11 @@ void AProximaCharacter::PossessedBy(AController* NewController)
 void AProximaCharacter::Restart()
 {
 	Super::Restart();
+	if (bBoundNativeInput && BoundPlayerInputComponent.IsValid() && BoundPlayerInputComponent.Get() == InputComponent && IsLocallyControlled() &&
+		!InputConfig && !InstallNativeInputMappings())
+	{
+		UE_LOG(LogProximaPlayer, Error, TEXT("%s could not restore its native input mappings on restart."), *GetName());
+	}
 	if (HealthComponent && HealthComponent->IsEliminated())
 	{
 		ApplyEliminationRestrictions();
@@ -73,6 +78,10 @@ bool AProximaCharacter::IsMoveInputIgnored() const
 void AProximaCharacter::UnPossessed()
 {
 	RemoveNativeInputMappings();
+	if (InteractionComponent)
+	{
+		InteractionComponent->ClearInteractionForOwnershipLoss();
+	}
 	if (HasAuthority())
 	{
 		if (ThreatWarningComponent)
@@ -90,6 +99,10 @@ void AProximaCharacter::UnPossessed()
 void AProximaCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	RemoveNativeInputMappings();
+	if (InteractionComponent)
+	{
+		InteractionComponent->ClearInteractionForOwnershipLoss();
+	}
 	if (HasAuthority() && WeaponComponent)
 	{
 		WeaponComponent->DisableWeapon(TEXT("EndPlay"));
@@ -101,9 +114,25 @@ void AProximaCharacter::OnRep_Controller()
 {
 	Super::OnRep_Controller();
 	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
-	if (!PlayerController || PlayerController->PlayerInput != NativePlayerInput.Get())
+	if (!PlayerController || PlayerController->GetPawn() != this || PlayerController->PlayerInput != NativePlayerInput.Get())
 	{
 		RemoveNativeInputMappings();
+		if (InteractionComponent)
+		{
+			if (!PlayerController || !PlayerController->IsLocalController() || PlayerController->GetPawn() != this)
+			{
+				InteractionComponent->ClearInteractionForOwnershipLoss();
+			}
+			else
+			{
+				InteractionComponent->ClearInteractionTarget();
+			}
+		}
+	}
+	if (PlayerController && PlayerController->GetPawn() == this && PlayerController->IsLocalController() && bBoundNativeInput && BoundPlayerInputComponent.IsValid() &&
+		BoundPlayerInputComponent.Get() == InputComponent && !InputConfig && !InstallNativeInputMappings())
+	{
+		UE_LOG(LogProximaPlayer, Error, TEXT("%s could not restore its native input mappings after controller replication."), *GetName());
 	}
 }
 
@@ -197,6 +226,10 @@ bool AProximaCharacter::IsRaidShotEligible(const FProximaAcceptedShot& Shot) con
 
 void AProximaCharacter::ApplyEliminationRestrictions()
 {
+	if (InteractionComponent)
+	{
+		InteractionComponent->ClearInteractionTarget();
+	}
 	StopJumping();
 	ConsumeMovementInputVector();
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
@@ -367,7 +400,7 @@ bool AProximaCharacter::InstallNativeInputMappings()
 {
 	APlayerController* PlayerController = Cast<APlayerController>(GetController());
 	UPlayerInput* PlayerInput = PlayerController ? PlayerController->PlayerInput : nullptr;
-	if (!PlayerInput || !PlayerController->IsLocalController())
+	if (!PlayerInput || PlayerController->GetPawn() != this || !PlayerController->IsLocalController())
 	{
 		RemoveNativeInputMappings();
 		return false;
@@ -441,7 +474,7 @@ void AProximaCharacter::RequestInteraction()
 {
 	if (InteractionComponent)
 	{
-		InteractionComponent->RequestInteraction();
+		InteractionComponent->RequestAutomaticInteraction();
 	}
 }
 

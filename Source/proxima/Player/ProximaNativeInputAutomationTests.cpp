@@ -177,4 +177,67 @@ bool FProximaInputConfigPrecedenceAutomationTest::RunTest(const FString& Paramet
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaNativeInputClientRestartTest,
+	"Proxima.Player.Input.ClientRestartRestoresMappings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaNativeInputClientRestartTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaInputClientRestartTest"));
+	if (!TestNotNull(TEXT("World created"), World))
+	{
+		return false;
+	}
+	World->InitializeNewWorld(UWorld::InitializationValues()
+		.AllowAudioPlayback(false)
+		.RequiresHitProxies(false)
+		.CreatePhysicsScene(false)
+		.CreateNavigation(false)
+		.CreateAISystem(false)
+		.ShouldSimulatePhysics(false)
+		.SetTransactional(false));
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
+	if (!TestNotNull(TEXT("Controller created"), Controller) || !TestNotNull(TEXT("Character created"), Character))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
+	Controller->Possess(Character);
+	Character->PawnClientRestart();
+	UInputComponent* Input = Character->FindComponentByClass<UInputComponent>();
+	FObjectPropertyBase* ControllerProperty = FindFProperty<FObjectPropertyBase>(APawn::StaticClass(), TEXT("Controller"));
+	UFunction* OnRepController = Character->FindFunction(TEXT("OnRep_Controller"));
+	if (!TestNotNull(TEXT("Input component retained"), Input) ||
+		!TestNotNull(TEXT("Replicated controller property exists"), ControllerProperty) ||
+		!TestNotNull(TEXT("Controller replication callback exists"), OnRepController) ||
+		!TestEqual(TEXT("Native axes installed"), Input->AxisBindings.Num(), 2))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	const FName ForwardAxis = Input->AxisBindings[0].AxisName;
+	TestEqual(TEXT("Native forward keys initially mapped"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 2);
+	ControllerProperty->SetObjectPropertyValue_InContainer(Character, nullptr);
+	Character->ProcessEvent(OnRepController, nullptr);
+	TestTrue(TEXT("Controller loss removes native keys"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).IsEmpty());
+	ControllerProperty->SetObjectPropertyValue_InContainer(Character, Controller);
+	Character->PawnClientRestart();
+	TestTrue(TEXT("Client restart retains the same input component"), Character->FindComponentByClass<UInputComponent>() == Input);
+	TestEqual(TEXT("Client restart restores forward keys without setup"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 2);
+	TestEqual(TEXT("Client restart does not duplicate bindings"), Input->AxisBindings.Num(), 2);
+	ControllerProperty->SetObjectPropertyValue_InContainer(Character, nullptr);
+	Character->ProcessEvent(OnRepController, nullptr);
+	ControllerProperty->SetObjectPropertyValue_InContainer(Character, Controller);
+	Character->ProcessEvent(OnRepController, nullptr);
+	TestEqual(TEXT("Controller replication also restores keys without setup"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 2);
+	TestEqual(TEXT("Controller replication does not duplicate bindings"), Input->AxisBindings.Num(), 2);
+	World->DestroyWorld(false);
+	return true;
+}
+
 #endif

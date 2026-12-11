@@ -41,6 +41,49 @@ requires an approved `MaxAcceptedDamage`. Fire and reload use one request per
 action start. Interaction
 also requires its own approved range, target and active raid configuration.
 
+## Interaction and loot
+
+Configure a positive finite `MaxInteractionRange` and trace channel on the
+character's interaction component on both client and server. While the local
+game viewport has focus, a trace from the active character camera suggests the
+first visible interactable or loot source within that range. The trace is only
+a suggestion: the server separately checks active participant membership,
+range and line of sight. Interacting with a suggested loot source requests a
+search using the existing server loot and request policies; it does not transfer
+anything. `SetInteractionTarget` selects an explicit target for the public
+interaction, search, and take APIs; automatic camera suggestions do not
+overwrite it. Passing null explicitly clears selection; call
+`UseAutomaticInteractionTarget` to return those APIs to the automatic suggestion.
+The native interact input and `GetInteractionPrompt` use the camera suggestion;
+explicit-selection callers can use `GetSelectedInteractionPrompt`. Both
+prompts are hidden without viewport focus. Search contents are delivered only
+after those checks succeed and while the same target remains selected with
+viewport focus. Suggestions
+clear on focus loss, unpossession, elimination and teardown.
+Changing or clearing the selection invalidates pending search responses, and a
+newer search supersedes the older response.
+
+Loot sources currently have no native collision shape: placed content must add
+a query collision primitive that blocks the configured trace channel. Approved
+loot placement, request-rate and access policies, raid membership, and
+interaction range are still required. The existing loot result delegate carries
+the authorized list, but an item-list/selection UI and destination selection
+for `RequestLootTake` remain integration seams. Since taking rechecks the
+current focused suggestion, a future UI that captures focus must explicitly
+design a safe selection and revalidation flow rather than retaining stale
+targets. Viewport focus is shared in split screen and needs platform testing.
+Take results are tracked independently and delivered across focus or selection
+changes while the same local owner and session remain. Consumers must stay
+subscribed while transfers are in flight.
+The server issues an owner-only session ID for each possession/connection and
+rejects stale-session requests and responses before checking per-session
+monotonic interaction and loot IDs. The new owner must wait for session
+replication; request-ID exhaustion requires a new possession, while session
+epoch exhaustion permanently fails closed for the component. Session IDs
+identify epochs, not credentials: this also relies on Unreal's owning-connection
+RPC routing. The session-bearing RPC protocol requires matching client and
+server builds. A new session must search again before taking loot.
+
 ## Provisional input
 
 When no `InputConfig` asset is assigned, a locally controlled pawn installs
@@ -50,6 +93,8 @@ keyboard/mouse defaults, not production control or balance decisions. They
 use the player's input stack rather than polling keys, and remove their
 per-player movement mappings on unpossession and end play. They require a
 local PlayerController and its initialized `PlayerInput`; failure is logged.
+Client restart or controller replication restores removed mappings when the
+same native-bound input component is retained.
 They do not provide controller input, rebinding, sensitivity settings, or
 accessibility options. UI input modes and focus behavior need in-engine testing.
 Legacy-axis compatibility with the project's eventual Enhanced Input settings
