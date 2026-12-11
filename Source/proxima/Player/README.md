@@ -37,10 +37,32 @@ initialization. An existing weapon eligibility validator remains required; if
 none exists, setup installs the supplied weapon policy. Later attempts to replace
 that validator fail. The gate checks both configured weapon and raid IDs before
 fire or reload can consume or reserve ammo. Damage also
-requires an approved `MaxAcceptedDamage`. Input requires an Enhanced Input
-component, a mapping context, 2D move/look actions and boolean fire/reload
-actions. Fire and reload use one request per action start. Interaction
+requires an approved `MaxAcceptedDamage`. Fire and reload use one request per
+action start. Interaction
 also requires its own approved range, target and active raid configuration.
+
+## Provisional input
+
+When no `InputConfig` asset is assigned, a locally controlled pawn installs
+per-player native defaults: W/S move forward/back, A/D strafe, mouse moves the
+view, E interacts, left mouse fires, and R reloads. These are first-playable
+keyboard/mouse defaults, not production control or balance decisions. They
+use the player's input stack rather than polling keys, and remove their
+per-player movement mappings on unpossession and end play. They require a
+local PlayerController and its initialized `PlayerInput`; failure is logged.
+They do not provide controller input, rebinding, sensitivity settings, or
+accessibility options. UI input modes and focus behavior need in-engine testing.
+Legacy-axis compatibility with the project's eventual Enhanced Input settings
+also requires validation in the target engine.
+
+Assigning an `InputConfig` completely replaces the native defaults: it requires
+an Enhanced Input component, mapping context, 2D move/look actions and boolean
+fire/reload actions. An incomplete explicit config logs errors or warnings and
+never silently falls back. Supply a suitable mapping context for controller,
+rebindable and accessible controls. Configure the asset before input setup;
+changing it on an already-bound input component requires a fresh component
+(normally a new possession), not hot swapping. Neither input path changes
+server-side raid, interaction, weapon, ammunition, or damage authorization.
 
 For player-controlled pawns, the weapon ignores the requested aim and uses the
 server controller's current control rotation; the shot origin remains the

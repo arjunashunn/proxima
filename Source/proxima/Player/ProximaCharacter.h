@@ -15,6 +15,7 @@ class UProximaInputConfig;
 class UProximaInventoryComponent;
 class UProximaThreatWarningComponent;
 class UProximaWeaponComponent;
+class UPlayerInput;
 
 UCLASS()
 class PROXIMA_API AProximaCharacter : public ACharacter
@@ -56,6 +57,7 @@ public:
 protected:
 	virtual void PostInitializeComponents() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void OnRep_Controller() override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -91,6 +93,12 @@ protected:
 	void HandleEliminated(AActor* DamageSource);
 
 private:
+	bool InstallNativeInputMappings();
+	void RemoveNativeInputMappings();
+	void NativeMoveForward(float Value);
+	void NativeMoveRight(float Value);
+	void NativeLookYaw(float Value);
+	void NativeLookPitch(float Value);
 	void ApplyEliminationRestrictions();
 	bool IsRaidWeaponEligible(const AActor* Actor) const;
 	bool IsRaidShotEligible(const FProximaAcceptedShot& Shot) const;
@@ -100,4 +108,10 @@ private:
 	FGuid WeaponPolicyWeaponId;
 	FProximaWeaponEligibilityCheck AdditionalWeaponPolicy;
 	FProximaHitscanShotValidator AdditionalShotPolicy;
+	TWeakObjectPtr<UInputComponent> BoundPlayerInputComponent;
+	TWeakObjectPtr<UProximaInputConfig> BoundInputConfig;
+	TWeakObjectPtr<UPlayerInput> NativePlayerInput;
+	FName NativeForwardAxis;
+	FName NativeRightAxis;
+	bool bBoundNativeInput = false;
 };

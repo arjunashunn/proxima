@@ -6,11 +6,15 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
+#include "UI/ProximaRaidHUD.h"
 
 AProximaGameMode::AProximaGameMode()
 {
+	DefaultPawnClass = AProximaCharacter::StaticClass();
 	GameStateClass = AProximaGameState::StaticClass();
+	HUDClass = AProximaRaidHUD::StaticClass();
 }
 
 void AProximaGameMode::BeginPlay()

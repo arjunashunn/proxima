@@ -2,12 +2,15 @@
 
 #include "Camera/CameraComponent.h"
 #include "Combat/ProximaHealthComponent.h"
+#include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "InputCoreTypes.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "Engine/World.h"
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Inventory/ProximaInventoryComponent.h"
@@ -69,6 +72,7 @@ bool AProximaCharacter::IsMoveInputIgnored() const
 
 void AProximaCharacter::UnPossessed()
 {
+	RemoveNativeInputMappings();
 	if (HasAuthority())
 	{
 		if (ThreatWarningComponent)
@@ -85,11 +89,22 @@ void AProximaCharacter::UnPossessed()
 
 void AProximaCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	RemoveNativeInputMappings();
 	if (HasAuthority() && WeaponComponent)
 	{
 		WeaponComponent->DisableWeapon(TEXT("EndPlay"));
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void AProximaCharacter::OnRep_Controller()
+{
+	Super::OnRep_Controller();
+	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	if (!PlayerController || PlayerController->PlayerInput != NativePlayerInput.Get())
+	{
+		RemoveNativeInputMappings();
+	}
 }
 
 void AProximaCharacter::PostInitializeComponents()
@@ -228,13 +243,54 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
+	if (!PlayerInputComponent)
+	{
+		UE_LOG(LogProximaPlayer, Error, TEXT("%s cannot bind a null input component."), *GetName());
+		return;
+	}
+
+	if (BoundPlayerInputComponent.Get() == PlayerInputComponent)
+	{
+		if ((bBoundNativeInput && InputConfig) || (!bBoundNativeInput && BoundInputConfig.Get() != InputConfig))
+		{
+			UE_LOG(LogProximaPlayer, Error, TEXT("%s input config changed on an already-bound input component; a fresh input component is required."), *GetName());
+			return;
+		}
+		if (bBoundNativeInput && !InstallNativeInputMappings())
+		{
+			UE_LOG(LogProximaPlayer, Error, TEXT("%s could not restore its native input mappings."), *GetName());
+		}
+		return;
+	}
+
+	RemoveNativeInputMappings();
+	if (!InputConfig)
+	{
+		if (!InstallNativeInputMappings())
+		{
+			UE_LOG(LogProximaPlayer, Error, TEXT("%s requires a local player input object to install native defaults."), *GetName());
+			return;
+		}
+		PlayerInputComponent->BindAxis(NativeForwardAxis, this, &AProximaCharacter::NativeMoveForward);
+		PlayerInputComponent->BindAxis(NativeRightAxis, this, &AProximaCharacter::NativeMoveRight);
+		PlayerInputComponent->BindAxisKey(EKeys::MouseX, this, &AProximaCharacter::NativeLookYaw);
+		PlayerInputComponent->BindAxisKey(EKeys::MouseY, this, &AProximaCharacter::NativeLookPitch);
+		PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &AProximaCharacter::RequestInteraction);
+		PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AProximaCharacter::RequestFire);
+		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AProximaCharacter::RequestReload);
+		BoundPlayerInputComponent = PlayerInputComponent;
+		BoundInputConfig.Reset();
+		bBoundNativeInput = true;
+		return;
+	}
+
 	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent);
 	if (!EnhancedInput)
 	{
 		UE_LOG(LogProximaPlayer, Error, TEXT("%s requires an Enhanced Input component."), *GetName());
 		return;
 	}
-	if (!InputConfig || !InputConfig->MappingContext)
+	if (!InputConfig->MappingContext)
 	{
 		UE_LOG(LogProximaPlayer, Error, TEXT("%s requires an input config and mapping context."), *GetName());
 		return;
@@ -302,6 +358,69 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	{
 		UE_LOG(LogProximaPlayer, Warning, TEXT("%s needs a boolean reload action."), *GetName());
 	}
+	BoundPlayerInputComponent = PlayerInputComponent;
+	BoundInputConfig = InputConfig;
+	bBoundNativeInput = false;
+}
+
+bool AProximaCharacter::InstallNativeInputMappings()
+{
+	APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	UPlayerInput* PlayerInput = PlayerController ? PlayerController->PlayerInput : nullptr;
+	if (!PlayerInput || !PlayerController->IsLocalController())
+	{
+		RemoveNativeInputMappings();
+		return false;
+	}
+	if (NativePlayerInput.Get() == PlayerInput)
+	{
+		return true;
+	}
+
+	RemoveNativeInputMappings();
+	if (NativeForwardAxis.IsNone())
+	{
+		NativeForwardAxis = FName(*FString::Printf(TEXT("Proxima_Native_Forward_%u"), GetUniqueID()));
+		NativeRightAxis = FName(*FString::Printf(TEXT("Proxima_Native_Right_%u"), GetUniqueID()));
+	}
+	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::W, 1.0f));
+	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::S, -1.0f));
+	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::D, 1.0f));
+	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::A, -1.0f));
+	NativePlayerInput = PlayerInput;
+	return true;
+}
+
+void AProximaCharacter::RemoveNativeInputMappings()
+{
+	if (UPlayerInput* PlayerInput = NativePlayerInput.Get())
+	{
+		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::W, 1.0f));
+		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::S, -1.0f));
+		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::D, 1.0f));
+		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::A, -1.0f));
+	}
+	NativePlayerInput.Reset();
+}
+
+void AProximaCharacter::NativeMoveForward(float Value)
+{
+	AddMovementInput(GetActorForwardVector(), Value);
+}
+
+void AProximaCharacter::NativeMoveRight(float Value)
+{
+	AddMovementInput(GetActorRightVector(), Value);
+}
+
+void AProximaCharacter::NativeLookYaw(float Value)
+{
+	AddControllerYawInput(Value);
+}
+
+void AProximaCharacter::NativeLookPitch(float Value)
+{
+	AddControllerPitchInput(-Value);
 }
 
 void AProximaCharacter::Move(const FInputActionValue& Value)

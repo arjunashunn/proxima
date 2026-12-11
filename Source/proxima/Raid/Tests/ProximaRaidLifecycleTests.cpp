@@ -12,6 +12,7 @@
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaExtractionZone.h"
 #include "Player/ProximaCharacter.h"
+#include "UI/ProximaRaidHUD.h"
 #include "UObject/UnrealType.h"
 #include "Misc/AutomationTest.h"
 
@@ -86,6 +87,29 @@ namespace
 			return Character->BindRaidParticipantIdentity(ParticipantId) ? Character : nullptr;
 		}
 	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaRaidNativeClassDefaultsTest,
+	"Proxima.Raid.Configuration.NativeClassDefaults",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaRaidNativeClassDefaultsTest::RunTest(const FString& Parameters)
+{
+	const AProximaGameMode* GameModeDefaults = GetDefault<AProximaGameMode>();
+	TestNotNull(TEXT("Raid game mode defaults exist"), GameModeDefaults);
+	if (!GameModeDefaults)
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("Raid game mode spawns the native Proxima character"),
+		GameModeDefaults->DefaultPawnClass == AProximaCharacter::StaticClass());
+	TestTrue(TEXT("Raid game mode uses the native raid HUD"),
+		GameModeDefaults->HUDClass == AProximaRaidHUD::StaticClass());
+	TestTrue(TEXT("Raid game mode uses its native replicated game state"),
+		GameModeDefaults->GameStateClass == AProximaGameState::StaticClass());
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidLifecycleTest, "Proxima.Raid.Lifecycle.TerminalFinalizationGate", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
