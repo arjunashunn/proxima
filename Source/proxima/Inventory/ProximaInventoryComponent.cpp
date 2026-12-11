@@ -24,15 +24,49 @@ bool UProximaInventoryContainerComponent::AddItem(const FProximaInventoryItem& I
 {
     if (!GetOwner() || !GetOwner()->HasAuthority() || !Item.InstanceId.IsValid() || Item.DefinitionId.IsNone() ||
         Item.Quantity <= 0 || !Item.RaidInstanceId.IsValid() || Item.RaidInstanceId != RaidInstanceId ||
-        Items.ContainsByPredicate([&Item](const FProximaInventoryItem& Existing) { return Existing.InstanceId == Item.InstanceId; }))
+        Items.ContainsByPredicate([&Item](const FProximaInventoryItem& Existing) { return Existing.InstanceId == Item.InstanceId; }) ||
+        !CanMutateContent())
     {
         return false;
     }
 
     Items.Add(Item);
     ++StateVersion;
+    MarkContentMutated();
     GetOwner()->ForceNetUpdate();
+    PublishContentChanged();
     return true;
+}
+
+void UProximaInventoryContainerComponent::PublishContentChanged()
+{
+    if (bPublishingContentChange || bContentListenersClosed)
+    {
+        return;
+    }
+    {
+        TGuardValue<bool> Guard(bPublishingContentChange, true);
+        while (!bContentListenersClosed && LastPublishedRevision < ContentRevision && IsValid(this))
+        {
+            LastPublishedRevision = ContentRevision;
+            ContentChanged.Broadcast(this, LastPublishedRevision);
+        }
+    }
+    if (bContentListenersClosed)
+    {
+        ContentChanged.Clear();
+    }
+}
+
+void UProximaInventoryContainerComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    bContentListenersClosed = true;
+    // A running listener may be what triggered this; its owner clears the delegate once the broadcast returns.
+    if (!bPublishingContentChange)
+    {
+        ContentChanged.Clear();
+    }
+    Super::EndPlay(EndPlayReason);
 }
 
 bool UProximaInventoryContainerComponent::CanParticipantAccess(const AActor* Participant) const
@@ -209,7 +243,7 @@ int32 UProximaInventoryComponent::GetUnreservedAmmo(const FName DefinitionId) co
     const AActor* Participant = GetOwner();
     for (const UProximaInventoryContainerComponent* Container : Containers)
     {
-        if (!IsValid(Container) || Container->IsLootClaimOnly() || !Container->CanParticipantAccess(Participant))
+        if (!IsValid(Container) || Container->IsLootClaimOnly() || !Container->CanMutateContent() || !Container->CanParticipantAccess(Participant))
         {
             continue;
         }
@@ -289,7 +323,7 @@ bool UProximaInventoryComponent::CommitAmmoReservation(const FGuid& OperationId,
     int64 Available = 0;
     for (const UProximaInventoryContainerComponent* Container : Containers)
     {
-        if (IsValid(Container) && !Container->IsLootClaimOnly() && Container->CanParticipantAccess(Participant))
+        if (IsValid(Container) && !Container->IsLootClaimOnly() && Container->CanMutateContent() && Container->CanParticipantAccess(Participant))
         {
             for (const FProximaInventoryItem& Item : Container->Items)
             {
@@ -305,13 +339,15 @@ bool UProximaInventoryComponent::CommitAmmoReservation(const FGuid& OperationId,
         return false;
     }
 
+    TArray<TWeakObjectPtr<UProximaInventoryContainerComponent>> Mutated;
     for (UProximaInventoryContainerComponent* Container : Containers)
     {
-        if (!IsValid(Container) || Container->IsLootClaimOnly() || !Container->CanParticipantAccess(Participant))
+        if (!IsValid(Container) || Container->IsLootClaimOnly() || !Container->CanMutateContent() || !Container->CanParticipantAccess(Participant))
         {
             continue;
         }
 
+        bool bTouched = false;
         for (int32 Index = Container->Items.Num() - 1; Index >= 0 && Remaining > 0; --Index)
         {
             FProximaInventoryItem& Item = Container->Items[Index];
@@ -327,17 +363,89 @@ bool UProximaInventoryComponent::CommitAmmoReservation(const FGuid& OperationId,
                 Container->Items.RemoveAt(Index);
             }
             ++Container->StateVersion;
+            bTouched = true;
+        }
+        if (bTouched)
+        {
+            // One revision per container per atomic commit; the preflight above guarantees it can be applied.
+            Container->MarkContentMutated();
+            Mutated.AddUnique(Container);
             Container->GetOwner()->ForceNetUpdate();
         }
     }
 
-    if (Remaining > 0)
+    const bool bCommitted = Remaining == 0;
+    if (bCommitted)
     {
-        return false;
+        Reservation->State = EReservationState::Committed;
+        OutCommittedQuantity = Reservation->Quantity;
     }
-    Reservation->State = EReservationState::Committed;
-    OutCommittedQuantity = Reservation->Quantity;
-    return true;
+    // Reservation must not be touched past this point; listeners may re-enter this component.
+    for (const TWeakObjectPtr<UProximaInventoryContainerComponent>& Weak : Mutated)
+    {
+        PublishOrDefer(Weak.Get());
+    }
+    return bCommitted;
+}
+
+void UProximaInventoryComponent::PublishOrDefer(UProximaInventoryContainerComponent* Container)
+{
+    if (!IsValid(Container))
+    {
+        return;
+    }
+    if (NotificationState.IsValid() && NotificationState->Depth > 0)
+    {
+        NotificationState->Pending.AddUnique(Container);
+        return;
+    }
+    Container->PublishContentChanged();
+}
+
+TSharedRef<FProximaInventoryNotificationState> UProximaInventoryComponent::BeginNotificationBatch()
+{
+    if (!NotificationState.IsValid())
+    {
+        NotificationState = MakeShared<FProximaInventoryNotificationState>();
+    }
+    ++NotificationState->Depth;
+    return NotificationState.ToSharedRef();
+}
+
+FProximaInventoryNotificationBatch::FProximaInventoryNotificationBatch(UProximaInventoryComponent* InInventory)
+{
+    if (IsValid(InInventory))
+    {
+        State = InInventory->BeginNotificationBatch();
+    }
+}
+
+FProximaInventoryNotificationBatch::~FProximaInventoryNotificationBatch()
+{
+    Flush();
+}
+
+void FProximaInventoryNotificationBatch::Flush()
+{
+    if (!State.IsValid())
+    {
+        return;
+    }
+    TSharedPtr<FProximaInventoryNotificationState> Held = MoveTemp(State);
+    State.Reset();
+    if (Held->Depth <= 0 || --Held->Depth > 0)
+    {
+        return;
+    }
+    TArray<TWeakObjectPtr<UProximaInventoryContainerComponent>> Pending = MoveTemp(Held->Pending);
+    Held->Pending.Reset();
+    for (const TWeakObjectPtr<UProximaInventoryContainerComponent>& Weak : Pending)
+    {
+        if (UProximaInventoryContainerComponent* Container = Weak.Get())
+        {
+            Container->PublishContentChanged();
+        }
+    }
 }
 
 bool UProximaInventoryComponent::ReleaseAmmoReservation(const FGuid& OperationId)
@@ -466,6 +574,8 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
     }
 
     int32 ItemIndex = INDEX_NONE;
+    TWeakObjectPtr<UProximaInventoryContainerComponent> MutatedSource;
+    TWeakObjectPtr<UProximaInventoryContainerComponent> MutatedDestination;
     if (Record.Reason.IsNone() && Source)
     {
         ItemIndex = Source->Items.IndexOfByPredicate([&ItemInstanceId](const FProximaInventoryItem& Item) { return Item.InstanceId == ItemInstanceId; });
@@ -506,6 +616,10 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
         {
             Record.Reason = FName(TEXT("TransferStateChanged"));
         }
+        else if (!Source->CanMutateContent() || !Destination->CanMutateContent())
+        {
+            Record.Reason = FName(TEXT("ContentRevisionExhausted"));
+        }
         else if (Containers.ContainsByPredicate([&Item, Source](const UProximaInventoryContainerComponent* Other)
         {
             return Other != Source && IsValid(Other) && Other->Items.ContainsByPredicate([&Item](const FProximaInventoryItem& ExistingItem) { return ExistingItem.InstanceId == Item.InstanceId; });
@@ -521,6 +635,10 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
             Destination->Items.Add(MovedItem);
             ++Source->StateVersion;
             ++Destination->StateVersion;
+            Source->MarkContentMutated();
+            Destination->MarkContentMutated();
+            MutatedSource = Source;
+            MutatedDestination = Destination;
             Source->GetOwner()->ForceNetUpdate();
             Destination->GetOwner()->ForceNetUpdate();
             Record.StateVersion = FMath::Max(Source->StateVersion, Destination->StateVersion);
@@ -535,6 +653,15 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
     TransferOperations.Add(OperationId, Record);
     OutReason = Record.Reason;
     OutStateVersion = Record.StateVersion;
+    // Published only after the full transaction and its idempotency record are committed.
+    if (UProximaInventoryContainerComponent* Changed = MutatedSource.Get())
+    {
+        Changed->PublishContentChanged();
+    }
+    if (UProximaInventoryContainerComponent* Changed = MutatedDestination.Get())
+    {
+        Changed->PublishContentChanged();
+    }
     return Record.bAccepted;
 }
 

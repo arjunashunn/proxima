@@ -419,6 +419,8 @@ void UProximaWeaponComponent::CompleteReload()
 
     const FGuid OperationId = ActiveReloadOperationId;
     const FGuid RequestId = ActiveReloadRequestId;
+    // Inventory content listeners run only after the reload is fully finalized, so they cannot observe or alter a half-complete reload.
+    FProximaInventoryNotificationBatch InventoryNotifications(ReloadInventory.Get());
     int32 CommittedAmmo = 0;
     const bool bCapacityValid = ReservedAmmo > 0 && LoadedAmmo + ReservedAmmo <= Capacity;
     const bool bCommitted = bCapacityValid && GetActionEligibilityFailure().IsNone() && ReloadInventory.IsValid() && ReloadInventory->CommitAmmoReservation(OperationId, CommittedAmmo) &&
@@ -442,6 +444,14 @@ void UProximaWeaponComponent::CompleteReload()
     if (RequestId.IsValid())
     {
         ReloadResults.Add(RequestId, Result);
+    }
+
+    // Flush before the result callback, which may destroy the inventory and would otherwise drop held notifications.
+    const TWeakObjectPtr<UProximaWeaponComponent> WeakThis(this);
+    InventoryNotifications.Flush();
+    if (!WeakThis.IsValid())
+    {
+        return;
     }
     NotifyActionResolved(OperationId, Result);
 }

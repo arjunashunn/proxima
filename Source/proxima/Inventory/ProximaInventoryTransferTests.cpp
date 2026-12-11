@@ -327,4 +327,258 @@ bool FProximaInventoryPrimaryDestinationTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryContentRevisionTest,
+    "Proxima.Inventory.Content.RevisionNotification",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryContentRevisionTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize the inventory test world."));
+        return false;
+    }
+
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    AActor* SourceActor = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant || !SourceActor)
+    {
+        AddError(TEXT("Could not spawn inventory test actors."));
+        return false;
+    }
+
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Source = TestWorld.AddComponent<UProximaInventoryContainerComponent>(SourceActor);
+    UProximaInventoryContainerComponent* Destination = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    const FGuid RaidId = FGuid::NewGuid();
+    const FGuid SourceId = FGuid::NewGuid();
+    const FGuid DestinationId = FGuid::NewGuid();
+    TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(RaidId));
+    TestTrue(TEXT("Source initializes"), Source->InitializeContainer(SourceId, RaidId, Participant));
+    TestTrue(TEXT("Destination initializes"), Destination->InitializeContainer(DestinationId, RaidId, Participant));
+    TestTrue(TEXT("Source registers"), Inventory->RegisterContainer(Source));
+    TestTrue(TEXT("Destination registers"), Inventory->RegisterContainer(Destination));
+    Source->bAllowParticipantAccess = true;
+
+    int32 SourceNotifications = 0;
+    int32 DestinationNotifications = 0;
+    uint64 LastSourceRevision = 0;
+    Source->OnContentChanged().AddLambda([&](UProximaInventoryContainerComponent*, const uint64 Revision)
+    {
+        ++SourceNotifications;
+        LastSourceRevision = Revision;
+    });
+    Destination->OnContentChanged().AddLambda([&](UProximaInventoryContainerComponent*, const uint64)
+    {
+        ++DestinationNotifications;
+    });
+
+    FProximaInventoryItem Item;
+    Item.InstanceId = FGuid::NewGuid();
+    Item.DefinitionId = TEXT("test.item");
+    Item.Quantity = 3;
+    Item.RaidInstanceId = RaidId;
+    TestEqual(TEXT("Revision starts at zero"), Source->GetContentRevision(), static_cast<uint64>(0));
+    TestTrue(TEXT("Add succeeds"), Source->AddItem(Item));
+    TestEqual(TEXT("Add bumps revision"), Source->GetContentRevision(), static_cast<uint64>(1));
+    TestEqual(TEXT("Add notifies once"), SourceNotifications, 1);
+    TestEqual(TEXT("Notification carries the revision"), LastSourceRevision, static_cast<uint64>(1));
+    TestFalse(TEXT("Duplicate add is rejected"), Source->AddItem(Item));
+    TestEqual(TEXT("Rejected add keeps revision"), Source->GetContentRevision(), static_cast<uint64>(1));
+    TestEqual(TEXT("Rejected add does not notify"), SourceNotifications, 1);
+
+    FName Reason;
+    int64 Version = 0;
+    TestFalse(TEXT("Transfer without policy is rejected"),
+        Inventory->TransferItemOnServer(SourceId, DestinationId, Item.InstanceId, FGuid::NewGuid(), 0, Reason, Version));
+    TestEqual(TEXT("Rejected transfer keeps source revision"), Source->GetContentRevision(), static_cast<uint64>(1));
+    TestEqual(TEXT("Rejected transfer keeps destination revision"), Destination->GetContentRevision(), static_cast<uint64>(0));
+    TestEqual(TEXT("Rejected transfer does not notify"), SourceNotifications + DestinationNotifications, 1);
+
+    Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateLambda(
+        [](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*, const FProximaInventoryItem&) { return true; }));
+    TestTrue(TEXT("Transfer succeeds"),
+        Inventory->TransferItemOnServer(SourceId, DestinationId, Item.InstanceId, FGuid::NewGuid(), 1, Reason, Version));
+    TestEqual(TEXT("Transfer bumps source revision"), Source->GetContentRevision(), static_cast<uint64>(2));
+    TestEqual(TEXT("Transfer bumps destination revision"), Destination->GetContentRevision(), static_cast<uint64>(1));
+    TestEqual(TEXT("Transfer notifies source"), SourceNotifications, 2);
+    TestEqual(TEXT("Transfer notifies destination"), DestinationNotifications, 1);
+
+    // A listener that mutates the container must not recurse or lose the newest revision.
+    FProximaInventoryItem Reentrant = Item;
+    Reentrant.InstanceId = FGuid::NewGuid();
+    bool bReentered = false;
+    Source->OnContentChanged().AddLambda([&](UProximaInventoryContainerComponent* Container, uint64)
+    {
+        if (!bReentered)
+        {
+            bReentered = true;
+            Container->AddItem(Reentrant);
+        }
+    });
+    FProximaInventoryItem Trigger = Item;
+    Trigger.InstanceId = FGuid::NewGuid();
+    TestTrue(TEXT("Add with reentrant listener succeeds"), Source->AddItem(Trigger));
+    TestEqual(TEXT("Both mutations are counted"), Source->GetContentRevision(), static_cast<uint64>(4));
+    TestEqual(TEXT("Listener observed the newest revision"), LastSourceRevision, static_cast<uint64>(4));
+
+    int32 Committed = 0;
+    int32 Reserved = 0;
+    const FGuid AmmoOperation = FGuid::NewGuid();
+    TestTrue(TEXT("Ammo reserves"), Inventory->ReserveAmmo(TEXT("test.item"), 1, AmmoOperation, Reserved));
+    const uint64 BeforeCommit = Destination->GetContentRevision();
+    TestTrue(TEXT("Ammo commits"), Inventory->CommitAmmoReservation(AmmoOperation, Committed));
+    TestTrue(TEXT("Ammo commit bumps a container revision"),
+        Destination->GetContentRevision() > BeforeCommit || Source->GetContentRevision() > 4);
+    const uint64 AfterCommit = Source->GetContentRevision() + Destination->GetContentRevision();
+    TestTrue(TEXT("Replayed commit does not mutate"), Inventory->CommitAmmoReservation(AmmoOperation, Committed));
+    TestEqual(TEXT("Replayed commit keeps revisions"), Source->GetContentRevision() + Destination->GetContentRevision(), AfterCommit);
+    return true;
+}
+
+struct FProximaInventoryTestAccess
+{
+    static void SetRevision(UProximaInventoryContainerComponent* Container, const uint64 Revision)
+    {
+        Container->ContentRevision = Revision;
+        Container->LastPublishedRevision = Revision;
+    }
+};
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryContentHardeningTest,
+    "Proxima.Inventory.Content.BatchEndPlayOverflow",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryContentHardeningTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize the inventory test world."));
+        return false;
+    }
+
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant)
+    {
+        AddError(TEXT("Could not spawn inventory test actor."));
+        return false;
+    }
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Pack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Pouch = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    const FGuid RaidId = FGuid::NewGuid();
+    TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(RaidId));
+    TestTrue(TEXT("Pack initializes"), Pack->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Pouch initializes"), Pouch->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Pack registers"), Inventory->RegisterContainer(Pack));
+    TestTrue(TEXT("Pouch registers"), Inventory->RegisterContainer(Pouch));
+
+    auto MakeAmmo = [&RaidId](const int32 Quantity)
+    {
+        FProximaInventoryItem Item;
+        Item.InstanceId = FGuid::NewGuid();
+        Item.DefinitionId = TEXT("test.ammo");
+        Item.Quantity = Quantity;
+        Item.RaidInstanceId = RaidId;
+        return Item;
+    };
+    TestTrue(TEXT("Pack takes first stack"), Pack->AddItem(MakeAmmo(1)));
+    TestTrue(TEXT("Pack takes second stack"), Pack->AddItem(MakeAmmo(1)));
+    TestTrue(TEXT("Pouch takes a stack"), Pouch->AddItem(MakeAmmo(1)));
+
+    // Batched commit: listeners stay quiet until the caller finishes, then see the committed state once.
+    int32 PackNotifications = 0;
+    int32 PackItemsSeen = -1;
+    Pack->OnContentChanged().AddLambda([&](UProximaInventoryContainerComponent* Container, uint64)
+    {
+        ++PackNotifications;
+        PackItemsSeen = Container->GetItems().Num();
+    });
+    int32 Reserved = 0;
+    int32 Committed = 0;
+    const FGuid Operation = FGuid::NewGuid();
+    TestTrue(TEXT("Ammo reserves"), Inventory->ReserveAmmo(TEXT("test.ammo"), 2, Operation, Reserved));
+    const int32 NotificationsBefore = PackNotifications;
+    {
+        FProximaInventoryNotificationBatch Batch(Inventory);
+        TestTrue(TEXT("Ammo commits in batch"), Inventory->CommitAmmoReservation(Operation, Committed));
+        TestEqual(TEXT("No notification inside the batch"), PackNotifications, NotificationsBefore);
+    }
+    TestEqual(TEXT("Notification fires once when the batch ends"), PackNotifications, NotificationsBefore + 1);
+    TestEqual(TEXT("Listener sees the fully committed state"), PackItemsSeen, 0);
+    TestEqual(TEXT("Both stacks cost a single revision"), Pack->GetContentRevision(), static_cast<uint64>(3));
+
+    // Listener destroying its own container mid-broadcast must not run into a cleared or freed delegate.
+    UProximaInventoryContainerComponent* Doomed = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    TestTrue(TEXT("Doomed initializes"), Doomed->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TSharedRef<int32> Token = MakeShared<int32>(7);
+    int32 DoomedNotifications = 0;
+    Doomed->OnContentChanged().AddLambda([&DoomedNotifications, Token](UProximaInventoryContainerComponent* Container, uint64)
+    {
+        ++DoomedNotifications;
+        Container->DestroyComponent();
+        DoomedNotifications += *Token - 7;
+    });
+    TestTrue(TEXT("Doomed accepts an item"), Doomed->AddItem(MakeAmmo(1)));
+    TestEqual(TEXT("Destroying listener ran exactly once"), DoomedNotifications, 1);
+
+    // Overflow: one revision per container per commit, preflighted so nothing is partially consumed.
+    UProximaInventoryContainerComponent* Edge = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Full = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    TestTrue(TEXT("Edge initializes"), Edge->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Full initializes"), Full->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Edge registers"), Inventory->RegisterContainer(Edge));
+    TestTrue(TEXT("Full registers"), Inventory->RegisterContainer(Full));
+    TestTrue(TEXT("Edge first stack"), Edge->AddItem(MakeAmmo(1)));
+    TestTrue(TEXT("Edge second stack"), Edge->AddItem(MakeAmmo(1)));
+    TestTrue(TEXT("Full stack"), Full->AddItem(MakeAmmo(5)));
+    FProximaInventoryTestAccess::SetRevision(Edge, MAX_uint64 - 1);
+    FProximaInventoryTestAccess::SetRevision(Full, MAX_uint64);
+    FProximaInventoryTestAccess::SetRevision(Pouch, MAX_uint64);
+    TestFalse(TEXT("Exhausted container refuses additions"), Full->AddItem(MakeAmmo(1)));
+
+    const FGuid EdgeOperation = FGuid::NewGuid();
+    TestTrue(TEXT("Reservation skips exhausted containers"), Inventory->ReserveAmmo(TEXT("test.ammo"), 7, EdgeOperation, Reserved));
+    TestEqual(TEXT("Only the Edge stacks are reservable"), Reserved, 2);
+    TestTrue(TEXT("Commit consumes both Edge stacks"), Inventory->CommitAmmoReservation(EdgeOperation, Committed));
+    TestEqual(TEXT("Edge stacks fully consumed"), Edge->GetItems().Num(), 0);
+    TestEqual(TEXT("Edge used exactly one revision"), Edge->GetContentRevision(), MAX_uint64);
+    TestEqual(TEXT("Exhausted container untouched"), Full->GetItems().Num(), 1);
+    TestEqual(TEXT("Exhausted container stack intact"), Full->GetItems()[0].Quantity, 5);
+
+    // Result callbacks may destroy the inventory: the flush must already have delivered the notification.
+    UProximaInventoryComponent* ShortLived = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Live = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    TestTrue(TEXT("ShortLived initializes"), ShortLived->InitializeInventory(RaidId));
+    TestTrue(TEXT("Live initializes"), Live->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Live registers"), ShortLived->RegisterContainer(Live));
+    TestTrue(TEXT("Live takes ammo"), Live->AddItem(MakeAmmo(1)));
+    int32 LiveNotifications = 0;
+    Live->OnContentChanged().AddLambda([&LiveNotifications](UProximaInventoryContainerComponent*, uint64)
+    {
+        ++LiveNotifications;
+    });
+    const FGuid LiveOperation = FGuid::NewGuid();
+    TestTrue(TEXT("Live ammo reserves"), ShortLived->ReserveAmmo(TEXT("test.ammo"), 1, LiveOperation, Reserved));
+    const int32 LiveBefore = LiveNotifications;
+    {
+        FProximaInventoryNotificationBatch Outer(ShortLived);
+        {
+            FProximaInventoryNotificationBatch Batch(ShortLived);
+            TestTrue(TEXT("Live ammo commits"), ShortLived->CommitAmmoReservation(LiveOperation, Committed));
+            TestEqual(TEXT("Held inside the batch"), LiveNotifications, LiveBefore);
+            Batch.Flush();
+            TestEqual(TEXT("Inner flush of a nested batch still holds"), LiveNotifications, LiveBefore);
+        }
+        ShortLived->DestroyComponent();
+        TestEqual(TEXT("Still held until the outermost batch ends"), LiveNotifications, LiveBefore);
+    }
+    TestEqual(TEXT("Outer batch delivers once even after the inventory died"), LiveNotifications, LiveBefore + 1);
+    return true;
+}
+
 #endif
