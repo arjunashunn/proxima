@@ -7,9 +7,16 @@
 #include "ProximaGameMode.generated.h"
 
 class AController;
+class AProximaCharacter;
 class APlayerController;
 class APawn;
 class UProximaExtractionComponent;
+class FProximaExtractionEligibilityCheck;
+class FProximaHitscanShotValidator;
+class FProximaWeaponEligibilityCheck;
+
+// Server-only, synchronous, side-effect-free admission policy for an identity already authenticated by its issuer.
+DECLARE_DELEGATE_RetVal_TwoParams(bool, FProximaRaidParticipantAdmissionPolicy, const FProximaRaidId&, const FProximaParticipantId&);
 
 UCLASS()
 class PROXIMA_API AProximaGameMode : public AGameModeBase
@@ -36,6 +43,20 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Proxima|Raid")
 	bool AbortRaid();
+
+	// Trusted C++ server composition entry point. The caller supplies an identity already authenticated
+	// by its issuer; this method checks raid admission but does not authenticate or derive that identity.
+	// All policies are required and server-injected. A configured extraction endpoint must exist in the
+	// current map; weapon/loadout provisioning remains owned by its existing server subsystem.
+	// Weapon and extraction delegates are retained by their owning objects, so captured state must outlive them.
+	bool BootstrapAuthenticatedParticipant(
+		AProximaCharacter* Character,
+		const FProximaParticipantId& AuthenticatedParticipantId,
+		const FGuid& WeaponInstanceId,
+		const FProximaRaidParticipantAdmissionPolicy& AdmissionPolicy,
+		const FProximaWeaponEligibilityCheck& WeaponPolicy,
+		const FProximaHitscanShotValidator& ShotPolicy,
+		const FProximaExtractionEligibilityCheck& ExtractionPolicy);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Proxima|Raid")
 	bool FinalizeParticipantOutcome(UProximaExtractionComponent* Participant, EProximaRaidOutcome Outcome, const FString& Reason);

@@ -1,6 +1,7 @@
 #include "Raid/ProximaGameMode.h"
 
 #include "Core/ProximaLog.h"
+#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
@@ -8,7 +9,33 @@
 #include "GameFramework/PlayerState.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
+#include "Raid/ProximaExtractionZone.h"
 #include "UI/ProximaRaidHUD.h"
+
+namespace
+{
+	bool HasConfiguredExtractionEndpoint(UWorld* World)
+	{
+		if (!World || !World->GetPersistentLevel())
+		{
+			return false;
+		}
+
+		for (TActorIterator<AProximaExtractionZone> It(World); It; ++It)
+		{
+			const AProximaExtractionZone* Zone = *It;
+			if (IsValid(Zone) && Zone->HasAuthority() && Zone->EndpointId.IsValid() &&
+				FMath::IsFinite(Zone->ZoneRadius) && Zone->ZoneRadius > 0.0f &&
+				FMath::IsFinite(Zone->HoldDurationSeconds) && Zone->HoldDurationSeconds > 0.0f &&
+				IsValid(Zone->TriggerVolume))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
 
 AProximaGameMode::AProximaGameMode()
 {
@@ -176,6 +203,78 @@ bool AProximaGameMode::AbortRaid()
 	}
 
 	return TransitionRaidPhaseInternal(EProximaRaidPhase::Aborted, TEXT("RaidAborted"));
+}
+
+bool AProximaGameMode::BootstrapAuthenticatedParticipant(
+	AProximaCharacter* Character,
+	const FProximaParticipantId& AuthenticatedParticipantId,
+	const FGuid& WeaponInstanceId,
+	const FProximaRaidParticipantAdmissionPolicy& AdmissionPolicy,
+	const FProximaWeaponEligibilityCheck& WeaponPolicy,
+	const FProximaHitscanShotValidator& ShotPolicy,
+	const FProximaExtractionEligibilityCheck& ExtractionPolicy)
+{
+	UWorld* World = GetWorld();
+	AProximaGameState* RaidGameState = GetProximaGameState();
+	FGuid RaidInstanceId;
+	APlayerController* PlayerController = IsValid(Character) ? Cast<APlayerController>(Character->GetController()) : nullptr;
+	UProximaExtractionComponent* Extraction = IsValid(Character) ? Character->FindComponentByClass<UProximaExtractionComponent>() : nullptr;
+
+	if (!HasAuthority() || !World || World->GetAuthGameMode<AProximaGameMode>() != this ||
+		!HasConfiguredExtractionEndpoint(World) ||
+		!IsValid(Character) || Character->GetWorld() != World || !Character->HasAuthority() ||
+		!PlayerController || !PlayerController->HasAuthority() || PlayerController->GetPawn() != Character ||
+		!PlayerController->GetPlayerState<APlayerState>() || !IsValid(Extraction) ||
+		Extraction->GetOwner() != Character || !Extraction->HasAuthority() ||
+		!AuthenticatedParticipantId.IsValid() || !WeaponInstanceId.IsValid() ||
+		!RaidGameState || RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers ||
+		!RaidGameState->RaidInstanceId.TryToGuid(RaidInstanceId) ||
+		!AdmissionPolicy.IsBound() || !WeaponPolicy.IsBound() || !ShotPolicy.IsBound() || !ExtractionPolicy.IsBound() ||
+		RegisteredParticipants.Contains(AuthenticatedParticipantId.Value) ||
+		FinalizedResults.Contains(AuthenticatedParticipantId.Value) ||
+		ParticipantIdsByController.Contains(TWeakObjectPtr<APlayerController>(PlayerController)) ||
+		Extraction->bParticipantIdentityBound || Extraction->bParticipantEligible ||
+		Extraction->ExtractionState != EProximaExtractionState::Inactive ||
+		Extraction->FinalizedResult.ParticipantId.IsValid() ||
+		Extraction->bRequiresInjectedExtractionPolicy || Extraction->InjectedExtractionPolicy.IsBound())
+	{
+		return false;
+	}
+
+	FGuid RevalidatedRaidInstanceId;
+	if (!AdmissionPolicy.Execute(RaidGameState->RaidInstanceId, AuthenticatedParticipantId) ||
+		!HasAuthority() || GetWorld() != World || !IsValid(World) ||
+		World->GetAuthGameMode<AProximaGameMode>() != this || GetProximaGameState() != RaidGameState ||
+		!IsValid(RaidGameState) || RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers ||
+		!RaidGameState->RaidInstanceId.TryToGuid(RevalidatedRaidInstanceId) || RevalidatedRaidInstanceId != RaidInstanceId ||
+		!HasConfiguredExtractionEndpoint(World) || !IsValid(Character) || !Character->HasAuthority() ||
+		!IsValid(PlayerController) || Character->GetController() != PlayerController || !PlayerController->HasAuthority() ||
+		PlayerController->GetPawn() != Character || !PlayerController->GetPlayerState<APlayerState>() ||
+		!IsValid(Extraction) || Extraction->GetOwner() != Character || !Extraction->HasAuthority() ||
+		!AuthenticatedParticipantId.IsValid() || !WeaponInstanceId.IsValid() ||
+		!AdmissionPolicy.IsBound() || !WeaponPolicy.IsBound() || !ShotPolicy.IsBound() || !ExtractionPolicy.IsBound() ||
+		RegisteredParticipants.Contains(AuthenticatedParticipantId.Value) ||
+		FinalizedResults.Contains(AuthenticatedParticipantId.Value) ||
+		ParticipantIdsByController.Contains(TWeakObjectPtr<APlayerController>(PlayerController)) ||
+		Extraction->bParticipantIdentityBound || Extraction->bParticipantEligible ||
+		Extraction->ExtractionState != EProximaExtractionState::Inactive ||
+		Extraction->FinalizedResult.ParticipantId.IsValid() ||
+		Extraction->bRequiresInjectedExtractionPolicy || Extraction->InjectedExtractionPolicy.IsBound())
+	{
+		return false;
+	}
+
+	if (!Character->InstallRaidWeaponPolicies(RaidInstanceId, WeaponInstanceId, WeaponPolicy, ShotPolicy))
+	{
+		return false;
+	}
+
+	if (!Extraction->InstallExtractionEligibilityPolicyOnServer(ExtractionPolicy))
+	{
+		return false;
+	}
+
+	return Character->BindRaidParticipantIdentity(AuthenticatedParticipantId);
 }
 
 bool AProximaGameMode::FinalizeParticipantOutcome(UProximaExtractionComponent* Participant, EProximaRaidOutcome Outcome, const FString& Reason)

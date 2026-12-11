@@ -8,6 +8,10 @@
 
 class AProximaExtractionZone;
 class AProximaGameMode;
+class APawn;
+
+// Server-injected endpoint policy; it must be synchronous and side-effect-free.
+DECLARE_DELEGATE_RetVal_TwoParams(bool, FProximaExtractionEligibilityCheck, const APawn*, const AProximaExtractionZone*);
 
 UENUM(BlueprintType)
 enum class EProximaExtractionState : uint8
@@ -85,8 +89,11 @@ private:
 	FProximaParticipantId BoundParticipantId;
 	bool bParticipantIdentityBound = false;
 	bool bParticipantEligible = false;
+	FProximaExtractionEligibilityCheck InjectedExtractionPolicy;
+	bool bRequiresInjectedExtractionPolicy = false;
 
 	bool SetFinalizedResultOnServer(const FProximaRaidResult& Result);
+	bool InstallExtractionEligibilityPolicyOnServer(FProximaExtractionEligibilityCheck Policy);
 	void BeginExtractionOnServer(AProximaExtractionZone* Zone);
 	bool IsEligibleOnServer(const AProximaExtractionZone* Zone) const;
 	void AdvanceOnServer();

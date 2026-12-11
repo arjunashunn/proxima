@@ -61,7 +61,7 @@ namespace
 			}
 		}
 
-		AProximaCharacter* SpawnParticipant(const FString& Identity)
+		AProximaCharacter* SpawnParticipant(const FString& Identity, const bool bBindIdentity = true)
 		{
 			if (!World)
 			{
@@ -82,6 +82,11 @@ namespace
 			}
 
 			Controller->Possess(Character);
+			if (!bBindIdentity)
+			{
+				return Character;
+			}
+
 			FProximaParticipantId ParticipantId;
 			ParticipantId.Value = Identity;
 			return Character->BindRaidParticipantIdentity(ParticipantId) ? Character : nullptr;
@@ -109,6 +114,131 @@ bool FProximaRaidNativeClassDefaultsTest::RunTest(const FString& Parameters)
 		GameModeDefaults->HUDClass == AProximaRaidHUD::StaticClass());
 	TestTrue(TEXT("Raid game mode uses its native replicated game state"),
 		GameModeDefaults->GameStateClass == AProximaGameState::StaticClass());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaRaidTrustedBootstrapTest,
+	"Proxima.Raid.Lifecycle.TrustedParticipantBootstrap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaRaidTrustedBootstrapTest::RunTest(const FString& Parameters)
+{
+	FScopedRaidClosureWorld TestWorld;
+	if (!TestWorld.Initialize(TEXT("ProximaRaidTrustedBootstrapWorld")))
+	{
+		AddError(TEXT("Could not initialize the transient raid test world."));
+		return false;
+	}
+
+	AProximaGameMode* GameMode = TestWorld.World->GetAuthGameMode<AProximaGameMode>();
+	AProximaGameState* GameState = TestWorld.World->GetGameState<AProximaGameState>();
+	AProximaCharacter* Character = TestWorld.SpawnParticipant(TEXT("auth-issued-participant"), false);
+	TestNotNull(TEXT("Raid game mode exists"), GameMode);
+	TestNotNull(TEXT("Raid game state exists"), GameState);
+	TestNotNull(TEXT("Possessed character has no pre-assigned identity"), Character);
+	if (!GameMode || !GameState || !Character)
+	{
+		return false;
+	}
+
+	TestNull(TEXT("Bootstrap is not exposed as a reflected client-callable function"),
+		AProximaGameMode::StaticClass()->FindFunctionByName(FName(TEXT("BootstrapAuthenticatedParticipant"))));
+
+	FProximaParticipantId AuthenticatedParticipantId;
+	AuthenticatedParticipantId.Value = TEXT("auth-issued-participant");
+	FGuid RaidInstanceId;
+	const FGuid WeaponInstanceId = FGuid::NewGuid();
+	TestTrue(TEXT("Raid instance ID is available to server policy injection"),
+		GameState->RaidInstanceId.TryToGuid(RaidInstanceId));
+
+	bool bAdmissionApproved = false;
+	bool bExtractionApproved = false;
+	const FString ExpectedParticipantId = AuthenticatedParticipantId.Value;
+	FProximaRaidParticipantAdmissionPolicy AdmissionPolicy = FProximaRaidParticipantAdmissionPolicy::CreateLambda(
+		[&bAdmissionApproved, ExpectedParticipantId](const FProximaRaidId& RaidId, const FProximaParticipantId& ParticipantId)
+		{
+			return bAdmissionApproved && RaidId.IsValid() && ParticipantId.Value == ExpectedParticipantId;
+		});
+	FProximaWeaponEligibilityCheck WeaponPolicy = FProximaWeaponEligibilityCheck::CreateLambda(
+		[](const AActor*) { return true; });
+	FProximaHitscanShotValidator ShotPolicy = FProximaHitscanShotValidator::CreateLambda(
+		[](const FProximaAcceptedShot&) { return true; });
+	FProximaExtractionEligibilityCheck ExtractionPolicy = FProximaExtractionEligibilityCheck::CreateLambda(
+		[&bExtractionApproved](const APawn* Pawn, const AProximaExtractionZone* Zone)
+		{
+			return bExtractionApproved && IsValid(Pawn) && IsValid(Zone);
+		});
+
+	bAdmissionApproved = true;
+	TestFalse(TEXT("Bootstrap fails closed when the current map has no configured extraction endpoint"),
+		GameMode->BootstrapAuthenticatedParticipant(Character, AuthenticatedParticipantId, WeaponInstanceId,
+			AdmissionPolicy, WeaponPolicy, ShotPolicy, ExtractionPolicy));
+	TestFalse(TEXT("A map without an extraction endpoint cannot activate the raid"), GameMode->ActivateRaid());
+
+	const FTransform ZoneTransform(FRotator::ZeroRotator, Character->GetActorLocation());
+	AProximaExtractionZone* Zone = TestWorld.World->SpawnActorDeferred<AProximaExtractionZone>(
+		AProximaExtractionZone::StaticClass(), ZoneTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	TestNotNull(TEXT("A server-authored extraction endpoint is created"), Zone);
+	if (!Zone || !Zone->TriggerVolume)
+	{
+		return false;
+	}
+
+	Zone->EndpointId.Value = TEXT("trusted-bootstrap-exit");
+	Zone->ZoneRadius = 300.0f;
+	Zone->HoldDurationSeconds = 10.0f;
+	Zone->FinishSpawning(ZoneTransform);
+	Zone->SetAvailable(true);
+
+	bAdmissionApproved = false;
+	FProximaParticipantId MissingParticipantId;
+	TestFalse(TEXT("Bootstrap rejects a missing authenticated identity"),
+		GameMode->BootstrapAuthenticatedParticipant(Character, MissingParticipantId, WeaponInstanceId,
+			AdmissionPolicy, WeaponPolicy, ShotPolicy, ExtractionPolicy));
+	TestFalse(TEXT("Unauthorised participant admission is rejected"),
+		GameMode->BootstrapAuthenticatedParticipant(Character, AuthenticatedParticipantId, WeaponInstanceId,
+			AdmissionPolicy, WeaponPolicy, ShotPolicy, ExtractionPolicy));
+	TestFalse(TEXT("Raid cannot activate when admission is denied"), GameMode->ActivateRaid());
+
+	bAdmissionApproved = true;
+	TestFalse(TEXT("Missing weapon and shot policies reject composition"),
+		GameMode->BootstrapAuthenticatedParticipant(Character, AuthenticatedParticipantId, WeaponInstanceId,
+			AdmissionPolicy, FProximaWeaponEligibilityCheck(), FProximaHitscanShotValidator(), ExtractionPolicy));
+	TestFalse(TEXT("Missing extraction policy rejects composition before participant registration"),
+		GameMode->BootstrapAuthenticatedParticipant(Character, AuthenticatedParticipantId, WeaponInstanceId,
+			AdmissionPolicy, WeaponPolicy, ShotPolicy, FProximaExtractionEligibilityCheck()));
+	TestFalse(TEXT("Missing extraction policy leaves the raid without an eligible participant"), GameMode->ActivateRaid());
+
+	TestTrue(TEXT("Authenticated identity and all approved server policies compose the participant"),
+		GameMode->BootstrapAuthenticatedParticipant(Character, AuthenticatedParticipantId, WeaponInstanceId,
+			AdmissionPolicy, WeaponPolicy, ShotPolicy, ExtractionPolicy));
+	TestTrue(TEXT("Raid activation follows successful participant composition"), GameMode->ActivateRaid());
+	TestTrue(TEXT("Composed participant is recognized by server raid membership"), GameMode->IsActiveParticipant(Character));
+	TestTrue(TEXT("Character exposes its installed server shot policy while active"),
+		Character->MakeRaidShotValidator().IsBound());
+
+	Zone->TriggerVolume->UpdateOverlaps();
+	TestTrue(TEXT("Composed participant is inside the configured extraction endpoint"), Zone->IsActorInside(Character));
+
+	UProximaExtractionComponent* Extraction = Character->FindComponentByClass<UProximaExtractionComponent>();
+	TestNotNull(TEXT("Composed character has extraction state"), Extraction);
+	if (!Extraction)
+	{
+		return false;
+	}
+
+	Extraction->ServerRequestBeginExtraction(Zone);
+	TestTrue(TEXT("Injected extraction policy vetoes an otherwise valid endpoint"),
+		Extraction->ExtractionState == EProximaExtractionState::Cancelled);
+	TestTrue(TEXT("Rejected endpoint policy cannot create extraction success"),
+		Extraction->FinalizedResult.Outcome != EProximaRaidOutcome::Extracted);
+
+	bExtractionApproved = true;
+	Extraction->ServerRequestBeginExtraction(Zone);
+	TestTrue(TEXT("Approved extraction policy allows a valid server-checked request"),
+		Extraction->ExtractionState == EProximaExtractionState::Starting);
+
 	return true;
 }
 

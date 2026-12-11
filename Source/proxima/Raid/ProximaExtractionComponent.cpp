@@ -91,6 +91,21 @@ bool UProximaExtractionComponent::SetFinalizedResultOnServer(const FProximaRaidR
 	return true;
 }
 
+bool UProximaExtractionComponent::InstallExtractionEligibilityPolicyOnServer(FProximaExtractionEligibilityCheck Policy)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority() || !Policy.IsBound() ||
+		bParticipantIdentityBound || bParticipantEligible ||
+		ExtractionState != EProximaExtractionState::Inactive || FinalizedResult.ParticipantId.IsValid() ||
+		bRequiresInjectedExtractionPolicy || InjectedExtractionPolicy.IsBound())
+	{
+		return false;
+	}
+
+	InjectedExtractionPolicy = MoveTemp(Policy);
+	bRequiresInjectedExtractionPolicy = true;
+	return true;
+}
+
 void UProximaExtractionComponent::ServerRequestBeginExtraction_Implementation(AProximaExtractionZone* Zone)
 {
 	BeginExtractionOnServer(Zone);
@@ -145,16 +160,34 @@ void UProximaExtractionComponent::BeginExtractionOnServer(AProximaExtractionZone
 
 bool UProximaExtractionComponent::IsEligibleOnServer(const AProximaExtractionZone* Zone) const
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || !bParticipantEligible || !IsValid(Zone) || !Zone->IsActorInside(GetOwner()))
+	const auto HasNativeEligibility = [this, Zone]()
+	{
+		if (!GetOwner() || !GetOwner()->HasAuthority() || !bParticipantEligible ||
+			!IsValid(Zone) || !Zone->IsActorInside(GetOwner()))
+		{
+			return false;
+		}
+
+		const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+		const APlayerController* PlayerController = OwnerPawn ? Cast<APlayerController>(OwnerPawn->GetController()) : nullptr;
+		const APlayerState* PlayerState = PlayerController ? PlayerController->GetPlayerState<APlayerState>() : nullptr;
+		const AProximaGameState* RaidGameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+		return bParticipantIdentityBound && BoundParticipantId.IsValid() && PlayerController && PlayerState &&
+			RaidGameState && RaidGameState->RaidPhase == EProximaRaidPhase::Active;
+	};
+
+	if (!HasNativeEligibility())
 	{
 		return false;
 	}
 
+	if (!bRequiresInjectedExtractionPolicy)
+	{
+		return true;
+	}
+
 	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
-	const APlayerController* PlayerController = OwnerPawn ? Cast<APlayerController>(OwnerPawn->GetController()) : nullptr;
-	const APlayerState* PlayerState = PlayerController ? PlayerController->GetPlayerState<APlayerState>() : nullptr;
-	const AProximaGameState* RaidGameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
-	return bParticipantIdentityBound && BoundParticipantId.IsValid() && PlayerController && PlayerState && RaidGameState && RaidGameState->RaidPhase == EProximaRaidPhase::Active;
+	return InjectedExtractionPolicy.IsBound() && InjectedExtractionPolicy.Execute(OwnerPawn, Zone) && HasNativeEligibility();
 }
 
 void UProximaExtractionComponent::AdvanceOnServer()
