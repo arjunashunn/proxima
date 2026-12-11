@@ -5,6 +5,7 @@
 #include "ProximaWeaponComponent.generated.h"
 
 class UProximaInventoryComponent;
+class UProximaHitscanComponent;
 class AProximaCharacter;
 
 DECLARE_DELEGATE_RetVal_OneParam(bool, FProximaWeaponEligibilityCheck, const AActor*);
@@ -101,6 +102,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Weapons")
     FProximaWeaponActionResolved OnActionResolved;
 
+    // Observation only: this delegate is not an authoritative ballistic consumer.
     UPROPERTY(BlueprintAssignable, Category="Weapons")
     FProximaAcceptedShotEvent OnAcceptedShot;
 
@@ -119,6 +121,7 @@ protected:
 
 private:
     friend class AProximaCharacter;
+    friend class UProximaHitscanComponent;
 
     struct FShotRequestRecord
     {
@@ -145,11 +148,14 @@ private:
     FTimerHandle ReloadTimerHandle;
     FProximaWeaponEligibilityCheck EligibilityValidator;
     FProximaWeaponEligibilityCheck RequiredEligibilityValidator;
+    TWeakObjectPtr<UProximaHitscanComponent> HitscanConsumer;
     bool bEligibilityValidatorInstalled = false;
     bool bRequiredEligibilityValidatorInstalled = false;
 
     bool InstallRequiredEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
     bool EnsureEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+    bool RegisterHitscanConsumer(UProximaHitscanComponent* Consumer);
+    void UnregisterHitscanConsumer(const UProximaHitscanComponent* Consumer);
 
     UFUNCTION(Server, Reliable)
     void ServerRequestFire(FGuid RequestId, FVector_NetQuantizeNormal AimDirection);

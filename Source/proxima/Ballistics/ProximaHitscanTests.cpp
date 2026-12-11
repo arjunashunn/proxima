@@ -6,6 +6,8 @@
 #include "Engine/URL.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Misc/AutomationTest.h"
 #include "UObject/UnrealType.h"
 #include <limits>
@@ -128,7 +130,7 @@ bool FProximaHitscanTest::RunTest(const FString& Parameters)
 
     FProximaAcceptedShot Shot;
     Shot.ShotId = LastShotId;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Duplicate accepted-shot delivery is harmless"), LastResult == EProximaHitscanResult::Duplicate);
     TestEqual(TEXT("Duplicate cannot apply damage"), TargetHealth->GetHealth(), 7.0f);
 
@@ -143,52 +145,52 @@ bool FProximaHitscanTest::RunTest(const FString& Parameters)
     Shot.ServerSequence = 2;
     Shot.ShotId = FGuid::NewGuid();
     bTargetEligible = false;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Target policy can deny damage"), LastResult == EProximaHitscanResult::Rejected);
     bTargetEligible = true;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Rejected shots cannot be retried after policy changes"), LastResult == EProximaHitscanResult::Duplicate);
 
     Shot.ShotId = FGuid::NewGuid();
     Shot.ServerSequence = 3;
     Shot.AimDirection = FVector::ZeroVector;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Invalid aim is rejected"), LastResult == EProximaHitscanResult::Rejected);
     Shot.AimDirection = FVector(1, 0, 0);
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Invalid shot cannot be repaired and replayed"), LastResult == EProximaHitscanResult::Duplicate);
 
     Shot.ShotId = FGuid::NewGuid();
     Shot.ServerSequence = 4;
     Shot.RaidInstanceId = FGuid::NewGuid();
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Wrong raid binding is rejected"), LastResult == EProximaHitscanResult::Rejected);
     Shot.RaidInstanceId = RaidId;
     Shot.ShotId = FGuid::NewGuid();
     Shot.BallisticPolicy = EProximaBallisticPolicy::ServerProjectile;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Projectile policy is unsupported"), LastResult == EProximaHitscanResult::Rejected);
     Shot.BallisticPolicy = EProximaBallisticPolicy::ServerTrace;
     Shot.ShotId = FGuid::NewGuid();
     Shot.AimDirection = FVector(0, 1, 0);
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Unobstructed empty line misses"), LastResult == EProximaHitscanResult::Miss);
     Shot.AimDirection = FVector(1, 0, 0);
     Shot.ShotId = FGuid::NewGuid();
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Reused server sequence is rejected"), LastResult == EProximaHitscanResult::Rejected);
 
     Target->SetActorLocation(FVector(300, 0, 0));
     Shot.ShotId = FGuid::NewGuid();
     Shot.ServerSequence = 5;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("A target beyond configured range is missed"), LastResult == EProximaHitscanResult::Miss);
     Target->SetActorLocation(FVector(100, 0, 0));
 
     AActor* Cover = TestWorld.AddBlocker(FVector(50, 0, 0));
     Shot.ShotId = FGuid::NewGuid();
     Shot.ServerSequence = 6;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("First blocking cover prevents damage"), LastResult == EProximaHitscanResult::Blocked);
     TestEqual(TEXT("Cover preserves health"), TargetHealth->GetHealth(), 7.0f);
     Cover->Destroy();
@@ -197,15 +199,171 @@ bool FProximaHitscanTest::RunTest(const FString& Parameters)
     {
         Shot.ShotId = FGuid::NewGuid();
         Shot.ServerSequence = Sequence;
-        Weapon->OnAcceptedShot.Broadcast(Shot);
+        Hitscan->OnAcceptedShot(Shot);
         TestTrue(TEXT("Clear shot applies damage"), LastResult == EProximaHitscanResult::DamageApplied);
     }
     TestTrue(TEXT("Lethal hit immediately eliminates"), TargetHealth->IsEliminated());
     TestEqual(TEXT("Eliminated health is zero"), TargetHealth->GetHealth(), 0.0f);
     Shot.ShotId = FGuid::NewGuid();
     Shot.ServerSequence = 10;
-    Weapon->OnAcceptedShot.Broadcast(Shot);
+    Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Terminal target cannot take more damage"), LastResult == EProximaHitscanResult::Blocked);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaHitscanPreconsumptionTest, "Proxima.Ballistics.Hitscan.PreconsumptionBinding",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaHitscanPreconsumptionTest::RunTest(const FString& Parameters)
+{
+    FHitscanTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize test world"));
+        return false;
+    }
+
+    FIntProperty* AmmoProperty = FindFProperty<FIntProperty>(UProximaWeaponComponent::StaticClass(), TEXT("LoadedAmmo"));
+    if (!TestNotNull(TEXT("Loaded ammo property exists"), AmmoProperty))
+    {
+        return false;
+    }
+
+    const FGuid RaidId = FGuid::NewGuid();
+    const FGuid WeaponId = FGuid::NewGuid();
+    const FName DefinitionId(TEXT("TestWeapon"));
+    const auto ShotPolicy = FProximaHitscanShotValidator::CreateLambda([](const FProximaAcceptedShot&) { return true; });
+    const auto TargetPolicy = FProximaHitscanTargetValidator::CreateLambda([](const FProximaAcceptedShot&, const AActor*) { return true; });
+    struct FShooter
+    {
+        UProximaWeaponComponent* Weapon = nullptr;
+        UProximaHitscanComponent* Hitscan = nullptr;
+    };
+    auto MakeShooter = [&](const bool bPlayer = false, const EProximaBallisticPolicy Policy = EProximaBallisticPolicy::ServerTrace)
+    {
+        FShooter Shooter;
+        AActor* Owner = nullptr;
+        if (bPlayer)
+        {
+            APawn* Pawn = TestWorld.World->SpawnActor<APawn>();
+            APlayerController* Controller = TestWorld.World->SpawnActor<APlayerController>();
+            Controller->Possess(Pawn);
+            Pawn->SetOwner(Controller);
+            Owner = Pawn;
+        }
+        else
+        {
+            Owner = TestWorld.World->SpawnActor<AActor>();
+        }
+        UProximaHealthComponent* Health = TestWorld.Add<UProximaHealthComponent>(Owner);
+        Shooter.Weapon = TestWorld.Add<UProximaWeaponComponent>(Owner);
+        Shooter.Hitscan = TestWorld.Add<UProximaHitscanComponent>(Owner);
+        TestTrue(TEXT("Shooter health initialized"), Health->InitializeHealth(10.0f));
+        TestTrue(TEXT("Server shooter eligibility installed"), Shooter.Weapon->SetEligibilityValidator(
+            FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; })));
+        TestTrue(TEXT("Shooter weapon initialized"), Shooter.Weapon->ConfigureWeapon(RaidId, WeaponId, DefinitionId,
+            2, 2, 1.0f, 1.0f, TEXT("TestAmmo"), Policy));
+        return Shooter;
+    };
+    auto Fire = [](const FShooter& Shooter)
+    {
+        Shooter.Weapon->RequestFire(FGuid::NewGuid(), FVector(1, 0, 0));
+    };
+    auto Ammo = [AmmoProperty](const FShooter& Shooter)
+    {
+        return AmmoProperty->GetPropertyValue_InContainer(Shooter.Weapon);
+    };
+
+    FShooter Missing = MakeShooter();
+    Fire(Missing);
+    TestEqual(TEXT("Missing consumer cannot consume ammo"), Ammo(Missing), 2);
+    TestFalse(TEXT("Missing target validator cannot configure a consumer"), Missing.Hitscan->ConfigureHitscan(
+        Missing.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8, true, true,
+        ShotPolicy, FProximaHitscanTargetValidator()));
+    Fire(Missing);
+    TestEqual(TEXT("Failed consumer configuration cannot consume ammo"), Ammo(Missing), 2);
+
+    for (int32 Mismatch = 0; Mismatch < 3; ++Mismatch)
+    {
+        FShooter Shooter = MakeShooter();
+        const FGuid ConsumerRaid = Mismatch == 0 ? FGuid::NewGuid() : RaidId;
+        const FGuid ConsumerWeapon = Mismatch == 1 ? FGuid::NewGuid() : WeaponId;
+        const FName ConsumerDefinition = Mismatch == 2 ? FName(TEXT("OtherWeapon")) : DefinitionId;
+        TestTrue(TEXT("Consumer can be provisioned before matching is checked"), Shooter.Hitscan->ConfigureHitscan(
+            Shooter.Weapon, ConsumerRaid, ConsumerWeapon, ConsumerDefinition, 200.0f, 3.0f,
+            ECC_Visibility, 8, true, true, ShotPolicy, TargetPolicy));
+        Fire(Shooter);
+        TestEqual(TEXT("Mismatched authoritative binding cannot consume ammo"), Ammo(Shooter), 2);
+    }
+
+    FShooter PlayerMismatch = MakeShooter(true);
+    TestTrue(TEXT("Player consumer configured with wrong definition"), PlayerMismatch.Hitscan->ConfigureHitscan(
+        PlayerMismatch.Weapon, RaidId, WeaponId, TEXT("WrongDefinition"), 200.0f, 3.0f, ECC_Visibility, 8,
+        true, true, ShotPolicy, TargetPolicy));
+    Fire(PlayerMismatch);
+    TestEqual(TEXT("Player cannot spend ammo with mismatched consumer"), Ammo(PlayerMismatch), 2);
+
+    FShooter Player = MakeShooter(true);
+    TestTrue(TEXT("Player consumer configured"), Player.Hitscan->ConfigureHitscan(
+        Player.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
+        true, true, ShotPolicy, TargetPolicy));
+    Fire(Player);
+    TestEqual(TEXT("Authorized player with matching consumer can fire"), Ammo(Player), 1);
+
+    FShooter Projectile = MakeShooter(false, EProximaBallisticPolicy::ServerProjectile);
+    TestTrue(TEXT("Hitscan consumer configured for unsupported projectile weapon"), Projectile.Hitscan->ConfigureHitscan(
+        Projectile.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
+        true, true, ShotPolicy, TargetPolicy));
+    Fire(Projectile);
+    TestEqual(TEXT("Unsupported projectile cannot consume ammo"), Ammo(Projectile), 2);
+
+    FShooter UnboundShot = MakeShooter();
+    TestTrue(TEXT("Shot validator test configured"), UnboundShot.Hitscan->ConfigureHitscan(
+        UnboundShot.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
+        true, true, ShotPolicy, TargetPolicy));
+    UnboundShot.Hitscan->ShotValidator.Unbind();
+    Fire(UnboundShot);
+    TestEqual(TEXT("Expired shot validator cannot consume ammo"), Ammo(UnboundShot), 2);
+
+    FShooter UnboundTarget = MakeShooter();
+    TestTrue(TEXT("Target validator test configured"), UnboundTarget.Hitscan->ConfigureHitscan(
+        UnboundTarget.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
+        true, true, ShotPolicy, TargetPolicy));
+    UnboundTarget.Hitscan->TargetValidator.Unbind();
+    Fire(UnboundTarget);
+    TestEqual(TEXT("Expired target validator cannot consume ammo"), Ammo(UnboundTarget), 2);
+
+    FShooter Inactive = MakeShooter();
+    TestTrue(TEXT("Inactive consumer test configured"), Inactive.Hitscan->ConfigureHitscan(
+        Inactive.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
+        true, true, ShotPolicy, TargetPolicy));
+    Inactive.Hitscan->UnregisterComponent();
+    Fire(Inactive);
+    TestEqual(TEXT("Unregistered consumer cannot consume ammo"), Ammo(Inactive), 2);
+
+    FShooter Deactivated = MakeShooter();
+    TestTrue(TEXT("Deactivated consumer test configured"), Deactivated.Hitscan->ConfigureHitscan(
+        Deactivated.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 8,
+        true, true, ShotPolicy, TargetPolicy));
+    Deactivated.Hitscan->Deactivate();
+    Fire(Deactivated);
+    TestEqual(TEXT("Deactivated consumer cannot consume ammo"), Ammo(Deactivated), 2);
+
+    FShooter Guard = MakeShooter();
+    bool bGuardEligible = false;
+    TestTrue(TEXT("Guard eligibility policy installed"), Guard.Weapon->SetEligibilityValidator(
+        FProximaWeaponEligibilityCheck::CreateLambda([&bGuardEligible](const AActor*) { return bGuardEligible; })));
+    TestTrue(TEXT("Guard consumer configured"), Guard.Hitscan->ConfigureHitscan(
+        Guard.Weapon, RaidId, WeaponId, DefinitionId, 200.0f, 3.0f, ECC_Visibility, 1,
+        true, true, ShotPolicy, TargetPolicy));
+    Fire(Guard);
+    TestEqual(TEXT("Existing eligibility still denies fire"), Ammo(Guard), 2);
+    bGuardEligible = true;
+    Fire(Guard);
+    TestEqual(TEXT("Server-authorized non-player guard can fire"), Ammo(Guard), 1);
+    TestWorld.World->Tick(LEVELTICK_All, 2.0f);
+    Fire(Guard);
+    TestEqual(TEXT("Full transaction ledger cannot consume another round"), Ammo(Guard), 1);
     return true;
 }
 

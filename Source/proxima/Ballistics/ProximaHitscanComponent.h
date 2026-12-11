@@ -29,10 +29,12 @@ class PROXIMA_API UProximaHitscanComponent : public UActorComponent
     GENERATED_BODY()
 
 public:
+    UProximaHitscanComponent();
+
     // Call once on the server before firing. Policy approval covers a current-state,
     // first-blocking line trace and explicitly excludes rewind and mitigation.
     // Reserve enough transactions for the raid: a full ledger fails closed.
-    // This resolver requires exclusive ownership of the weapon's shot delegate.
+    // Exactly one resolver can register with a weapon; public shot observers do not resolve hits.
     bool ConfigureHitscan(UProximaWeaponComponent* InWeapon, FGuid InRaidId, FGuid InWeaponId,
         FName InDefinitionId, float InRange, float InDamage, ECollisionChannel InChannel,
         int32 InMaxTransactions, bool bApprovedTracePolicy, bool bApprovedNoMitigation,
@@ -44,7 +46,12 @@ public:
     FProximaHitscanResolved OnHitscanResolved;
 
 private:
-    UFUNCTION()
+    friend class UProximaWeaponComponent;
+    friend class FProximaHitscanTest;
+    friend class FProximaHitscanPreconsumptionTest;
+
+    bool CanResolveWeaponShot(const UProximaWeaponComponent* ExpectedWeapon, const FGuid& ExpectedRaidId,
+        const FGuid& ExpectedWeaponId, FName ExpectedDefinitionId, EProximaBallisticPolicy ExpectedPolicy) const;
     void OnAcceptedShot(const FProximaAcceptedShot& Shot);
 
     TWeakObjectPtr<UProximaWeaponComponent> Weapon;

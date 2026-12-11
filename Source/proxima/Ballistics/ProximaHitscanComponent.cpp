@@ -4,6 +4,11 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
+UProximaHitscanComponent::UProximaHitscanComponent()
+{
+    SetAutoActivate(true);
+}
+
 bool UProximaHitscanComponent::ConfigureHitscan(UProximaWeaponComponent* InWeapon, const FGuid InRaidId,
     const FGuid InWeaponId, const FName InDefinitionId, const float InRange, const float InDamage,
     const ECollisionChannel InChannel, const int32 InMaxTransactions, const bool bApprovedTracePolicy,
@@ -13,7 +18,7 @@ bool UProximaHitscanComponent::ConfigureHitscan(UProximaWeaponComponent* InWeapo
     const UWorld* World = GetWorld();
     if (bConfigured || !IsValid(GetOwner()) || !GetOwner()->HasAuthority() || !World ||
         World->GetNetMode() == NM_Client || !IsRegistered() || !IsValid(InWeapon) || !InWeapon->IsRegistered() ||
-        InWeapon->GetOwner() != GetOwner() || InWeapon->OnAcceptedShot.IsBound() ||
+        InWeapon->GetOwner() != GetOwner() ||
         !InRaidId.IsValid() || !InWeaponId.IsValid() || InDefinitionId.IsNone() ||
         !FMath::IsFinite(InRange) || InRange <= 0.0f || !FMath::IsFinite(InDamage) || InDamage <= 0.0f ||
         static_cast<int32>(InChannel) < 0 || InChannel >= ECC_MAX || InMaxTransactions <= 0 ||
@@ -22,6 +27,10 @@ bool UProximaHitscanComponent::ConfigureHitscan(UProximaWeaponComponent* InWeapo
         return false;
     }
 
+    if (!InWeapon->RegisterHitscanConsumer(this))
+    {
+        return false;
+    }
     Weapon = InWeapon;
     RaidId = InRaidId;
     WeaponId = InWeaponId;
@@ -33,15 +42,32 @@ bool UProximaHitscanComponent::ConfigureHitscan(UProximaWeaponComponent* InWeapo
     ShotValidator = MoveTemp(InShotValidator);
     TargetValidator = MoveTemp(InTargetValidator);
     bConfigured = true;
-    InWeapon->OnAcceptedShot.AddDynamic(this, &UProximaHitscanComponent::OnAcceptedShot);
     return true;
+}
+
+bool UProximaHitscanComponent::CanResolveWeaponShot(const UProximaWeaponComponent* ExpectedWeapon,
+    const FGuid& ExpectedRaidId, const FGuid& ExpectedWeaponId, const FName ExpectedDefinitionId,
+    const EProximaBallisticPolicy ExpectedPolicy) const
+{
+    const UWorld* World = GetWorld();
+    return bConfigured && IsRegistered() && IsActive() && IsValid(GetOwner()) && GetOwner()->HasAuthority() &&
+        World && World->GetNetMode() != NM_Client && IsValid(ExpectedWeapon) && ExpectedWeapon->IsRegistered() &&
+        Weapon.Get() == ExpectedWeapon && ExpectedWeapon->GetOwner() == GetOwner() &&
+        ExpectedRaidId.IsValid() && RaidId == ExpectedRaidId &&
+        ExpectedWeaponId.IsValid() && WeaponId == ExpectedWeaponId &&
+        !ExpectedDefinitionId.IsNone() && DefinitionId == ExpectedDefinitionId &&
+        ExpectedPolicy == EProximaBallisticPolicy::ServerTrace &&
+        FMath::IsFinite(Range) && Range > 0.0f && FMath::IsFinite(Damage) && Damage > 0.0f &&
+        static_cast<int32>(Channel) >= 0 && Channel < ECC_MAX &&
+        MaxTransactions > 0 && ProcessedShots.Num() < MaxTransactions &&
+        ShotValidator.IsBound() && TargetValidator.IsBound();
 }
 
 void UProximaHitscanComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if (UProximaWeaponComponent* BoundWeapon = Weapon.Get())
     {
-        BoundWeapon->OnAcceptedShot.RemoveDynamic(this, &UProximaHitscanComponent::OnAcceptedShot);
+        BoundWeapon->UnregisterHitscanConsumer(this);
     }
     bConfigured = false;
     Super::EndPlay(EndPlayReason);

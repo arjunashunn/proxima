@@ -1,4 +1,5 @@
 #include "ProximaWeaponComponent.h"
+#include "Ballistics/ProximaHitscanComponent.h"
 #include "Inventory/ProximaInventoryComponent.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -63,6 +64,26 @@ bool UProximaWeaponComponent::MatchesConfiguration(const FGuid& InRaidInstanceId
 {
     return GetOwner() && GetOwner()->HasAuthority() && InRaidInstanceId.IsValid() && InWeaponInstanceId.IsValid() &&
         RaidInstanceId == InRaidInstanceId && WeaponInstanceId == InWeaponInstanceId;
+}
+
+bool UProximaWeaponComponent::RegisterHitscanConsumer(UProximaHitscanComponent* Consumer)
+{
+    if (!IsValid(GetOwner()) || !GetOwner()->HasAuthority() || !IsRegistered() ||
+        !IsValid(Consumer) || !Consumer->IsRegistered() || Consumer->GetOwner() != GetOwner() ||
+        HitscanConsumer.IsValid())
+    {
+        return false;
+    }
+    HitscanConsumer = Consumer;
+    return true;
+}
+
+void UProximaWeaponComponent::UnregisterHitscanConsumer(const UProximaHitscanComponent* Consumer)
+{
+    if (HitscanConsumer.Get() == Consumer)
+    {
+        HitscanConsumer.Reset();
+    }
 }
 
 void UProximaWeaponComponent::InterruptReload()
@@ -196,7 +217,8 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
     {
         Result = FName(TEXT("BallisticPolicyUnavailable"));
     }
-    else if (!OnAcceptedShot.IsBound())
+    else if (!HitscanConsumer.IsValid() || !HitscanConsumer->CanResolveWeaponShot(
+        this, RaidInstanceId, WeaponInstanceId, DefinitionId, BallisticPolicy))
     {
         Result = FName(TEXT("BallisticsUnavailable"));
     }
@@ -237,6 +259,8 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
     ShotRequests.Add(RequestId, Record);
     if (bHasAcceptedShot)
     {
+        // The authoritative consumer is invoked directly; public observers cannot substitute for it.
+        HitscanConsumer->OnAcceptedShot(AcceptedShot);
         OnAcceptedShot.Broadcast(AcceptedShot);
     }
     NotifyActionResolved(RequestId, Result);
