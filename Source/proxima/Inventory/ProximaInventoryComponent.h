@@ -29,6 +29,7 @@ struct PROXIMA_API FProximaInventoryItem
 };
 
 class UProximaInventoryContainerComponent;
+class AProximaLootSource;
 
 DECLARE_DELEGATE_RetVal_FourParams(bool, FProximaInventoryTransferValidator, const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*, const FProximaInventoryItem&);
 
@@ -46,6 +47,7 @@ public:
     FGuid GetContainerId() const { return ContainerId; }
     FGuid GetRaidInstanceId() const { return RaidInstanceId; }
     bool CanParticipantAccess(const AActor* Participant) const;
+    bool IsLootClaimOnly() const { return bLootClaimOnly; }
 
     UPROPERTY(EditDefaultsOnly, Category="Inventory|Access")
     bool bAllowParticipantAccess = false;
@@ -68,6 +70,13 @@ protected:
 
 private:
     friend class UProximaInventoryComponent;
+    friend class AProximaLootSource;
+
+    bool MarkLootClaimOnly();
+    bool BeginLootClaim(AActor* Participant);
+    void EndLootClaim();
+    bool bLootClaimOnly = false;
+    TWeakObjectPtr<AActor> LootClaimant;
 
     UFUNCTION()
     void OnRep_Items();
@@ -90,6 +99,16 @@ public:
     bool ReserveAmmo(FName DefinitionId, int32 RequestedQuantity, const FGuid& OperationId, int32& OutReservedQuantity);
     bool CommitAmmoReservation(const FGuid& OperationId, int32& OutCommittedQuantity);
     bool ReleaseAmmoReservation(const FGuid& OperationId);
+    bool GetNextTransferSequenceOnServer(int64& OutSequence) const;
+
+    // Server game-thread only. The bound validator must enforce raid membership,
+    // eligibility, item/schema and global instance policy, and destination capacity;
+    // an unbound validator denies. Validators must be synchronous and side-effect-free.
+    // Shares operation IDs and sequences with ServerTransferItem and sends no RPC.
+    bool TransferItemOnServer(const FGuid& SourceContainerId, const FGuid& DestinationContainerId,
+        const FGuid& ItemInstanceId, const FGuid& OperationId, int64 RequestSequence,
+        FName& OutReason, int64& OutStateVersion,
+        FProximaInventoryTransferValidator PreCommitValidator = FProximaInventoryTransferValidator());
 
     UFUNCTION(Server, Reliable)
     void ServerTransferItem(FGuid SourceContainerId, FGuid DestinationContainerId, FGuid ItemInstanceId, FGuid OperationId, int64 RequestSequence);
@@ -131,6 +150,7 @@ private:
     FGuid RaidInstanceId;
     FProximaInventoryTransferValidator TransferValidator;
     int64 LastTransferSequence = -1;
+    bool bTransferInProgress = false;
 
     UProximaInventoryContainerComponent* FindContainer(const FGuid& Id) const;
     void NotifyTransferResolved(FGuid OperationId, bool bAccepted, FName Reason, int64 StateVersion);

@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 
 UProximaWeaponComponent::UProximaWeaponComponent()
 {
@@ -26,12 +27,83 @@ void UProximaWeaponComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
-void UProximaWeaponComponent::SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator)
+bool UProximaWeaponComponent::SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator)
 {
-    if (GetOwner() && GetOwner()->HasAuthority())
+    if (!GetOwner() || !GetOwner()->HasAuthority() || !Validator.IsBound() ||
+        (bRequiredEligibilityValidatorInstalled && bEligibilityValidatorInstalled))
     {
-        EligibilityValidator = MoveTemp(Validator);
+        return false;
     }
+    EligibilityValidator = MoveTemp(Validator);
+    bEligibilityValidatorInstalled = true;
+    return true;
+}
+
+bool UProximaWeaponComponent::InstallRequiredEligibilityValidator(FProximaWeaponEligibilityCheck Validator)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || bRequiredEligibilityValidatorInstalled || !Validator.IsBound())
+    {
+        return false;
+    }
+    RequiredEligibilityValidator = MoveTemp(Validator);
+    bRequiredEligibilityValidatorInstalled = true;
+    return true;
+}
+
+bool UProximaWeaponComponent::EnsureEligibilityValidator(FProximaWeaponEligibilityCheck Validator)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || !Validator.IsBound())
+    {
+        return false;
+    }
+    return bEligibilityValidatorInstalled ? EligibilityValidator.IsBound() : SetEligibilityValidator(MoveTemp(Validator));
+}
+
+bool UProximaWeaponComponent::MatchesConfiguration(const FGuid& InRaidInstanceId, const FGuid& InWeaponInstanceId) const
+{
+    return GetOwner() && GetOwner()->HasAuthority() && InRaidInstanceId.IsValid() && InWeaponInstanceId.IsValid() &&
+        RaidInstanceId == InRaidInstanceId && WeaponInstanceId == InWeaponInstanceId;
+}
+
+void UProximaWeaponComponent::InterruptReload()
+{
+    if (GetOwner() && GetOwner()->HasAuthority() && State == EProximaWeaponState::Reloading && ActiveReloadOperationId.IsValid())
+    {
+        ServerRequestCancelReload_Implementation(ActiveReloadOperationId);
+    }
+}
+
+FName UProximaWeaponComponent::GetActionEligibilityFailure() const
+{
+    const AActor* WeaponOwner = GetOwner();
+    if (!IsValid(WeaponOwner) || !WeaponOwner->HasAuthority())
+    {
+        return FName(TEXT("UnauthorizedOwner"));
+    }
+
+    if (const APawn* PawnOwner = Cast<APawn>(WeaponOwner))
+    {
+        const AController* Controller = PawnOwner->GetController();
+        if (!IsValid(Controller) || Controller->GetPawn() != PawnOwner ||
+            (Controller->IsA<APlayerController>() && PawnOwner->GetOwner() != Controller) ||
+            (!Controller->IsA<APlayerController>() && WeaponOwner->GetNetConnection()))
+        {
+            return FName(TEXT("UnauthorizedOwner"));
+        }
+    }
+    else if (WeaponOwner->GetNetConnection())
+    {
+        return FName(TEXT("UnauthorizedOwner"));
+    }
+
+    const UProximaHealthComponent* Health = WeaponOwner->FindComponentByClass<UProximaHealthComponent>();
+    if (!Health || Health->IsEliminated() || Health->GetHealth() <= 0.0f ||
+        !EligibilityValidator.IsBound() || !EligibilityValidator.Execute(WeaponOwner) ||
+        (bRequiredEligibilityValidatorInstalled && (!RequiredEligibilityValidator.IsBound() || !RequiredEligibilityValidator.Execute(WeaponOwner))))
+    {
+        return FName(TEXT("AttackerUnavailable"));
+    }
+    return NAME_None;
 }
 
 bool UProximaWeaponComponent::ConfigureWeapon(const FGuid InRaidInstanceId, const FGuid InWeaponInstanceId, const FName InDefinitionId, const int32 InCapacity, const int32 InitialLoadedAmmo,
@@ -78,10 +150,10 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
         return;
     }
 
-    const FVector Aim = AimDirection.GetSafeNormal();
+    const FVector RequestAim = AimDirection.GetSafeNormal();
     if (const FShotRequestRecord* Existing = ShotRequests.Find(RequestId))
     {
-        const bool bSamePayload = Existing->AimDirection.Equals(Aim, 0.0f);
+        const bool bSamePayload = Existing->AimDirection.Equals(RequestAim, 0.0f);
         NotifyActionResolved(RequestId, bSamePayload ? Existing->Result : FName(TEXT("IdempotencyPayloadMismatch")));
         return;
     }
@@ -89,6 +161,16 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
     FName Result = NAME_None;
     FProximaAcceptedShot AcceptedShot;
     bool bHasAcceptedShot = false;
+    FVector Aim = RequestAim;
+    bool bInvalidAim = AimDirection.ContainsNaN();
+    const APawn* PawnOwner = Cast<APawn>(GetOwner());
+    const APlayerController* PlayerController = PawnOwner ? Cast<APlayerController>(PawnOwner->GetController()) : nullptr;
+    if (PlayerController)
+    {
+        const FRotator ServerRotation = PlayerController->GetControlRotation();
+        bInvalidAim = ServerRotation.ContainsNaN();
+        Aim = bInvalidAim ? FVector::ZeroVector : ServerRotation.Vector().GetSafeNormal();
+    }
     const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
     if (State == EProximaWeaponState::Unconfigured)
     {
@@ -102,7 +184,11 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
     {
         Result = FName(TEXT("Reloading"));
     }
-    else if (AimDirection.ContainsNaN() || !FMath::IsFinite(Aim.X) || !FMath::IsFinite(Aim.Y) || !FMath::IsFinite(Aim.Z) || Aim.IsNearlyZero())
+    else if (const FName Failure = GetActionEligibilityFailure(); !Failure.IsNone())
+    {
+        Result = Failure;
+    }
+    else if (bInvalidAim || !FMath::IsFinite(Aim.X) || !FMath::IsFinite(Aim.Y) || !FMath::IsFinite(Aim.Z) || Aim.IsNearlyZero())
     {
         Result = FName(TEXT("InvalidAim"));
     }
@@ -125,45 +211,28 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
     else
     {
         AActor* WeaponOwner = GetOwner();
-        const UProximaHealthComponent* HealthComponent = WeaponOwner->FindComponentByClass<UProximaHealthComponent>();
-        if (!HealthComponent || HealthComponent->IsEliminated() || HealthComponent->GetHealth() <= 0.0f ||
-            !EligibilityValidator.IsBound() || !EligibilityValidator.Execute(WeaponOwner))
-        {
-            Result = FName(TEXT("AttackerUnavailable"));
-        }
-        else if (const APawn* PawnOwner = Cast<APawn>(WeaponOwner))
-        {
-            if (PawnOwner->GetController() && PawnOwner->GetController()->GetPawn() != PawnOwner)
-            {
-                Result = FName(TEXT("UnauthorizedOwner"));
-            }
-        }
+        --LoadedAmmo;
+        NextFireTime = Now + FireInterval;
+        ++ServerSequence;
 
-        if (Result.IsNone())
-        {
-            --LoadedAmmo;
-            NextFireTime = Now + FireInterval;
-            ++ServerSequence;
-
-            AcceptedShot.ShotId = FGuid::NewGuid();
-            AcceptedShot.RequestId = RequestId;
-            AcceptedShot.RaidInstanceId = RaidInstanceId;
-            AcceptedShot.Attacker = WeaponOwner;
-            AcceptedShot.WeaponInstanceId = WeaponInstanceId;
-            AcceptedShot.DefinitionId = DefinitionId;
-            AcceptedShot.Origin = WeaponOwner->GetActorLocation();
-            AcceptedShot.AimDirection = Aim;
-            AcceptedShot.BallisticPolicy = BallisticPolicy;
-            AcceptedShot.ServerSequence = ServerSequence;
-            AcceptedShot.ServerTimeSeconds = Now;
-            bHasAcceptedShot = true;
-            Result = FName(TEXT("Accepted"));
-            GetOwner()->ForceNetUpdate();
-        }
+        AcceptedShot.ShotId = FGuid::NewGuid();
+        AcceptedShot.RequestId = RequestId;
+        AcceptedShot.RaidInstanceId = RaidInstanceId;
+        AcceptedShot.Attacker = WeaponOwner;
+        AcceptedShot.WeaponInstanceId = WeaponInstanceId;
+        AcceptedShot.DefinitionId = DefinitionId;
+        AcceptedShot.Origin = WeaponOwner->GetActorLocation();
+        AcceptedShot.AimDirection = Aim;
+        AcceptedShot.BallisticPolicy = BallisticPolicy;
+        AcceptedShot.ServerSequence = ServerSequence;
+        AcceptedShot.ServerTimeSeconds = Now;
+        bHasAcceptedShot = true;
+        Result = FName(TEXT("Accepted"));
+        GetOwner()->ForceNetUpdate();
     }
 
     FShotRequestRecord Record;
-    Record.AimDirection = Aim;
+    Record.AimDirection = RequestAim;
     Record.Result = Result;
     ShotRequests.Add(RequestId, Record);
     if (bHasAcceptedShot)
@@ -203,6 +272,14 @@ void UProximaWeaponComponent::ServerRequestReload_Implementation(const FGuid Ope
     {
         ReloadResults.Add(OperationId, FName(TEXT("ReloadUnavailable")));
         NotifyActionResolved(OperationId, FName(TEXT("ReloadUnavailable")));
+        return;
+    }
+
+    const FName EligibilityFailure = GetActionEligibilityFailure();
+    if (!EligibilityFailure.IsNone())
+    {
+        ReloadResults.Add(OperationId, EligibilityFailure);
+        NotifyActionResolved(OperationId, EligibilityFailure);
         return;
     }
 
@@ -320,7 +397,7 @@ void UProximaWeaponComponent::CompleteReload()
     const FGuid RequestId = ActiveReloadRequestId;
     int32 CommittedAmmo = 0;
     const bool bCapacityValid = ReservedAmmo > 0 && LoadedAmmo + ReservedAmmo <= Capacity;
-    const bool bCommitted = bCapacityValid && ReloadInventory.IsValid() && ReloadInventory->CommitAmmoReservation(OperationId, CommittedAmmo) &&
+    const bool bCommitted = bCapacityValid && GetActionEligibilityFailure().IsNone() && ReloadInventory.IsValid() && ReloadInventory->CommitAmmoReservation(OperationId, CommittedAmmo) &&
         CommittedAmmo == ReservedAmmo;
     if (bCommitted)
     {

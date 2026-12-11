@@ -1,6 +1,6 @@
 # Dedicated Server Operations
 
-**Status:** Proposal for review; not implemented or approved for production  
+**Status:** Server target declared; build and runtime unverified; operational contracts remain proposals  
 **Engine target:** Unreal Engine 5.8, as named by the project descriptor  
 **Scope:** Dedicated-server build/runtime lifecycle, allocation, health, observability, development, testing, and recovery contracts  
 **Related proposals:** [Swarm Baseline](../architecture/SWARM_BASELINE.md), [UE Architecture Proposal](../architecture/UE_ARCHITECTURE_PROPOSAL.md), [Network Foundation](../networking/NETWORK_FOUNDATION.md), [Backend Architecture](../backend/BACKEND_ARCHITECTURE.md)
@@ -11,8 +11,8 @@ This document defines candidate contracts and operational behavior, not a deploy
 
 The following are observations about the repository and its planning documents:
 
-- The project descriptor associates the project with Unreal Engine 5.8. The baseline reports a single `proxima` runtime module and game/editor targets; the UE architecture proposal describes those target declarations and the existing module dependencies.
-- There is no dedicated-server target, server-specific module, gameplay/network implementation, map, project configuration directory, automated test harness, or CI workflow in the baseline.
+- The project descriptor associates the project with Unreal Engine 5.8 and declares the `proxima` runtime module. `Source/proximaServer.Target.cs` now declares a `proximaServer` server target using the same build settings, include order and runtime module as the game/editor targets. This declaration alone does not establish that its dependencies are server-safe.
+- The baseline predates the server target and concurrent gameplay work. Do not treat it, this target, or the network proposal as evidence of a complete playable raid, authenticated admission, or a deployable server. No project map is currently available for the commands below.
 - The pinned Unreal Engine submodule is reported uninitialized; engine binaries and a verified UE 5.8 project build are not available in the repository baseline.
 - The networking and backend documents are proposals, not implemented services or accepted production contracts. They describe a dedicated authoritative raid server as a candidate model and leave allocation, readiness/health, shutdown, failure recovery, persistence, infrastructure, and numeric operating targets unresolved.
 - The baseline requires architecture and dependency review before implementation. This document does not remove that gate or authorize code or infrastructure changes.
@@ -34,7 +34,7 @@ The server operations owner coordinates artifact identity, process lifecycle, ad
 | Phase | Proposed behavior and gate |
 |---|---|
 | **Build inputs** | Pin the engine revision, project revision, target platform/configuration, build settings, and approved runtime modules. Include only server-safe runtime/gameplay modules; exclude editor-only dependencies and unnecessary client presentation. Keep secrets and environment-specific credentials out of build artifacts. Exact target/platform choices remain unresolved. |
-| **Build and package** | Build a dedicated-server target from the approved UE project configuration. Produce a versioned artifact with project/build identifier, engine revision, target/configuration, and content/configuration compatibility identifiers. Package deterministically where the toolchain permits, retain build/test evidence, and reject artifacts missing required metadata. No server target or packaging pipeline currently exists. |
+| **Build and package** | Build a dedicated-server target from the approved UE project configuration. Produce a versioned artifact with project/build identifier, engine revision, target/configuration, and content/configuration compatibility identifiers. Package deterministically where the toolchain permits, retain build/test evidence, and reject artifacts missing required metadata. The target is declared, but its build and packaging are unverified and no packaging pipeline is established. |
 | **Process start** | Start with explicit configuration and a unique process/server identity. Validate required configuration and compatible artifact/content versions before accepting an allocation. Initialize server-only subsystems, networking, and operational telemetry. Do not log secrets. |
 | **Registration** | Register the process with the allocation/operations boundary and report its build identity, supported capabilities, lifecycle state, and capacity summary. Registration is not readiness. Registration protocol and lease/authentication details require approval. |
 | **Ready/idle** | After startup checks pass, report `READY` for allocation only when the process can accept a new valid allocation. An allocated process or raid becomes unavailable for new work as soon as it starts consuming a reservation. |
@@ -228,11 +228,36 @@ Operations and Telemetry owners define dashboards, alert routing, cardinality li
 
 ## 8. Local development and test plan
 
-All steps below are proposals. The baseline reports that the engine submodule/toolchain is not currently ready, and no server target or test harness exists.
+The target declaration is present, but the engine submodule and toolchain are not currently available for verification. The commands below are Windows development instructions to try after those prerequisites are met; none has been validated here.
 
-1. **Unblock reproducible build:** Initialize the pinned UE 5.8 source engine and required local C++ toolchain through approved repository access. Verify a clean build of existing targets before adding a server target. Record exact engine revision and build environment.
+### Minimal local build and launch
+
+1. Initialize the pinned Unreal Engine source submodule with authorized access, complete the engine setup, and build the UE 5.8 source engine and required Win64 C++ toolchain as described in the repository README and engine instructions. A source build supporting server targets is required. Record the engine revision and toolchain. Verify existing targets and audit the `proxima` module and plugins for server compatibility; this target does not prove they are server-safe.
+2. From the project root, build the development server target:
+
+   ```powershell
+   & '.\UnrealEngine\Engine\Build\BatchFiles\Build.bat' proximaServer Win64 Development "-Project=$PWD\proxima.uproject" -WaitMutex
+   ```
+
+3. Before running a standalone packaged server, create an approved test map, ensure its dependencies are available, and cook and stage server content. Replace `/Game/Maps/YourTestMap` below with its actual long package name. This project currently supplies no such map. `RunUAT.bat` and the target-platform build prerequisites must come from the same source engine:
+
+   ```powershell
+   & '.\UnrealEngine\Engine\Build\BatchFiles\RunUAT.bat' BuildCookRun "-project=$PWD\proxima.uproject" -noP4 -server -noclient -serverplatform=Win64 -serverconfig=Development -build -cook -stage -pak -archive "-archivedirectory=$PWD\Saved\LocalServer" "-map=/Game/Maps/YourTestMap"
+   ```
+
+4. Locate the staged `proximaServer.exe` in the archive and run it with that same cooked map. Replace the executable path and map placeholder:
+
+   ```powershell
+   & '.\Saved\LocalServer\path\to\proximaServer.exe' /Game/Maps/YourTestMap -log -port=7777 -MULTIHOME=127.0.0.1
+   ```
+
+   Use an isolated local test machine/network, block external inbound traffic with the host firewall, and verify the actual listening interfaces before connecting a local test client. Loopback binding is a requested development setting, not a verified security boundary. Do not expose this process publicly or connect production accounts/services; authentication, allocation-based admission, and operational readiness are not established. Do not put credentials in command lines or logs. Stop the process after the test.
+
+### Further validation plan
+
+1. **Unblock reproducible build:** Complete the prerequisites above, build existing and server targets, and record exact engine revision and build environment.
 2. **Approve architecture gates:** Review ownership/dependency matrices, target/module boundaries, server authority, allocation schema, health/readiness semantics, shutdown policy, and failure outcomes. Do not treat this proposal as implementation authorization.
-3. **Add the approved server target in a later implementation task:** Compile/package locally alongside the client/editor configurations. Verify server-only modules and dependencies, configuration separation, artifact metadata, and repeatable startup. No infrastructure setup is implied.
+3. **Validate the server target:** Compile/package locally alongside the client/editor configurations. Verify server-only modules and dependencies, configuration separation, artifact metadata, and repeatable startup. No infrastructure setup is implied.
 4. **Single-machine smoke scenario:** Run a local dedicated process and one or more local clients in a development-only environment. Exercise startup/readiness, a synthetic or approved test allocation, roster admission/rejection, raid initialization, terminal result, settlement stub, release, and clean shutdown. Never connect local tests to production accounts or services.
 5. **Contract tests:** Cover valid/invalid/expired/duplicate allocations; roster mismatch; build/content mismatch; stale lease sequence; readiness transitions; idempotent terminal/release requests; settlement pending/retry/rejection; and shutdown with idle, active, and finalizing raids.
 6. **Failure injection:** Use local test doubles or controlled test seams to simulate unavailable identity/allocation/settlement endpoints, lost acknowledgements, process termination at each lifecycle phase, heartbeat gaps, malformed payloads, and incompatible schemas. Verify no fabricated success or duplicate grant.
@@ -248,7 +273,7 @@ The following decisions need named owners and explicit outcomes before productio
 
 | Decision | Required owner(s) | Needed contract/evidence |
 |---|---|---|
-| Dedicated-server target name, platform/configuration matrix, packaging and artifact signing/provenance | Build and Toolchain, CI/Release, Dedicated Server Operations | Verified reproducible build, target dependencies, artifact metadata and compatibility policy |
+| Dedicated-server platform/configuration matrix, packaging and artifact signing/provenance | Build and Toolchain, CI/Release, Dedicated Server Operations | Verified reproducible `proximaServer` build, target dependencies, artifact metadata and compatibility policy |
 | Process registration, authentication, heartbeat/lease and fencing semantics | Dedicated Server Operations, Matchmaking, Identity, Security | Sequence/lease expiry behavior; stale-process rejection; credential lifecycle |
 | Capacity declaration and reservation/reuse policy | Dedicated Server Operations, Matchmaking, Performance | Capacity units, reservation lifecycle, safe reset criteria; budgets **TBD** |
 | Allocation request/acknowledgement timeout and reconciliation | Matchmaking, Dedicated Server Operations | Idempotency keys, query-before-retry, expiry and duplicate handling |

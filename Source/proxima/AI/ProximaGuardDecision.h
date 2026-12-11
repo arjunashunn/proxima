@@ -1,0 +1,37 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+namespace ProximaGuardDecision
+{
+    constexpr int32 MaxSupportedCandidates = 64;
+
+    inline bool IsConfigurationValid(float SightRange, float AttackRange, float SenseInterval,
+        float AttackInterval, float RetryInterval, float WarningInterval, int32 MaxCandidates)
+    {
+        return FMath::IsFinite(SightRange) && SightRange > 0.0f &&
+            FMath::IsFinite(AttackRange) && AttackRange > 0.0f && AttackRange <= SightRange &&
+            FMath::IsFinite(SenseInterval) && SenseInterval > 0.0f &&
+            FMath::IsFinite(AttackInterval) && AttackInterval > 0.0f &&
+            FMath::IsFinite(RetryInterval) && RetryInterval > 0.0f &&
+            FMath::IsFinite(WarningInterval) && WarningInterval > 0.0f &&
+            MaxCandidates > 0 && MaxCandidates <= MaxSupportedCandidates;
+    }
+
+    inline bool IsWithinRange(const FVector& Origin, const FVector& Target, float Range)
+    {
+        return !Origin.ContainsNaN() && !Target.ContainsNaN() && FMath::IsFinite(Range) &&
+            Range > 0.0f && FVector::DistSquared(Origin, Target) <= FMath::Square(static_cast<double>(Range));
+    }
+
+    inline bool ComesBefore(int32 LeftId, const FString& LeftPath, int32 RightId, const FString& RightPath)
+    {
+        return LeftId < RightId || (LeftId == RightId && LeftPath.Compare(RightPath, ESearchCase::CaseSensitive) < 0);
+    }
+
+    inline bool CanRequestAttack(double Now, double WarningUntil, double NextAttemptTime,
+        const FVector& Origin, const FVector& Target, float AttackRange)
+    {
+        return Now >= WarningUntil && Now >= NextAttemptTime && IsWithinRange(Origin, Target, AttackRange);
+    }
+}

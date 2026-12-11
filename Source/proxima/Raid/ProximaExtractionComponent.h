@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Core/ProximaTypes.h"
+#include "Raid/ProximaRaidResult.h"
 #include "ProximaExtractionComponent.generated.h"
 
 class AProximaExtractionZone;
+class AProximaGameMode;
 
 UENUM(BlueprintType)
 enum class EProximaExtractionState : uint8
@@ -54,8 +56,14 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Extraction")
 	int32 Sequence = 0;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Raid Result")
+	FProximaRaidResult FinalizedResult;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Proxima|Raid")
+	bool BindParticipantIdentity(const FProximaParticipantId& ParticipantId);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Proxima|Extraction")
-	void SetParticipantEligible(bool bIsEligible);
+	bool SetParticipantEligible(bool bIsEligible);
 
 	UFUNCTION(Server, Reliable)
 	void ServerRequestBeginExtraction(AProximaExtractionZone* Zone);
@@ -66,15 +74,19 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
+	friend class AProximaGameMode;
+
 	UPROPERTY(Transient)
 	TObjectPtr<AProximaExtractionZone> ActiveZone;
 
 	UPROPERTY(Transient)
 	float ActiveHoldDurationSeconds = 0.0f;
 
-	// This fail-closed gate is set only by server-side participant validation.
+	FProximaParticipantId BoundParticipantId;
+	bool bParticipantIdentityBound = false;
 	bool bParticipantEligible = false;
 
+	bool SetFinalizedResultOnServer(const FProximaRaidResult& Result);
 	void BeginExtractionOnServer(AProximaExtractionZone* Zone);
 	bool IsEligibleOnServer(const AProximaExtractionZone* Zone) const;
 	void AdvanceOnServer();
@@ -85,4 +97,3 @@ private:
 	void ServerRequestBeginExtraction_Implementation(AProximaExtractionZone* Zone);
 	void ServerRequestCancelExtraction_Implementation();
 };
-

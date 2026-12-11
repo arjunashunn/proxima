@@ -17,6 +17,26 @@ void AProximaGameState::SetAuthoritativeRaidState(const FProximaRaidId& NewRaidI
 	RaidInstanceId = NewRaidInstanceId;
 	RaidPhase = NewPhase;
 	RaidSequence = NewSequence;
+	ForceNetUpdate();
+}
+
+bool AProximaGameState::AddAuthoritativeRaidResult(const FProximaRaidResult& Result)
+{
+	if (!HasAuthority() || !Result.ParticipantId.IsValid())
+	{
+		return false;
+	}
+
+	for (const FProximaRaidResult& ExistingResult : FinalizedRaidResults)
+	{
+		if (ExistingResult.ParticipantId.Value == Result.ParticipantId.Value)
+		{
+			return false;
+		}
+	}
+
+	FinalizedRaidResults.Add(Result);
+	return true;
 }
 
 void AProximaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

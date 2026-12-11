@@ -1,0 +1,212 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Ballistics/ProximaHitscanComponent.h"
+#include "Combat/ProximaHealthComponent.h"
+#include "Components/SphereComponent.h"
+#include "Engine/URL.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "Misc/AutomationTest.h"
+#include "UObject/UnrealType.h"
+#include <limits>
+
+namespace
+{
+    struct FHitscanTestWorld
+    {
+        UWorld* World = nullptr;
+
+        bool Initialize()
+        {
+            World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaHitscanTestWorld"));
+            if (!World)
+            {
+                return false;
+            }
+            World->InitializeNewWorld(UWorld::InitializationValues()
+                .AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
+                .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+            World->InitializeActorsForPlay(FURL());
+            World->BeginPlay();
+            return true;
+        }
+
+        ~FHitscanTestWorld()
+        {
+            if (World)
+            {
+                World->DestroyWorld(false);
+            }
+        }
+
+        template <typename T>
+        T* Add(AActor* Owner)
+        {
+            T* Component = NewObject<T>(Owner);
+            Owner->AddInstanceComponent(Component);
+            Component->RegisterComponent();
+            return Component;
+        }
+
+        AActor* AddBlocker(const FVector& Location)
+        {
+            AActor* Actor = World->SpawnActor<AActor>();
+            USphereComponent* Sphere = NewObject<USphereComponent>(Actor);
+            Actor->SetRootComponent(Sphere);
+            Actor->AddInstanceComponent(Sphere);
+            Sphere->InitSphereRadius(10.0f);
+            Sphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            Sphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+            Sphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+            Sphere->RegisterComponent();
+            Actor->SetActorLocation(Location);
+            return Actor;
+        }
+    };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaHitscanTest, "Proxima.Ballistics.Hitscan.AuthorityAndDeduplication",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaHitscanTest::RunTest(const FString& Parameters)
+{
+    FHitscanTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize test world"));
+        return false;
+    }
+
+    AActor* Attacker = TestWorld.World->SpawnActor<AActor>();
+    AActor* Target = TestWorld.AddBlocker(FVector(100, 0, 0));
+    UProximaWeaponComponent* Weapon = TestWorld.Add<UProximaWeaponComponent>(Attacker);
+    UProximaHitscanComponent* Hitscan = TestWorld.Add<UProximaHitscanComponent>(Attacker);
+    UProximaHealthComponent* AttackerHealth = TestWorld.Add<UProximaHealthComponent>(Attacker);
+    UProximaHealthComponent* TargetHealth = TestWorld.Add<UProximaHealthComponent>(Target);
+    FFloatProperty* DamageLimit = FindFProperty<FFloatProperty>(UProximaHealthComponent::StaticClass(), TEXT("MaxAcceptedDamage"));
+    if (!TestNotNull(TEXT("Damage limit property exists"), DamageLimit))
+    {
+        return false;
+    }
+    DamageLimit->SetPropertyValue_InContainer(TargetHealth, 10.0f);
+    TestTrue(TEXT("Attacker health initialized"), AttackerHealth->InitializeHealth(10.0f));
+    TestTrue(TEXT("Target health initialized"), TargetHealth->InitializeHealth(10.0f));
+
+    const FGuid RaidId = FGuid::NewGuid();
+    const FGuid WeaponId = FGuid::NewGuid();
+    const FName DefinitionId(TEXT("TestWeapon"));
+    bool bTargetEligible = true;
+    auto ShotPolicy = FProximaHitscanShotValidator::CreateLambda(
+        [](const FProximaAcceptedShot&) { return true; });
+    auto TargetPolicy = FProximaHitscanTargetValidator::CreateLambda(
+        [&bTargetEligible](const FProximaAcceptedShot&, const AActor*) { return bTargetEligible; });
+    TestFalse(TEXT("Missing mitigation approval fails closed"), Hitscan->ConfigureHitscan(Weapon, RaidId, WeaponId,
+        DefinitionId, 200.0f, 3.0f, ECC_Visibility, 16, true, false, ShotPolicy, TargetPolicy));
+    TestFalse(TEXT("Non-finite range fails closed"), Hitscan->ConfigureHitscan(Weapon, RaidId, WeaponId,
+        DefinitionId, std::numeric_limits<float>::infinity(), 3.0f, ECC_Visibility, 16, true, true, ShotPolicy, TargetPolicy));
+    TestFalse(TEXT("Missing aim policy fails closed"), Hitscan->ConfigureHitscan(Weapon, RaidId, WeaponId,
+        DefinitionId, 200.0f, 3.0f, ECC_Visibility, 16, true, true, FProximaHitscanShotValidator(), TargetPolicy));
+    TestTrue(TEXT("Explicit policies configure the server resolver"), Hitscan->ConfigureHitscan(Weapon, RaidId, WeaponId,
+        DefinitionId, 200.0f, 3.0f, ECC_Visibility, 16, true, true, ShotPolicy, TargetPolicy));
+    UProximaHitscanComponent* SecondResolver = TestWorld.Add<UProximaHitscanComponent>(Attacker);
+    TestFalse(TEXT("Weapon cannot bind a second resolver"), SecondResolver->ConfigureHitscan(Weapon, RaidId, WeaponId,
+        DefinitionId, 200.0f, 3.0f, ECC_Visibility, 16, true, true, ShotPolicy, TargetPolicy));
+    Weapon->SetEligibilityValidator(FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; }));
+    TestTrue(TEXT("Weapon configured"), Weapon->ConfigureWeapon(RaidId, WeaponId, DefinitionId, 2, 2,
+        1.0f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
+
+    FGuid LastShotId;
+    EProximaHitscanResult LastResult = EProximaHitscanResult::Rejected;
+    Hitscan->OnHitscanResolved.AddLambda([&](const FGuid& ShotId, EProximaHitscanResult Result)
+    {
+        LastShotId = ShotId;
+        LastResult = Result;
+    });
+    Weapon->RequestFire(FGuid::NewGuid(), FVector(1, 0, 0));
+    TestTrue(TEXT("Accepted weapon shot applies damage"), LastResult == EProximaHitscanResult::DamageApplied);
+    TestEqual(TEXT("One hit changes health once"), TargetHealth->GetHealth(), 7.0f);
+
+    FProximaAcceptedShot Shot;
+    Shot.ShotId = LastShotId;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Duplicate accepted-shot delivery is harmless"), LastResult == EProximaHitscanResult::Duplicate);
+    TestEqual(TEXT("Duplicate cannot apply damage"), TargetHealth->GetHealth(), 7.0f);
+
+    Shot.RequestId = FGuid::NewGuid();
+    Shot.RaidInstanceId = RaidId;
+    Shot.WeaponInstanceId = WeaponId;
+    Shot.DefinitionId = DefinitionId;
+    Shot.Attacker = Attacker;
+    Shot.Origin = Attacker->GetActorLocation();
+    Shot.AimDirection = FVector(1, 0, 0);
+    Shot.BallisticPolicy = EProximaBallisticPolicy::ServerTrace;
+    Shot.ServerSequence = 2;
+    Shot.ShotId = FGuid::NewGuid();
+    bTargetEligible = false;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Target policy can deny damage"), LastResult == EProximaHitscanResult::Rejected);
+    bTargetEligible = true;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Rejected shots cannot be retried after policy changes"), LastResult == EProximaHitscanResult::Duplicate);
+
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.ServerSequence = 3;
+    Shot.AimDirection = FVector::ZeroVector;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Invalid aim is rejected"), LastResult == EProximaHitscanResult::Rejected);
+    Shot.AimDirection = FVector(1, 0, 0);
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Invalid shot cannot be repaired and replayed"), LastResult == EProximaHitscanResult::Duplicate);
+
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.ServerSequence = 4;
+    Shot.RaidInstanceId = FGuid::NewGuid();
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Wrong raid binding is rejected"), LastResult == EProximaHitscanResult::Rejected);
+    Shot.RaidInstanceId = RaidId;
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.BallisticPolicy = EProximaBallisticPolicy::ServerProjectile;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Projectile policy is unsupported"), LastResult == EProximaHitscanResult::Rejected);
+    Shot.BallisticPolicy = EProximaBallisticPolicy::ServerTrace;
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.AimDirection = FVector(0, 1, 0);
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Unobstructed empty line misses"), LastResult == EProximaHitscanResult::Miss);
+    Shot.AimDirection = FVector(1, 0, 0);
+    Shot.ShotId = FGuid::NewGuid();
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Reused server sequence is rejected"), LastResult == EProximaHitscanResult::Rejected);
+
+    Target->SetActorLocation(FVector(300, 0, 0));
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.ServerSequence = 5;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("A target beyond configured range is missed"), LastResult == EProximaHitscanResult::Miss);
+    Target->SetActorLocation(FVector(100, 0, 0));
+
+    AActor* Cover = TestWorld.AddBlocker(FVector(50, 0, 0));
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.ServerSequence = 6;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("First blocking cover prevents damage"), LastResult == EProximaHitscanResult::Blocked);
+    TestEqual(TEXT("Cover preserves health"), TargetHealth->GetHealth(), 7.0f);
+    Cover->Destroy();
+
+    for (int32 Sequence = 7; Sequence <= 9; ++Sequence)
+    {
+        Shot.ShotId = FGuid::NewGuid();
+        Shot.ServerSequence = Sequence;
+        Weapon->OnAcceptedShot.Broadcast(Shot);
+        TestTrue(TEXT("Clear shot applies damage"), LastResult == EProximaHitscanResult::DamageApplied);
+    }
+    TestTrue(TEXT("Lethal hit immediately eliminates"), TargetHealth->IsEliminated());
+    TestEqual(TEXT("Eliminated health is zero"), TargetHealth->GetHealth(), 0.0f);
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.ServerSequence = 10;
+    Weapon->OnAcceptedShot.Broadcast(Shot);
+    TestTrue(TEXT("Terminal target cannot take more damage"), LastResult == EProximaHitscanResult::Blocked);
+    return true;
+}
+
+#endif

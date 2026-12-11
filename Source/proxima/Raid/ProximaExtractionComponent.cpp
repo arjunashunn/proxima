@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 #include "Raid/ProximaExtractionZone.h"
+#include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
 
 UProximaExtractionComponent::UProximaExtractionComponent()
@@ -23,18 +24,71 @@ void UProximaExtractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	}
 }
 
-void UProximaExtractionComponent::SetParticipantEligible(bool bIsEligible)
+bool UProximaExtractionComponent::BindParticipantIdentity(const FProximaParticipantId& ParticipantId)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority() || !ParticipantId.IsValid())
+	{
+		return false;
+	}
+
+	if (bParticipantIdentityBound)
+	{
+		return BoundParticipantId.Value == ParticipantId.Value;
+	}
+
+	if (bParticipantEligible || ExtractionState != EProximaExtractionState::Inactive || FinalizedResult.ParticipantId.IsValid())
+	{
+		return false;
+	}
+
+	BoundParticipantId = ParticipantId;
+	bParticipantIdentityBound = true;
+	return true;
+}
+
+bool UProximaExtractionComponent::SetParticipantEligible(bool bIsEligible)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority())
 	{
-		return;
+		return false;
 	}
 
-	bParticipantEligible = bIsEligible;
-	if (!bParticipantEligible && (ExtractionState == EProximaExtractionState::Starting || ExtractionState == EProximaExtractionState::Holding))
+	if (!bIsEligible)
 	{
-		CancelOnServer(TEXT("EligibilityLost"));
+		bParticipantEligible = false;
+		if (ExtractionState == EProximaExtractionState::Starting || ExtractionState == EProximaExtractionState::Holding)
+		{
+			CancelOnServer(TEXT("EligibilityLost"));
+		}
+		return true;
 	}
+
+	AProximaGameMode* RaidGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+	if (!bParticipantIdentityBound || !BoundParticipantId.IsValid() || !RaidGameMode || !RaidGameMode->RegisterParticipant(this))
+	{
+		bParticipantEligible = false;
+		if (ExtractionState == EProximaExtractionState::Starting || ExtractionState == EProximaExtractionState::Holding)
+		{
+			CancelOnServer(TEXT("EligibilityRejected"));
+		}
+		return false;
+	}
+
+	bParticipantEligible = true;
+	return true;
+}
+
+bool UProximaExtractionComponent::SetFinalizedResultOnServer(const FProximaRaidResult& Result)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority() || !bParticipantIdentityBound ||
+		Result.ParticipantId.Value != BoundParticipantId.Value || !Result.RaidInstanceId.IsValid() ||
+		!Result.IdempotencyKey.IsValid() || FinalizedResult.ParticipantId.IsValid())
+	{
+		return false;
+	}
+
+	FinalizedResult = Result;
+	return true;
 }
 
 void UProximaExtractionComponent::ServerRequestBeginExtraction_Implementation(AProximaExtractionZone* Zone)
@@ -100,7 +154,7 @@ bool UProximaExtractionComponent::IsEligibleOnServer(const AProximaExtractionZon
 	const APlayerController* PlayerController = OwnerPawn ? Cast<APlayerController>(OwnerPawn->GetController()) : nullptr;
 	const APlayerState* PlayerState = PlayerController ? PlayerController->GetPlayerState<APlayerState>() : nullptr;
 	const AProximaGameState* RaidGameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
-	return PlayerController && PlayerState && PlayerState->GetPlayerId() >= 0 && RaidGameState && RaidGameState->RaidPhase == EProximaRaidPhase::Active;
+	return bParticipantIdentityBound && BoundParticipantId.IsValid() && PlayerController && PlayerState && RaidGameState && RaidGameState->RaidPhase == EProximaRaidPhase::Active;
 }
 
 void UProximaExtractionComponent::AdvanceOnServer()
@@ -127,9 +181,17 @@ void UProximaExtractionComponent::AdvanceOnServer()
 	const float Now = GetServerTime();
 	if (Now >= HoldStartedAtServerTime && Now - HoldStartedAtServerTime >= ActiveHoldDurationSeconds)
 	{
+		AProximaGameMode* RaidGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+		if (!RaidGameMode || !RaidGameMode->RecordExtractionOutcome(this))
+		{
+			CancelOnServer(TEXT("FinalizationRejected"));
+			return;
+		}
+
 		CompletedAtServerTime = Now;
 		ExtractionState = EProximaExtractionState::Complete;
 		++Sequence;
+		RaidGameMode->UpdateRaidCompletionState();
 	}
 }
 
@@ -175,11 +237,12 @@ void UProximaExtractionComponent::GetLifetimeReplicatedProps(TArray<FLifetimePro
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UProximaExtractionComponent, ExtractionState);
 	DOREPLIFETIME(UProximaExtractionComponent, EndpointId);
-	DOREPLIFETIME(UProximaExtractionComponent, AttemptId);
-	DOREPLIFETIME(UProximaExtractionComponent, IdempotencyKey);
-	DOREPLIFETIME(UProximaExtractionComponent, StartedAtServerTime);
-	DOREPLIFETIME(UProximaExtractionComponent, HoldStartedAtServerTime);
-	DOREPLIFETIME(UProximaExtractionComponent, CompletedAtServerTime);
-	DOREPLIFETIME(UProximaExtractionComponent, CancellationReason);
-	DOREPLIFETIME(UProximaExtractionComponent, Sequence);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, AttemptId, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, IdempotencyKey, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, StartedAtServerTime, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, HoldStartedAtServerTime, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, CompletedAtServerTime, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, CancellationReason, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, Sequence, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UProximaExtractionComponent, FinalizedResult, COND_OwnerOnly);
 }

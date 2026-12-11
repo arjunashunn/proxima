@@ -23,6 +23,11 @@ struct PROXIMA_API FProximaRaidId
 	FString Value;
 
 	bool IsValid() const { return !Value.TrimStartAndEnd().IsEmpty(); }
+
+	// Only the canonical, non-zero FGuid Digits representation maps to Inventory.
+	// Conversion does not establish raid membership or authorize an operation.
+	bool TryToGuid(FGuid& OutGuid) const;
+	static bool TryFromGuid(const FGuid& Guid, FProximaRaidId& OutRaidId);
 };
 
 USTRUCT(BlueprintType)

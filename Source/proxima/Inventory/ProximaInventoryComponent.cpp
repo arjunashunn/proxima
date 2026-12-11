@@ -37,7 +37,36 @@ bool UProximaInventoryContainerComponent::AddItem(const FProximaInventoryItem& I
 
 bool UProximaInventoryContainerComponent::CanParticipantAccess(const AActor* Participant) const
 {
+    if (bLootClaimOnly)
+    {
+        return IsValid(Participant) && LootClaimant.Get() == Participant;
+    }
     return IsValid(Participant) && (ContainerOwner == Participant || bAllowParticipantAccess);
+}
+
+bool UProximaInventoryContainerComponent::MarkLootClaimOnly()
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || ContainerId.IsValid() || bLootClaimOnly)
+    {
+        return false;
+    }
+    bLootClaimOnly = true;
+    return true;
+}
+
+bool UProximaInventoryContainerComponent::BeginLootClaim(AActor* Participant)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || !bLootClaimOnly || !IsValid(Participant) || LootClaimant.IsValid())
+    {
+        return false;
+    }
+    LootClaimant = Participant;
+    return true;
+}
+
+void UProximaInventoryContainerComponent::EndLootClaim()
+{
+    LootClaimant.Reset();
 }
 
 void UProximaInventoryContainerComponent::OnRep_Items()
@@ -116,7 +145,7 @@ int32 UProximaInventoryComponent::GetUnreservedAmmo(const FName DefinitionId) co
     const AActor* Participant = GetOwner();
     for (const UProximaInventoryContainerComponent* Container : Containers)
     {
-        if (!IsValid(Container) || !Container->CanParticipantAccess(Participant))
+        if (!IsValid(Container) || Container->IsLootClaimOnly() || !Container->CanParticipantAccess(Participant))
         {
             continue;
         }
@@ -196,7 +225,7 @@ bool UProximaInventoryComponent::CommitAmmoReservation(const FGuid& OperationId,
     int64 Available = 0;
     for (const UProximaInventoryContainerComponent* Container : Containers)
     {
-        if (IsValid(Container) && Container->CanParticipantAccess(Participant))
+        if (IsValid(Container) && !Container->IsLootClaimOnly() && Container->CanParticipantAccess(Participant))
         {
             for (const FProximaInventoryItem& Item : Container->Items)
             {
@@ -214,7 +243,7 @@ bool UProximaInventoryComponent::CommitAmmoReservation(const FGuid& OperationId,
 
     for (UProximaInventoryContainerComponent* Container : Containers)
     {
-        if (!IsValid(Container) || !Container->CanParticipantAccess(Participant))
+        if (!IsValid(Container) || Container->IsLootClaimOnly() || !Container->CanParticipantAccess(Participant))
         {
             continue;
         }
@@ -271,6 +300,17 @@ bool UProximaInventoryComponent::ReleaseAmmoReservation(const FGuid& OperationId
     return true;
 }
 
+bool UProximaInventoryComponent::GetNextTransferSequenceOnServer(int64& OutSequence) const
+{
+    OutSequence = -1;
+    if (!IsInGameThread() || !GetOwner() || !GetOwner()->HasAuthority() || bTransferInProgress || LastTransferSequence == MAX_int64)
+    {
+        return false;
+    }
+    OutSequence = LastTransferSequence + 1;
+    return true;
+}
+
 void UProximaInventoryComponent::ServerTransferItem_Implementation(const FGuid SourceContainerId, const FGuid DestinationContainerId, const FGuid ItemInstanceId, const FGuid OperationId, const int64 RequestSequence)
 {
     if (!GetOwner() || !GetOwner()->HasAuthority() || !OperationId.IsValid())
@@ -278,12 +318,51 @@ void UProximaInventoryComponent::ServerTransferItem_Implementation(const FGuid S
         return;
     }
 
+    const UProximaInventoryContainerComponent* Source = FindContainer(SourceContainerId);
+    const UProximaInventoryContainerComponent* Destination = FindContainer(DestinationContainerId);
+    if ((Source && Source->IsLootClaimOnly()) || (Destination && Destination->IsLootClaimOnly()))
+    {
+        NotifyTransferResolved(OperationId, false, FName(TEXT("LootClaimRequired")), 0);
+        return;
+    }
+
+    FName Reason;
+    int64 StateVersion = 0;
+    const bool bAccepted = TransferItemOnServer(SourceContainerId, DestinationContainerId, ItemInstanceId,
+        OperationId, RequestSequence, Reason, StateVersion);
+    NotifyTransferResolved(OperationId, bAccepted, Reason, StateVersion);
+}
+
+bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContainerId, const FGuid& DestinationContainerId,
+    const FGuid& ItemInstanceId, const FGuid& OperationId, const int64 RequestSequence,
+    FName& OutReason, int64& OutStateVersion, FProximaInventoryTransferValidator PreCommitValidator)
+{
+    OutReason = NAME_None;
+    OutStateVersion = 0;
+    if (!IsInGameThread() || !GetOwner() || !GetOwner()->HasAuthority())
+    {
+        OutReason = FName(TEXT("NotAuthority"));
+        return false;
+    }
+    if (!OperationId.IsValid())
+    {
+        OutReason = FName(TEXT("InvalidOperation"));
+        return false;
+    }
+    if (bTransferInProgress)
+    {
+        OutReason = FName(TEXT("TransferInProgress"));
+        return false;
+    }
+    TGuardValue<bool> TransferGuard(bTransferInProgress, true);
+
     if (const FTransferRecord* Existing = TransferOperations.Find(OperationId))
     {
         const bool bSamePayload = Existing->SourceContainerId == SourceContainerId && Existing->DestinationContainerId == DestinationContainerId &&
             Existing->ItemInstanceId == ItemInstanceId && Existing->RequestSequence == RequestSequence;
-        NotifyTransferResolved(OperationId, bSamePayload && Existing->bAccepted, bSamePayload ? Existing->Reason : FName(TEXT("IdempotencyPayloadMismatch")), Existing->StateVersion);
-        return;
+        OutReason = bSamePayload ? Existing->Reason : FName(TEXT("IdempotencyPayloadMismatch"));
+        OutStateVersion = Existing->StateVersion;
+        return bSamePayload && Existing->bAccepted;
     }
 
     FTransferRecord Record;
@@ -312,7 +391,7 @@ void UProximaInventoryComponent::ServerTransferItem_Implementation(const FGuid S
     {
         Record.Reason = FName(TEXT("SameContainer"));
     }
-    else if (Source->GetRaidInstanceId() != RaidInstanceId || Destination->GetRaidInstanceId() != RaidInstanceId || Source->GetRaidInstanceId() != Destination->GetRaidInstanceId())
+    else if (!RaidInstanceId.IsValid() || Source->GetRaidInstanceId() != RaidInstanceId || Destination->GetRaidInstanceId() != RaidInstanceId || Source->GetRaidInstanceId() != Destination->GetRaidInstanceId())
     {
         Record.Reason = FName(TEXT("RaidMismatch"));
     }
@@ -334,6 +413,8 @@ void UProximaInventoryComponent::ServerTransferItem_Implementation(const FGuid S
     if (Record.Reason.IsNone())
     {
         const FProximaInventoryItem Item = Source->Items[ItemIndex];
+        const int64 SourceVersion = Source->StateVersion;
+        const int64 DestinationVersion = Destination->StateVersion;
         if (!Item.RaidInstanceId.IsValid() || Item.RaidInstanceId != Source->GetRaidInstanceId() || Item.Quantity <= 0 || Item.DefinitionId.IsNone())
         {
             Record.Reason = FName(TEXT("InvalidItem"));
@@ -345,6 +426,20 @@ void UProximaInventoryComponent::ServerTransferItem_Implementation(const FGuid S
         else if (!TransferValidator.Execute(Participant, Source, Destination, Item))
         {
             Record.Reason = FName(TEXT("TransferPolicyRejected"));
+        }
+        else if ((Source->IsLootClaimOnly() || Destination->IsLootClaimOnly()) && !PreCommitValidator.IsBound())
+        {
+            Record.Reason = FName(TEXT("LootClaimRequired"));
+        }
+        else if (PreCommitValidator.IsBound() && !PreCommitValidator.Execute(Participant, Source, Destination, Item))
+        {
+            Record.Reason = FName(TEXT("PreCommitRejected"));
+        }
+        else if (!IsValid(Participant) || !IsValid(Source) || !IsValid(Destination) || !IsValid(Source->GetOwner()) || !IsValid(Destination->GetOwner()) ||
+            Source->StateVersion != SourceVersion || Destination->StateVersion != DestinationVersion ||
+            !Source->CanParticipantAccess(Participant) || !Destination->CanParticipantAccess(Participant))
+        {
+            Record.Reason = FName(TEXT("TransferStateChanged"));
         }
         else if (Containers.ContainsByPredicate([&Item, Source](const UProximaInventoryContainerComponent* Other)
         {
@@ -373,7 +468,9 @@ void UProximaInventoryComponent::ServerTransferItem_Implementation(const FGuid S
         LastTransferSequence = RequestSequence;
     }
     TransferOperations.Add(OperationId, Record);
-    NotifyTransferResolved(OperationId, Record.bAccepted, Record.Reason, Record.StateVersion);
+    OutReason = Record.Reason;
+    OutStateVersion = Record.StateVersion;
+    return Record.bAccepted;
 }
 
 

@@ -5,6 +5,7 @@
 #include "ProximaWeaponComponent.generated.h"
 
 class UProximaInventoryComponent;
+class AProximaCharacter;
 
 DECLARE_DELEGATE_RetVal_OneParam(bool, FProximaWeaponEligibilityCheck, const AActor*);
 
@@ -77,7 +78,10 @@ public:
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-    void SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+    bool SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+
+    bool MatchesConfiguration(const FGuid& InRaidInstanceId, const FGuid& InWeaponInstanceId) const;
+    void InterruptReload();
 
     bool ConfigureWeapon(FGuid RaidInstanceId, FGuid WeaponInstanceId, FName DefinitionId, int32 Capacity, int32 InitialLoadedAmmo,
         float InFireInterval, float InReloadDuration, FName InAmmoDefinitionId, EProximaBallisticPolicy InBallisticPolicy);
@@ -114,6 +118,8 @@ protected:
     FGuid ActiveReloadOperationId;
 
 private:
+    friend class AProximaCharacter;
+
     struct FShotRequestRecord
     {
         FVector AimDirection = FVector::ZeroVector;
@@ -138,6 +144,12 @@ private:
     TMap<FGuid, FName> CancelReloadResults;
     FTimerHandle ReloadTimerHandle;
     FProximaWeaponEligibilityCheck EligibilityValidator;
+    FProximaWeaponEligibilityCheck RequiredEligibilityValidator;
+    bool bEligibilityValidatorInstalled = false;
+    bool bRequiredEligibilityValidatorInstalled = false;
+
+    bool InstallRequiredEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+    bool EnsureEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
 
     UFUNCTION(Server, Reliable)
     void ServerRequestFire(FGuid RequestId, FVector_NetQuantizeNormal AimDirection);
@@ -158,5 +170,6 @@ private:
 
     void CompleteReload();
     void NotifyActionResolved(FGuid RequestId, FName Result);
+    FName GetActionEligibilityFailure() const;
 };
 

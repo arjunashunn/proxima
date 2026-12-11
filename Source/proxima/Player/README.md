@@ -1,0 +1,68 @@
+# Player integration
+
+The character owns health, inventory, weapon and raid extraction components. A
+server-side health elimination disables the weapon, which releases any pending
+reload reservation, and submits a `Killed` raid outcome for the character's
+registered participant identity. `AProximaGameMode::Logout` records a
+`Disconnected` outcome from the server-cached identity bound at registration.
+
+A trusted server integration must call `BindRaidParticipantIdentity` with the
+participant ID issued by the approved authentication or matchmaking owner,
+after the pawn has a server PlayerController and PlayerState and the raid is accepting participants. The call binds
+that identity and registers extraction eligibility. There is deliberately no
+fallback to `PlayerId`, actor name, GUID generation, or client-supplied identity;
+missing or invalid identity fails closed. The repository does not yet provide
+the upstream identity issuer, so production registration remains an integration
+prerequisite.
+
+Finalized result details replicate only to the owning client through its
+extraction component; raid GameState replicates lifecycle state, not the roster's
+participant results. Server-side result storage is raid-local and is not durable
+settlement. No health, raid, inventory, weapon, ammunition or ballistic
+configuration is supplied by the character.
+
+The server must initialize health and inventory, register authorized inventory
+containers, configure the weapon from approved data, call
+`InstallRaidWeaponPolicies` with the current raid ID, approved weapon instance
+ID and the existing approved
+equipment and shot policies, and bind an approved ballistics consumer using
+`MakeRaidShotValidator` as its shot validator. Both policies are mandatory;
+they are composed with authoritative active-participant checks, not replaced.
+A separate, non-replaceable player gate is installed during component
+initialization. An existing weapon eligibility validator remains required; if
+none exists, setup installs the supplied weapon policy. Later attempts to replace
+that validator fail. The gate checks both configured weapon and raid IDs before
+fire or reload can consume or reserve ammo. Damage also
+requires an approved `MaxAcceptedDamage`. Input requires an Enhanced Input
+component, a mapping context, 2D move/look actions and boolean fire/reload
+actions. Fire and reload use one request per action start. Interaction
+also requires its own approved range, target and active raid configuration.
+
+For player-controlled pawns, the weapon ignores the requested aim and uses the
+server controller's current control rotation; the shot origin remains the
+actor location. Both actions require an authoritative, possessed owner, living
+health and the server eligibility validator. Reload rechecks eligibility at
+completion and releases its reservation on failure. AI/non-player actor aim
+continues to use its supplied server-side direction.
+
+The ballistics consumer and its separate target validator must be installed by
+trusted server code; neither is supplied here. The wrapper validates the shot's
+raid and server-observed view but does not replace content, target, equipment,
+trace or mitigation policy. No client damage or hit is accepted.
+View rotation is server-observed but can originate in client input; turn-rate,
+rewind, camera obstruction, raid termination and network abuse policies remain
+unapproved. No production mappings, weapon tuning or assets are provided.
+Persistent result settlement, reconnect policy, and the canonical identity
+provider remain unresolved.
+
+Unpossession interrupts an in-progress reload without disabling the weapon;
+the same participant can act again only if authoritative membership and all
+other checks pass after re-possession. Elimination and end play still disable
+the weapon permanently.
+On raid pause or participant finalization, the composed validator blocks new
+actions and rechecks at reload completion, but no immediate raid-terminal
+weapon callback exists. The ballistics consumer's configured IDs and shot
+validator cannot be inspected through its current API: a trusted server must
+bind the correct consumer and wrapper. A mismatched consumer can reject an
+already accepted shot after ammunition is consumed. Policies must be synchronous
+and side-effect-free.

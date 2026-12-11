@@ -6,6 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Loot/ProximaLootSource.h"
+#include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
 
 UProximaInteractionComponent::UProximaInteractionComponent()
@@ -26,6 +28,94 @@ void UProximaInteractionComponent::BeginPlay()
 void UProximaInteractionComponent::SetInteractionTarget(AActor* Target)
 {
 	InteractionTarget = Target;
+}
+
+void UProximaInteractionComponent::RequestLootSearch()
+{
+	AProximaLootSource* Target = Cast<AProximaLootSource>(InteractionTarget.Get());
+	if (!IsValid(Target) || NextLootRequestId == 0)
+	{
+		OnLootSearchResult.Broadcast(Target, false, TArray<FProximaInventoryItem>());
+		return;
+	}
+	ServerRequestLootSearch(Target, NextLootRequestId++);
+}
+
+void UProximaInteractionComponent::RequestLootTake(FGuid ItemId, FGuid DestinationId, FGuid OperationId)
+{
+	AProximaLootSource* Target = Cast<AProximaLootSource>(InteractionTarget.Get());
+	if (!IsValid(Target) || NextLootRequestId == 0)
+	{
+		OnLootTakeResult.Broadcast(OperationId, false, FName(TEXT("Unavailable")));
+		return;
+	}
+	ServerRequestLootTake(Target, ItemId, DestinationId, OperationId, NextLootRequestId++);
+}
+
+bool UProximaInteractionComponent::AcceptLootRequestId(uint32 RequestId)
+{
+	if (RequestId == 0 || RequestId <= LastLootRequestId)
+	{
+		return false;
+	}
+	LastLootRequestId = RequestId;
+	return true;
+}
+
+void UProximaInteractionComponent::SetLootRequestValidator(FProximaLootRequestValidator Validator)
+{
+	if (GetOwner() && GetOwner()->HasAuthority())
+	{
+		LootRequestValidator = MoveTemp(Validator);
+	}
+}
+
+bool UProximaInteractionComponent::CanProcessLootRequest(APawn* Pawn, uint32 RequestId)
+{
+	const AProximaGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+	if (!AcceptLootRequestId(RequestId) || !GameMode || !GameMode->IsActiveParticipant(Pawn) ||
+		!LootRequestValidator.IsBound())
+	{
+		return false;
+	}
+	return LootRequestValidator.Execute(Pawn) && IsValid(GameMode) && GameMode->IsActiveParticipant(Pawn);
+}
+
+bool UProximaInteractionComponent::IsTargetReachableOnServer(AActor* Target) const
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	return IsValid(Pawn) && Pawn->HasAuthority() && IsValid(Target) && Target->GetWorld() == Pawn->GetWorld() &&
+		IsServerObservedTargetReachable(Target) && HasLineOfSight(Target);
+}
+
+void UProximaInteractionComponent::ServerRequestLootSearch_Implementation(AProximaLootSource* Target, uint32 RequestId)
+{
+	TArray<FProximaInventoryItem> Items;
+	APawn* Pawn = Cast<APawn>(GetOwner());
+	const bool bAccepted = CanProcessLootRequest(Pawn, RequestId) &&
+		IsTargetReachableOnServer(Target) && Target->SearchOnServer(Pawn, this, Items);
+	ClientLootSearchResult(Target, bAccepted, Items);
+}
+
+void UProximaInteractionComponent::ServerRequestLootTake_Implementation(AProximaLootSource* Target, FGuid ItemId,
+	FGuid DestinationId, FGuid OperationId, uint32 RequestId)
+{
+	FName Reason(TEXT("Unavailable"));
+	APawn* Pawn = Cast<APawn>(GetOwner());
+	const bool bAccepted = CanProcessLootRequest(Pawn, RequestId) &&
+		IsTargetReachableOnServer(Target) && Target->TakeOnServer(Pawn, this, ItemId, DestinationId, OperationId, Reason);
+	ClientLootTakeResult(OperationId, bAccepted, Reason);
+}
+
+void UProximaInteractionComponent::ClientLootSearchResult_Implementation(AProximaLootSource* Target, bool bAccepted,
+	const TArray<FProximaInventoryItem>& Items)
+{
+	OnLootSearchResult.Broadcast(Target, bAccepted, Items);
+}
+
+void UProximaInteractionComponent::ClientLootTakeResult_Implementation(FGuid OperationId, bool bAccepted, FName Reason)
+{
+	OnLootTakeResult.Broadcast(OperationId, bAccepted, Reason);
 }
 
 void UProximaInteractionComponent::RequestInteraction()
