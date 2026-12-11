@@ -127,6 +127,70 @@ bool UProximaInventoryComponent::RegisterContainer(UProximaInventoryContainerCom
     return true;
 }
 
+bool UProximaInventoryComponent::IsRegisterableContainer(const UProximaInventoryContainerComponent* Container) const
+{
+    if (!RaidInstanceId.IsValid() || !IsValid(Container) || !IsValid(Container->GetOwner()) ||
+        !Container->GetContainerId().IsValid() || Container->GetRaidInstanceId() != RaidInstanceId)
+    {
+        return false;
+    }
+    return !Containers.ContainsByPredicate([Container](const UProximaInventoryContainerComponent* Existing)
+    {
+        return Existing != Container && IsValid(Existing) && Existing->GetContainerId() == Container->GetContainerId();
+    });
+}
+
+bool UProximaInventoryComponent::IsEligiblePrimaryDestination(const UProximaInventoryContainerComponent* Container) const
+{
+    return IsRegisterableContainer(Container) && Container->ContainerOwner == GetOwner() && Container->GetOwner() == GetOwner() &&
+        !Container->IsLootClaimOnly() && Containers.Contains(Container);
+}
+
+bool UProximaInventoryComponent::AssignPrimaryDestination(UProximaInventoryContainerComponent* Container)
+{
+    if (!IsInGameThread() || !GetOwner() || !GetOwner()->HasAuthority() || bTransferInProgress || !IsRegisterableContainer(Container) ||
+        Container->ContainerOwner != GetOwner() || Container->GetOwner() != GetOwner() || Container->IsLootClaimOnly())
+    {
+        return false;
+    }
+    // Every precondition passed above, so registration cannot reject; verify anyway before publishing.
+    if (!RegisterContainer(Container) || !IsEligiblePrimaryDestination(Container))
+    {
+        return false;
+    }
+    if (PrimaryDestinationContainerId != Container->GetContainerId())
+    {
+        PrimaryDestinationContainerId = Container->GetContainerId();
+        GetOwner()->ForceNetUpdate();
+    }
+    return true;
+}
+
+void UProximaInventoryComponent::RevalidatePrimaryDestinationOnServer()
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || !PrimaryDestinationContainerId.IsValid())
+    {
+        return;
+    }
+    if (!IsEligiblePrimaryDestination(FindContainer(PrimaryDestinationContainerId)))
+    {
+        PrimaryDestinationContainerId.Invalidate();
+        GetOwner()->ForceNetUpdate();
+    }
+}
+
+bool UProximaInventoryComponent::ResolvePrimaryDestinationOnServer(FGuid& OutContainerId)
+{
+    OutContainerId.Invalidate();
+    RevalidatePrimaryDestinationOnServer();
+    if (!GetOwner() || !GetOwner()->HasAuthority() || !PrimaryDestinationContainerId.IsValid())
+    {
+        return false;
+    }
+    OutContainerId = PrimaryDestinationContainerId;
+    return true;
+}
+
 UProximaInventoryContainerComponent* UProximaInventoryComponent::FindContainer(const FGuid& Id) const
 {
     for (UProximaInventoryContainerComponent* Container : Containers)
@@ -354,6 +418,7 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
         OutReason = FName(TEXT("TransferInProgress"));
         return false;
     }
+    RevalidatePrimaryDestinationOnServer();
     TGuardValue<bool> TransferGuard(bTransferInProgress, true);
 
     if (const FTransferRecord* Existing = TransferOperations.Find(OperationId))
@@ -477,6 +542,7 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
 void UProximaInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME_CONDITION(UProximaInventoryComponent, PrimaryDestinationContainerId, COND_OwnerOnly);
 }
 
 void UProximaInventoryComponent::NotifyTransferResolved(const FGuid OperationId, const bool bAccepted, const FName Reason, const int64 InStateVersion)

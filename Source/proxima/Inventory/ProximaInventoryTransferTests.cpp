@@ -233,4 +233,98 @@ bool FProximaInventorySynchronousTransferTest::RunTest(const FString& Parameters
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryPrimaryDestinationTest,
+    "Proxima.Inventory.Destination.ServerAssigned",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryPrimaryDestinationTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize the inventory test world."));
+        return false;
+    }
+
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    AActor* OtherParticipant = TestWorld.World->SpawnActor<AActor>();
+    AActor* FirstActor = TestWorld.World->SpawnActor<AActor>();
+    AActor* ForeignActor = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant || !OtherParticipant || !FirstActor || !ForeignActor)
+    {
+        AddError(TEXT("Could not spawn inventory test actors."));
+        return false;
+    }
+
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* First = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Second = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Foreign = TestWorld.AddComponent<UProximaInventoryContainerComponent>(ForeignActor);
+    UProximaInventoryContainerComponent* WrongRaid = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    // Logically owned by Participant but attached to another actor, so its replication would follow that actor's connection.
+    UProximaInventoryContainerComponent* Detached = TestWorld.AddComponent<UProximaInventoryContainerComponent>(FirstActor);
+    UProximaInventoryContainerComponent* Uninitialized = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+
+    const FGuid RaidId = FGuid::NewGuid();
+    const FGuid FirstId = FGuid::NewGuid();
+    const FGuid SecondId = FGuid::NewGuid();
+    TestTrue(TEXT("First initializes"), First->InitializeContainer(FirstId, RaidId, Participant));
+    TestTrue(TEXT("Second initializes"), Second->InitializeContainer(SecondId, RaidId, Participant));
+    TestTrue(TEXT("Foreign initializes"), Foreign->InitializeContainer(FGuid::NewGuid(), RaidId, OtherParticipant));
+    TestTrue(TEXT("Wrong-raid container initializes"), WrongRaid->InitializeContainer(FGuid::NewGuid(), FGuid::NewGuid(), Participant));
+    const FGuid DetachedId = FGuid::NewGuid();
+    TestTrue(TEXT("Detached container initializes"), Detached->InitializeContainer(DetachedId, RaidId, Participant));
+
+    FGuid Resolved;
+    TestFalse(TEXT("Uninitialized inventory cannot assign"), Inventory->AssignPrimaryDestination(First));
+    TestFalse(TEXT("Unassigned destination does not resolve"), Inventory->ResolvePrimaryDestinationOnServer(Resolved));
+    TestFalse(TEXT("Unassigned destination id is invalid"), Inventory->GetPrimaryDestinationId().IsValid());
+
+    TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(RaidId));
+    TestFalse(TEXT("Null container cannot be assigned"), Inventory->AssignPrimaryDestination(nullptr));
+    TestFalse(TEXT("Uninitialized container cannot be assigned"), Inventory->AssignPrimaryDestination(Uninitialized));
+    TestFalse(TEXT("Wrong-owner container cannot be assigned"), Inventory->AssignPrimaryDestination(Foreign));
+    TestFalse(TEXT("Cross-raid container cannot be assigned"), Inventory->AssignPrimaryDestination(WrongRaid));
+    TestFalse(TEXT("Component on another actor cannot be assigned despite logical ownership"), Inventory->AssignPrimaryDestination(Detached));
+    TestFalse(TEXT("Failed assignments leave no destination"), Inventory->ResolvePrimaryDestinationOnServer(Resolved));
+
+    TestTrue(TEXT("Owned container is assigned"), Inventory->AssignPrimaryDestination(First));
+    TestTrue(TEXT("Assigned destination resolves"), Inventory->ResolvePrimaryDestinationOnServer(Resolved));
+    TestEqual(TEXT("Resolved destination is the first container"), Resolved, FirstId);
+    TestEqual(TEXT("Destination id is exposed to the owner copy"), Inventory->GetPrimaryDestinationId(), FirstId);
+
+    TestFalse(TEXT("Rejected reassignment is refused"), Inventory->AssignPrimaryDestination(Foreign));
+    TestTrue(TEXT("Rejected reassignment keeps the previous destination"), Inventory->ResolvePrimaryDestinationOnServer(Resolved));
+    TestEqual(TEXT("Previous destination retained"), Resolved, FirstId);
+
+    FProximaInventoryItem Item;
+    Item.InstanceId = FGuid::NewGuid();
+    Item.DefinitionId = TEXT("test.item");
+    Item.Quantity = 1;
+    Item.RaidInstanceId = RaidId;
+    TestTrue(TEXT("First accepts item"), First->AddItem(Item));
+    FName Reason;
+    int64 Version = 0;
+    TestFalse(TEXT("Rejected wrong-owner candidate was not registered"),
+        Inventory->TransferItemOnServer(FirstId, Foreign->GetContainerId(), Item.InstanceId, FGuid::NewGuid(), 0, Reason, Version));
+    TestEqual(TEXT("Wrong-owner candidate unavailable"), Reason, FName(TEXT("ContainerUnavailable")));
+    TestFalse(TEXT("Rejected cross-raid candidate was not registered"),
+        Inventory->TransferItemOnServer(FirstId, WrongRaid->GetContainerId(), Item.InstanceId, FGuid::NewGuid(), 1, Reason, Version));
+    TestEqual(TEXT("Cross-raid candidate unavailable"), Reason, FName(TEXT("ContainerUnavailable")));
+    TestFalse(TEXT("Rejected detached candidate was not registered"),
+        Inventory->TransferItemOnServer(FirstId, DetachedId, Item.InstanceId, FGuid::NewGuid(), 2, Reason, Version));
+    TestEqual(TEXT("Detached candidate unavailable"), Reason, FName(TEXT("ContainerUnavailable")));
+
+    TestTrue(TEXT("Eligible reassignment succeeds"), Inventory->AssignPrimaryDestination(Second));
+    TestTrue(TEXT("Reassigned destination resolves"), Inventory->ResolvePrimaryDestinationOnServer(Resolved));
+    TestEqual(TEXT("Resolved destination is the second container"), Resolved, SecondId);
+
+    Second->DestroyComponent();
+    TestFalse(TEXT("Destroyed destination fails closed"), Inventory->ResolvePrimaryDestinationOnServer(Resolved));
+    TestFalse(TEXT("Failed resolve clears the output"), Resolved.IsValid());
+    TestFalse(TEXT("Lost destination invalidates the owner hint"), Inventory->GetPrimaryDestinationId().IsValid());
+    return true;
+}
+
 #endif

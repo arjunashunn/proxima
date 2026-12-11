@@ -101,6 +101,19 @@ public:
     bool ReleaseAmmoReservation(const FGuid& OperationId);
     bool GetNextTransferSequenceOnServer(int64& OutSequence) const;
 
+    // Server-only. Designates the participant-owned container that receives taken items.
+    // Fails closed (keeping any previous assignment) unless the inventory is initialized and the
+    // container is same-raid, owned by this inventory's owner, and not loot-claim-only.
+    // Registers the container as a side effect. Reassignment to another eligible container is allowed.
+    bool AssignPrimaryDestination(UProximaInventoryContainerComponent* Container);
+    // Server-only. Re-validates the assigned destination; if it is no longer eligible the assignment
+    // (and its replicated hint) is cleared. Ownership/eligibility loss is not observed by events, so this runs
+    // lazily on resolve, assign and transfer; the owner hint can be stale until then.
+    bool ResolvePrimaryDestinationOnServer(FGuid& OutContainerId);
+    void RevalidatePrimaryDestinationOnServer();
+    // Owner-only hint for UI display only: it can be stale and never authorizes anything; the server revalidates on every use.
+    FGuid GetPrimaryDestinationId() const { return PrimaryDestinationContainerId; }
+
     // Server game-thread only. The bound validator must enforce raid membership,
     // eligibility, item/schema and global instance policy, and destination capacity;
     // an unbound validator denies. Validators must be synchronous and side-effect-free.
@@ -148,6 +161,10 @@ private:
     TMap<FGuid, FAmmoReservation> AmmoReservations;
     TMap<FGuid, FTransferRecord> TransferOperations;
     FGuid RaidInstanceId;
+    UPROPERTY(Replicated)
+    FGuid PrimaryDestinationContainerId;
+    bool IsEligiblePrimaryDestination(const UProximaInventoryContainerComponent* Container) const;
+    bool IsRegisterableContainer(const UProximaInventoryContainerComponent* Container) const;
     FProximaInventoryTransferValidator TransferValidator;
     int64 LastTransferSequence = -1;
     bool bTransferInProgress = false;
