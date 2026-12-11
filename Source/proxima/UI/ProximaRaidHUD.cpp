@@ -159,15 +159,120 @@ void AProximaRaidHUD::HandleThreatWarningChanged(bool bActive)
 	bThreatWarningActive = bActive;
 }
 
+UProximaInteractionComponent* AProximaRaidHUD::GetLocalInteraction() const
+{
+	if (!IsValid(PlayerOwner) || !PlayerOwner->IsLocalController())
+	{
+		return nullptr;
+	}
+
+	AProximaCharacter* Character = Cast<AProximaCharacter>(PlayerOwner->GetPawn());
+	if (!IsValid(Character) || Character->GetController() != PlayerOwner || !Character->IsLocallyControlled())
+	{
+		return nullptr;
+	}
+
+	UProximaInteractionComponent* Interaction = Character->GetInteractionComponent();
+	return IsValid(Interaction) && Interaction->GetOwner() == Character && Interaction->IsRegistered() &&
+		Interaction->IsActive() && Interaction->HasBegunPlay() ? Interaction : nullptr;
+}
+
+void AProximaRaidHUD::RefreshInteractionBinding()
+{
+	UProximaInteractionComponent* Current = GetLocalInteraction();
+	if (!Current)
+	{
+		ClearInteractionBinding();
+		return;
+	}
+	if (BoundInteraction.Get() == Current)
+	{
+		return;
+	}
+
+	ClearInteractionBinding();
+	BoundInteraction = Current;
+	Current->OnInteractionResult.AddUniqueDynamic(this, &AProximaRaidHUD::HandleInteractionResult);
+	Current->OnLootSearchResult.AddUniqueDynamic(this, &AProximaRaidHUD::HandleLootSearchResult);
+	Current->OnLootTakeResult.AddUniqueDynamic(this, &AProximaRaidHUD::HandleLootTakeResult);
+}
+
+void AProximaRaidHUD::ClearInteractionBinding()
+{
+	if (UProximaInteractionComponent* Interaction = BoundInteraction.Get())
+	{
+		Interaction->OnInteractionResult.RemoveDynamic(this, &AProximaRaidHUD::HandleInteractionResult);
+		Interaction->OnLootSearchResult.RemoveDynamic(this, &AProximaRaidHUD::HandleLootSearchResult);
+		Interaction->OnLootTakeResult.RemoveDynamic(this, &AProximaRaidHUD::HandleLootTakeResult);
+	}
+	BoundInteraction.Reset();
+	LastInteractionFeedback.Reset();
+	LastLootFeedback.Reset();
+}
+
+bool AProximaRaidHUD::RequestLootSearch()
+{
+	RefreshInteractionBinding();
+	UProximaInteractionComponent* Interaction = BoundInteraction.Get();
+	if (!Interaction)
+	{
+		return false;
+	}
+	Interaction->RequestLootSearch();
+	return true;
+}
+
+void AProximaRaidHUD::HandleInteractionResult(AActor* Target, EProximaInteractionResult Result)
+{
+	if (!BoundInteraction.IsValid() || BoundInteraction.Get() != GetLocalInteraction())
+	{
+		ClearInteractionBinding();
+		return;
+	}
+	switch (Result)
+	{
+	case EProximaInteractionResult::Success: LastInteractionFeedback = TEXT("Last interaction: completed"); break;
+	case EProximaInteractionResult::InvalidTarget: LastInteractionFeedback = TEXT("Last interaction: no valid target"); break;
+	case EProximaInteractionResult::OutOfRange: LastInteractionFeedback = TEXT("Last interaction: out of range"); break;
+	case EProximaInteractionResult::LineOfSightBlocked: LastInteractionFeedback = TEXT("Last interaction: blocked"); break;
+	case EProximaInteractionResult::Unavailable: LastInteractionFeedback = TEXT("Last interaction: unavailable"); break;
+	case EProximaInteractionResult::Unauthorized: LastInteractionFeedback = TEXT("Last interaction: not permitted"); break;
+	case EProximaInteractionResult::DuplicateRequest: LastInteractionFeedback = TEXT("Last interaction: duplicate request"); break;
+	default: LastInteractionFeedback = TEXT("Last interaction: unknown result"); break;
+	}
+}
+
+void AProximaRaidHUD::HandleLootSearchResult(AProximaLootSource* Target, bool bAccepted, const TArray<FProximaInventoryItem>& Items)
+{
+	if (!BoundInteraction.IsValid() || BoundInteraction.Get() != GetLocalInteraction())
+	{
+		ClearInteractionBinding();
+		return;
+	}
+	LastLootFeedback = bAccepted ? TEXT("Last loot search: accepted") : TEXT("Last loot search: unavailable");
+}
+
+void AProximaRaidHUD::HandleLootTakeResult(FGuid OperationId, bool bAccepted, FName Reason)
+{
+	if (!BoundInteraction.IsValid() || BoundInteraction.Get() != GetLocalInteraction())
+	{
+		ClearInteractionBinding();
+		return;
+	}
+	LastLootFeedback = bAccepted ? TEXT("Last loot take: accepted") : TEXT("Last loot take: unavailable");
+}
+
 void AProximaRaidHUD::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	RefreshThreatWarningBinding();
+	RefreshInteractionBinding();
 }
 
 void AProximaRaidHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClearThreatWarningBinding();
+	ClearInteractionBinding();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -175,6 +280,7 @@ void AProximaRaidHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	RefreshThreatWarningBinding();
+	RefreshInteractionBinding();
 	if (!Canvas || !GEngine || !GEngine->GetSmallFont() || !PlayerOwner || !PlayerOwner->IsLocalController())
 	{
 		return;
@@ -198,5 +304,32 @@ void AProximaRaidHUD::DrawHUD()
 		Canvas->StrLen(GEngine->GetSmallFont(), WarningText, Width, Height);
 		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f), X - 4.0f, Y - 2.0f, Width + 8.0f, Height + 4.0f);
 		DrawText(WarningText, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	}
+	Y += LineHeight;
+	if (const UProximaInteractionComponent* Interaction = BoundInteraction.Get())
+	{
+		const FString Prompt = Interaction->GetInteractionPrompt().ToString();
+		if (!Prompt.IsEmpty())
+		{
+			DrawText(FString::Printf(TEXT("Interaction: %s"), *Prompt.Left(160)), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		}
+		else
+		{
+			DrawText(TEXT("Interaction: no prompt"), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		}
+	}
+	else
+	{
+		DrawText(TEXT("Interaction: unavailable"), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	}
+	if (!LastInteractionFeedback.IsEmpty())
+	{
+		Y += LineHeight;
+		DrawText(LastInteractionFeedback, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	}
+	if (!LastLootFeedback.IsEmpty())
+	{
+		Y += LineHeight;
+		DrawText(LastLootFeedback, FLinearColor::White, X, Y, GEngine->GetSmallFont());
 	}
 }

@@ -128,4 +128,87 @@ bool FProximaRaidHUDThreatTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidHUDInteractionTest, "Proxima.UI.InteractionBinding", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaHUDInteractionTest"));
+	if (!TestNotNull(TEXT("Test world exists"), World))
+	{
+		return false;
+	}
+	World->InitializeNewWorld(UWorld::InitializationValues()
+		.AllowAudioPlayback(false)
+		.RequiresHitProxies(false)
+		.CreatePhysicsScene(true)
+		.CreateNavigation(false)
+		.CreateAISystem(false)
+		.ShouldSimulatePhysics(false)
+		.SetTransactional(false));
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	AProximaRaidHUD* HUD = World->SpawnActor<AProximaRaidHUD>();
+	AProximaCharacter* First = World->SpawnActor<AProximaCharacter>();
+	AProximaCharacter* Second = World->SpawnActor<AProximaCharacter>();
+	if (!TestNotNull(TEXT("Controller exists"), Controller) || !TestNotNull(TEXT("HUD exists"), HUD) ||
+		!TestNotNull(TEXT("First character exists"), First) || !TestNotNull(TEXT("Second character exists"), Second))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	TestFalse(TEXT("Search without a local pawn is not dispatched"), HUD->RequestLootSearch());
+	HUD->PlayerOwner = Controller;
+	Controller->Possess(First);
+	UProximaInteractionComponent* FirstInteraction = First->GetInteractionComponent();
+	UProximaInteractionComponent* SecondInteraction = Second->GetInteractionComponent();
+	if (!TestNotNull(TEXT("First interaction exists"), FirstInteraction) ||
+		!TestNotNull(TEXT("Second interaction exists"), SecondInteraction))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	HUD->RefreshInteractionBinding();
+	TestTrue(TEXT("Local interaction is bound"), HUD->BoundInteraction.Get() == FirstInteraction);
+	TestTrue(TEXT("No target still dispatches through the interaction API"), HUD->RequestLootSearch());
+	TestEqual(TEXT("No target reports unavailable"), HUD->LastLootFeedback, FString(TEXT("Last loot search: unavailable")));
+	FirstInteraction->OnInteractionResult.Broadcast(nullptr, EProximaInteractionResult::OutOfRange);
+	TestEqual(TEXT("Server interaction rejection is shown"), HUD->LastInteractionFeedback, FString(TEXT("Last interaction: out of range")));
+
+	TArray<FProximaInventoryItem> Items;
+	FProximaInventoryItem Item;
+	Item.DefinitionId = FName(TEXT("PrivateTestItem"));
+	Items.Add(Item);
+	FirstInteraction->OnLootSearchResult.Broadcast(nullptr, true, Items);
+	TestEqual(TEXT("Search response does not display item contents"), HUD->LastLootFeedback, FString(TEXT("Last loot search: accepted")));
+	SecondInteraction->OnLootTakeResult.Broadcast(FGuid::NewGuid(), false, FName(TEXT("Unavailable")));
+	TestEqual(TEXT("Another character cannot change feedback"), HUD->LastLootFeedback, FString(TEXT("Last loot search: accepted")));
+
+	Controller->Possess(Second);
+	HUD->RefreshInteractionBinding();
+	TestTrue(TEXT("New pawn is bound"), HUD->BoundInteraction.Get() == SecondInteraction);
+	TestTrue(TEXT("Old feedback is cleared"), HUD->LastInteractionFeedback.IsEmpty() && HUD->LastLootFeedback.IsEmpty());
+	TestFalse(TEXT("Old interaction is unbound"), FirstInteraction->OnLootSearchResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootSearchResult));
+	FirstInteraction->OnInteractionResult.Broadcast(nullptr, EProximaInteractionResult::Success);
+	TestTrue(TEXT("Old pawn cannot restore feedback"), HUD->LastInteractionFeedback.IsEmpty());
+	SecondInteraction->OnLootTakeResult.Broadcast(FGuid::NewGuid(), true, FName(TEXT("Accepted")));
+	TestEqual(TEXT("Take result reports server response only"), HUD->LastLootFeedback, FString(TEXT("Last loot take: accepted")));
+	SecondInteraction->DestroyComponent();
+	HUD->RefreshInteractionBinding();
+	TestTrue(TEXT("Component teardown clears feedback"), HUD->LastLootFeedback.IsEmpty());
+	TestFalse(TEXT("Component teardown clears binding"), HUD->BoundInteraction.IsValid());
+	Controller->Possess(First);
+	HUD->RefreshInteractionBinding();
+	TestTrue(TEXT("Interaction rebinds after possession"), HUD->BoundInteraction.Get() == FirstInteraction);
+	HUD->Destroy();
+	TestFalse(TEXT("HUD teardown unbinds interaction"), FirstInteraction->OnInteractionResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleInteractionResult));
+	TestFalse(TEXT("HUD teardown unbinds search"), FirstInteraction->OnLootSearchResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootSearchResult));
+	TestFalse(TEXT("HUD teardown unbinds take"), FirstInteraction->OnLootTakeResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootTakeResult));
+	World->DestroyWorld(false);
+	return true;
+}
+
 #endif

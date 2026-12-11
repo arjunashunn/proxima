@@ -225,7 +225,7 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 		!IsValid(Character) || Character->GetWorld() != World || !Character->HasAuthority() ||
 		!PlayerController || !PlayerController->HasAuthority() || PlayerController->GetPawn() != Character ||
 		!PlayerController->GetPlayerState<APlayerState>() || !IsValid(Extraction) ||
-		Extraction->GetOwner() != Character || !Extraction->HasAuthority() ||
+		!IsValid(Extraction->GetOwner()) || Extraction->GetOwner() != Character || !Extraction->GetOwner()->HasAuthority() ||
 		!AuthenticatedParticipantId.IsValid() || !WeaponInstanceId.IsValid() ||
 		!RaidGameState || RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers ||
 		!RaidGameState->RaidInstanceId.TryToGuid(RaidInstanceId) ||
@@ -250,7 +250,8 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 		!HasConfiguredExtractionEndpoint(World) || !IsValid(Character) || !Character->HasAuthority() ||
 		!IsValid(PlayerController) || Character->GetController() != PlayerController || !PlayerController->HasAuthority() ||
 		PlayerController->GetPawn() != Character || !PlayerController->GetPlayerState<APlayerState>() ||
-		!IsValid(Extraction) || Extraction->GetOwner() != Character || !Extraction->HasAuthority() ||
+		!IsValid(Extraction) || !IsValid(Extraction->GetOwner()) || Extraction->GetOwner() != Character ||
+		!Extraction->GetOwner()->HasAuthority() ||
 		!AuthenticatedParticipantId.IsValid() || !WeaponInstanceId.IsValid() ||
 		!AdmissionPolicy.IsBound() || !WeaponPolicy.IsBound() || !ShotPolicy.IsBound() || !ExtractionPolicy.IsBound() ||
 		RegisteredParticipants.Contains(AuthenticatedParticipantId.Value) ||

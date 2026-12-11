@@ -1,19 +1,18 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Ballistics/ProximaHitscanComponent.h"
 #include "GameFramework/GameModeBase.h"
+#include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameState.h"
 #include "Raid/ProximaRaidResult.h"
+#include "Weapons/ProximaWeaponComponent.h"
 #include "ProximaGameMode.generated.h"
 
 class AController;
 class AProximaCharacter;
 class APlayerController;
 class APawn;
-class UProximaExtractionComponent;
-class FProximaExtractionEligibilityCheck;
-class FProximaHitscanShotValidator;
-class FProximaWeaponEligibilityCheck;
 
 // Server-only, synchronous, side-effect-free admission policy for an identity already authenticated by its issuer.
 DECLARE_DELEGATE_RetVal_TwoParams(bool, FProximaRaidParticipantAdmissionPolicy, const FProximaRaidId&, const FProximaParticipantId&);
