@@ -23,12 +23,30 @@ bool AProximaLootSource::InitializeLootOnServer(const FProximaInventoryItem& Ite
 	if (!HasAuthority() || !IsValid(Contents) || !RaidState || !RaidState->RaidInstanceId.TryToGuid(RaidId) ||
 		Item.RaidInstanceId != RaidId || !Item.InstanceId.IsValid() || Item.DefinitionId.IsNone() ||
 		Item.Quantity <= 0 || Item.ProvenanceSource.IsNone() || !Item.TransferHistory.IsEmpty() ||
-		Contents->GetContainerId().IsValid())
+		Contents->GetContainerId().IsValid() || !GameMode ||
+		!GameMode->IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity) ||
+		!GameMode->ConfigureLootSourceOnServer(this))
 	{
 		return false;
 	}
-	return GameMode && GameMode->RegisterLootInstanceOnServer(RaidId, Item.InstanceId) && Contents->MarkLootClaimOnly() &&
-		Contents->InitializeContainer(FGuid::NewGuid(), RaidId, this) && Contents->AddItem(Item);
+	const bool bInitialized = GameMode->RegisterLootInstanceOnServer(RaidId, Item.InstanceId) &&
+		Contents->MarkLootClaimOnly() && Contents->InitializeContainer(FGuid::NewGuid(), RaidId, this) && Contents->AddItem(Item);
+	if (bInitialized)
+	{
+		ContentsChangedHandle = Contents->OnContentChanged().AddUObject(this, &AProximaLootSource::HandleContentsChanged);
+	}
+	return bInitialized;
+}
+
+void AProximaLootSource::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (IsValid(Contents) && ContentsChangedHandle.IsValid())
+	{
+		Contents->OnContentChanged().Remove(ContentsChangedHandle);
+		ContentsChangedHandle.Reset();
+	}
+	BrowseSnapshots.Reset();
+	Super::EndPlay(EndPlayReason);
 }
 
 void AProximaLootSource::SetLootAccessValidator(FProximaLootAccessValidator Validator)
@@ -59,27 +77,96 @@ bool AProximaLootSource::IsParticipantAllowed(const APawn* Participant) const
 		Contents->GetRaidInstanceId() == RaidId;
 }
 
-bool AProximaLootSource::SearchOnServer(APawn* Participant, UProximaInteractionComponent* Interaction, TArray<FProximaInventoryItem>& OutItems)
+bool AProximaLootSource::SearchOnServer(APawn* Participant, UProximaInteractionComponent* Interaction, const FGuid& SessionId,
+	TArray<FProximaLootViewItem>& OutItems, FGuid& OutSnapshotId)
 {
 	OutItems.Reset();
-	if (!IsValid(Interaction) || Interaction->GetOwner() != Participant ||
-		!IsParticipantAllowed(Participant) || !Interaction->IsTargetReachableOnServer(this))
+	OutSnapshotId.Invalidate();
+	if (!SessionId.IsValid() || !IsValid(Interaction) || Interaction->GetOwner() != Participant ||
+		!Interaction->IsTargetReachableOnServer(this) || !IsParticipantAllowed(Participant) ||
+		!IsValid(Interaction) || Interaction->GetOwner() != Participant ||
+		!Interaction->IsTargetReachableOnServer(this))
 	{
 		return false;
 	}
-	Searchers.Add(TWeakObjectPtr<AActor>(Participant));
-	OutItems = Contents->GetItems();
+
+	FProximaLootBrowseSnapshot Snapshot;
+	Snapshot.SessionId = SessionId;
+	Snapshot.SnapshotId = FGuid::NewGuid();
+	Snapshot.ContentRevision = Contents->GetContentRevision();
+	for (const FProximaInventoryItem& Item : Contents->GetItems())
+	{
+		if (!Item.InstanceId.IsValid())
+		{
+			OutItems.Reset();
+			return false;
+		}
+		Snapshot.ItemIds.Add(Item.InstanceId);
+		FProximaLootViewItem& ViewItem = OutItems.AddDefaulted_GetRef();
+		ViewItem.ItemId = Item.InstanceId;
+		ViewItem.DefinitionId = Item.DefinitionId;
+		ViewItem.Quantity = Item.Quantity;
+	}
+	if (!IsParticipantAllowed(Participant) || !IsValid(Interaction) || Interaction->GetOwner() != Participant ||
+		!Interaction->IsTargetReachableOnServer(this) ||
+		Contents->GetContentRevision() != Snapshot.ContentRevision)
+	{
+		OutItems.Reset();
+		return false;
+	}
+
+	BrowseSnapshots.Add(TWeakObjectPtr<AActor>(Participant), MoveTemp(Snapshot));
+	OutSnapshotId = BrowseSnapshots.FindChecked(TWeakObjectPtr<AActor>(Participant)).SnapshotId;
 	return true;
 }
 
+bool AProximaLootSource::IsBrowseSnapshotCurrent(APawn* Participant, UProximaInteractionComponent* Interaction,
+	const FGuid& SessionId, const FGuid& SnapshotId) const
+{
+	if (!HasAuthority() || !IsValid(Contents) || !SessionId.IsValid() || !SnapshotId.IsValid())
+	{
+		return false;
+	}
+	const FProximaLootBrowseSnapshot* Snapshot = BrowseSnapshots.Find(TWeakObjectPtr<AActor>(Participant));
+	if (!Snapshot || Snapshot->SessionId != SessionId || Snapshot->SnapshotId != SnapshotId ||
+		Contents->GetContentRevision() != Snapshot->ContentRevision ||
+		Snapshot->ItemIds.Num() != Contents->GetItems().Num() ||
+		!IsValid(Interaction) || Interaction->GetOwner() != Participant ||
+		Interaction->InteractionSessionId != SessionId || !Interaction->IsAuthoritySessionBound() ||
+		!Interaction->IsTargetReachableOnServer(const_cast<AProximaLootSource*>(this)))
+	{
+		return false;
+	}
+	return IsParticipantAllowed(Participant) && IsValid(Interaction) && Interaction->GetOwner() == Participant &&
+		Interaction->InteractionSessionId == SessionId && Interaction->IsAuthoritySessionBound() &&
+		Interaction->IsTargetReachableOnServer(const_cast<AProximaLootSource*>(this));
+}
+
+void AProximaLootSource::ForgetBrowseSnapshot(APawn* Participant, UProximaInteractionComponent* Interaction, const FGuid& SessionId)
+{
+	if (!IsValid(Participant) || !IsValid(Interaction) || Interaction->GetOwner() != Participant)
+	{
+		return;
+	}
+	const TWeakObjectPtr<AActor> Key(Participant);
+	if (const FProximaLootBrowseSnapshot* Snapshot = BrowseSnapshots.Find(Key))
+	{
+		if (!SessionId.IsValid() || Snapshot->SessionId == SessionId)
+		{
+			BrowseSnapshots.Remove(Key);
+		}
+	}
+}
+
 bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionComponent* Interaction,
-	const FGuid& ItemId, const FGuid& DestinationId, const FGuid& OperationId,
+	const FGuid& ItemId, const FGuid& SnapshotId, const FGuid& OperationId,
 	FName& OutReason)
 {
 	OutReason = FName(TEXT("Unavailable"));
+	const FProximaLootBrowseSnapshot* Snapshot = BrowseSnapshots.Find(TWeakObjectPtr<AActor>(Participant));
 	if (!IsValid(Interaction) || Interaction->GetOwner() != Participant || !ItemId.IsValid() ||
-		!DestinationId.IsValid() || !OperationId.IsValid() || !Searchers.Contains(TWeakObjectPtr<AActor>(Participant)) ||
-		!IsParticipantAllowed(Participant) || !Interaction->IsTargetReachableOnServer(this))
+		!SnapshotId.IsValid() || !OperationId.IsValid() || !Snapshot || !Snapshot->ItemIds.Contains(ItemId) ||
+		!IsBrowseSnapshotCurrent(Participant, Interaction, Interaction->InteractionSessionId, SnapshotId))
 	{
 		return false;
 	}
@@ -89,24 +176,57 @@ bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionCom
 	}
 
 	UProximaInventoryComponent* Inventory = Participant->FindComponentByClass<UProximaInventoryComponent>();
+	FGuid DestinationId;
 	int64 RequestSequence = -1;
-	if (!IsValid(Inventory) || !Inventory->RegisterContainer(Contents) ||
+	if (!IsValid(Inventory) || !Inventory->ResolvePrimaryDestinationOnServer(DestinationId) ||
+		!Inventory->RegisterContainer(Contents) ||
 		!Inventory->GetNextTransferSequenceOnServer(RequestSequence) || !Contents->BeginLootClaim(Participant))
 	{
 		return false;
 	}
 
 	FProximaInventoryTransferValidator PreCommit = FProximaInventoryTransferValidator::CreateLambda(
-		[this, Participant, Interaction](const AActor* TransferParticipant, const UProximaInventoryContainerComponent* Source,
+		[this, Participant, Interaction, SnapshotId, Inventory](const AActor* TransferParticipant, const UProximaInventoryContainerComponent* Source,
 			const UProximaInventoryContainerComponent* Destination, const FProximaInventoryItem& Item)
 		{
+			FGuid CurrentDestinationId;
 			return TransferParticipant == Participant && Source == Contents && Destination != Contents &&
 				IsValid(Interaction) && Interaction->GetOwner() == Participant &&
-				IsParticipantAllowed(Participant) && Interaction->IsTargetReachableOnServer(this);
+				IsBrowseSnapshotCurrent(Participant, Interaction, Interaction->InteractionSessionId, SnapshotId) &&
+				IsValid(Inventory) && IsValid(Destination) &&
+				Inventory->ResolvePrimaryDestinationOnServer(CurrentDestinationId) &&
+				Destination->GetContainerId() == CurrentDestinationId;
 		});
 	int64 StateVersion = 0;
 	const bool bTransferred = Inventory->TransferItemOnServer(Contents->GetContainerId(), DestinationId, ItemId,
 		OperationId, RequestSequence, OutReason, StateVersion, MoveTemp(PreCommit));
-	Contents->EndLootClaim();
+	if (IsValid(Contents))
+	{
+		Contents->EndLootClaim();
+	}
 	return bTransferred;
+}
+
+void AProximaLootSource::HandleContentsChanged(UProximaInventoryContainerComponent* Container, uint64 Revision)
+{
+	if (Container != Contents || !HasAuthority())
+	{
+		return;
+	}
+	TArray<TWeakObjectPtr<AActor>> Participants;
+	BrowseSnapshots.GetKeys(Participants);
+	for (const TWeakObjectPtr<AActor>& ParticipantKey : Participants)
+	{
+		APawn* Participant = Cast<APawn>(ParticipantKey.Get());
+		UProximaInteractionComponent* Interaction = IsValid(Participant)
+			? Participant->FindComponentByClass<UProximaInteractionComponent>() : nullptr;
+		if (IsValid(Interaction))
+		{
+			Interaction->InvalidateLootBrowseSnapshot(this);
+		}
+		else
+		{
+			BrowseSnapshots.Remove(ParticipantKey);
+		}
+	}
 }

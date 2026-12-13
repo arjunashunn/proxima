@@ -73,6 +73,9 @@ before a request; losing sampled visibility or switching target restarts the
 warning. A rejected request enters timed recovery. No target is retained after
 visibility is lost, and terminal health permanently stops this component.
 `GetGuardState` is server-local and is not replicated.
+When an observation ends, its pending weapon-request correlation ID is
+invalidated. A late action-resolution event from that prior observation is
+ignored and cannot move the guard into recovery for a newly observed target.
 
 The guard sends its server-observed threat to the targeted player's
 `UProximaThreatWarningComponent`, never to a guard-replicated property. Only an
@@ -105,3 +108,5 @@ module dependency; no AIController or AI module is required.
 Run `Proxima.AI.Guard` automation tests in an engine-enabled build. Integration
 still requires tests for dedicated-server authority, lifecycle/target removal,
 occlusion, weapon rejection/acceptance, and networked warning presentation.
+The automation sources and behavior described here are not compiler, runtime,
+multiplayer, or beta-acceptance evidence; those validations remain outstanding.

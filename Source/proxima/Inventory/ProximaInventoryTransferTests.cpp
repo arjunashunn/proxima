@@ -2,10 +2,11 @@
 
 #include "Inventory/ProximaInventoryComponent.h"
 
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 
 namespace
 {
@@ -15,12 +16,7 @@ namespace
 
         bool Initialize()
         {
-            World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaInventoryTransferTestWorld"));
-            if (!World)
-            {
-                return false;
-            }
-            World->InitializeNewWorld(UWorld::InitializationValues()
+            World = ProximaAutomation::CreateTestWorld(TEXT("ProximaInventoryTransferTestWorld"), UWorld::InitializationValues()
                 .AllowAudioPlayback(false)
                 .RequiresHitProxies(false)
                 .CreatePhysicsScene(false)
@@ -28,6 +24,10 @@ namespace
                 .CreateAISystem(false)
                 .ShouldSimulatePhysics(false)
                 .SetTransactional(false));
+            if (!World)
+            {
+                return false;
+            }
             World->InitializeActorsForPlay(FURL());
             World->BeginPlay();
             return true;
@@ -91,6 +91,7 @@ bool FProximaInventorySynchronousTransferTest::RunTest(const FString& Parameters
     const FGuid WrongRaidId = FGuid::NewGuid();
     TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(RaidId));
     TestTrue(TEXT("Source initializes"), Source->InitializeContainer(SourceId, RaidId, Participant));
+    TestTrue(TEXT("Destination capacity configures before initialization"), Destination->SetMaxItemSlotsOnServer(1));
     TestTrue(TEXT("Destination initializes"), Destination->InitializeContainer(DestinationId, RaidId, Participant));
     TestTrue(TEXT("Restricted container initializes"), Restricted->InitializeContainer(RestrictedId, RaidId, OtherParticipant));
     TestTrue(TEXT("Other raid container initializes"), WrongRaid->InitializeContainer(WrongRaidId, FGuid::NewGuid(), Participant));
@@ -148,6 +149,15 @@ bool FProximaInventorySynchronousTransferTest::RunTest(const FString& Parameters
     }
     TestEqual(TEXT("Provenance is retained"), Destination->GetItems()[0].ProvenanceSource, Item.ProvenanceSource);
     TestEqual(TEXT("Operation is recorded once"), Destination->GetItems()[0].TransferHistory.Num(), 1);
+
+    FProximaInventoryItem OverflowItem = Item;
+    OverflowItem.InstanceId = FGuid::NewGuid();
+    TestTrue(TEXT("Source accepts a second item for capacity check"), Source->AddItem(OverflowItem));
+    TestFalse(TEXT("Transfer rejects a full destination"), Inventory->TransferItemOnServer(
+        SourceId, DestinationId, OverflowItem.InstanceId, FGuid::NewGuid(), 5, Reason, Version));
+    TestEqual(TEXT("Full destination has a stable rejection reason"), Reason, FName(TEXT("DestinationFull")));
+    TestEqual(TEXT("Capacity rejection preserves source"), Source->GetItems().Num(), 1);
+    TestEqual(TEXT("Capacity rejection leaves destination unchanged"), Destination->GetItems().Num(), 1);
     TestTrue(TEXT("Matching operation replay returns success"),
         Inventory->TransferItemOnServer(SourceId, DestinationId, Item.InstanceId, OperationId, 4, Reason, Version));
     TestEqual(TEXT("Replay returns original version"), Version, CommittedVersion);

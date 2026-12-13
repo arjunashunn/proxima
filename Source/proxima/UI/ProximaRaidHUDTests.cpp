@@ -1,12 +1,15 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "UI/ProximaRaidHUD.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Loot/ProximaLootSource.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatWarningComponent.h"
+#include "Weapons/ProximaWeaponComponent.h"
 #include "UObject/UnrealType.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidHUDStatusTest, "Proxima.UI.RaidStatus", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -17,6 +20,7 @@ bool FProximaRaidHUDStatusTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Missing raid state is not active"), Status.RaidText(), FString(TEXT("Raid: awaiting state")));
 	TestEqual(TEXT("Missing extraction is not an available exit"), Status.ExtractionText(), FString(TEXT("Extraction: awaiting state")));
 	TestEqual(TEXT("Missing health is not elimination"), Status.HealthText(), FString(TEXT("Health: awaiting state")));
+	TestEqual(TEXT("Missing weapon is not reported as ready"), Status.WeaponText(), FString(TEXT("Weapon: unavailable")));
 
 	Status.bHasRaidState = true;
 	Status.RaidPhase = EProximaRaidPhase::Active;
@@ -46,16 +50,11 @@ bool FProximaRaidHUDStatusTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidHUDThreatTest, "Proxima.UI.ThreatBinding", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidHUDWeaponTest, "Proxima.UI.WeaponStatusBinding", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FProximaRaidHUDThreatTest::RunTest(const FString& Parameters)
+bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaHUDThreatTest"));
-	if (!TestNotNull(TEXT("Test world exists"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaHUDWeaponTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(true)
@@ -63,6 +62,98 @@ bool FProximaRaidHUDThreatTest::RunTest(const FString& Parameters)
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world exists"), World))
+	{
+		return false;
+	}
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	AProximaRaidHUD* HUD = World->SpawnActor<AProximaRaidHUD>();
+	AProximaCharacter* First = World->SpawnActor<AProximaCharacter>();
+	AProximaCharacter* Second = World->SpawnActor<AProximaCharacter>();
+	if (!TestNotNull(TEXT("Controller exists"), Controller) || !TestNotNull(TEXT("HUD exists"), HUD) ||
+		!TestNotNull(TEXT("First character exists"), First) || !TestNotNull(TEXT("Second character exists"), Second))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	auto Configure = [this](UProximaWeaponComponent* Weapon, const int32 LoadedAmmo)
+	{
+		return TestNotNull(TEXT("Weapon component exists"), Weapon) &&
+			TestTrue(TEXT("Local weapon configuration succeeds"), Weapon->ConfigureWeapon(
+				FGuid::NewGuid(), FGuid::NewGuid(), TEXT("TestWeapon"), 4, LoadedAmmo, 0.25f, 1.0f,
+				TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
+	};
+	UProximaWeaponComponent* FirstWeapon = First->GetWeaponComponent();
+	UProximaWeaponComponent* SecondWeapon = Second->GetWeaponComponent();
+	if (!Configure(FirstWeapon, 3) || !Configure(SecondWeapon, 0))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	HUD->PlayerOwner = Controller;
+	Controller->Possess(First);
+	HUD->RefreshWeaponBinding();
+	HUD->RefreshInteractionBinding();
+	TestTrue(TEXT("HUD binds only the possessed weapon"), HUD->BoundWeapon.Get() == FirstWeapon);
+	TestTrue(TEXT("Interaction remains bound alongside the weapon"), HUD->BoundInteraction.Get() == First->GetInteractionComponent());
+	First->GetInteractionComponent()->OnLootTakeResult.Broadcast(FGuid::NewGuid(), true, TEXT("Accepted"));
+	TestEqual(TEXT("Loot feedback is preserved alongside weapon feedback"), HUD->LastLootFeedback, FString(TEXT("Last loot take: accepted")));
+	TestEqual(TEXT("Owner sees authoritative loaded rounds"), FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(),
+		FString(TEXT("Weapon: ready (3 loaded)")));
+	FirstWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("Empty"));
+	TestEqual(TEXT("Rejected empty fire receives clear feedback"), HUD->LastWeaponFeedback, FString(TEXT("Last weapon action: empty")));
+	FirstWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("UnrecognizedServerReason"));
+	TestEqual(TEXT("Unknown result is not echoed into UI"), HUD->LastWeaponFeedback, FString(TEXT("Last weapon action: not accepted")));
+	SecondWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("Accepted"));
+	TestEqual(TEXT("Another pawn cannot change local feedback"), HUD->LastWeaponFeedback, FString(TEXT("Last weapon action: not accepted")));
+
+	Controller->Possess(Second);
+	HUD->RefreshWeaponBinding();
+	HUD->RefreshInteractionBinding();
+	TestTrue(TEXT("Possession change binds the new weapon"), HUD->BoundWeapon.Get() == SecondWeapon);
+	TestTrue(TEXT("Possession change clears prior feedback"), HUD->LastWeaponFeedback.IsEmpty());
+	TestTrue(TEXT("Possession change clears old loot feedback"), HUD->LastLootFeedback.IsEmpty());
+	TestTrue(TEXT("Possession change binds the new interaction"), HUD->BoundInteraction.Get() == Second->GetInteractionComponent());
+	TestEqual(TEXT("Zero loaded rounds are shown as empty"), FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(),
+		FString(TEXT("Weapon: empty (0 loaded)")));
+	TestFalse(TEXT("Previous weapon is unbound"), FirstWeapon->OnActionResolved.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleWeaponActionResolved));
+	SecondWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("ReloadStarted"));
+	TestEqual(TEXT("Reload start is confirmed from the weapon result"), HUD->LastWeaponFeedback,
+		FString(TEXT("Last weapon action: reload started")));
+	SecondWeapon->DisableWeapon(TEXT("Eliminated"));
+	TestEqual(TEXT("Terminal weapon state is visible"), FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(),
+		FString(TEXT("Weapon: disabled")));
+
+	SecondWeapon->DestroyComponent();
+	HUD->RefreshWeaponBinding();
+	TestFalse(TEXT("Component teardown clears the binding"), HUD->BoundWeapon.IsValid());
+	TestTrue(TEXT("Component teardown clears stale feedback"), HUD->LastWeaponFeedback.IsEmpty());
+	HUD->Destroy();
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidHUDThreatTest, "Proxima.UI.ThreatBinding", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaRaidHUDThreatTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaHUDThreatTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false)
+		.RequiresHitProxies(false)
+		.CreatePhysicsScene(true)
+		.CreateNavigation(false)
+		.CreateAISystem(false)
+		.ShouldSimulatePhysics(false)
+		.SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world exists"), World))
+	{
+		return false;
+	}
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 
@@ -132,12 +223,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidHUDInteractionTest, "Proxima.UI.Int
 
 bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaHUDInteractionTest"));
-	if (!TestNotNull(TEXT("Test world exists"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaHUDInteractionTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(true)
@@ -145,6 +231,10 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world exists"), World))
+	{
+		return false;
+	}
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 
@@ -178,14 +268,71 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 	FirstInteraction->OnInteractionResult.Broadcast(nullptr, EProximaInteractionResult::OutOfRange);
 	TestEqual(TEXT("Server interaction rejection is shown"), HUD->LastInteractionFeedback, FString(TEXT("Last interaction: out of range")));
 
-	TArray<FProximaInventoryItem> Items;
-	FProximaInventoryItem Item;
+	TArray<FProximaLootViewItem> Items;
+	FProximaLootViewItem Item;
+	Item.ItemId = FGuid::NewGuid();
 	Item.DefinitionId = FName(TEXT("PrivateTestItem"));
 	Items.Add(Item);
-	FirstInteraction->OnLootSearchResult.Broadcast(nullptr, true, Items);
-	TestEqual(TEXT("Search response does not display item contents"), HUD->LastLootFeedback, FString(TEXT("Last loot search: accepted")));
+	FirstInteraction->OnLootSearchResult.Broadcast(nullptr, true, true, Items);
+	TestEqual(TEXT("A response without a current interaction snapshot is not presented as current"),
+		HUD->LastLootFeedback, FString(TEXT("Last loot search: no current view")));
+	TestTrue(TEXT("Unconfirmed item data is not retained by the HUD"), HUD->LootSnapshotItems.IsEmpty());
+	TArray<FProximaLootViewItem> CurrentLootView;
+	TestFalse(TEXT("Blueprint loot panel cannot read an unconfirmed snapshot"), HUD->GetLootSnapshot(CurrentLootView));
+	TestTrue(TEXT("Failed snapshot read returns no stale item data"), CurrentLootView.IsEmpty());
 	SecondInteraction->OnLootTakeResult.Broadcast(FGuid::NewGuid(), false, FName(TEXT("Unavailable")));
-	TestEqual(TEXT("Another character cannot change feedback"), HUD->LastLootFeedback, FString(TEXT("Last loot search: accepted")));
+	TestEqual(TEXT("Another character cannot change feedback"), HUD->LastLootFeedback, FString(TEXT("Last loot search: no current view")));
+
+	AProximaLootSource* Source = World->SpawnActor<AProximaLootSource>();
+	if (!TestNotNull(TEXT("Loot source exists"), Source))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	FProximaLootViewItem OtherItem;
+	OtherItem.ItemId = FGuid::NewGuid();
+	OtherItem.DefinitionId = TEXT("SecondItem");
+	Items.Add(OtherItem);
+	FirstInteraction->SetInteractionTarget(Source);
+	FirstInteraction->CurrentLootSnapshotTarget = Source;
+	FirstInteraction->CurrentLootSnapshotId = FGuid::NewGuid();
+	FirstInteraction->CurrentLootSnapshotItems = Items;
+	FirstInteraction->OnLootSearchResult.Broadcast(Source, true, true, Items);
+	HUD->ToggleLootView();
+	TestTrue(TEXT("Opening a current snapshot selects its first item"), HUD->SelectedLootItemId == Item.ItemId);
+	HUD->MoveLootSelection(1);
+	TestTrue(TEXT("Down selects the next item"), HUD->SelectedLootItemId == OtherItem.ItemId);
+	HUD->MoveLootSelection(1);
+	TestTrue(TEXT("Selection wraps"), HUD->SelectedLootItemId == Item.ItemId);
+	HUD->PendingLootOperationId = FGuid::NewGuid();
+	const FGuid Pending = HUD->PendingLootOperationId;
+	HUD->LastLootFeedback = TEXT("Take requested; awaiting server.");
+	HUD->MoveLootSelection(1);
+	TestTrue(TEXT("Selection is held while a take is pending"), HUD->SelectedLootItemId == Item.ItemId);
+	FirstInteraction->OnLootTakeResult.Broadcast(FGuid::NewGuid(), true, TEXT("Accepted"));
+	TestTrue(TEXT("Unrelated results do not complete the pending operation"), HUD->PendingLootOperationId == Pending);
+	TestEqual(TEXT("Unrelated results do not report the pending take as accepted"), HUD->LastLootFeedback,
+		FString(TEXT("Take requested; awaiting server.")));
+	FirstInteraction->OnLootTakeResult.Broadcast(Pending, false, TEXT("Unavailable"));
+	TestFalse(TEXT("Matching result clears pending state"), HUD->PendingLootOperationId.IsValid());
+	Swap(FirstInteraction->CurrentLootSnapshotItems[0], FirstInteraction->CurrentLootSnapshotItems[1]);
+	HUD->RequestSelectedLootTake();
+	TestEqual(TEXT("Changed item order cannot dispatch a stale selection"), HUD->LastLootFeedback,
+		FString(TEXT("Loot view expired. Close and search again.")));
+	TestFalse(TEXT("Stale selection does not leave a pending take"), HUD->PendingLootOperationId.IsValid());
+
+	FirstInteraction->CurrentLootSnapshotItems = Items;
+	FirstInteraction->OnLootSearchResult.Broadcast(Source, true, true, Items);
+	HUD->MoveLootSelection(1);
+	TestTrue(TEXT("A fresh server view permits explicit selection"), HUD->SelectedLootItemId.IsValid());
+	FirstInteraction->ClearCurrentLootSnapshot();
+	TestFalse(TEXT("Invalidation clears selected item"), HUD->SelectedLootItemId.IsValid());
+	HUD->RequestSelectedLootTake();
+	TestEqual(TEXT("Invalidated view cannot request a take"), HUD->LastLootFeedback,
+		FString(TEXT("Loot view expired. Close and search again.")));
+	TestFalse(TEXT("Invalidated data is not exposed"), HUD->GetLootSnapshot(CurrentLootView));
+	TestTrue(TEXT("Invalidated data is cleared"), CurrentLootView.IsEmpty());
+	HUD->CloseLootView();
 
 	Controller->Possess(Second);
 	HUD->RefreshInteractionBinding();

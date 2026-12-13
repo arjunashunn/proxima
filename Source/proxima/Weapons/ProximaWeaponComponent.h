@@ -84,6 +84,12 @@ public:
     bool MatchesConfiguration(const FGuid& InRaidInstanceId, const FGuid& InWeaponInstanceId) const;
     void InterruptReload();
 
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    EProximaWeaponState GetWeaponState() const { return State; }
+
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    int32 GetLoadedAmmo() const { return LoadedAmmo; }
+
     bool ConfigureWeapon(FGuid RaidInstanceId, FGuid WeaponInstanceId, FName DefinitionId, int32 Capacity, int32 InitialLoadedAmmo,
         float InFireInterval, float InReloadDuration, FName InAmmoDefinitionId, EProximaBallisticPolicy InBallisticPolicy);
 

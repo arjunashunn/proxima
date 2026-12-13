@@ -2,14 +2,16 @@
 
 #include "AI/ProximaGuardActor.h"
 #include "AI/ProximaGuardHealthComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatWarningComponent.h"
 #include "Raid/ProximaGameMode.h"
@@ -24,14 +26,13 @@ namespace
 
         bool Initialize()
         {
-            World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaGuardActorTestWorld"));
+            World = ProximaAutomation::CreateTestWorld(TEXT("ProximaGuardActorTestWorld"), UWorld::InitializationValues()
+                .AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
+                .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
             if (!World)
             {
                 return false;
             }
-            World->InitializeNewWorld(UWorld::InitializationValues()
-                .AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
-                .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
             UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
             World->SetGameInstance(GameInstance);
             World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
@@ -156,6 +157,35 @@ bool FProximaGuardActorTest::RunTest(const FString& Parameters)
     Guard->GetGuardComponent()->TickComponent(0.0f, LEVELTICK_All, nullptr);
     TestTrue(TEXT("Only target receives a warning before firing"), Player->GetThreatWarningComponent()->IsThreatWarningActive());
     TestEqual(TEXT("Warning precedes damage"), PlayerHealth->GetHealth(), 10.0f);
+
+    AActor* Occluder = TestWorld.World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("Visibility blocker spawned"), Occluder))
+    {
+        return false;
+    }
+    UBoxComponent* OccluderCollision = NewObject<UBoxComponent>(Occluder, TEXT("GuardSightOccluder"));
+    if (!TestNotNull(TEXT("Visibility blocker collision created"), OccluderCollision))
+    {
+        return false;
+    }
+    Occluder->SetRootComponent(OccluderCollision);
+    OccluderCollision->SetBoxExtent(FVector(10.0f, 100.0f, 100.0f));
+    OccluderCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    OccluderCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
+    OccluderCollision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    OccluderCollision->RegisterComponent();
+    Occluder->SetActorLocation(FVector(50.0f, 0.0f, 0.0f));
+    TestWorld.World->Tick(LEVELTICK_All, 0.11f);
+    TestFalse(TEXT("Occlusion clears awareness on the next sensing sample"),
+        Player->GetThreatWarningComponent()->IsThreatWarningActive());
+    TestEqual(TEXT("Occlusion prevents the guard from applying damage"), PlayerHealth->GetHealth(), 10.0f);
+    Occluder->Destroy();
+
+    TestWorld.World->Tick(LEVELTICK_All, 0.11f);
+    TestTrue(TEXT("Visible target is reacquired after cover is removed"),
+        Player->GetThreatWarningComponent()->IsThreatWarningActive());
+    TestEqual(TEXT("Reacquisition restarts warning before damage"), PlayerHealth->GetHealth(), 10.0f);
+
     bParticipantsEligible = false;
     Guard->GetGuardComponent()->TickComponent(0.0f, LEVELTICK_All, nullptr);
     TestFalse(TEXT("Ineligibility clears warning"), Player->GetThreatWarningComponent()->IsThreatWarningActive());

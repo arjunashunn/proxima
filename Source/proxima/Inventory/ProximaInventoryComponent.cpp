@@ -20,12 +20,29 @@ bool UProximaInventoryContainerComponent::InitializeContainer(const FGuid& InCon
     return true;
 }
 
+bool UProximaInventoryContainerComponent::SetMaxItemSlotsOnServer(const int32 InMaxItemSlots)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || ContainerId.IsValid() ||
+        InMaxItemSlots < 1 || InMaxItemSlots > 100)
+    {
+        return false;
+    }
+    MaxItemSlots = InMaxItemSlots;
+    GetOwner()->ForceNetUpdate();
+    return true;
+}
+
+bool UProximaInventoryContainerComponent::CanFitItemOnServer(const FProximaInventoryItem& Item) const
+{
+    return GetOwner() && GetOwner()->HasAuthority() && Item.InstanceId.IsValid() && !Item.DefinitionId.IsNone() &&
+        Item.Quantity > 0 && Item.RaidInstanceId.IsValid() && Item.RaidInstanceId == RaidInstanceId &&
+        MaxItemSlots > 0 && Items.Num() < MaxItemSlots &&
+        !Items.ContainsByPredicate([&Item](const FProximaInventoryItem& Existing) { return Existing.InstanceId == Item.InstanceId; });
+}
+
 bool UProximaInventoryContainerComponent::AddItem(const FProximaInventoryItem& Item)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || !Item.InstanceId.IsValid() || Item.DefinitionId.IsNone() ||
-        Item.Quantity <= 0 || !Item.RaidInstanceId.IsValid() || Item.RaidInstanceId != RaidInstanceId ||
-        Items.ContainsByPredicate([&Item](const FProximaInventoryItem& Existing) { return Existing.InstanceId == Item.InstanceId; }) ||
-        !CanMutateContent())
+    if (!CanFitItemOnServer(Item) || !CanMutateContent())
     {
         return false;
     }
@@ -114,6 +131,7 @@ void UProximaInventoryContainerComponent::GetLifetimeReplicatedProps(TArray<FLif
     DOREPLIFETIME_CONDITION(UProximaInventoryContainerComponent, RaidInstanceId, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(UProximaInventoryContainerComponent, Items, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(UProximaInventoryContainerComponent, StateVersion, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(UProximaInventoryContainerComponent, MaxItemSlots, COND_OwnerOnly);
 }
 
 UProximaInventoryComponent::UProximaInventoryComponent()
@@ -598,6 +616,10 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
         {
             Record.Reason = FName(TEXT("PolicyUnavailable"));
         }
+        else if (!Destination->CanFitItemOnServer(Item))
+        {
+            Record.Reason = FName(TEXT("DestinationFull"));
+        }
         else if (!TransferValidator.Execute(Participant, Source, Destination, Item))
         {
             Record.Reason = FName(TEXT("TransferPolicyRejected"));
@@ -612,7 +634,8 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
         }
         else if (!IsValid(Participant) || !IsValid(Source) || !IsValid(Destination) || !IsValid(Source->GetOwner()) || !IsValid(Destination->GetOwner()) ||
             Source->StateVersion != SourceVersion || Destination->StateVersion != DestinationVersion ||
-            !Source->CanParticipantAccess(Participant) || !Destination->CanParticipantAccess(Participant))
+            !Source->CanParticipantAccess(Participant) || !Destination->CanParticipantAccess(Participant) ||
+            !Destination->CanFitItemOnServer(Item))
         {
             Record.Reason = FName(TEXT("TransferStateChanged"));
         }

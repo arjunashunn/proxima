@@ -3,12 +3,13 @@
 #include "Ballistics/ProximaHitscanComponent.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Components/SphereComponent.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "UObject/UnrealType.h"
 #include <limits>
 
@@ -20,14 +21,13 @@ namespace
 
         bool Initialize()
         {
-            World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaHitscanTestWorld"));
+            World = ProximaAutomation::CreateTestWorld(TEXT("ProximaHitscanTestWorld"), UWorld::InitializationValues()
+                .AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
+                .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
             if (!World)
             {
                 return false;
             }
-            World->InitializeNewWorld(UWorld::InitializationValues()
-                .AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
-                .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
             World->InitializeActorsForPlay(FURL());
             World->BeginPlay();
             return true;

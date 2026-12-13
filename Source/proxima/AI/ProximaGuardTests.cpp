@@ -10,7 +10,7 @@
 #include <limits>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardConfigTest, "Proxima.AI.Guard.Configuration",
-    EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FProximaGuardConfigTest::RunTest(const FString& Parameters)
 {
@@ -26,7 +26,7 @@ bool FProximaGuardConfigTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardDecisionTest, "Proxima.AI.Guard.RangeAndOrdering",
-    EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FProximaGuardDecisionTest::RunTest(const FString& Parameters)
 {
@@ -45,8 +45,25 @@ bool FProximaGuardDecisionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardActionCorrelationTest, "Proxima.AI.Guard.ActionCorrelation",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaGuardActionCorrelationTest::RunTest(const FString& Parameters)
+{
+    const FGuid PendingRequest = FGuid::NewGuid();
+    TestTrue(TEXT("The current request may resolve"), ProximaGuardDecision::IsCurrentActionResolution(
+        PendingRequest, PendingRequest));
+    TestFalse(TEXT("An older request cannot resolve the current action"), ProximaGuardDecision::IsCurrentActionResolution(
+        PendingRequest, FGuid::NewGuid()));
+    TestFalse(TEXT("An invalid pending request cannot resolve"), ProximaGuardDecision::IsCurrentActionResolution(
+        FGuid(), PendingRequest));
+    TestFalse(TEXT("An invalid resolution cannot resolve"), ProximaGuardDecision::IsCurrentActionResolution(
+        PendingRequest, FGuid()));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardWarningReplicationTest, "Proxima.AI.Guard.WarningReplication",
-    EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FProximaGuardWarningReplicationTest::RunTest(const FString& Parameters)
 {
@@ -99,7 +116,7 @@ bool FProximaGuardWarningReplicationTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaThreatSourcesTest, "Proxima.AI.Guard.OverlappingWarnings",
-    EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FProximaThreatSourcesTest::RunTest(const FString& Parameters)
 {

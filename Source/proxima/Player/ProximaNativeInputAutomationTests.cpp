@@ -2,7 +2,7 @@
 
 #include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -10,6 +10,7 @@
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaInputConfig.h"
 #include "UObject/UnrealType.h"
@@ -21,12 +22,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaNativeInputTest"));
-	if (!TestNotNull(TEXT("Test world created"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaNativeInputTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(false)
@@ -34,6 +30,10 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	APlayerController* Controller = World->SpawnActor<APlayerController>();
@@ -52,7 +52,7 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 
 	if (!TestEqual(TEXT("Two movement axes bound"), Input->AxisBindings.Num(), 2) ||
 		!TestEqual(TEXT("Two mouse axes bound"), Input->AxisKeyBindings.Num(), 2) ||
-		!TestEqual(TEXT("Three actions bound"), Input->KeyBindings.Num(), 3))
+		!TestEqual(TEXT("Four actions bound"), Input->KeyBindings.Num(), 4))
 	{
 		World->DestroyWorld(false);
 		return false;
@@ -92,11 +92,12 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Interact is bound on press"), Input->KeyBindings[0].Chord.Key == EKeys::E && Input->KeyBindings[0].KeyEvent == IE_Pressed);
 	TestTrue(TEXT("Fire is bound on press"), Input->KeyBindings[1].Chord.Key == EKeys::LeftMouseButton && Input->KeyBindings[1].KeyEvent == IE_Pressed);
 	TestTrue(TEXT("Reload is bound on press"), Input->KeyBindings[2].Chord.Key == EKeys::R && Input->KeyBindings[2].KeyEvent == IE_Pressed);
+	TestTrue(TEXT("Gamepad west interacts on press"), Input->KeyBindings[3].Chord.Key == EKeys::Gamepad_FaceButton_Left && Input->KeyBindings[3].KeyEvent == IE_Pressed);
 
 	Character->SetupPlayerInputComponent(Input);
 	TestEqual(TEXT("Repeated setup does not duplicate movement"), Input->AxisBindings.Num(), 2);
 	TestEqual(TEXT("Repeated setup does not duplicate mouse"), Input->AxisKeyBindings.Num(), 2);
-	TestEqual(TEXT("Repeated setup does not duplicate actions"), Input->KeyBindings.Num(), 3);
+	TestEqual(TEXT("Repeated setup does not duplicate actions"), Input->KeyBindings.Num(), 4);
 	Controller->UnPossess();
 	TestTrue(TEXT("Unpossession removes forward mappings"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).IsEmpty());
 	TestTrue(TEXT("Unpossession removes right mappings"), Controller->PlayerInput->GetKeysForAxis(RightAxis).IsEmpty());
@@ -108,9 +109,9 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 	UEnhancedInputComponent* EnhancedInput = NewObject<UEnhancedInputComponent>(Character);
 	Character->SetupPlayerInputComponent(EnhancedInput);
 	TestEqual(TEXT("Native defaults also bind on an enhanced component"), EnhancedInput->AxisBindings.Num(), 2);
-	TestEqual(TEXT("Enhanced component receives the native actions"), EnhancedInput->KeyBindings.Num(), 3);
+	TestEqual(TEXT("Enhanced component receives the native actions"), EnhancedInput->KeyBindings.Num(), 4);
 	Character->SetupPlayerInputComponent(EnhancedInput);
-	TestEqual(TEXT("Enhanced component defaults are not duplicated"), EnhancedInput->KeyBindings.Num(), 3);
+	TestEqual(TEXT("Enhanced component defaults are not duplicated"), EnhancedInput->KeyBindings.Num(), 4);
 	Character->Destroy();
 	TestTrue(TEXT("EndPlay removes native mappings"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).IsEmpty());
 	World->DestroyWorld(false);
@@ -124,12 +125,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaInputConfigPrecedenceAutomationTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaInputPrecedenceTest"));
-	if (!TestNotNull(TEXT("Test world created"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaInputPrecedenceTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(false)
@@ -137,6 +133,10 @@ bool FProximaInputConfigPrecedenceAutomationTest::RunTest(const FString& Paramet
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
 	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
 	FObjectPropertyBase* ConfigProperty = FindFProperty<FObjectPropertyBase>(AProximaCharacter::StaticClass(), TEXT("InputConfig"));
 	if (!TestNotNull(TEXT("Character spawned"), Character) || !TestNotNull(TEXT("Input config property exists"), ConfigProperty))
@@ -184,12 +184,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaNativeInputClientRestartTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaInputClientRestartTest"));
-	if (!TestNotNull(TEXT("World created"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaInputClientRestartTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(false)
@@ -197,6 +192,10 @@ bool FProximaNativeInputClientRestartTest::RunTest(const FString& Parameters)
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("World created"), World))
+	{
+		return false;
+	}
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	APlayerController* Controller = World->SpawnActor<APlayerController>();

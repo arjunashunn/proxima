@@ -13,6 +13,7 @@ class UProximaHealthComponent;
 class UProximaInteractionComponent;
 class UProximaInputConfig;
 class UProximaInventoryComponent;
+class UProximaInventoryContainerComponent;
 class UProximaThreatWarningComponent;
 class UProximaWeaponComponent;
 class UPlayerInput;
@@ -38,6 +39,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	UProximaInventoryComponent* GetInventoryComponent() const { return InventoryComponent; }
+	UProximaInventoryContainerComponent* GetRaidInventoryDestination() const { return RaidInventoryDestination; }
+
+	bool InitializeRaidInventoryOnServer(const FGuid& RaidId, int32 MaxItemSlots);
 
 	UFUNCTION(BlueprintPure, Category = "Weapons")
 	UProximaWeaponComponent* GetWeaponComponent() const { return WeaponComponent; }
@@ -70,6 +74,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
 	TObjectPtr<UProximaInventoryComponent> InventoryComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
+	TObjectPtr<UProximaInventoryContainerComponent> RaidInventoryDestination;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons")
 	TObjectPtr<UProximaWeaponComponent> WeaponComponent;

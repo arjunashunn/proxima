@@ -34,4 +34,9 @@ namespace ProximaGuardDecision
     {
         return Now >= WarningUntil && Now >= NextAttemptTime && IsWithinRange(Origin, Target, AttackRange);
     }
+
+    inline bool IsCurrentActionResolution(const FGuid& PendingRequestId, const FGuid& RequestId)
+    {
+        return PendingRequestId.IsValid() && RequestId.IsValid() && PendingRequestId == RequestId;
+    }
 }

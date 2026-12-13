@@ -56,6 +56,9 @@ public:
     bool InitializeContainer(const FGuid& InContainerId, const FGuid& InRaidInstanceId, AActor* InContainerOwner);
     bool AddItem(const FProximaInventoryItem& Item);
     const TArray<FProximaInventoryItem>& GetItems() const { return Items; }
+    bool SetMaxItemSlotsOnServer(int32 InMaxItemSlots);
+    bool CanFitItemOnServer(const FProximaInventoryItem& Item) const;
+    int32 GetMaxItemSlots() const { return MaxItemSlots; }
     FGuid GetContainerId() const { return ContainerId; }
     FGuid GetRaidInstanceId() const { return RaidInstanceId; }
     bool CanParticipantAccess(const AActor* Participant) const;
@@ -69,6 +72,9 @@ public:
 
     UPROPERTY(EditDefaultsOnly, Category="Inventory|Access")
     bool bAllowParticipantAccess = false;
+
+    UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category="Inventory|Capacity", meta=(ClampMin="1", ClampMax="100"))
+    int32 MaxItemSlots = 20;
 
 protected:
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
@@ -125,6 +131,8 @@ public:
     UProximaInventoryComponent();
 
     bool InitializeInventory(const FGuid& InRaidInstanceId);
+    bool IsInitialized() const { return RaidInstanceId.IsValid(); }
+    FGuid GetRaidInstanceId() const { return RaidInstanceId; }
     void SetTransferValidator(FProximaInventoryTransferValidator Validator);
     bool RegisterContainer(UProximaInventoryContainerComponent* Container);
     bool ReserveAmmo(FName DefinitionId, int32 RequestedQuantity, const FGuid& OperationId, int32& OutReservedQuantity);
