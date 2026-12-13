@@ -1,0 +1,394 @@
+{
+  "type": "object",
+  "required": [
+    "schema_version",
+    "catalog_id",
+    "catalog_version",
+    "stash_capacity_slots",
+    "selected_weapon_slot_id",
+    "items",
+    "equipment_slots",
+    "starter_grant",
+    "loot_policy",
+    "loot_sources",
+    "encounters",
+    "npc_providers",
+    "extractions",
+    "provider_id",
+    "project",
+    "missions",
+    "goals"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "catalog_id": {"type": "string", "pattern": "^proxima\\.shipboard\\.[a-z0-9_]+$"},
+    "catalog_version": {"type": "string", "pattern": "^[1-9][0-9]*\\.[0-9]+\\.[0-9]+$"},
+    "description": {"type": "string", "minLength": 1},
+    "stash_capacity_slots": {"type": "integer", "minimum": 1, "maximum": 100},
+    "selected_weapon_slot_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["definition_id", "display_name", "description", "category", "max_stack_quantity", "weapon"],
+        "properties": {
+          "definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "display_name": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "minLength": 1},
+          "category": {"enum": ["weapon", "ammunition", "utility", "medical", "salvage", "mission_record"]},
+          "icon_key": {"type": "string", "pattern": "^icon\\.shipboard\\.[a-z][a-z0-9_]*\\.v1$"},
+          "max_stack_quantity": {"type": "integer", "minimum": 1, "maximum": 999},
+          "equipment_slot_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "weapon": {
+            "required": [
+              "ammo_definition_id",
+              "capacity",
+              "initial_ammo",
+              "fire_interval",
+              "reload_duration",
+              "range",
+              "damage",
+              "channel",
+              "max_shot_transactions",
+              "approved_trace_policy",
+              "no_mitigation",
+              "rewind_policy"
+            ],
+            "properties": {
+              "ammo_definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+              "capacity": {"type": "integer", "minimum": 1},
+              "initial_ammo": {"type": "integer", "minimum": 1},
+              "fire_interval": {"type": "number", "minimum": 0.01},
+              "reload_duration": {"type": "number", "minimum": 0.01},
+              "range": {"type": "number", "minimum": 1},
+              "damage": {"type": "number", "minimum": 0.01},
+              "channel": {"enum": ["ECC_Visibility"]},
+              "max_shot_transactions": {"type": "integer", "minimum": 1},
+              "approved_trace_policy": {"const": true},
+              "no_mitigation": {"const": true},
+              "rewind_policy": {"const": "none"}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "equipment_slots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["slot_id", "display_name", "allowed_definition_ids"],
+        "properties": {
+          "slot_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "display_name": {"type": "string", "minLength": 1},
+          "allowed_definition_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"}
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "starter_grant": {
+      "type": "object",
+      "required": ["grant_id", "items"],
+      "properties": {
+        "grant_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["slot_id", "definition_id", "quantity"],
+            "properties": {
+              "slot_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+              "definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+              "quantity": {"type": "integer", "minimum": 1}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "loot_policy": {
+      "type": "object",
+      "required": ["npc_corpse_drop_policy", "interaction"],
+      "properties": {
+        "npc_corpse_drop_policy": {"const": "exact_equipment_on_death"},
+        "interaction": {
+          "type": "object",
+          "required": ["max_range_cm", "request_burst_capacity", "requests_per_second"],
+          "properties": {
+            "max_range_cm": {"type": "number", "minimum": 50, "maximum": 1000},
+            "request_burst_capacity": {"type": "number", "minimum": 1, "maximum": 100},
+            "requests_per_second": {"type": "number", "minimum": 0.1, "maximum": 20}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "loot_sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["loot_id", "map_id", "marker_id", "items"],
+        "properties": {
+          "loot_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "map_id": {"type": "string", "pattern": "^ship_[a-z][a-z0-9_]*$"},
+          "marker_id": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["definition_id", "quantity"],
+              "properties": {
+                "definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+                "quantity": {"type": "integer", "minimum": 1}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "encounters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "encounter_id",
+          "map_id",
+          "npc_entity_seed",
+          "role",
+          "post_marker",
+          "waypoint_markers",
+          "spawn_enabled",
+          "presentation",
+          "weapon_definition_id",
+          "ammo_definition_id",
+          "additional_equipment",
+          "behavior",
+          "actor",
+          "patrol",
+          "corpse_drop_policy"
+        ],
+        "properties": {
+          "encounter_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "map_id": {"type": "string", "pattern": "^ship_[a-z][a-z0-9_]*$"},
+          "npc_entity_seed": {"type": "string", "pattern": "^shipboard\\.npc\\.[a-z0-9_]+$"},
+          "role": {"const": "security_guard"},
+          "post_marker": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
+          "waypoint_markers": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"}},
+          "spawn_enabled": {"type": "boolean"},
+          "presentation": {
+            "type": "object",
+            "required": ["character_mesh_asset", "animation_class", "mesh_relative_transform"],
+            "properties": {
+              "character_mesh_asset": {},
+              "animation_class": {},
+              "mesh_relative_transform": {
+                "type": "array",
+                "description": "translation XYZ in cm, Unreal FRotator pitch/yaw/roll in degrees, then uniform scale",
+                "minItems": 7,
+                "maxItems": 7,
+                "items": {"type": "number"}
+              }
+            },
+            "additionalProperties": false
+          },
+          "weapon_definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "ammo_definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "additional_equipment": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["definition_id", "quantity"],
+              "properties": {
+                "definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+                "quantity": {"type": "integer", "minimum": 1}
+              },
+              "additionalProperties": false
+            }
+          },
+          "behavior": {
+            "type": "object",
+            "required": ["sight_range_cm", "attack_range_cm", "sense_interval_seconds", "attack_interval_seconds", "retry_interval_seconds", "warning_interval_seconds", "max_candidates"],
+            "properties": {
+              "sight_range_cm": {"type": "number", "minimum": 1},
+              "attack_range_cm": {"type": "number", "minimum": 1},
+              "sense_interval_seconds": {"type": "number", "minimum": 0.01},
+              "attack_interval_seconds": {"type": "number", "minimum": 0.01},
+              "retry_interval_seconds": {"type": "number", "minimum": 0.01},
+              "warning_interval_seconds": {"type": "number", "minimum": 0.01},
+              "max_candidates": {"type": "integer", "minimum": 1, "maximum": 64}
+            },
+            "additionalProperties": false
+          },
+          "actor": {
+            "type": "object",
+            "required": ["initial_health", "max_accepted_damage", "collision_radius_cm", "incoming_damage_channel"],
+            "properties": {
+              "initial_health": {"type": "number", "minimum": 0.01},
+              "max_accepted_damage": {"type": "number", "minimum": 0.01},
+              "collision_radius_cm": {"type": "number", "minimum": 0.01},
+              "incoming_damage_channel": {"enum": ["ECC_Visibility"]}
+            },
+            "additionalProperties": false
+          },
+          "patrol": {
+            "type": "object",
+            "required": ["speed_cm_per_second", "acceptance_radius_cm", "waypoint_pause_seconds", "nav_surface_offset_cm", "obstacle_trace_channel"],
+            "properties": {
+              "speed_cm_per_second": {"type": "number", "minimum": 0.01},
+              "acceptance_radius_cm": {"type": "number", "minimum": 0.01},
+              "waypoint_pause_seconds": {"type": "number", "minimum": 0.01},
+              "nav_surface_offset_cm": {"type": "number", "minimum": 0},
+              "obstacle_trace_channel": {"enum": ["ECC_Visibility"]}
+            },
+            "additionalProperties": false
+          },
+          "corpse_drop_policy": {"const": "exact_equipment_on_death"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "npc_providers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["npc_provider_id", "provider_id", "display_name", "role", "area_id", "post_anchor_marker", "actor_post_marker", "waypoint_markers", "spawn_enabled", "presentation", "actor", "routine", "mission_ids"],
+        "properties": {
+          "npc_provider_id": {"type": "string", "pattern": "^shipboard\\.npc\\.[a-z0-9_]+$"},
+          "provider_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "display_name": {"type": "string", "minLength": 1},
+          "role": {"type": "string", "minLength": 1},
+          "area_id": {"type": "string", "pattern": "^ship_[a-z][a-z0-9_]*$"},
+          "post_anchor_marker": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
+          "actor_post_marker": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
+          "waypoint_markers": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"}},
+          "spawn_enabled": {"type": "boolean"},
+          "presentation": {
+            "type": "object",
+            "required": ["character_mesh_asset", "animation_class", "mesh_relative_transform"],
+            "properties": {
+              "character_mesh_asset": {},
+              "animation_class": {},
+              "mesh_relative_transform": {
+                "type": "array",
+                "description": "translation XYZ in cm, Unreal FRotator pitch/yaw/roll in degrees, then uniform scale",
+                "minItems": 7,
+                "maxItems": 7,
+                "items": {"type": "number"}
+              }
+            },
+            "additionalProperties": false
+          },
+          "actor": {
+            "type": "object",
+            "required": ["initial_health", "max_accepted_damage", "collision_radius_cm", "incoming_damage_channel"],
+            "properties": {
+              "initial_health": {"type": "number", "minimum": 0.01},
+              "max_accepted_damage": {"type": "number", "minimum": 0.01},
+              "collision_radius_cm": {"type": "number", "minimum": 0.01},
+              "incoming_damage_channel": {"enum": ["ECC_Visibility"]}
+            },
+            "additionalProperties": false
+          },
+          "routine": {
+            "type": "object",
+            "required": ["speed_cm_per_second", "acceptance_radius_cm", "waypoint_pause_seconds", "nav_surface_offset_cm", "obstacle_trace_channel"],
+            "properties": {
+              "speed_cm_per_second": {"type": "number", "minimum": 0.01},
+              "acceptance_radius_cm": {"type": "number", "minimum": 0.01},
+              "waypoint_pause_seconds": {"type": "number", "minimum": 0.01},
+              "nav_surface_offset_cm": {"type": "number", "minimum": 0},
+              "obstacle_trace_channel": {"enum": ["ECC_Visibility"]}
+            },
+            "additionalProperties": false
+          },
+          "mission_ids": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}}
+        },
+        "additionalProperties": false
+      }
+    },
+    "extractions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["map_id", "marker_id", "endpoint_id", "radius_cm", "hold_seconds", "availability_policy"],
+        "properties": {
+          "map_id": {"type": "string", "pattern": "^ship_[a-z][a-z0-9_]*$"},
+          "marker_id": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
+          "endpoint_id": {"type": "string", "pattern": "^ship_[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"},
+          "radius_cm": {"type": "number", "minimum": 1},
+          "hold_seconds": {"type": "number", "minimum": 0.01},
+          "availability_policy": {"const": "server_validated"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "provider_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "project": {
+      "type": "object",
+      "required": ["project_id", "version", "prerequisite_project_ids", "required_goal_groups"],
+      "properties": {
+        "project_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "version": {"type": "integer", "minimum": 1},
+        "prerequisite_project_ids": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}},
+        "required_goal_groups": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}}}
+      },
+      "additionalProperties": false
+    },
+    "missions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["mission_id", "npc_provider_id", "goal_id", "objective_id", "area_id", "map_id", "map_package", "title", "objective", "event_type"],
+        "properties": {
+          "mission_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "npc_provider_id": {"type": "string", "pattern": "^shipboard\\.npc\\.[a-z0-9_]+$"},
+          "goal_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "objective_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "area_id": {"type": "string", "pattern": "^ship_[a-z][a-z0-9_]*$"},
+          "map_id": {"type": "string", "pattern": "^ship_[a-z][a-z0-9_]*$"},
+          "map_package": {"type": "string", "pattern": "^/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+$"},
+          "title": {"type": "string", "minLength": 1},
+          "objective": {"type": "string", "minLength": 1},
+          "event_type": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "goals": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["goal_id", "version", "prerequisite_goal_ids", "objective_id", "required_count", "event_type"],
+        "properties": {
+          "goal_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "version": {"type": "integer", "minimum": 1},
+          "prerequisite_goal_ids": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}},
+          "objective_id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "required_count": {"type": "integer", "minimum": 1},
+          "event_type": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

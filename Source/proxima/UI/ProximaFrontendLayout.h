@@ -1,0 +1,60 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class AHUD;
+class UCanvas;
+class UFont;
+class UProximaFrontendIconRegistry;
+struct FProximaFrontendProfile;
+
+enum class EProximaFrontendHitAction : uint8
+{
+	MainOption,
+	Back,
+	Slot,
+	SlotClear,
+	StashItem,
+	StashPrevious,
+	StashNext,
+	Refresh,
+	Save,
+	MissionPrevious,
+	MissionNext,
+	ObjectivePrevious,
+	ObjectiveNext,
+	MissionAccept,
+	RaidOption,
+	RaidLaunch,
+	ReturnToTitle,
+	ExitWhileWaiting
+};
+
+struct FProximaFrontendHitRegion
+{
+	FBox2D Bounds;
+	EProximaFrontendHitAction Action = EProximaFrontendHitAction::Back;
+	int32 Index = INDEX_NONE;
+};
+
+struct FProximaFrontendLayout
+{
+	static constexpr int32 StashPageSize = 6;
+	static constexpr int32 ObjectivePageSize = 3;
+	TArray<FProximaFrontendHitRegion> HitRegions;
+	FVector2D CanvasSize = FVector2D::ZeroVector;
+	int32 PageTag = INDEX_NONE;
+	int32 ModeTag = INDEX_NONE;
+	void Reset();
+	void Add(const FBox2D& Bounds, EProximaFrontendHitAction Action, int32 Index = INDEX_NONE);
+	const FProximaFrontendHitRegion* HitTest(const FVector2D& Point) const;
+	bool IsCurrent(int32 Page, int32 Mode) const;
+	static bool ViewportToCanvas(const FVector2D& Mouse, const FVector2D& Viewport,
+		const FVector2D& Origin, const FVector2D& PlayerSize, const FVector2D& Canvas, FVector2D& Out);
+	static void DrawShell(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale);
+	static void DrawSelectedItem(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale,
+		const FProximaFrontendProfile& Profile, int32 SelectedSlot, int32 SelectedItem);
+	void DrawInventory(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale,
+		const FProximaFrontendProfile& Profile, const UProximaFrontendIconRegistry* Icons,
+		int32 SelectedSlot, int32 SelectedItem, int32 StashOffset, bool bPending);
+};

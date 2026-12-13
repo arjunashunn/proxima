@@ -1,16 +1,48 @@
 #include "Loot/ProximaLootSource.h"
 
 #include "Components/SceneComponent.h"
+#include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
 
+namespace
+{
+	bool AreInventoryItemsEqual(const FProximaInventoryItem& Left, const FProximaInventoryItem& Right)
+	{
+		return Left.InstanceId == Right.InstanceId && Left.DefinitionId == Right.DefinitionId &&
+			Left.Quantity == Right.Quantity && Left.RaidInstanceId == Right.RaidInstanceId &&
+			Left.ProvenanceSource == Right.ProvenanceSource && Left.TransferHistory == Right.TransferHistory;
+	}
+
+	bool AreInventoryItemArraysEqual(const TArray<FProximaInventoryItem>& Left, const TArray<FProximaInventoryItem>& Right)
+	{
+		if (Left.Num() != Right.Num())
+		{
+			return false;
+		}
+		for (int32 Index = 0; Index < Left.Num(); ++Index)
+		{
+			if (!AreInventoryItemsEqual(Left[Index], Right[Index]))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
 AProximaLootSource::AProximaLootSource()
 {
 	bReplicates = true;
-	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("LootRoot")));
+	LootCollision = CreateDefaultSubobject<USphereComponent>(TEXT("LootCollision"));
+	SetRootComponent(LootCollision);
+	LootCollision->InitSphereRadius(35.0f);
+	LootCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	LootCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	LootCollision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	Contents = CreateDefaultSubobject<UProximaInventoryContainerComponent>(TEXT("LootContents"));
 	Contents->SetIsReplicated(false);
 }
@@ -38,8 +70,250 @@ bool AProximaLootSource::InitializeLootOnServer(const FProximaInventoryItem& Ite
 	return bInitialized;
 }
 
+bool AProximaLootSource::InitializeNpcCorpseLootOnServer(const FProximaLootCustodyCommitReceipt& Receipt,
+	UProximaInventoryContainerComponent* NpcEquipmentContainer)
+{
+	return InitializeCorpseLootFromReceiptOnServer(Receipt, NpcEquipmentContainer, true);
+}
+
+bool AProximaLootSource::InitializeLootFromDurableCustodySnapshotOnServer(const FProximaLootCustodyCommitReceipt& Snapshot)
+{
+	return InitializeCorpseLootFromReceiptOnServer(Snapshot, nullptr, false);
+}
+
+bool AProximaLootSource::InitializeWorldLootFromDurableCustodySnapshotOnServer(
+	const FProximaWorldLootCustodySnapshot& Snapshot)
+{
+	const AProximaGameState* RaidState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+	FGuid CurrentRaidId;
+	if (!HasAuthority() || !RaidState || !RaidState->RaidInstanceId.TryToGuid(CurrentRaidId) ||
+		!Snapshot.RaidInstanceId.IsValid() || Snapshot.RaidInstanceId != CurrentRaidId)
+	{
+		return false;
+	}
+	return InitializeDurableLootOnServer(FGuid(), Snapshot.LootCustodyId, Snapshot.ContainerId,
+		Snapshot.RaidInstanceId, Snapshot.SnapshotRevision, Snapshot.bClaimAvailable, Snapshot.Items,
+		FName(TEXT("WorldLoot")), nullptr, false, false, FGuid());
+}
+
+bool AProximaLootSource::InitializeWorldLootFromDurableCustodySnapshotOnServer(
+	const FProximaWorldLootCustodySnapshot& Snapshot, const FGuid& ReservationId)
+{
+	const AProximaGameState* RaidState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+	FGuid CurrentRaidId;
+	if (!ReservationId.IsValid() || !HasAuthority() || !RaidState ||
+		!RaidState->RaidInstanceId.TryToGuid(CurrentRaidId) ||
+		!Snapshot.RaidInstanceId.IsValid() || Snapshot.RaidInstanceId != CurrentRaidId)
+	{
+		return false;
+	}
+	return InitializeDurableLootOnServer(FGuid(), Snapshot.LootCustodyId,
+		Snapshot.ContainerId, Snapshot.RaidInstanceId, Snapshot.SnapshotRevision, Snapshot.bClaimAvailable,
+		Snapshot.Items, FName(TEXT("WorldLoot")), nullptr, false, false, ReservationId);
+}
+
+bool AProximaLootSource::InitializeCorpseLootFromReceiptOnServer(const FProximaLootCustodyCommitReceipt& Receipt,
+	UProximaInventoryContainerComponent* NpcEquipmentContainer, const bool bRetireNpcEquipment)
+{
+	return InitializeDurableLootOnServer(Receipt.EventId, Receipt.LootCustodyId, Receipt.CorpseContainerId,
+		FGuid(), Receipt.SnapshotRevision, Receipt.bClaimAvailable, Receipt.Items,
+		FName(TEXT("NpcEquipment")), NpcEquipmentContainer, bRetireNpcEquipment, true, FGuid());
+}
+
+bool AProximaLootSource::InitializeDurableLootOnServer(const FGuid& EventId, const FGuid& InLootCustodyId,
+	const FGuid& InContainerId, const FGuid& SnapshotRaidId, const uint64 SnapshotRevision,
+	const bool bClaimAvailable, const TArray<FProximaInventoryItem>& Items, const FName ExpectedProvenance,
+	UProximaInventoryContainerComponent* NpcEquipmentContainer, const bool bRetireNpcEquipment,
+	const bool bRequireEventId, const FGuid& SharedReservationId)
+{
+	if (LootCustodyId.IsValid())
+	{
+		return IsValid(Contents) && bClaimAvailable &&
+			EventId == LootEventId && InLootCustodyId == LootCustodyId &&
+			InContainerId == Contents->GetContainerId() &&
+			(!SnapshotRaidId.IsValid() || SnapshotRaidId == Contents->GetRaidInstanceId()) &&
+			SnapshotRevision == LootCustodyRevision &&
+			AreInventoryItemArraysEqual(Items, CommittedCustodyItems);
+	}
+
+	const AProximaGameState* RaidState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+	AProximaGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+	FGuid RaidId;
+	if (!HasAuthority() || !IsValid(Contents) ||
+		(bRetireNpcEquipment && (!IsValid(NpcEquipmentContainer) ||
+			!IsValid(NpcEquipmentContainer->GetOwner()) || NpcEquipmentContainer->GetOwner() == this ||
+			NpcEquipmentContainer->GetWorld() != GetWorld() ||
+			!NpcEquipmentContainer->GetOwner()->HasAuthority() ||
+			!NpcEquipmentContainer->GetContainerId().IsValid() || NpcEquipmentContainer->IsLootClaimOnly() ||
+			!NpcEquipmentContainer->CanParticipantAccess(NpcEquipmentContainer->GetOwner()) ||
+			!NpcEquipmentContainer->CanMutateContent() || NpcEquipmentContainer->StateVersion == MAX_int64)) ||
+		(bRequireEventId && !EventId.IsValid()) || (!bRequireEventId && EventId.IsValid()) ||
+		!InLootCustodyId.IsValid() || !InContainerId.IsValid() ||
+		(bRetireNpcEquipment && InContainerId == NpcEquipmentContainer->GetContainerId()) ||
+		SnapshotRevision == 0 || !bClaimAvailable || Items.IsEmpty() ||
+		!RaidState || !RaidState->RaidInstanceId.TryToGuid(RaidId) ||
+		(SnapshotRaidId.IsValid() && SnapshotRaidId != RaidId) ||
+		(bRetireNpcEquipment && NpcEquipmentContainer->GetRaidInstanceId() != RaidId) || !GameMode ||
+		Contents->GetContainerId().IsValid() || !Contents->Items.IsEmpty() ||
+		Contents->GetMaxItemSlots() < Items.Num() || !Contents->CanMutateContent() ||
+		Contents->StateVersion == MAX_int64 ||
+		!GameMode->ConfigureLootSourceOnServer(this))
+	{
+		return false;
+	}
+
+	TSet<FGuid> ItemIds;
+	for (const FProximaInventoryItem& Item : Items)
+	{
+		if (!Item.InstanceId.IsValid() || Item.DefinitionId.IsNone() || Item.Quantity <= 0 ||
+			Item.RaidInstanceId != RaidId || Item.ProvenanceSource != ExpectedProvenance ||
+			!Item.TransferHistory.IsEmpty() || ItemIds.Contains(Item.InstanceId) ||
+			!GameMode->IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity) ||
+			(bRetireNpcEquipment && !NpcEquipmentContainer->Items.ContainsByPredicate([&Item](const FProximaInventoryItem& Candidate)
+			{
+				return AreInventoryItemsEqual(Item, Candidate);
+			})))
+		{
+			return false;
+		}
+		ItemIds.Add(Item.InstanceId);
+	}
+
+	if (bRetireNpcEquipment && Items.Num() > NpcEquipmentContainer->Items.Num())
+	{
+		return false;
+	}
+	if (bRetireNpcEquipment)
+	{
+		for (const FProximaInventoryItem& Item : NpcEquipmentContainer->Items)
+		{
+			if (ItemIds.Contains(Item.InstanceId) &&
+				!Items.ContainsByPredicate([&Item](const FProximaInventoryItem& Candidate)
+			{
+				return AreInventoryItemsEqual(Candidate, Item);
+				}))
+			{
+				return false;
+			}
+		}
+	}
+
+	TArray<FGuid> ItemInstanceIds;
+	ItemInstanceIds.Reserve(Items.Num());
+	for (const FProximaInventoryItem& Item : Items)
+	{
+		if (!RegisteredLootInstanceIds.Contains(Item.InstanceId))
+		{
+			ItemInstanceIds.Add(Item.InstanceId);
+		}
+	}
+	FGuid ReservationId = SharedReservationId;
+	const bool bOwnsReservation = !ReservationId.IsValid() && !ItemInstanceIds.IsEmpty();
+	if (bOwnsReservation && !GameMode->ReserveLootInstancesOnServer(RaidId, ItemInstanceIds, ReservationId))
+	{
+		return false;
+	}
+
+	if (!Contents->MarkLootClaimOnly())
+	{
+		if (bOwnsReservation)
+		{
+			GameMode->RollbackLootInstanceReservationOnServer(ReservationId);
+		}
+		return false;
+	}
+	if (!Contents->InitializeContainer(InContainerId, RaidId, this))
+	{
+		Contents->bLootClaimOnly = false;
+		if (bOwnsReservation)
+		{
+			GameMode->RollbackLootInstanceReservationOnServer(ReservationId);
+		}
+		return false;
+	}
+
+	const int64 PriorContentsStateVersion = Contents->StateVersion;
+	const uint64 PriorContentsRevision = Contents->ContentRevision;
+	const int64 PriorEquipmentStateVersion = bRetireNpcEquipment ? NpcEquipmentContainer->StateVersion : 0;
+	const uint64 PriorEquipmentRevision = bRetireNpcEquipment ? NpcEquipmentContainer->ContentRevision : 0;
+	const TArray<FProximaInventoryItem> PriorEquipmentItems = bRetireNpcEquipment
+		? NpcEquipmentContainer->Items : TArray<FProximaInventoryItem>();
+
+	Contents->Items = Items;
+	if (bRetireNpcEquipment)
+	{
+		NpcEquipmentContainer->Items.RemoveAll([&ItemIds](const FProximaInventoryItem& Item)
+		{
+			return ItemIds.Contains(Item.InstanceId);
+		});
+		++NpcEquipmentContainer->StateVersion;
+		NpcEquipmentContainer->MarkContentMutated();
+	}
+	++Contents->StateVersion;
+	Contents->MarkContentMutated();
+
+	if (bOwnsReservation && !GameMode->CommitLootInstanceReservationOnServer(ReservationId))
+	{
+		if (bRetireNpcEquipment)
+		{
+			NpcEquipmentContainer->Items = PriorEquipmentItems;
+			NpcEquipmentContainer->StateVersion = PriorEquipmentStateVersion;
+			NpcEquipmentContainer->ContentRevision = PriorEquipmentRevision;
+		}
+		Contents->Items.Reset();
+		Contents->StateVersion = PriorContentsStateVersion;
+		Contents->ContentRevision = PriorContentsRevision;
+		Contents->ContainerId.Invalidate();
+		Contents->RaidInstanceId.Invalidate();
+		Contents->ContainerOwner = nullptr;
+		Contents->bLootClaimOnly = false;
+		GameMode->RollbackLootInstanceReservationOnServer(ReservationId);
+		Contents->GetOwner()->ForceNetUpdate();
+		return false;
+	}
+
+	for (const FGuid& ItemInstanceId : ItemInstanceIds)
+	{
+		RegisteredLootInstanceIds.Add(ItemInstanceId);
+	}
+	Contents->GetOwner()->ForceNetUpdate();
+	if (bRetireNpcEquipment)
+	{
+		NpcEquipmentContainer->GetOwner()->ForceNetUpdate();
+	}
+	LootEventId = EventId;
+	LootCustodyId = InLootCustodyId;
+	LootCustodyRevision = SnapshotRevision;
+	CommittedCustodyItems = Items;
+	ContentsChangedHandle = Contents->OnContentChanged().AddUObject(this, &AProximaLootSource::HandleContentsChanged);
+	Contents->PublishContentChanged();
+	if (bRetireNpcEquipment)
+	{
+		NpcEquipmentContainer->PublishContentChanged();
+	}
+	return true;
+}
+
 void AProximaLootSource::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (HasAuthority() && IsInGameThread())
+	{
+		TArray<TPair<FGuid, FPendingLootTake>> PendingAtEndPlay;
+		for (const TPair<FGuid, FPendingLootTake>& Pair : PendingLootTakes)
+		{
+			PendingAtEndPlay.Add(Pair);
+		}
+		for (const TPair<FGuid, FPendingLootTake>& Pair : PendingAtEndPlay)
+		{
+			APawn* Participant = Pair.Value.Participant.Get();
+			UProximaInventoryComponent* Inventory = IsValid(Participant)
+				? Participant->FindComponentByClass<UProximaInventoryComponent>() : nullptr;
+			if (IsValid(Inventory))
+			{
+				Inventory->NotifyLootSourceUnavailableOnServer(Pair.Value.OperationId, Pair.Key);
+			}
+		}
+	}
 	if (IsValid(Contents) && ContentsChangedHandle.IsValid())
 	{
 		Contents->OnContentChanged().Remove(ContentsChangedHandle);
@@ -160,7 +434,7 @@ void AProximaLootSource::ForgetBrowseSnapshot(APawn* Participant, UProximaIntera
 
 bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionComponent* Interaction,
 	const FGuid& ItemId, const FGuid& SnapshotId, const FGuid& OperationId,
-	FName& OutReason)
+	FName& OutReason, FProximaLootTakeCompletion Completion)
 {
 	OutReason = FName(TEXT("Unavailable"));
 	const FProximaLootBrowseSnapshot* Snapshot = BrowseSnapshots.Find(TWeakObjectPtr<AActor>(Participant));
@@ -174,6 +448,22 @@ bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionCom
 	{
 		return false;
 	}
+	const FGuid SessionId = Interaction->InteractionSessionId;
+	FPendingLootTake* ExistingPendingTake = PendingLootTakes.Find(ItemId);
+	const bool bRetryingExistingTake = ExistingPendingTake != nullptr;
+	uint64 ExpectedCustodyRevision = LootCustodyRevision;
+	if (ExistingPendingTake)
+	{
+		if (ExistingPendingTake->Participant.Get() != Participant ||
+			ExistingPendingTake->Interaction.Get() != Interaction ||
+			ExistingPendingTake->OperationId != OperationId ||
+			ExistingPendingTake->SessionId != SessionId)
+		{
+			OutReason = FName(TEXT("LootClaimOperationMismatch"));
+			return false;
+		}
+		ExpectedCustodyRevision = ExistingPendingTake->ExpectedCustodyRevision;
+	}
 
 	UProximaInventoryComponent* Inventory = Participant->FindComponentByClass<UProximaInventoryComponent>();
 	FGuid DestinationId;
@@ -184,27 +474,265 @@ bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionCom
 	{
 		return false;
 	}
+	if (ExistingPendingTake)
+	{
+		ExistingPendingTake->bRequestReturned = false;
+		ExistingPendingTake->bDeferred = false;
+		ExistingPendingTake->bHasRetryableResult = false;
+		ExistingPendingTake->RetryableReason = NAME_None;
+		ExistingPendingTake->bHasTerminalResult = false;
+		ExistingPendingTake->TerminalStatus = EProximaInventoryDurableTransferStatus::Rejected;
+		ExistingPendingTake->TerminalReason = NAME_None;
+	}
 
+	const TWeakObjectPtr<AProximaLootSource> WeakSource(this);
+	const TWeakObjectPtr<APawn> WeakParticipant(Participant);
+	const TWeakObjectPtr<UProximaInteractionComponent> WeakInteraction(Interaction);
+	const TWeakObjectPtr<UProximaInventoryComponent> WeakInventory(Inventory);
 	FProximaInventoryTransferValidator PreCommit = FProximaInventoryTransferValidator::CreateLambda(
-		[this, Participant, Interaction, SnapshotId, Inventory](const AActor* TransferParticipant, const UProximaInventoryContainerComponent* Source,
-			const UProximaInventoryContainerComponent* Destination, const FProximaInventoryItem& Item)
+		[WeakSource, WeakParticipant, WeakInteraction, WeakInventory, SnapshotId](const AActor* TransferParticipant,
+			const UProximaInventoryContainerComponent* Source,
+			const UProximaInventoryContainerComponent* Destination, const FProximaInventoryItem&)
 		{
+			const AProximaLootSource* LootSource = WeakSource.Get();
+			const APawn* CurrentParticipant = WeakParticipant.Get();
+			const UProximaInteractionComponent* CurrentInteraction = WeakInteraction.Get();
+			UProximaInventoryComponent* CurrentInventory = WeakInventory.Get();
 			FGuid CurrentDestinationId;
-			return TransferParticipant == Participant && Source == Contents && Destination != Contents &&
-				IsValid(Interaction) && Interaction->GetOwner() == Participant &&
-				IsBrowseSnapshotCurrent(Participant, Interaction, Interaction->InteractionSessionId, SnapshotId) &&
-				IsValid(Inventory) && IsValid(Destination) &&
-				Inventory->ResolvePrimaryDestinationOnServer(CurrentDestinationId) &&
+			return IsValid(LootSource) && IsValid(CurrentParticipant) && IsValid(CurrentInteraction) &&
+				IsValid(CurrentInventory) && TransferParticipant == CurrentParticipant &&
+				Source == LootSource->Contents && Destination != LootSource->Contents &&
+				CurrentInteraction->GetOwner() == CurrentParticipant &&
+				LootSource->IsBrowseSnapshotCurrent(CurrentParticipant,
+					const_cast<UProximaInteractionComponent*>(CurrentInteraction),
+					CurrentInteraction->InteractionSessionId, SnapshotId) &&
+				IsValid(Destination) && CurrentInventory->ResolvePrimaryDestinationOnServer(CurrentDestinationId) &&
+				Destination->GetContainerId() == CurrentDestinationId;
+		});
+	FProximaInventoryTransferValidator CommitValidator = FProximaInventoryTransferValidator::CreateLambda(
+		[WeakSource, WeakParticipant, WeakInteraction, WeakInventory, SessionId, SnapshotId](const AActor* TransferParticipant,
+			const UProximaInventoryContainerComponent* Source,
+			const UProximaInventoryContainerComponent* Destination, const FProximaInventoryItem&)
+		{
+			const AProximaLootSource* LootSource = WeakSource.Get();
+			const APawn* CurrentParticipant = WeakParticipant.Get();
+			const UProximaInteractionComponent* CurrentInteraction = WeakInteraction.Get();
+			UProximaInventoryComponent* CurrentInventory = WeakInventory.Get();
+			FGuid CurrentDestinationId;
+			return IsValid(LootSource) && IsValid(CurrentParticipant) && IsValid(CurrentInteraction) &&
+				IsValid(CurrentInventory) && TransferParticipant == CurrentParticipant &&
+				Source == LootSource->Contents && Destination != LootSource->Contents &&
+				CurrentInteraction->GetOwner() == CurrentParticipant &&
+				CurrentInteraction->InteractionSessionId == SessionId && CurrentInteraction->IsAuthoritySessionBound() &&
+				LootSource->IsParticipantAllowed(CurrentParticipant) &&
+				LootSource->IsBrowseSnapshotCurrent(CurrentParticipant,
+					const_cast<UProximaInteractionComponent*>(CurrentInteraction), SessionId, SnapshotId) &&
+				CurrentInteraction->IsTargetReachableOnServer(const_cast<AProximaLootSource*>(LootSource)) &&
+				IsValid(Destination) && CurrentInventory->ResolvePrimaryDestinationOnServer(CurrentDestinationId) &&
 				Destination->GetContainerId() == CurrentDestinationId;
 		});
 	int64 StateVersion = 0;
-	const bool bTransferred = Inventory->TransferItemOnServer(Contents->GetContainerId(), DestinationId, ItemId,
-		OperationId, RequestSequence, OutReason, StateVersion, MoveTemp(PreCommit));
+	if (LootCustodyId.IsValid())
+	{
+		FGuid DurableOperationId = OperationId;
+		FPendingLootTake* PendingTake = PendingLootTakes.Find(ItemId);
+		if (PendingTake)
+		{
+			DurableOperationId = PendingTake->OperationId;
+		}
+		else
+		{
+			FPendingLootTake& NewPendingTake = PendingLootTakes.Add(ItemId);
+			NewPendingTake.OperationId = DurableOperationId;
+			NewPendingTake.SessionId = SessionId;
+			NewPendingTake.ExpectedCustodyRevision = ExpectedCustodyRevision;
+			NewPendingTake.Participant = Participant;
+			NewPendingTake.Interaction = Interaction;
+			NewPendingTake.Completion = MoveTemp(Completion);
+		}
+
+		FProximaInventoryDurableTransferCompletionHandler CompletionHandler =
+			FProximaInventoryDurableTransferCompletionHandler::CreateLambda(
+				[WeakSource, ItemId, DurableOperationId](const EProximaInventoryDurableTransferStatus Status,
+					const FProximaInventoryDurableTransferReceipt& Receipt, const FName CompletionReason)
+				{
+					if (AProximaLootSource* Source = WeakSource.Get())
+					{
+						Source->HandleDurableTakeCompletionOnServer(ItemId, DurableOperationId, Status,
+							Receipt, CompletionReason);
+					}
+				});
+		const EProximaInventoryDurableTransferRequestResult RequestResult =
+			Inventory->RequestDurableTransferOnServer(Contents->GetContainerId(), DestinationId, ItemId,
+				DurableOperationId, RequestSequence, LootCustodyId, ExpectedCustodyRevision,
+				MoveTemp(PreCommit), MoveTemp(CommitValidator), MoveTemp(CompletionHandler),
+				OutReason, StateVersion);
+		PendingTake = PendingLootTakes.Find(ItemId);
+		if (PendingTake && PendingTake->OperationId == DurableOperationId)
+		{
+			PendingTake->bRequestReturned = true;
+		}
+		if (RequestResult == EProximaInventoryDurableTransferRequestResult::CommittedReplay)
+		{
+			PendingTake = PendingLootTakes.Find(ItemId);
+			if (bRetryingExistingTake && PendingTake && PendingTake->OperationId == DurableOperationId)
+			{
+				PendingTake->bRequestReturned = true;
+				PendingTake->bDeferred = true;
+				if (PendingTake->bHasTerminalResult)
+				{
+					ResolveDurableTakeCallbackOnServer(ItemId);
+				}
+			}
+			PendingLootTakes.Remove(ItemId);
+			if (IsValid(Contents))
+			{
+				Contents->EndLootClaim();
+			}
+			return true;
+		}
+		if (RequestResult == EProximaInventoryDurableTransferRequestResult::Queued)
+		{
+			if (PendingTake && PendingTake->OperationId == DurableOperationId)
+			{
+				PendingTake->bDeferred = true;
+				if (PendingTake->bHasTerminalResult)
+				{
+					ResolveDurableTakeCallbackOnServer(ItemId);
+				}
+				else if (PendingTake->bHasRetryableResult)
+				{
+					ResolveDurableTakeProgressOnServer(ItemId);
+				}
+			}
+			OutReason = FName(TEXT("DurableCommitPending"));
+			return false;
+		}
+		PendingTake = PendingLootTakes.Find(ItemId);
+		if (bRetryingExistingTake && PendingTake && PendingTake->OperationId == DurableOperationId)
+		{
+			TArray<TPair<FGuid, FGuid>> PendingOperations;
+			Inventory->GetPendingLootRecoveryOperationsOnServer(PendingOperations);
+			if (PendingOperations.ContainsByPredicate([&](const TPair<FGuid, FGuid>& Entry)
+				{ return Entry.Key == DurableOperationId && Entry.Value == ItemId; }))
+			{
+				PendingTake->bRequestReturned = true;
+				PendingTake->bDeferred = true;
+				PendingTake->bHasRetryableResult = true;
+				PendingTake->RetryableReason = FName(TEXT("DurableCommitRetryable"));
+				if (IsValid(Contents))
+				{
+					Contents->EndLootClaim();
+				}
+				OutReason = FName(TEXT("DurableCommitRetryable"));
+				ResolveDurableTakeProgressOnServer(ItemId);
+				return false;
+			}
+			PendingTake->bRequestReturned = true;
+			PendingTake->bDeferred = true;
+			PendingTake->bHasTerminalResult = true;
+			PendingTake->TerminalStatus = EProximaInventoryDurableTransferStatus::Rejected;
+			PendingTake->TerminalReason = OutReason.IsNone()
+				? FName(TEXT("DurableCommitRejected")) : OutReason;
+			ResolveDurableTakeCallbackOnServer(ItemId);
+		}
+		PendingLootTakes.Remove(ItemId);
+	}
+	else
+	{
+		const bool bTransferred = Inventory->TransferItemOnServer(Contents->GetContainerId(), DestinationId, ItemId,
+			OperationId, RequestSequence, OutReason, StateVersion, MoveTemp(PreCommit));
+		if (IsValid(Contents))
+		{
+			Contents->EndLootClaim();
+		}
+		return bTransferred;
+	}
 	if (IsValid(Contents))
 	{
 		Contents->EndLootClaim();
 	}
-	return bTransferred;
+	return false;
+}
+
+void AProximaLootSource::HandleDurableTakeCompletionOnServer(const FGuid ItemId, const FGuid OperationId,
+	const EProximaInventoryDurableTransferStatus Status, const FProximaInventoryDurableTransferReceipt& Receipt,
+	const FName Reason)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	FPendingLootTake* PendingTake = PendingLootTakes.Find(ItemId);
+	if (!PendingTake || PendingTake->OperationId != OperationId)
+	{
+		return;
+	}
+	if (IsValid(Contents))
+	{
+		Contents->EndLootClaim();
+	}
+	if (Status == EProximaInventoryDurableTransferStatus::RetryableFailure)
+	{
+		PendingTake->bHasRetryableResult = true;
+		PendingTake->RetryableReason = Reason.IsNone()
+			? FName(TEXT("DurableCommitRetryable")) : Reason;
+		if (PendingTake->bRequestReturned && PendingTake->bDeferred)
+		{
+			ResolveDurableTakeProgressOnServer(ItemId);
+		}
+		return;
+	}
+	if (Status == EProximaInventoryDurableTransferStatus::Committed)
+	{
+		if (Receipt.OperationId != OperationId || Receipt.LootCustodyId != LootCustodyId ||
+			Receipt.SourceContainerId != (Contents ? Contents->GetContainerId() : FGuid()) ||
+			Receipt.CommittedCustodyRevision <= PendingTake->ExpectedCustodyRevision)
+		{
+			return;
+		}
+		LootCustodyRevision = FMath::Max(LootCustodyRevision, Receipt.CommittedCustodyRevision);
+		PendingTake->TerminalStatus = EProximaInventoryDurableTransferStatus::Committed;
+		PendingTake->TerminalReason = NAME_None;
+	}
+	else
+	{
+		PendingTake->TerminalStatus = EProximaInventoryDurableTransferStatus::Rejected;
+		PendingTake->TerminalReason = Reason.IsNone() ? FName(TEXT("DurableCommitRejected")) : Reason;
+	}
+	PendingTake->bHasTerminalResult = true;
+	if (PendingTake->bRequestReturned && PendingTake->bDeferred)
+	{
+		ResolveDurableTakeCallbackOnServer(ItemId);
+	}
+}
+
+void AProximaLootSource::ResolveDurableTakeCallbackOnServer(const FGuid ItemId)
+{
+	FPendingLootTake* PendingTake = PendingLootTakes.Find(ItemId);
+	if (!PendingTake || !PendingTake->bHasTerminalResult || !PendingTake->bRequestReturned || !PendingTake->bDeferred)
+	{
+		return;
+	}
+	FPendingLootTake Resolved = MoveTemp(*PendingTake);
+	PendingLootTakes.Remove(ItemId);
+	Resolved.Completion.ExecuteIfBound(Resolved.OperationId, Resolved.TerminalStatus, Resolved.TerminalReason);
+}
+
+void AProximaLootSource::ResolveDurableTakeProgressOnServer(const FGuid& ItemId)
+{
+	FPendingLootTake* PendingTake = PendingLootTakes.Find(ItemId);
+	if (!PendingTake || !PendingTake->bHasRetryableResult || !PendingTake->bRequestReturned || !PendingTake->bDeferred)
+	{
+		return;
+	}
+	const FGuid OperationId = PendingTake->OperationId;
+	const FName Reason = PendingTake->RetryableReason.IsNone()
+		? FName(TEXT("DurableCommitRetryable")) : PendingTake->RetryableReason;
+	FProximaLootTakeCompletion Progress = PendingTake->Completion;
+	PendingTake->bHasRetryableResult = false;
+	PendingTake->RetryableReason = NAME_None;
+	Progress.ExecuteIfBound(OperationId, EProximaInventoryDurableTransferStatus::RetryableFailure, Reason);
 }
 
 void AProximaLootSource::HandleContentsChanged(UProximaInventoryContainerComponent* Container, uint64 Revision)

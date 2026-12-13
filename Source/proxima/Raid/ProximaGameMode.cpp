@@ -1,8 +1,17 @@
 #include "Raid/ProximaGameMode.h"
+#include "Raid/ProximaRaidRuntimeCatalog.h"
 
 #include "Core/ProximaLog.h"
 #include "Components/SphereComponent.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "AI/ProximaCivilianActor.h"
+#include "AI/ProximaGuardActor.h"
+#include "Combat/ProximaCombatEvent.h"
 #include "EngineUtils.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
@@ -13,8 +22,82 @@
 #include "Loot/ProximaLootSource.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
+#include "Raid/ProximaRaidMapCatalog.h"
+#include "Raid/ProximaRaidLootServiceBridge.h"
 #include "Raid/ProximaExtractionZone.h"
-#include "UI/ProximaRaidHUD.h"
+#include "UI/ProximaFrontEndHUD.h"
+
+	bool AProximaGameMode::TryParseNpcEquipmentItem(
+		const TSharedPtr<FJsonValue>& Value,
+		const FGuid& ExpectedRaidId,
+		const TArray<FProximaInventoryItem>& ExpectedItems,
+		FProximaInventoryItem& OutItem)
+	{
+		OutItem = FProximaInventoryItem();
+		const TSharedPtr<FJsonObject> ItemObject = Value.IsValid() ? Value->AsObject() : nullptr;
+		if (!ItemObject.IsValid() || ItemObject->Values.Num() != 5)
+		{
+			return false;
+		}
+
+		double SchemaVersion = 0.0;
+		double Quantity = 0.0;
+		FString InstanceIdText;
+		FString DefinitionIdText;
+		const TSharedPtr<FJsonObject>* Provenance = nullptr;
+		if (!ItemObject->HasTypedField<EJson::Number>(TEXT("schemaVersion")) ||
+			!ItemObject->TryGetNumberField(TEXT("schemaVersion"), SchemaVersion) || SchemaVersion != 1.0 ||
+			!ItemObject->TryGetStringField(TEXT("instanceId"), InstanceIdText) ||
+			!ItemObject->TryGetStringField(TEXT("definitionId"), DefinitionIdText) || DefinitionIdText.IsEmpty() ||
+			!ItemObject->HasTypedField<EJson::Number>(TEXT("quantity")) ||
+			!ItemObject->TryGetNumberField(TEXT("quantity"), Quantity) ||
+			!FMath::IsFinite(Quantity) || Quantity < 1.0 || Quantity > MAX_int32 ||
+			FMath::FloorToDouble(Quantity) != Quantity ||
+			!ItemObject->TryGetObjectField(TEXT("provenance"), Provenance) ||
+			!Provenance || !Provenance->IsValid() || (*Provenance)->Values.Num() != 3)
+		{
+			return false;
+		}
+
+		FString ProvenanceRaidId;
+		FString ProvenanceSource;
+		const TArray<TSharedPtr<FJsonValue>>* TransferHistory = nullptr;
+		if (!(*Provenance)->TryGetStringField(TEXT("raidInstanceId"), ProvenanceRaidId) ||
+			!(*Provenance)->TryGetStringField(TEXT("source"), ProvenanceSource) ||
+			ProvenanceSource != TEXT("NpcEquipment") ||
+			!(*Provenance)->TryGetArrayField(TEXT("transferHistory"), TransferHistory) ||
+			!TransferHistory || !TransferHistory->IsEmpty())
+		{
+			return false;
+		}
+
+		FGuid InstanceId;
+		FGuid RaidInstanceId;
+		if (!FGuid::ParseExact(InstanceIdText, EGuidFormats::DigitsLower, InstanceId) ||
+			!InstanceId.IsValid() ||
+			InstanceId.ToString(EGuidFormats::DigitsLower) != InstanceIdText ||
+			!FGuid::ParseExact(ProvenanceRaidId, EGuidFormats::DigitsLower, RaidInstanceId) ||
+			RaidInstanceId.ToString(EGuidFormats::DigitsLower) != ProvenanceRaidId ||
+			RaidInstanceId != ExpectedRaidId)
+		{
+			return false;
+		}
+
+		const FProximaInventoryItem* ExpectedItem = ExpectedItems.FindByPredicate(
+			[InstanceId](const FProximaInventoryItem& Item) { return Item.InstanceId == InstanceId; });
+		if (!ExpectedItem || DefinitionIdText != ExpectedItem->DefinitionId.ToString() ||
+			Quantity != ExpectedItem->Quantity)
+		{
+			return false;
+		}
+
+		OutItem.InstanceId = InstanceId;
+		OutItem.DefinitionId = FName(*DefinitionIdText);
+		OutItem.Quantity = static_cast<int32>(Quantity);
+		OutItem.RaidInstanceId = RaidInstanceId;
+		OutItem.ProvenanceSource = FName(*ProvenanceSource);
+		return OutItem.DefinitionId != NAME_None;
+	}
 
 namespace
 {
@@ -45,7 +128,7 @@ AProximaGameMode::AProximaGameMode()
 {
 	DefaultPawnClass = AProximaCharacter::StaticClass();
 	GameStateClass = AProximaGameState::StaticClass();
-	HUDClass = AProximaRaidHUD::StaticClass();
+	HUDClass = AProximaFrontEndHUD::StaticClass();
 }
 
 void AProximaGameMode::BeginPlay()
@@ -65,8 +148,50 @@ void AProximaGameMode::BeginPlay()
 	}
 
 	FProximaRaidId NewRaidId;
-	NewRaidId.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	NewRaidId.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
 	RaidGameState->SetAuthoritativeRaidState(NewRaidId, EProximaRaidPhase::WaitingPlayers, 1);
+
+	const UGameInstance* GameInstance = GetGameInstance();
+	const UProximaGameApiSubsystem* Api = GameInstance
+		? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	FName CurrentMapId = NAME_None;
+	const bool bApprovedRaidMap = GetWorld() && GetWorld()->GetOutermost() &&
+		UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(
+			GetWorld()->GetOutermost()->GetName(), CurrentMapId);
+	if (Api && Api->IsLocalRaidTravelContext(CurrentMapId) && bApprovedRaidMap)
+	{
+		RaidGameState->SetAuthoritativeFrontendMode(
+			EProximaFrontendMode::AdmissionPending,
+			FString(),
+			TEXT("Waiting for trusted service admission and server-side participant composition. The raid is not active."));
+		GetWorld()->GetTimerManager().SetTimer(
+			LocalStartupTimeoutTimer, this, &AProximaGameMode::HandleLocalStartupTimeout, 30.0f, false);
+		FString CatalogFailure;
+		if (!LoadRuntimeCatalog(CatalogFailure) ||
+			!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), CurrentMapId, CatalogFailure))
+		{
+			RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, CatalogFailure);
+			return;
+		}
+		GetWorld()->GetTimerManager().SetTimer(
+			LocalPossessionTimer, this, &AProximaGameMode::TryStartConfiguredLocalRaid, 0.1f, true);
+	}
+	else if (!IsRunningDedicatedServer() &&
+		(GetNetMode() == NM_Standalone ||
+			(GetNetMode() == NM_ListenServer &&
+				FParse::Param(FCommandLine::Get(), TEXT("ProximaLocalRaid")))))
+	{
+		RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Title);
+	}
+	else
+	{
+		RaidGameState->SetAuthoritativeFrontendMode(
+			EProximaFrontendMode::AdmissionPending,
+			FString(),
+			TEXT("Waiting for authenticated admission and server-side participant composition. The raid is not active."));
+		GetWorld()->GetTimerManager().SetTimer(
+			LocalStartupTimeoutTimer, this, &AProximaGameMode::HandleLocalStartupTimeout, 60.0f, false);
+	}
 }
 
 void AProximaGameMode::Logout(AController* Exiting)
@@ -79,7 +204,11 @@ void AProximaGameMode::Logout(AController* Exiting)
 			if (const FProximaParticipantId* RegisteredParticipantId = ParticipantIdsByController.Find(ControllerKey))
 			{
 				const FProximaParticipantId ParticipantId = *RegisteredParticipantId;
-				FinalizeParticipantOutcomeById(ParticipantId, EProximaRaidOutcome::Disconnected, TEXT("PlayerDisconnected"));
+				const AProximaGameState* State = GetProximaGameState();
+				const bool bPreserveUnactivatedAdmission = State && bLocalRaidStartupFlowStarted &&
+					State->RaidPhase == EProximaRaidPhase::WaitingPlayers && State->FrontendMode == EProximaFrontendMode::Rejected;
+				if (!bPreserveUnactivatedAdmission)
+					FinalizeParticipantOutcomeById(ParticipantId, EProximaRaidOutcome::Disconnected, TEXT("PlayerDisconnected"));
 				ParticipantIdsByController.Remove(ControllerKey);
 			}
 		}
@@ -100,12 +229,20 @@ bool AProximaGameMode::TransitionRaidPhase(EProximaRaidPhase NewPhase)
 		return BeginRaidClosing();
 	}
 
-	if (NewPhase == EProximaRaidPhase::Active && !HasEligibleParticipant())
+	if (NewPhase == EProximaRaidPhase::Active && (!bServiceWeaponStateVerified || !HasEligibleParticipant()))
 	{
 		return false;
 	}
 
-	return TransitionRaidPhaseInternal(NewPhase, TEXT("RaidClosing"));
+	const bool bTransitioned = TransitionRaidPhaseInternal(NewPhase, TEXT("RaidClosing"));
+	if (bTransitioned && NewPhase == EProximaRaidPhase::Active)
+	{
+		if (AProximaGameState* RaidGameState = GetProximaGameState())
+		{
+			RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Raid);
+		}
+	}
+	return bTransitioned;
 }
 
 bool AProximaGameMode::ActivateRaid()
@@ -209,6 +346,646 @@ bool AProximaGameMode::AbortRaid()
 	return TransitionRaidPhaseInternal(EProximaRaidPhase::Aborted, TEXT("RaidAborted"));
 }
 
+bool AProximaGameMode::RequestLocalRaidMapTravel(const FName MapId)
+{
+	UWorld* World = GetWorld();
+	AProximaGameState* RaidGameState = GetProximaGameState();
+	FProximaRaidMapOption MapOption;
+	const bool bExplicitLocalMode = World &&
+		(World->GetNetMode() == NM_ListenServer || World->GetNetMode() == NM_Standalone) &&
+		!IsRunningDedicatedServer() &&
+		FParse::Param(FCommandLine::Get(), TEXT("ProximaLocalRaid"));
+
+	if (!HasAuthority() || !bExplicitLocalMode || !RaidGameState ||
+		RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers ||
+		!RegisteredParticipants.IsEmpty() || !FinalizedResults.IsEmpty() ||
+		!UProximaRaidMapCatalog::TryGetRaidMapOption(MapId, MapOption) || !MapOption.bAvailable)
+	{
+		UE_LOG(LogProxima, Error,
+			TEXT("Local raid map travel rejected for map '%s'. Require -ProximaLocalRaid on a non-dedicated authoritative host, an empty WaitingPlayers raid, and an existing approved/cooked map asset."),
+			*MapId.ToString());
+		return false;
+	}
+
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance
+		? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api || !Api->IsLocalListenServerMode())
+	{
+		UE_LOG(LogProxima, Error, TEXT("Cannot travel locally without the explicit local service subsystem."));
+		return false;
+	}
+	if (Api->IsLocalRaidTravelContext())
+	{
+		UE_LOG(LogProxima, Error, TEXT("Cannot start another local raid travel while an earlier attempt is unresolved."));
+		return false;
+	}
+	Api->SetLocalRaidTravelContext(MapId);
+
+	const FString TravelUrl = FString::Printf(TEXT("%s?ProximaLocalRaid=1"), *MapOption.LongPackageName);
+	if (!World->ServerTravel(TravelUrl))
+	{
+		UE_LOG(LogProxima, Error,
+			TEXT("Travel to approved map %s was not confirmed; retaining the original admission identity."), *TravelUrl);
+		return false;
+	}
+	return true;
+}
+
+bool AProximaGameMode::RequestReturnToLocalFrontend()
+{
+	UWorld* World = GetWorld();
+	AProximaGameState* RaidGameState = GetProximaGameState();
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance
+		? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	FProximaRaidMapOption StartupMap;
+	const bool bLocalHost = World &&
+		(World->GetNetMode() == NM_ListenServer || World->GetNetMode() == NM_Standalone) &&
+		!IsRunningDedicatedServer() &&
+		FParse::Param(FCommandLine::Get(), TEXT("ProximaLocalRaid"));
+	const bool bTerminalOrRejected = RaidGameState &&
+		(RaidGameState->FrontendMode == EProximaFrontendMode::Results ||
+			RaidGameState->FrontendMode == EProximaFrontendMode::Rejected) &&
+		(RaidGameState->RaidPhase == EProximaRaidPhase::Complete ||
+			RaidGameState->RaidPhase == EProximaRaidPhase::Aborted ||
+			(RaidGameState->RaidPhase == EProximaRaidPhase::WaitingPlayers &&
+				(RegisteredParticipants.IsEmpty() || (bLocalRaidStartupFlowStarted &&
+					RaidGameState->FrontendMode == EProximaFrontendMode::Rejected))));
+
+	if (!HasAuthority() || !bLocalHost || !bTerminalOrRejected ||
+		!Api || !Api->IsLocalListenServerMode() ||
+		!UProximaRaidMapCatalog::TryGetRaidMapOption(FName(TEXT("ship_maintenance_bay")), StartupMap) ||
+		!StartupMap.bAvailable || !World)
+	{
+		return false;
+	}
+
+	if (!World->ServerTravel(StartupMap.LongPackageName))
+	{
+		return false;
+	}
+	Api->ClearLocalRaidTravelContext();
+	return true;
+}
+
+bool AProximaGameMode::RequestLocalRaidAdmission(
+	const FName MapId,
+	FProximaLocalRaidAdmissionCompletion Completion,
+	FString& OutFailureReason)
+{
+	OutFailureReason.Reset();
+	UWorld* World = GetWorld();
+	AProximaGameState* RaidGameState = GetProximaGameState();
+	FProximaRaidMapOption MapOption;
+	FName CurrentMapId = NAME_None;
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance
+		? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	FString AdmissionIdempotencyKey;
+	const bool bExplicitLocalMode = World &&
+		(World->GetNetMode() == NM_ListenServer || World->GetNetMode() == NM_Standalone) &&
+		!IsRunningDedicatedServer() &&
+		FParse::Param(FCommandLine::Get(), TEXT("ProximaLocalRaid"));
+
+	if (!HasAuthority() || !bExplicitLocalMode || !Completion.IsBound() || !RaidGameState ||
+		RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers ||
+		!RegisteredParticipants.IsEmpty() || bServiceAdmissionConfirmed ||
+		!Api || !Api->IsLocalListenServerMode() || !Api->IsLocalRaidTravelContext(MapId) ||
+		!Api->GetLocalRaidAdmissionIdempotencyKey(MapId, AdmissionIdempotencyKey) ||
+		!UProximaRaidMapCatalog::TryGetRaidMapOption(MapId, MapOption) || !MapOption.bAvailable ||
+		!World->GetOutermost() ||
+		!UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(World->GetOutermost()->GetName(), CurrentMapId) ||
+		CurrentMapId != MapId)
+	{
+		OutFailureReason = TEXT("Local admission requires an explicit local authoritative world on its selected, existing approved ship map with no current participants.");
+		return false;
+	}
+	if (!LoadRuntimeCatalog(OutFailureReason)) return false;
+
+	TWeakObjectPtr<AProximaGameMode> WeakGameMode(this);
+	const bool bQueued = Api->RequestRaidAdmission(
+		MapId.ToString(),
+		AdmissionIdempotencyKey,
+		FProximaGameApiCompletion::CreateLambda(
+			[WeakGameMode, MapId, AdmissionIdempotencyKey,
+				Completion = MoveTemp(Completion)](const FProximaGameApiResponse& Response) mutable
+			{
+				AProximaGameMode* GameMode = WeakGameMode.Get();
+				if (!GameMode || !GameMode->HasAuthority())
+				{
+					return;
+				}
+
+				FProximaParticipantId ParticipantId;
+				FString FailureReason;
+				TSharedPtr<FJsonObject> Body = Response.Body;
+				FString ReturnedRaidId;
+				FString ReturnedRaidInstanceId;
+				FString ReturnedParticipantId;
+				FString ReturnedAdmissionId;
+				FString ReturnedMapId;
+				FString ReturnedMapPackage;
+				FString ReturnedIdempotencyKey;
+				FString ReturnedState;
+				bool bResponseOk = false;
+				bool bValidResponse = Response.bSucceeded && Body.IsValid() &&
+					Body->TryGetBoolField(TEXT("ok"), bResponseOk) && bResponseOk &&
+					Body->TryGetStringField(TEXT("raid_id"), ReturnedRaidId) &&
+					Body->TryGetStringField(TEXT("raid_instance_id"), ReturnedRaidInstanceId) &&
+					Body->TryGetStringField(TEXT("participant_id"), ReturnedParticipantId) &&
+					Body->TryGetStringField(TEXT("admission_id"), ReturnedAdmissionId) &&
+					Body->TryGetStringField(TEXT("map_id"), ReturnedMapId) &&
+					Body->TryGetStringField(TEXT("map_package"), ReturnedMapPackage) &&
+					Body->TryGetStringField(TEXT("idempotency_key"), ReturnedIdempotencyKey) &&
+					Body->TryGetStringField(TEXT("state"), ReturnedState) &&
+					!ReturnedIdempotencyKey.IsEmpty() && ReturnedIdempotencyKey.Len() <= 128 &&
+					(ReturnedIdempotencyKey == AdmissionIdempotencyKey || Response.bResumedAdmission) &&
+					ReturnedState == TEXT("ADMITTED");
+				FString ReturnedCatalogId, ReturnedCatalogVersion;
+				bValidResponse = bValidResponse && GameMode->RuntimeCatalog.IsValid() &&
+					Body->TryGetStringField(TEXT("catalog_id"), ReturnedCatalogId) &&
+					Body->TryGetStringField(TEXT("catalog_version"), ReturnedCatalogVersion) &&
+					ReturnedCatalogId == GameMode->RuntimeCatalog->CatalogId &&
+					ReturnedCatalogVersion == GameMode->RuntimeCatalog->CatalogVersion;
+				const TArray<TSharedPtr<FJsonValue>>* LoadoutItems = nullptr;
+				bValidResponse = bValidResponse &&
+					Body->TryGetArrayField(TEXT("loadout_items"), LoadoutItems) && LoadoutItems;
+
+				FProximaRaidId RaidInstanceId;
+				FGuid RaidInstanceGuid;
+				FProximaRaidMapOption MapOption;
+				AProximaGameState* GameState = GameMode->GetProximaGameState();
+				FName CurrentMapId = NAME_None;
+				const bool bMatchesCurrentWorld = GameMode->GetWorld() && GameMode->GetWorld()->GetOutermost() &&
+					UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(
+						GameMode->GetWorld()->GetOutermost()->GetName(), CurrentMapId) &&
+					CurrentMapId == MapId;
+				bValidResponse = bValidResponse &&
+					ReturnedRaidId == MapId.ToString() &&
+					ReturnedMapId == MapId.ToString() &&
+					ReturnedMapPackage == (UProximaRaidMapCatalog::TryGetRaidMapOption(MapId, MapOption)
+						? MapOption.LongPackageName : FString()) &&
+					GameState && GameState->RaidPhase == EProximaRaidPhase::WaitingPlayers &&
+					GameMode->RegisteredParticipants.IsEmpty() && bMatchesCurrentWorld &&
+					!ReturnedParticipantId.IsEmpty() && !ReturnedAdmissionId.IsEmpty();
+				RaidInstanceId.Value = ReturnedRaidInstanceId;
+				bValidResponse = bValidResponse && RaidInstanceId.TryToGuid(RaidInstanceGuid);
+
+				TArray<FProximaInventoryItem> ParsedLoadoutItems;
+				TMap<FGuid, TSharedPtr<FJsonObject>> ParsedLoadoutProvenance;
+				FGuid ParsedPrimaryWeaponId;
+				if (bValidResponse && LoadoutItems->Num() > GameMode->ParticipantInventoryMaxItemSlots)
+				{
+					bValidResponse = false;
+					FailureReason = TEXT("Service-issued loadout exceeds the server-approved inventory capacity.");
+				}
+				if (bValidResponse)
+				{
+					TSet<FGuid> SeenItemIds;
+					TSet<FName> SeenSlots;
+					for (const TSharedPtr<FJsonValue>& Value : *LoadoutItems)
+					{
+						const TSharedPtr<FJsonObject> ItemObject = Value.IsValid() ? Value->AsObject() : nullptr;
+						FString InstanceIdText;
+						FString DefinitionIdText;
+						FString SlotIdText;
+						double Quantity = 0.0;
+						const TSharedPtr<FJsonObject>* Provenance = nullptr;
+						FString OriginalRaidId;
+						if (!ItemObject.IsValid() ||
+							!ItemObject->TryGetStringField(TEXT("instance_id"), InstanceIdText) ||
+							!ItemObject->TryGetStringField(TEXT("definition_id"), DefinitionIdText) ||
+							!ItemObject->TryGetStringField(TEXT("slot_id"), SlotIdText) || SlotIdText.IsEmpty() ||
+							DefinitionIdText.IsEmpty() ||
+							!ItemObject->HasTypedField<EJson::Number>(TEXT("quantity")) ||
+							!ItemObject->TryGetNumberField(TEXT("quantity"), Quantity) ||
+							!FMath::IsFinite(Quantity) || Quantity < 1.0 || Quantity > MAX_int32 ||
+							FMath::FloorToDouble(Quantity) != Quantity ||
+							!ItemObject->TryGetObjectField(TEXT("provenance"), Provenance) ||
+							!Provenance || !Provenance->IsValid() ||
+							!(*Provenance)->TryGetStringField(TEXT("raidInstanceId"), OriginalRaidId) ||
+							OriginalRaidId.IsEmpty() || OriginalRaidId.Len() > 128)
+						{
+							bValidResponse = false;
+							FailureReason = TEXT("Service-issued loadout contains an invalid item or provenance record.");
+							break;
+						}
+
+						FGuid ItemGuid;
+						if (!FGuid::ParseExact(InstanceIdText, EGuidFormats::DigitsLower, ItemGuid) ||
+							!ItemGuid.IsValid() || ItemGuid.ToString(EGuidFormats::DigitsLower) != InstanceIdText ||
+							SeenItemIds.Contains(ItemGuid))
+						{
+							bValidResponse = false;
+							FailureReason = TEXT("Service-issued loadout contains a noncanonical or duplicate item identity.");
+							break;
+						}
+						const FName DefinitionId(*DefinitionIdText);
+						const FName SlotId(*SlotIdText);
+						const int32 ItemQuantity = static_cast<int32>(Quantity);
+						const TSet<FName>* Allowed = GameMode->RuntimeCatalog.IsValid()
+							? GameMode->RuntimeCatalog->SlotDefinitions.Find(SlotId) : nullptr;
+						const FString* CanonicalId = GameMode->RuntimeCatalog.IsValid()
+							? GameMode->RuntimeCatalog->CanonicalItemIds.Find(DefinitionId) : nullptr;
+						if (!GameMode->IsLootItemDefinitionApprovedOnServer(DefinitionId, ItemQuantity) ||
+							!CanonicalId || DefinitionIdText != *CanonicalId ||
+							!Allowed || !Allowed->Contains(DefinitionId) || SeenSlots.Contains(SlotId))
+						{
+							bValidResponse = false;
+							FailureReason = FString::Printf(
+								TEXT("Service admitted item '%s', but this server has no approved catalog entry for it."),
+								*DefinitionIdText);
+							break;
+						}
+
+						FProximaInventoryItem Item;
+						Item.InstanceId = ItemGuid;
+						Item.DefinitionId = DefinitionId;
+						Item.Quantity = ItemQuantity;
+						Item.RaidInstanceId = RaidInstanceGuid;
+						FString ProvenanceSource;
+						if ((*Provenance)->TryGetStringField(TEXT("source"), ProvenanceSource) &&
+							!ProvenanceSource.IsEmpty())
+						{
+							Item.ProvenanceSource = FName(*ProvenanceSource);
+						}
+						SeenItemIds.Add(ItemGuid);
+						SeenSlots.Add(SlotId);
+						if (SlotId == GameMode->RuntimeCatalog->SelectedWeaponSlotId)
+						{
+							ParsedPrimaryWeaponId = ItemGuid;
+						}
+						ParsedLoadoutItems.Add(MoveTemp(Item));
+						ParsedLoadoutProvenance.Add(ItemGuid, *Provenance);
+					}
+					if (bValidResponse && !ParsedPrimaryWeaponId.IsValid())
+					{
+						bValidResponse = false;
+						FailureReason = TEXT("Persisted loadout has no weapon in the catalog-selected primary slot.");
+					}
+				}
+
+				if (!bValidResponse)
+				{
+					if (FailureReason.IsEmpty())
+					{
+						FailureReason = Response.bSucceeded
+						? TEXT("Local admission response did not match the selected raid/map or had invalid server-issued identities.")
+						: FString::Printf(TEXT("%s: %s (correlation %s)"),
+							*Response.ErrorCode.ToString(), *Response.ErrorMessage, *Response.CorrelationId);
+					}
+				}
+				else
+				{
+					ParticipantId.Value = ReturnedParticipantId;
+					GameState->SetAuthoritativeRaidState(
+						RaidInstanceId, EProximaRaidPhase::WaitingPlayers, GameState->RaidSequence + 1);
+					GameMode->ServiceAdmittedRaidInstanceId = RaidInstanceId;
+					GameMode->ServiceAdmittedParticipantId = ParticipantId;
+					GameMode->ServiceAdmittedMapId = MapId;
+					GameMode->ServiceAdmissionId = ReturnedAdmissionId;
+					bool bReplayedAdmission = true;
+					Body->TryGetBoolField(TEXT("replayed"), bReplayedAdmission);
+					GameMode->bServiceAdmissionResumed = Response.bResumedAdmission || bReplayedAdmission;
+					GameMode->bServiceAdmissionConfirmed = true;
+					GameMode->AdmittedLoadoutItems = MoveTemp(ParsedLoadoutItems);
+					GameMode->AdmittedPrimaryWeaponId = ParsedPrimaryWeaponId;
+					GameMode->AdmittedLoadoutProvenance = MoveTemp(ParsedLoadoutProvenance);
+				}
+
+				if (Completion.IsBound())
+				{
+					Completion.Execute(ParticipantId, FailureReason);
+				}
+			}),
+		OutFailureReason);
+	return bQueued;
+}
+
+FProximaRaidParticipantAdmissionPolicy AProximaGameMode::MakeCurrentServiceAdmissionPolicy()
+{
+	if (!HasAuthority() || !bServiceAdmissionConfirmed || !GetWorld() ||
+		GetWorld()->GetAuthGameMode<AProximaGameMode>() != this)
+	{
+		return FProximaRaidParticipantAdmissionPolicy();
+	}
+	return FProximaRaidParticipantAdmissionPolicy::CreateUObject(
+		this, &AProximaGameMode::ValidateServiceIssuedAdmission);
+}
+
+bool AProximaGameMode::ValidateServiceIssuedAdmission(
+	const FProximaRaidId& RaidId, const FProximaParticipantId& ParticipantId) const
+{
+	const AProximaGameState* RaidGameState = GetProximaGameState();
+	return HasAuthority() && bServiceAdmissionConfirmed && RaidGameState &&
+		RaidGameState->RaidPhase == EProximaRaidPhase::WaitingPlayers &&
+		RaidId.Value == ServiceAdmittedRaidInstanceId.Value &&
+		ParticipantId.Value == ServiceAdmittedParticipantId.Value &&
+		RaidGameState->RaidInstanceId.Value == ServiceAdmittedRaidInstanceId.Value;
+}
+
+FProximaNpcDeathHandler AProximaGameMode::MakeNpcDeathHandlerOnServer()
+{
+	if (!HasAuthority() || !GetWorld() || GetWorld()->GetAuthGameMode<AProximaGameMode>() != this)
+	{
+		return FProximaNpcDeathHandler();
+	}
+	return FProximaNpcDeathHandler::CreateUObject(this, &AProximaGameMode::HandleNpcDeathOnServer);
+}
+
+FProximaNpcDeathInstigatorResolver AProximaGameMode::MakeNpcDeathInstigatorResolverOnServer()
+{
+	if (!HasAuthority() || !GetWorld() || GetWorld()->GetAuthGameMode<AProximaGameMode>() != this)
+	{
+		return FProximaNpcDeathInstigatorResolver();
+	}
+
+	return FProximaNpcDeathInstigatorResolver::CreateUObject(
+		this, &AProximaGameMode::ResolveNpcDeathInstigatorOnServer);
+}
+
+bool AProximaGameMode::ResolveNpcDeathInstigatorOnServer(
+	const AActor* InstigatorActor, FProximaParticipantId& OutParticipantId) const
+{
+	OutParticipantId = FProximaParticipantId();
+	if (!HasAuthority() || !IsValid(InstigatorActor) || InstigatorActor->GetWorld() != GetWorld())
+	{
+		return false;
+	}
+
+	const APawn* InstigatorPawn = Cast<APawn>(InstigatorActor);
+	if (!InstigatorPawn || !IsActiveParticipant(InstigatorPawn))
+	{
+		return false;
+	}
+
+	const UProximaExtractionComponent* Extraction =
+		InstigatorPawn->FindComponentByClass<UProximaExtractionComponent>();
+	return FindParticipantId(Extraction, OutParticipantId);
+}
+
+FProximaNpcDeathReceipt AProximaGameMode::HandleNpcDeathOnServer(const FProximaNpcDeathEvent& DeathEvent)
+{
+	AProximaGameState* RaidGameState = GetProximaGameState();
+	FGuid CurrentRaidId;
+	bool bApprovedEquipmentSnapshot = DeathEvent.IsValid();
+	if (bApprovedEquipmentSnapshot)
+	{
+		for (const FProximaInventoryItem& Item : DeathEvent.EquipmentItems)
+		{
+			if (!IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity))
+			{
+				bApprovedEquipmentSnapshot = false;
+				break;
+			}
+		}
+	}
+	if (const FProximaNpcDeathReceipt* CachedReceipt = AcceptedNpcDeathReceipts.Find(DeathEvent.EventId);
+		CachedReceipt && CachedReceipt->IsValidFor(DeathEvent))
+	{
+		const TWeakObjectPtr<AActor>* ProcessedVictim = ProcessedNpcDeathEventIds.Find(DeathEvent.EventId);
+		return ProcessedVictim && ProcessedVictim->Get() == DeathEvent.VictimActor.Get()
+			? *CachedReceipt : FProximaNpcDeathReceipt();
+	}
+	if (PendingNpcDeathEventIds.Contains(DeathEvent.EventId))
+	{
+		return FProximaNpcDeathReceipt();
+	}
+
+	if (!HasAuthority() || !GetWorld() || GetWorld()->GetAuthGameMode<AProximaGameMode>() != this ||
+		!RaidGameState || RaidGameState->RaidPhase != EProximaRaidPhase::Active ||
+		!RaidGameState->RaidInstanceId.TryToGuid(CurrentRaidId) ||
+		!bApprovedEquipmentSnapshot ||
+		!DeathEvent.EventId.IsValid() || !DeathEvent.VictimEntityId.IsValid() ||
+		DeathEvent.RaidInstanceId != CurrentRaidId ||
+		!DeathEvent.WeaponInstanceId.IsValid() || DeathEvent.WeaponDefinitionId.IsNone() ||
+		!FMath::IsFinite(DeathEvent.Damage) || DeathEvent.Damage <= 0.0f ||
+		DeathEvent.FinalDamageSource.IsNone() ||
+		!IsValid(DeathEvent.VictimActor.Get()) || DeathEvent.VictimActor->GetWorld() != GetWorld() ||
+		!DeathEvent.VictimActor->HasAuthority())
+	{
+		return FProximaNpcDeathReceipt();
+	}
+
+	if (DeathEvent.InstigatorPlayerId.IsValid())
+	{
+		const TWeakObjectPtr<UProximaExtractionComponent>* ParticipantComponent =
+			RegisteredParticipants.Find(DeathEvent.InstigatorPlayerId.Value);
+		const UProximaExtractionComponent* Participant = ParticipantComponent ? ParticipantComponent->Get() : nullptr;
+		const APawn* InstigatorPawn = Participant ? Cast<APawn>(Participant->GetOwner()) : nullptr;
+		if (!InstigatorPawn || !IsActiveParticipant(InstigatorPawn) ||
+			InstigatorPawn != DeathEvent.InstigatorActor.Get())
+		{
+			UE_LOG(LogProxima, Error, TEXT("NPC death event %s names an unregistered or inactive instigator."),
+				*DeathEvent.EventId.ToString());
+			return FProximaNpcDeathReceipt();
+		}
+	}
+
+	FName MapId = NAME_None;
+	const UWorld* World = GetWorld();
+	if (!World || !World->GetOutermost() ||
+		!UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(World->GetOutermost()->GetName(), MapId))
+	{
+		return FProximaNpcDeathReceipt();
+	}
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance
+		? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api || (!Api->IsLocalListenServerMode() && !Api->IsDedicatedServerMode()))
+	{
+		UE_LOG(LogProxima, Error, TEXT("NPC death event %s remains pending: durable death service is unavailable."),
+			*DeathEvent.EventId.ToString());
+		return FProximaNpcDeathReceipt();
+	}
+
+	PendingNpcDeathEventIds.Add(DeathEvent.EventId);
+	PendingNpcDeathEvents.Add(DeathEvent.EventId, DeathEvent);
+	const FGuid EventId = DeathEvent.EventId;
+	const FProximaNpcDeathEvent Event = DeathEvent;
+	TWeakObjectPtr<AProximaGameMode> WeakGameMode(this);
+	TWeakObjectPtr<AActor> WeakVictim(DeathEvent.VictimActor.Get());
+	FString FailureReason;
+	if (!Api->RequestNpcDeath(
+		MapId.ToString(),
+		DeathEvent,
+		FProximaGameApiCompletion::CreateLambda(
+			[WeakGameMode, WeakVictim, Event](const FProximaGameApiResponse& Response)
+			{
+				const FGuid EventId = Event.EventId;
+				const EProximaNpcRole VictimRole = Event.VictimRole;
+				AProximaGameMode* GameMode = WeakGameMode.Get();
+				if (!GameMode || !GameMode->HasAuthority())
+				{
+					return;
+				}
+				GameMode->PendingNpcDeathEventIds.Remove(EventId);
+
+				AActor* Victim = WeakVictim.Get();
+				TSharedPtr<FJsonObject> Body = Response.Body;
+				FString ReturnedEventId;
+				FString CorpseContainerId;
+				FString LootCustodyId;
+				FString ConsequenceId;
+				bool bReplayed = false;
+				bool bResponseOk = false;
+				bool bClaimAvailable = false;
+				double SnapshotRevisionValue = 0.0;
+				TArray<FProximaInventoryItem> ParsedItems;
+				bool bValidReceipt = Response.bSucceeded && Body.IsValid() &&
+					Body->TryGetBoolField(TEXT("ok"), bResponseOk) && bResponseOk &&
+					Body->TryGetStringField(TEXT("event_id"), ReturnedEventId) &&
+					ReturnedEventId == EventId.ToString(EGuidFormats::DigitsLower) &&
+					Body->TryGetBoolField(TEXT("replayed"), bReplayed);
+				if (VictimRole == EProximaNpcRole::Combatant)
+				{
+					const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+					FGuid CorpseContainerGuid;
+					FGuid LootCustodyGuid;
+					bValidReceipt = bValidReceipt &&
+						Body->TryGetStringField(TEXT("corpse_container_id"), CorpseContainerId) &&
+						FGuid::ParseExact(CorpseContainerId, EGuidFormats::DigitsLower, CorpseContainerGuid) &&
+						CorpseContainerGuid.IsValid() &&
+						CorpseContainerGuid.ToString(EGuidFormats::DigitsLower) == CorpseContainerId &&
+						Body->TryGetStringField(TEXT("loot_custody_id"), LootCustodyId) &&
+						FGuid::ParseExact(LootCustodyId, EGuidFormats::DigitsLower, LootCustodyGuid) &&
+						LootCustodyGuid.IsValid() &&
+						LootCustodyGuid.ToString(EGuidFormats::DigitsLower) == LootCustodyId &&
+						Body->HasTypedField<EJson::Number>(TEXT("snapshot_revision")) &&
+						Body->TryGetNumberField(TEXT("snapshot_revision"), SnapshotRevisionValue) &&
+						FMath::IsFinite(SnapshotRevisionValue) && SnapshotRevisionValue >= 1.0 &&
+						SnapshotRevisionValue <= 9007199254740991.0 &&
+						FMath::FloorToDouble(SnapshotRevisionValue) == SnapshotRevisionValue &&
+						Body->TryGetArrayField(TEXT("items"), Items) && Items &&
+						Body->TryGetBoolField(TEXT("claim_available"), bClaimAvailable) && bClaimAvailable &&
+						!Body->HasField(TEXT("consequence_id"));
+					if (bValidReceipt && Items->Num() == Event.EquipmentItems.Num())
+					{
+						for (const TSharedPtr<FJsonValue>& ItemValue : *Items)
+						{
+							FProximaInventoryItem Item;
+							if (!TryParseNpcEquipmentItem(ItemValue, Event.RaidInstanceId, Event.EquipmentItems, Item) ||
+								!GameMode->IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity))
+							{
+								bValidReceipt = false;
+								break;
+							}
+							ParsedItems.Add(MoveTemp(Item));
+						}
+					}
+					else
+					{
+						bValidReceipt = false;
+					}
+				}
+				else if (VictimRole == EProximaNpcRole::Civilian)
+				{
+					bValidReceipt = bValidReceipt &&
+						Body->TryGetStringField(TEXT("consequence_id"), ConsequenceId) &&
+						!ConsequenceId.IsEmpty() &&
+						!Body->HasField(TEXT("corpse_container_id")) &&
+						!Body->HasField(TEXT("loot_custody_id")) &&
+						!Body->HasField(TEXT("items")) &&
+						!Body->HasField(TEXT("claim_available"));
+				}
+				else
+				{
+					bValidReceipt = false;
+				}
+
+				if (!bValidReceipt || !IsValid(Victim) || Victim->GetWorld() != GameMode->GetWorld())
+				{
+					const FString ErrorCode = Response.ErrorCode.IsNone()
+						? TEXT("INVALID_DEATH_RECEIPT") : Response.ErrorCode.ToString();
+					UE_LOG(LogProxima, Error,
+						TEXT("NPC death event %s remains pending: %s (%s)."),
+						*EventId.ToString(), *ErrorCode, *Response.ErrorMessage);
+					if (Response.bRetryable)
+					{
+						GameMode->ScheduleNpcDeathRetry(Event);
+					}
+					return;
+				}
+
+				FProximaNpcDeathReceipt Receipt;
+				Receipt.EventId = EventId;
+				Receipt.bReplayed = bReplayed;
+				Receipt.CorpseContainerId = CorpseContainerId;
+				Receipt.LootCustodyId = LootCustodyId;
+				Receipt.ConsequenceId = ConsequenceId;
+				Receipt.SnapshotRevision = static_cast<uint64>(SnapshotRevisionValue);
+				Receipt.Items = MoveTemp(ParsedItems);
+				Receipt.bClaimAvailable = bClaimAvailable;
+				if (!Receipt.IsValidFor(Event))
+				{
+					UE_LOG(LogProxima, Error, TEXT("Durable NPC death receipt failed role/event validation for %s."),
+						*EventId.ToString());
+					return;
+				}
+				GameMode->AcceptedNpcDeathReceipts.Add(EventId, Receipt);
+				GameMode->ProcessedNpcDeathEventIds.Add(EventId, TWeakObjectPtr<AActor>(Victim));
+				GameMode->PendingNpcDeathEvents.Remove(EventId);
+				GameMode->NpcDeathRetryAttempts.Remove(EventId);
+				UE_LOG(LogProxima, Log, TEXT("Durable NPC death receipt accepted for event %s (replayed=%s)."),
+					*EventId.ToString(), bReplayed ? TEXT("true") : TEXT("false"));
+				GameMode->NpcDeathCommitted.Broadcast(Event, Receipt);
+				if (!IsValid(GameMode) || !GameMode->HasAuthority() || !IsValid(Victim))
+				{
+					return;
+				}
+				if (AProximaGuardActor* Guard = Cast<AProximaGuardActor>(Victim))
+				{
+					Guard->RetryPendingDeathEventOnServer();
+				}
+				else if (AProximaCivilianActor* Civilian = Cast<AProximaCivilianActor>(Victim))
+				{
+					Civilian->RetryPendingDeathEventOnServer();
+				}
+			}),
+		FailureReason))
+	{
+		PendingNpcDeathEventIds.Remove(DeathEvent.EventId);
+		UE_LOG(LogProxima, Error, TEXT("NPC death event %s remains pending: %s."),
+			*DeathEvent.EventId.ToString(), *FailureReason);
+		ScheduleNpcDeathRetry(DeathEvent);
+		return FProximaNpcDeathReceipt();
+	}
+	return FProximaNpcDeathReceipt();
+}
+
+void AProximaGameMode::ScheduleNpcDeathRetry(const FProximaNpcDeathEvent& DeathEvent)
+{
+	if (!HasAuthority() || !GetWorld() || !DeathEvent.EventId.IsValid() ||
+		!PendingNpcDeathEvents.Contains(DeathEvent.EventId))
+	{
+		return;
+	}
+
+	int32& AttemptCount = NpcDeathRetryAttempts.FindOrAdd(DeathEvent.EventId);
+	if (AttemptCount >= 4)
+	{
+		UE_LOG(LogProxima, Error,
+			TEXT("NPC death event %s exhausted bounded live retries; check the local outbox and service before recovery."),
+			*DeathEvent.EventId.ToString());
+		return;
+	}
+	++AttemptCount;
+
+	const float DelaySeconds = FMath::Min(8.0f, FMath::Pow(2.0f, static_cast<float>(AttemptCount - 1)));
+	TWeakObjectPtr<AProximaGameMode> WeakGameMode(this);
+	const FTimerDelegate RetryDelegate = FTimerDelegate::CreateLambda(
+		[WeakGameMode, DeathEvent]()
+		{
+			if (AProximaGameMode* GameMode = WeakGameMode.Get())
+			{
+				GameMode->HandleNpcDeathOnServer(DeathEvent);
+			}
+		});
+	FTimerHandle RetryTimer;
+	GetWorldTimerManager().SetTimer(RetryTimer, RetryDelegate, DelaySeconds, false);
+}
+
 bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 	AProximaCharacter* Character,
 	const FProximaParticipantId& AuthenticatedParticipantId,
@@ -216,7 +993,8 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 	const FProximaRaidParticipantAdmissionPolicy& AdmissionPolicy,
 	const FProximaWeaponEligibilityCheck& WeaponPolicy,
 	const FProximaHitscanShotValidator& ShotPolicy,
-	const FProximaExtractionEligibilityCheck& ExtractionPolicy)
+	const FProximaExtractionEligibilityCheck& ExtractionPolicy,
+	TArray<FProximaInventoryItem> InitialItems)
 {
 	UWorld* World = GetWorld();
 	AProximaGameState* RaidGameState = GetProximaGameState();
@@ -226,6 +1004,7 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 	UProximaInteractionComponent* Interaction = IsValid(Character) ? Character->GetInteractionComponent() : nullptr;
 	UProximaInventoryComponent* Inventory = IsValid(Character) ? Character->GetInventoryComponent() : nullptr;
 	UProximaInventoryContainerComponent* Destination = IsValid(Character) ? Character->GetRaidInventoryDestination() : nullptr;
+	UProximaHealthComponent* Health = IsValid(Character) ? Character->GetHealthComponent() : nullptr;
 
 	if (!HasAuthority() || !World || World->GetAuthGameMode<AProximaGameMode>() != this ||
 		!HasConfiguredExtractionEndpoint(World) ||
@@ -233,10 +1012,15 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 		!PlayerController || !PlayerController->HasAuthority() || PlayerController->GetPawn() != Character ||
 		!PlayerController->GetPlayerState<APlayerState>() || !IsValid(Extraction) ||
 		!IsValid(Extraction->GetOwner()) || Extraction->GetOwner() != Character || !Extraction->GetOwner()->HasAuthority() ||
+		!IsValid(Health) || Health->GetOwner() != Character ||
 		!IsValid(Interaction) || Interaction->GetOwner() != Character ||
 		!IsValid(Inventory) || Inventory->GetOwner() != Character || Inventory->IsInitialized() ||
 		!IsValid(Destination) || Destination->GetOwner() != Character || Destination->GetContainerId().IsValid() ||
 		ParticipantInventoryMaxItemSlots < 1 || ParticipantInventoryMaxItemSlots > 100 ||
+		!FMath::IsFinite(LootInteractionRangeCm) || LootInteractionRangeCm <= 0 ||
+		!FMath::IsFinite(LootRequestBurstCapacity) || LootRequestBurstCapacity <= 0 ||
+		!FMath::IsFinite(LootRequestsPerSecond) || LootRequestsPerSecond <= 0 ||
+		InitialItems.Num() > ParticipantInventoryMaxItemSlots ||
 		!AuthenticatedParticipantId.IsValid() || !WeaponInstanceId.IsValid() ||
 		!RaidGameState || RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers ||
 		!RaidGameState->RaidInstanceId.TryToGuid(RaidInstanceId) ||
@@ -253,6 +1037,18 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 	}
 
 	FGuid RevalidatedRaidInstanceId;
+	TSet<FGuid> InitialItemIds;
+	for (const FProximaInventoryItem& Item : InitialItems)
+	{
+		if (!Item.InstanceId.IsValid() || Item.DefinitionId.IsNone() || Item.Quantity <= 0 ||
+			Item.RaidInstanceId != RaidInstanceId || InitialItemIds.Contains(Item.InstanceId) ||
+			!IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity))
+		{
+			return false;
+		}
+		InitialItemIds.Add(Item.InstanceId);
+	}
+
 	if (!AdmissionPolicy.Execute(RaidGameState->RaidInstanceId, AuthenticatedParticipantId) ||
 		!HasAuthority() || GetWorld() != World || !IsValid(World) ||
 		World->GetAuthGameMode<AProximaGameMode>() != this || GetProximaGameState() != RaidGameState ||
@@ -290,13 +1086,35 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 		this, &AProximaGameMode::ValidateLootRequestOnServer));
 	Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateUObject(
 		this, &AProximaGameMode::ValidateInventoryTransferOnServer));
-	if (!Interaction->ConfigureLootInteractionOnServer(250.0f, 6.0f, 3.0f) ||
+	if (!Interaction->ConfigureLootInteractionOnServer(
+			LootInteractionRangeCm, LootRequestBurstCapacity, LootRequestsPerSecond) ||
 		!Character->InitializeRaidInventoryOnServer(RaidInstanceId, ParticipantInventoryMaxItemSlots))
 	{
 		return false;
 	}
+	if (!ProximaRaidServices::BindDurableLootTransfer(this, Character, AuthenticatedParticipantId))
+	{
+		return false;
+	}
+	for (const FProximaInventoryItem& Item : InitialItems)
+	{
+		if (!Destination->AddItem(Item))
+		{
+			return false;
+		}
+	}
 
-	return Character->BindRaidParticipantIdentity(AuthenticatedParticipantId);
+	if (!Character->BindRaidParticipantIdentity(AuthenticatedParticipantId))
+	{
+		return false;
+	}
+
+	Health->OnDamageTransactionApplied.AddUniqueDynamic(this, &AProximaGameMode::HandleParticipantDamageTransaction);
+	if (bServiceAdmissionConfirmed)
+	{
+		bServiceAdmissionConfirmed = false;
+	}
+	return true;
 }
 
 bool AProximaGameMode::IsLootItemDefinitionApprovedOnServer(const FName DefinitionId, const int32 Quantity) const
@@ -378,42 +1196,30 @@ bool AProximaGameMode::FinalizeParticipantOutcome(UProximaExtractionComponent* P
 	return FindParticipantId(Participant, ParticipantId) && FinalizeParticipantOutcomeById(ParticipantId, Outcome, Reason);
 }
 
-bool AProximaGameMode::FinalizeParticipantOutcomeById(const FProximaParticipantId& ParticipantId, EProximaRaidOutcome Outcome, const FString& Reason)
+void AProximaGameMode::HandleParticipantDamageTransaction(const FProximaDamageResult& DamageResult)
 {
-	if (!HasAuthority() || !ParticipantId.IsValid() ||
-		(Outcome != EProximaRaidOutcome::Killed && Outcome != EProximaRaidOutcome::Abandoned && Outcome != EProximaRaidOutcome::Disconnected))
+	if (!HasAuthority() || !DamageResult.bEliminated || !DamageResult.TransactionId.IsValid() ||
+		!IsValid(DamageResult.Target) || DamageResult.Target->GetWorld() != GetWorld())
 	{
-		return false;
+		return;
 	}
 
-	AProximaGameState* RaidGameState = GetProximaGameState();
-	if (!RaidGameState || (RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers &&
-		RaidGameState->RaidPhase != EProximaRaidPhase::Active && RaidGameState->RaidPhase != EProximaRaidPhase::Paused &&
-		RaidGameState->RaidPhase != EProximaRaidPhase::Closing) ||
-		(RaidGameState->RaidPhase == EProximaRaidPhase::WaitingPlayers && Outcome != EProximaRaidOutcome::Disconnected) ||
-		!RegisteredParticipants.Contains(ParticipantId.Value) || FinalizedResults.Contains(ParticipantId.Value))
+	for (const TPair<FString, TWeakObjectPtr<UProximaExtractionComponent>>& Entry : RegisteredParticipants)
 	{
-		return false;
-	}
-
-	FProximaIdempotencyKey IdempotencyKey;
-	IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-	if (!StoreFinalizedResult(ParticipantId, Outcome, Reason, IdempotencyKey))
-	{
-		return false;
-	}
-
-	if (TWeakObjectPtr<UProximaExtractionComponent>* ParticipantPtr = RegisteredParticipants.Find(ParticipantId.Value))
-	{
-		if (UProximaExtractionComponent* Participant = ParticipantPtr->Get())
+		const UProximaExtractionComponent* Participant = Entry.Value.Get();
+		if (!IsValid(Participant) || Participant->GetOwner() != DamageResult.Target)
 		{
-			Participant->bParticipantEligible = false;
-			Participant->CancelOnServer(TEXT("ParticipantTerminal"));
+			continue;
 		}
-	}
 
-	UpdateRaidCompletionState();
-	return true;
+		FProximaParticipantId ParticipantId;
+		if (FindParticipantId(Participant, ParticipantId))
+		{
+			FinalizeParticipantOutcomeById(
+				ParticipantId, EProximaRaidOutcome::Killed, TEXT("KilledByServerDamageTransaction"));
+		}
+		return;
+	}
 }
 
 bool AProximaGameMode::IsTransitionAllowed(EProximaRaidPhase CurrentPhase, EProximaRaidPhase NewPhase)
@@ -542,23 +1348,9 @@ bool AProximaGameMode::IsActiveParticipant(const APawn* Pawn) const
 	const FProximaParticipantId* ControllerId = Controller ? ParticipantIdsByController.Find(TWeakObjectPtr<APlayerController>(Controller)) : nullptr;
 	return Controller && Controller->HasAuthority() && Controller->GetPawn() == Pawn &&
 		Controller->GetPlayerState<APlayerState>() && IsValid(Participant) && Participant->bParticipantEligible &&
+		Participant->ExtractionState != EProximaExtractionState::Settling &&
 		FindParticipantId(Participant, ParticipantId) && ControllerId && ControllerId->Value == ParticipantId.Value &&
 		!FinalizedResults.Contains(ParticipantId.Value);
-}
-
-bool AProximaGameMode::RegisterLootInstanceOnServer(const FGuid& RaidId, const FGuid& ItemInstanceId)
-{
-	const AProximaGameState* RaidState = GetProximaGameState();
-	FGuid CurrentRaidId;
-	if (!HasAuthority() || !ItemInstanceId.IsValid() || !RaidState ||
-		(RaidState->RaidPhase != EProximaRaidPhase::WaitingPlayers && RaidState->RaidPhase != EProximaRaidPhase::Active) ||
-		!RaidState->RaidInstanceId.TryToGuid(CurrentRaidId) || CurrentRaidId != RaidId ||
-		LootInstanceIds.Contains(ItemInstanceId))
-	{
-		return false;
-	}
-	LootInstanceIds.Add(ItemInstanceId);
-	return true;
 }
 
 bool AProximaGameMode::RecordExtractionOutcome(UProximaExtractionComponent* Participant)
@@ -566,6 +1358,11 @@ bool AProximaGameMode::RecordExtractionOutcome(UProximaExtractionComponent* Part
 	if (!HasAuthority() || !IsValid(Participant) || !Participant->bParticipantEligible ||
 		Participant->ExtractionState != EProximaExtractionState::Holding)
 	{
+		return false;
+	}
+	if (!bServiceWeaponStateVerified)
+	{
+		Participant->CancellationReason = TEXT("Extraction blocked: durable weapon magazine custody is unavailable.");
 		return false;
 	}
 
@@ -578,16 +1375,154 @@ bool AProximaGameMode::RecordExtractionOutcome(UProximaExtractionComponent* Part
 		return false;
 	}
 
-	if (!StoreFinalizedResult(ParticipantId, EProximaRaidOutcome::Extracted, TEXT("ExtractionCompleted"), Participant->IdempotencyKey))
+	const AProximaCharacter* Character = Cast<AProximaCharacter>(Participant->GetOwner());
+	const UProximaInventoryContainerComponent* Destination =
+		Character ? Character->GetRaidInventoryDestination() : nullptr;
+	UProximaInventoryComponent* Inventory = Character ? Character->GetInventoryComponent() : nullptr;
+	FGuid CurrentRaidGuid;
+	if (!Character || !IsValid(Inventory) || !IsValid(Destination) || Destination->GetOwner() != Character ||
+		!RaidGameState->RaidInstanceId.TryToGuid(CurrentRaidGuid) ||
+		Destination->GetRaidInstanceId() != CurrentRaidGuid)
 	{
 		return false;
 	}
+	TArray<TPair<FGuid, FGuid>> PendingClaims;
+	Inventory->GetPendingLootRecoveryOperationsOnServer(PendingClaims);
+	if (!PendingClaims.IsEmpty())
+	{
+		Participant->CancellationReason = TEXT("Extraction blocked: a loot transfer is still unresolved.");
+		return false;
+	}
 
-	Participant->bParticipantEligible = false;
+	FName MapId = NAME_None;
+	const UWorld* World = GetWorld();
+	if (!World || !World->GetOutermost() ||
+		!UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(
+			World->GetOutermost()->GetName(), MapId))
+	{
+		Participant->CancellationReason = TEXT("Extraction rejected: current world is not an approved ship interior.");
+		return false;
+	}
+
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance
+		? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api)
+	{
+		Participant->CancellationReason = TEXT("Durable game service subsystem is unavailable.");
+		return false;
+	}
+
+	FGuid Operation;
+	TArray<FProximaInventoryItem> SnapshotItems;
+	FName SnapshotFailure;
+	if (!FGuid::ParseExact(Participant->IdempotencyKey.Value, EGuidFormats::DigitsLower, Operation) ||
+		!Operation.IsValid() || Operation.ToString(EGuidFormats::DigitsLower) != Participant->IdempotencyKey.Value ||
+		!Inventory->BeginInventoryMutationFenceOnServer(Operation, SnapshotItems, SnapshotFailure))
+	{
+		Participant->CancellationReason = TEXT("Extraction blocked: inventory could not be fenced and captured.");
+		return false;
+	}
+	for (const FProximaInventoryItem& Item : SnapshotItems)
+	{
+		if (!IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity))
+		{
+			Inventory->CancelUnsubmittedInventoryMutationFenceOnServer(Operation);
+			Participant->CancellationReason = TEXT("Extraction rejected: loot snapshot contains an unapproved item definition.");
+			return false;
+		}
+	}
+
+	FProximaRaidResult ResultDraft;
+	ResultDraft.RaidInstanceId = RaidGameState->RaidInstanceId;
+	ResultDraft.ParticipantId = ParticipantId;
+	ResultDraft.Outcome = EProximaRaidOutcome::Extracted;
+	ResultDraft.Reason = TEXT("ExtractionCompleted");
+	ResultDraft.LootSnapshotRef = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
+	ResultDraft.FinalizedSequence = RaidGameState->RaidSequence + FinalizedResults.Num() + 1;
+	ResultDraft.IdempotencyKey = Participant->IdempotencyKey;
+
+	Participant->ExtractionState = EProximaExtractionState::Settling;
+	++Participant->Sequence;
+	Participant->GetOwner()->ForceNetUpdate();
+
+	TWeakObjectPtr<AProximaGameMode> WeakGameMode(this);
+	TWeakObjectPtr<UProximaExtractionComponent> WeakParticipant(Participant);
+	FString FailureReason;
+	if (!Api->SubmitRaidExtraction(
+		MapId.ToString(),
+		ResultDraft,
+		SnapshotItems,
+		AdmittedLoadoutProvenance,
+		TSharedPtr<FJsonObject>(),
+		Inventory,
+		FProximaGameApiCompletion::CreateLambda(
+			[WeakGameMode, WeakParticipant, MapId, Operation](const FProximaGameApiResponse& Response)
+			{
+				AProximaGameMode* GameMode = WeakGameMode.Get();
+				UProximaExtractionComponent* Extraction = WeakParticipant.Get();
+				if (!GameMode || !GameMode->HasAuthority() || !IsValid(Extraction) ||
+					Extraction->ExtractionState != EProximaExtractionState::Settling)
+				{
+					return;
+				}
+
+				Extraction->CancellationReason = Response.bSucceeded
+					? TEXT("Settlement committed; inventory reconciliation remains unavailable.")
+					: FString::Printf(TEXT("Extraction outcome unconfirmed: %s: %s"),
+						*Response.ErrorCode.ToString(), *Response.ErrorMessage).Left(256);
+				++Extraction->Sequence;
+				Extraction->GetOwner()->ForceNetUpdate();
+				if (!Response.bSucceeded)
+				{
+					UE_LOG(LogProxima, Error, TEXT("Raid extraction settlement failed (%s, correlation %s)."),
+						*Response.ErrorCode.ToString(), *Response.CorrelationId);
+					UGameInstance* Instance = GameMode->GetGameInstance();
+					UProximaGameApiSubsystem* RecoveryApi = Instance
+						? Instance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+					FString RecoveryFailure;
+					if (RecoveryApi)
+					{
+						RecoveryApi->QueryJournaledExtractionStatus(MapId.ToString(), Operation,
+							FProximaGameApiCompletion::CreateLambda(
+								[WeakParticipant](const FProximaGameApiResponse& Status)
+								{
+									UProximaExtractionComponent* Current = WeakParticipant.Get();
+									if (!IsValid(Current) || Current->ExtractionState != EProximaExtractionState::Settling)
+										return;
+									FString State;
+									if (Status.bSucceeded && Status.Body.IsValid() &&
+										Status.Body->TryGetStringField(TEXT("state"), State))
+									{
+										Current->CancellationReason = State == TEXT("COMMITTED")
+											? TEXT("Settlement committed; inventory reconciliation remains unavailable.")
+											: TEXT("Settlement remains unknown; the inventory stays locked.");
+										++Current->Sequence;
+										Current->GetOwner()->ForceNetUpdate();
+									}
+								}), RecoveryFailure);
+					}
+				}
+			}),
+		FailureReason))
+	{
+		Participant->CancellationReason = FString::Printf(
+			TEXT("Extraction outcome unconfirmed: %s"), *FailureReason).Left(256);
+		++Participant->Sequence;
+		Participant->GetOwner()->ForceNetUpdate();
+		UE_LOG(LogProxima, Error, TEXT("Raid extraction dispatch was not confirmed: %s"), *FailureReason);
+		return false;
+	}
 	return true;
 }
 
-bool AProximaGameMode::StoreFinalizedResult(const FProximaParticipantId& ParticipantId, EProximaRaidOutcome Outcome, const FString& Reason, const FProximaIdempotencyKey& IdempotencyKey)
+bool AProximaGameMode::StoreFinalizedResult(
+	const FProximaParticipantId& ParticipantId,
+	const EProximaRaidOutcome Outcome,
+	const FString& Reason,
+	const FProximaIdempotencyKey& IdempotencyKey,
+	const FString& LootSnapshotRef,
+	const int32 FinalizedSequence)
 {
 	AProximaGameState* RaidGameState = GetProximaGameState();
 	if (!HasAuthority() || !ParticipantId.IsValid() || !RaidGameState || !RaidGameState->RaidInstanceId.IsValid() ||
@@ -600,12 +1535,14 @@ bool AProximaGameMode::StoreFinalizedResult(const FProximaParticipantId& Partici
 	Result.RaidInstanceId = RaidGameState->RaidInstanceId;
 	Result.ParticipantId = ParticipantId;
 	Result.Outcome = Outcome;
-	Result.Reason = Reason.IsEmpty() ? TEXT("Unspecified") : Reason.Left(128);
-	Result.FinalizedSequence = RaidGameState->RaidSequence + FinalizedResults.Num() + 1;
+	Result.Reason = Reason.Left(256);
+	Result.LootSnapshotRef = LootSnapshotRef;
+	Result.FinalizedSequence = FinalizedSequence > 0
+		? FinalizedSequence : RaidGameState->RaidSequence + FinalizedResults.Num() + 1;
 	Result.IdempotencyKey = IdempotencyKey.IsValid() ? IdempotencyKey : FProximaIdempotencyKey();
 	if (!Result.IdempotencyKey.IsValid())
 	{
-		Result.IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+		Result.IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
 	}
 	Result.FinalizedAtServerTime = GetWorld() ? static_cast<double>(GetWorld()->GetTimeSeconds()) : 0.0;
 
@@ -677,6 +1614,21 @@ void AProximaGameMode::UpdateRaidCompletionState()
 	}
 }
 
+void AProximaGameMode::HandleLocalStartupTimeout()
+{
+	AProximaGameState* RaidGameState = GetProximaGameState();
+	if (!HasAuthority() || bLocalRaidStartupFlowStarted || !RaidGameState ||
+		RaidGameState->FrontendMode != EProximaFrontendMode::AdmissionPending)
+	{
+		return;
+	}
+
+	RaidGameState->SetAuthoritativeFrontendMode(
+		EProximaFrontendMode::Rejected,
+		TEXT("Authenticated admission and server-side participant bootstrap did not complete in time. No active raid was started."));
+	GetWorld()->GetTimerManager().ClearTimer(LocalPossessionTimer);
+}
+
 bool AProximaGameMode::FinalizeUnresolvedParticipants(EProximaRaidOutcome Outcome, const FString& Reason)
 {
 	if (!HasAuthority() || (Outcome != EProximaRaidOutcome::Abandoned && Outcome != EProximaRaidOutcome::Aborted))
@@ -684,6 +1636,7 @@ bool AProximaGameMode::FinalizeUnresolvedParticipants(EProximaRaidOutcome Outcom
 		return false;
 	}
 
+	bool bAllFinalized = true;
 	for (const TPair<FString, TWeakObjectPtr<UProximaExtractionComponent>>& Entry : RegisteredParticipants)
 	{
 		if (FinalizedResults.Contains(Entry.Key))
@@ -693,21 +1646,13 @@ bool AProximaGameMode::FinalizeUnresolvedParticipants(EProximaRaidOutcome Outcom
 
 		FProximaParticipantId ParticipantId;
 		ParticipantId.Value = Entry.Key;
-		FProximaIdempotencyKey IdempotencyKey;
-		IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-		if (!StoreFinalizedResult(ParticipantId, Outcome, Reason, IdempotencyKey))
+		if (!FinalizeParticipantOutcomeById(ParticipantId, Outcome, Reason))
 		{
-			return false;
-		}
-
-		if (UProximaExtractionComponent* Participant = Entry.Value.Get())
-		{
-			Participant->bParticipantEligible = false;
-			Participant->CancelOnServer(Outcome == EProximaRaidOutcome::Aborted ? TEXT("RaidAborted") : TEXT("RaidClosed"));
+			bAllFinalized = false;
 		}
 	}
 
-	return true;
+	return bAllFinalized;
 }
 
 void AProximaGameMode::CancelActiveExtractions(const TCHAR* Reason)

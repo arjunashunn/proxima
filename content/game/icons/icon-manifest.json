@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "manifest_id": "proxima.shipboard.item_icons",
+  "manifest_version": "1.2.0",
+  "catalog_id": "proxima.shipboard.first_playable",
+  "catalog_version": "1.0.0",
+  "artifact_status": "source_only_not_imported",
+  "contract": {
+    "icon_key_pattern": "icon.shipboard.<item-token>.v1",
+    "format": "PNG",
+    "width_px": 256,
+    "height_px": 256,
+    "pixel_format": "RGBA8",
+    "alpha": "transparent",
+    "color_space_intent": "sRGB",
+    "atlas": false,
+    "runtime_authority": "service_icon_key_plus_vetted_ui_allowlist"
+  },
+  "assets": [
+    {
+      "definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "icon_key": "icon.shipboard.pressure_rivet_carbine.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.weapon.pressure_rivet_carbine.png",
+      "sha256": "eb33e97950710e7a8ae90ece7bc38273990bd64b10b35a9c62fdd732d7641ad2",
+      "source_image_id": "sha256:68653ec044e1efbf8552fa7a3a984db9e61393557f43ce515a90b43926dfe65f",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_PressureRivetCarbine",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.ammo.captive_bolt_round",
+      "icon_key": "icon.shipboard.captive_bolt_round.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.ammo.captive_bolt_round.png",
+      "sha256": "be158744448a83712a994bc649d863f5d43109c4e59fe3d6de0b5dca2a5da9b0",
+      "source_image_id": "sha256:96bdd05a2021cd16524097beccdd9792c3790546908d333c3a5ee01105501286",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_CaptiveBoltRound",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.equipment.handlamp",
+      "icon_key": "icon.shipboard.handlamp.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.equipment.handlamp.png",
+      "sha256": "de989d5d89862f769e31920265a83cefc9c868bda49a9bcae78957b21220813b",
+      "source_image_id": "sha256:9cdf8ef7cbb32a328fb1bf05b4bb52705527b50ee7717d2d14b11a03e4d71a3b",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_Handlamp",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.medical.seal_patch",
+      "icon_key": "icon.shipboard.seal_patch.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.medical.seal_patch.png",
+      "sha256": "cd78286a57225b5886d1b6a0958a48643cebee4e02414fa15a1dd493e9689152",
+      "source_image_id": "sha256:9defbe62722921442d26be644316bdf0444ddae83e1f0dd85a61f2fefb404f11",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_SealPatch",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.salvage.filter_cartridge",
+      "icon_key": "icon.shipboard.filter_cartridge.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.salvage.filter_cartridge.png",
+      "sha256": "bca20791fc36a65cef0acd54a3192e3445623eb455ed0716090e59df04e1d7de",
+      "source_image_id": "sha256:b66a1c2bb5095dda3da17934d3abbd00859c1a94f662b32e7434f73264f9e3c1",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_FilterCartridge",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.salvage.cable_spool",
+      "icon_key": "icon.shipboard.cable_spool.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.salvage.cable_spool.png",
+      "sha256": "90a720c70ed47d5dd6736c4581b201578094e1c57b207707bbbf335a1af67601",
+      "source_image_id": "sha256:32f5020f4d3bf3c1c0f6927b4107b335900b48749f58a6d8680f1dd158d2fa0c",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_CableSpool",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.mission.maintenance_manifest",
+      "icon_key": "icon.shipboard.maintenance_manifest.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.mission.maintenance_manifest.png",
+      "sha256": "f83bf071e0d324bcf991acda03874fe34a0c7f049425dd7faf5c9d41e6e439df",
+      "source_image_id": "sha256:ad26c3b6bda2f045a2d2484500db97aab64eb3128a8cc4b933fae2f5a8564873",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_MaintenanceManifest",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.mission.transit_manifest",
+      "icon_key": "icon.shipboard.transit_manifest.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.mission.transit_manifest.png",
+      "sha256": "7e69663e05f7883e448a3bd44b40114c690a9a7f07c3dbf00547a55ddb22651f",
+      "source_image_id": "sha256:6e93013fe32b470bc94e0f5fa59b41e6371000752c7951629355033914fa7f03",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_TransitManifest",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.mission.reclamation_record",
+      "icon_key": "icon.shipboard.reclamation_record.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.mission.reclamation_record.png",
+      "sha256": "8da5283ffd7bac557199e81dd4fcdd7df664f621e9fc06056af3ecca4cdc6868",
+      "source_image_id": "sha256:d29043ea898aa7981603a6ceb6cdbc84ccc57b4d4b900aa2bf6d3d1567900348",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_ReclamationRecord",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.salvage.ceramic_rivet_cache",
+      "icon_key": "icon.shipboard.ceramic_rivet_cache.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.salvage.ceramic_rivet_cache.png",
+      "sha256": "62e1736c5aff6fb5f45cd915cc2d5219e8a1ed9d968ffa40e4d826b39d7ce67f",
+      "source_image_id": "sha256:21111132db0959d1bf95cc10dac3dbbf80c8a1bfc62643404a4239de168f4bee",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_CeramicRivetCache",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "shipboard.salvage.recovered_lithium_cell",
+      "icon_key": "icon.shipboard.recovered_lithium_cell.v1",
+      "source_path": "content/game/icons/shipboard/shipboard.salvage.recovered_lithium_cell.png",
+      "sha256": "ed049a0187efe2ab0d185c6e110ba3579e43e9d05c39c94bb358c76d63fa5e4c",
+      "source_image_id": "sha256:26d14b77cdfcc8fb79397234983a4d0838f75eefbf27448581f6f1f78720adc2",
+      "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_RecoveredLithiumCell",
+      "import_status": "not_imported"
+    }
+  ],
+  "iconless_definition_ids": []
+}

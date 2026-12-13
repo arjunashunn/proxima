@@ -1,0 +1,25 @@
+# Original draft flat material swatches; replace/tune after Unreal review.
+newmtl PaintedMetal
+Kd 0.24 0.28 0.29
+Ks 0.15 0.15 0.15
+Ns 35
+newmtl Panel
+Kd 0.38 0.41 0.40
+Ks 0.12 0.12 0.12
+Ns 28
+newmtl Seal
+Kd 0.055 0.065 0.067
+Ks 0.03 0.03 0.03
+Ns 8
+newmtl Reinforcement
+Kd 0.16 0.19 0.19
+Ks 0.17 0.17 0.17
+Ns 40
+newmtl Handle
+Kd 0.55 0.35 0.12
+Ks 0.18 0.18 0.18
+Ns 32
+newmtl Frame
+Kd 0.21 0.24 0.24
+Ks 0.12 0.12 0.12
+Ns 30

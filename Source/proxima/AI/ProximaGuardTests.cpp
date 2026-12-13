@@ -2,11 +2,23 @@
 
 #include "AI/ProximaGuardComponent.h"
 #include "AI/ProximaGuardDecision.h"
+#include "Combat/ProximaHealthComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatSources.h"
 #include "Player/ProximaThreatWarningComponent.h"
+#include "Raid/ProximaGameMode.h"
+#include "Raid/ProximaGameState.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "UObject/UnrealType.h"
+#include "Weapons/ProximaWeaponComponent.h"
 #include <limits>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardConfigTest, "Proxima.AI.Guard.Configuration",
@@ -42,6 +54,37 @@ bool FProximaGuardDecisionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Player ID determines ordering"), ComesBefore(1, TEXT("Z"), 2, TEXT("A")));
     TestTrue(TEXT("Path breaks ID ties"), ComesBefore(1, TEXT("A"), 1, TEXT("B")));
     TestFalse(TEXT("Ordering is independent of enumeration order"), ComesBefore(2, TEXT("A"), 1, TEXT("Z")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardCivilianAlertDecisionTest, "Proxima.AI.Guard.CivilianAlertPriority",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaGuardCivilianAlertDecisionTest::RunTest(const FString& Parameters)
+{
+    using namespace ProximaGuardDecision;
+    const AActor* Culprit = GetDefault<AActor>();
+    const AActor* Other = GetDefault<APawn>();
+    TestTrue(TEXT("Alert identifies the responsible participant before expiry"),
+        IsAlertPriority(Culprit, Culprit, 19.0, 20.0));
+    TestFalse(TEXT("Alert does not prioritize an unrelated participant"),
+        IsAlertPriority(Other, Culprit, 19.0, 20.0));
+    TestFalse(TEXT("Alert expires at its deadline"), IsAlertPriority(Culprit, Culprit, 20.0, 20.0));
+    TestTrue(TEXT("Responsible participant sorts ahead of lower player IDs"),
+        CandidateComesBefore(true, 10, TEXT("B"), false, 1, TEXT("A")));
+    TestFalse(TEXT("Unrelated participant cannot displace alerted participant"),
+        CandidateComesBefore(false, 1, TEXT("A"), true, 10, TEXT("B")));
+    TestTrue(TEXT("Equal alert status retains deterministic player ordering"),
+        CandidateComesBefore(false, 1, TEXT("A"), false, 10, TEXT("B")));
+    TestEqual(TEXT("Alerted culprit receives a shorter warning"), WarningDelay(2.0f, true), 1.0);
+    TestEqual(TEXT("Normal warning is unchanged"), WarningDelay(2.0f, false), 2.0);
+    TSet<FGuid> Processed;
+    const FGuid EventId = FGuid::NewGuid();
+    TestTrue(TEXT("A new civilian death can alert once"), TryRememberCivilianAlert(Processed, EventId));
+    TestFalse(TEXT("Replayed death cannot extend alert"), TryRememberCivilianAlert(Processed, EventId));
+    TestFalse(TEXT("Invalid event identity is rejected"), TryRememberCivilianAlert(Processed, FGuid()));
+    while (Processed.Num() < MaxRememberedCivilianAlerts) Processed.Add(FGuid::NewGuid());
+    TestFalse(TEXT("Full alert history fails closed"), TryRememberCivilianAlert(Processed, FGuid::NewGuid()));
     return true;
 }
 
@@ -132,6 +175,85 @@ bool FProximaThreatSourcesTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Duplicate registration does not keep a removed source"), Sources.Contains(First));
     Sources.Remove(Second);
     TestTrue(TEXT("The last source clears the warning"), Sources.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardUnavailableWeaponTest,
+    "Proxima.AI.Guard.UnavailableWeaponClearsThreat",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaGuardUnavailableWeaponTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaGuardUnavailableWeaponWorld"),
+        UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+        .CreatePhysicsScene(true).CreateNavigation(false).CreateAISystem(false)
+        .ShouldSimulatePhysics(false).SetTransactional(false));
+    if (!TestNotNull(TEXT("World exists"), World)) return false;
+    World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
+    World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
+    World->SetGameMode(FURL());
+    World->InitializeActorsForPlay(FURL());
+    World->BeginPlay();
+    AProximaGameState* Raid = World->GetGameState<AProximaGameState>();
+    AActor* GuardOwner = World->SpawnActor<AActor>();
+    AProximaCharacter* Player = World->SpawnActor<AProximaCharacter>(FVector(200, 0, 0), FRotator::ZeroRotator);
+    APlayerController* Controller = World->SpawnActor<APlayerController>();
+    if (!TestNotNull(TEXT("Raid exists"), Raid) || !TestNotNull(TEXT("Guard exists"), GuardOwner) ||
+        !TestNotNull(TEXT("Player exists"), Player) || !TestNotNull(TEXT("Controller exists"), Controller))
+    {
+        World->DestroyWorld(false);
+        return false;
+    }
+    // Isolate guard behavior without bypassing the real raid activation gate.
+    Raid->RaidPhase = EProximaRaidPhase::Active;
+    Controller->InitPlayerState();
+    Player->SetReplicates(true);
+    Controller->Possess(Player);
+    if (!TestNotNull(TEXT("Controller has player state"), Controller->GetPlayerState<APlayerState>()) ||
+        !TestTrue(TEXT("Controller possesses the player"), Controller->GetPawn() == Player))
+    {
+        World->DestroyWorld(false);
+        return false;
+    }
+    UProximaHealthComponent* GuardHealth = NewObject<UProximaHealthComponent>(GuardOwner);
+    UProximaWeaponComponent* Weapon = NewObject<UProximaWeaponComponent>(GuardOwner);
+    UProximaGuardComponent* Guard = NewObject<UProximaGuardComponent>(GuardOwner);
+    GuardOwner->AddInstanceComponent(GuardHealth);
+    GuardOwner->AddInstanceComponent(Weapon);
+    GuardOwner->AddInstanceComponent(Guard);
+    GuardHealth->RegisterComponent();
+    Weapon->RegisterComponent();
+    Guard->RegisterComponent();
+    Guard->Deactivate();
+    TestTrue(TEXT("Guard health is initialized"), GuardHealth->InitializeHealth(10));
+    TestTrue(TEXT("Player health is initialized"), Player->GetHealthComponent()->InitializeHealth(10));
+    FProximaGuardBehaviorConfig Config;
+    Config.SightRange = 500;
+    Config.AttackRange = 300;
+    Config.SenseInterval = Config.AttackInterval = Config.RetryInterval = Config.WarningInterval = 1;
+    Config.MaxCandidates = 2;
+    TestTrue(TEXT("Guard has an explicit perception configuration"), Guard->ConfigureBehavior(Config));
+    Guard->SetParticipantValidator(FProximaGuardParticipantCheck::CreateLambda(
+        [GuardOwner, Player](const AActor* Actor) { return Actor == GuardOwner || Actor == Player; }));
+    Guard->Activate();
+    UProximaThreatWarningComponent* Warning = Player->GetThreatWarningComponent();
+    if (!TestNotNull(TEXT("Player warning exists"), Warning))
+    {
+        World->DestroyWorld(false);
+        return false;
+    }
+    TestTrue(TEXT("A prior observed threat can be registered"), Warning->AddThreatSource(Guard));
+    Guard->ObservedTarget = Player;
+    Guard->ObservedWarning = Warning;
+    Guard->State = EProximaGuardState::Engage;
+    Guard->WarningUntil = World->GetTimeSeconds() + 1;
+    Guard->TickComponent(0, LEVELTICK_All, nullptr);
+    TestFalse(TEXT("Unavailable weapon clears an existing player warning"), Warning->IsThreatWarningActive());
+    TestTrue(TEXT("Guard becomes inactive while weapon authority is unavailable"),
+        Guard->GetGuardState() == EProximaGuardState::Inactive);
+    Guard->TickComponent(0, LEVELTICK_All, nullptr);
+    TestFalse(TEXT("Unavailable weapon cannot reacquire and warn"), Warning->IsThreatWarningActive());
+    World->DestroyWorld(false);
     return true;
 }
 

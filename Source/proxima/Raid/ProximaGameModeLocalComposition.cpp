@@ -1,0 +1,206 @@
+#include "Raid/ProximaGameMode.h"
+
+#include "AI/ProximaCivilianActor.h"
+#include "AI/ProximaGuardActor.h"
+#include "AI/ProximaNpcEncounter.h"
+#include "Combat/ProximaHealthComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "Player/ProximaCharacter.h"
+#include "Raid/ProximaExtractionZone.h"
+#include "Raid/ProximaRaidMapCatalog.h"
+#include "Raid/ProximaRaidRuntimeCatalog.h"
+#include "TimerManager.h"
+
+bool AProximaGameMode::LoadRuntimeCatalog(FString& OutFailure)
+{
+	if (RuntimeCatalog.IsValid()) return true;
+	FProximaRaidRuntimeCatalog Loaded;
+	if (!HasAuthority() || !FProximaRaidRuntimeCatalog::Load(Loaded, OutFailure)) return false;
+	RuntimeCatalog = MakeShared<FProximaRaidRuntimeCatalog>(MoveTemp(Loaded));
+	LootItemDefinitions.Reset();
+	for (const auto& Item : RuntimeCatalog->ItemLimits)
+	{
+		FProximaLootItemDefinition Definition;
+		Definition.DefinitionId = Item.Key;
+		Definition.MaxStackQuantity = Item.Value;
+		LootItemDefinitions.Add(Definition);
+	}
+	ParticipantInventoryMaxItemSlots = RuntimeCatalog->InventorySlots;
+	LootInteractionRangeCm = RuntimeCatalog->InteractionRange;
+	LootRequestBurstCapacity = RuntimeCatalog->RequestBurstCapacity;
+	LootRequestsPerSecond = RuntimeCatalog->RequestsPerSecond;
+	return true;
+}
+
+void AProximaGameMode::TryStartConfiguredLocalRaid()
+{
+	UWorld* World = GetWorld();
+	AProximaGameState* State = GetProximaGameState();
+	if (!HasAuthority() || !World) return;
+	if (!State || State->FrontendMode != EProximaFrontendMode::AdmissionPending || bLocalRaidStartupFlowStarted)
+	{
+		World->GetTimerManager().ClearTimer(LocalPossessionTimer);
+		return;
+	}
+	APlayerController* Controller = World->GetFirstPlayerController();
+	AProximaCharacter* Character = Controller ? Cast<AProximaCharacter>(Controller->GetPawn()) : nullptr;
+	if (!IsValid(Character) || !Controller->IsLocalController() || !Controller->GetPlayerState<APlayerState>()) return;
+	FName MapId;
+	if (!World->GetOutermost() ||
+		!UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(World->GetOutermost()->GetName(), MapId)) return;
+	World->GetTimerManager().ClearTimer(LocalPossessionTimer);
+	FString Failure;
+	StartLocalRaidForParticipant(Character, MapId,
+		FProximaLocalRaidStartupCompletion::CreateLambda([](bool, const FProximaParticipantId&, const FString&) {}),
+		Failure);
+}
+
+bool AProximaGameMode::StartLocalRaidForParticipant(AProximaCharacter* Character, FName MapId,
+	FProximaLocalRaidStartupCompletion Completion, FString& OutFailureReason)
+{
+	OutFailureReason.Reset();
+	if (!HasAuthority() || bLocalRaidStartupFlowStarted || !IsValid(Character) ||
+		Character->GetWorld() != GetWorld() || !Completion.IsBound() ||
+		!LoadRuntimeCatalog(OutFailureReason) ||
+		!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), MapId, OutFailureReason))
+	{
+		if (OutFailureReason.IsEmpty()) OutFailureReason = TEXT("Local raid composition is unavailable or already started.");
+		if (AProximaGameState* State = GetProximaGameState())
+			State->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
+		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
+		return false;
+	}
+	TWeakObjectPtr<AProximaGameMode> WeakMode(this);
+	TWeakObjectPtr<AProximaCharacter> WeakCharacter(Character);
+	const bool bQueued = RequestLocalRaidAdmission(MapId,
+		FProximaLocalRaidAdmissionCompletion::CreateLambda(
+			[WeakMode, WeakCharacter, MapId, Completion](const FProximaParticipantId& ParticipantId, const FString& AdmissionFailure)
+			{
+				AProximaGameMode* Mode = WeakMode.Get();
+				if (!Mode) return;
+				if (!AdmissionFailure.IsEmpty() || !ParticipantId.IsValid())
+				{
+					Mode->FinishLocalRaidStartup(false, ParticipantId,
+						AdmissionFailure.IsEmpty() ? TEXT("Service returned no valid participant.") : AdmissionFailure, Completion);
+					return;
+				}
+				Mode->RecoverAndComposeAdmittedLocalParticipant(WeakCharacter.Get(), MapId, ParticipantId, Completion);
+			}), OutFailureReason);
+	if (!bQueued)
+	{
+		if (AProximaGameState* State = GetProximaGameState())
+			State->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
+		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
+		return false;
+	}
+	bLocalRaidStartupFlowStarted = true;
+	return true;
+}
+
+bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId, FString& OutFailure)
+{
+	OutFailure = TEXT("Committed loadout could not be composed from the canonical catalog.");
+	FGuid RaidId;
+	if (!HasAuthority() || !RuntimeCatalog.IsValid() || !IsValid(Character) ||
+		!ServiceAdmittedRaidInstanceId.TryToGuid(RaidId) || !AdmittedPrimaryWeaponId.IsValid()) return false;
+	if (!RuntimeCatalog->CanComposeEncounters(MapId, bServiceAdmissionResumed, OutFailure)) return false;
+	if (!bServiceWeaponStateVerified)
+	{
+		OutFailure = TEXT("Durable weapon magazine custody is unavailable; raid admission remains reserved.");
+		return false;
+	}
+	if (bServiceAdmissionResumed)
+	{
+		OutFailure = TEXT("Resumed player health requires a verified recovered state; local health is not durable.");
+		return false;
+	}
+	UProximaHealthComponent* PlayerHealth = Character->FindComponentByClass<UProximaHealthComponent>();
+	if (!IsValid(PlayerHealth) || PlayerHealth->HasAuthoritativeHealthPolicy())
+	{
+		OutFailure = TEXT("Player health is missing or was already initialized for another admission.");
+		return false;
+	}
+	const FProximaInventoryItem* SelectedWeapon = AdmittedLoadoutItems.FindByPredicate(
+		[this](const FProximaInventoryItem& Item) { return Item.InstanceId == AdmittedPrimaryWeaponId; });
+	const FProximaCatalogWeapon* Weapon = SelectedWeapon ? RuntimeCatalog->Weapons.Find(SelectedWeapon->DefinitionId) : nullptr;
+	UProximaWeaponComponent* WeaponComponent = Character->GetWeaponComponent();
+	if (!SelectedWeapon || SelectedWeapon->Quantity != 1 || !Weapon || !IsValid(WeaponComponent)) return false;
+	const FGuid WeaponId = SelectedWeapon->InstanceId;
+	const FName DefinitionId = SelectedWeapon->DefinitionId;
+	TWeakObjectPtr<AProximaGameMode> WeakMode(this);
+	TWeakObjectPtr<AProximaCharacter> WeakCharacter(Character);
+	const FProximaWeaponEligibilityCheck WeaponPolicy = FProximaWeaponEligibilityCheck::CreateLambda(
+		[WeakMode, WeakCharacter, RaidId, WeaponId, DefinitionId](const AActor* Actor)
+		{
+			const AProximaGameMode* Mode = WeakMode.Get();
+			const AProximaCharacter* Pawn = WeakCharacter.Get();
+			const UProximaInventoryContainerComponent* Equipment = Pawn ? Pawn->GetRaidInventoryDestination() : nullptr;
+			return Mode && Pawn && Actor == Pawn && Mode->IsActiveParticipant(Pawn) &&
+				IsValid(Equipment) && Equipment->GetRaidInstanceId() == RaidId &&
+				Equipment->GetItems().ContainsByPredicate([WeaponId, DefinitionId](const FProximaInventoryItem& Item)
+				{ return Item.InstanceId == WeaponId && Item.DefinitionId == DefinitionId && Item.Quantity == 1; });
+		});
+	const FProximaHitscanShotValidator ShotPolicy = FProximaHitscanShotValidator::CreateLambda(
+		[WeakCharacter, WeaponPolicy, RaidId, WeaponId, DefinitionId](const FProximaAcceptedShot& Shot)
+		{
+			const AProximaCharacter* Pawn = WeakCharacter.Get();
+			return Pawn && Shot.Attacker == Pawn && WeaponPolicy.Execute(Pawn) &&
+				Shot.RaidInstanceId == RaidId && Shot.WeaponInstanceId == WeaponId &&
+				Shot.DefinitionId == DefinitionId && Shot.BallisticPolicy == EProximaBallisticPolicy::ServerTrace;
+		});
+	const FProximaExtractionEligibilityCheck ExtractionPolicy = FProximaExtractionEligibilityCheck::CreateLambda(
+		[WeakMode, WeakCharacter, MapId](const APawn* Pawn, const AProximaExtractionZone* Zone)
+		{
+			const AProximaGameMode* Mode = WeakMode.Get();
+			if (!Mode || Pawn != WeakCharacter.Get() || !Mode->IsActiveParticipant(Pawn) ||
+				!IsValid(Zone) || Zone->GetWorld() != Mode->GetWorld() || !Zone->bAvailable || !Zone->IsConfigured() ||
+				!Mode->RuntimeCatalog.IsValid()) return false;
+			return Mode->RuntimeCatalog->IsConfiguredExtractionZone(MapId, Zone);
+		});
+	if (!WeaponComponent->ConfigureWeapon(RaidId, WeaponId, DefinitionId, Weapon->Capacity, Weapon->InitialAmmo,
+		Weapon->FireInterval, Weapon->ReloadDuration, Weapon->AmmoDefinitionId, EProximaBallisticPolicy::ServerTrace))
+		return false;
+	const FProximaPlayerHealthPolicy& HealthPolicy = RuntimeCatalog->PlayerHealthPolicy;
+	if (!PlayerHealth->InitializeHealthFromPolicyOnServer(
+		HealthPolicy.InitialHealth, HealthPolicy.MaxHealth, HealthPolicy.MaxAcceptedDamage))
+	{
+		OutFailure = TEXT("Explicit local player-health policy could not be initialized.");
+		return false;
+	}
+	if (!BootstrapAuthenticatedParticipant(Character, ServiceAdmittedParticipantId, WeaponId,
+		MakeCurrentServiceAdmissionPolicy(), WeaponPolicy, ShotPolicy, ExtractionPolicy, AdmittedLoadoutItems)) return false;
+
+	UProximaHitscanComponent* Hitscan = NewObject<UProximaHitscanComponent>(Character);
+	Character->AddInstanceComponent(Hitscan);
+	Hitscan->RegisterComponent();
+	const FProximaHitscanTargetValidator TargetPolicy = FProximaHitscanTargetValidator::CreateLambda(
+		[WeakMode, ShotPolicy, RaidId](const FProximaAcceptedShot& Shot, const AActor* Target)
+		{
+			const AProximaGameMode* Mode = WeakMode.Get();
+			if (!Mode || !ShotPolicy.Execute(Shot) || !IsValid(Target) || Target == Shot.Attacker ||
+				Target->GetWorld() != Mode->GetWorld() || !Target->HasAuthority()) return false;
+			const UProximaHealthComponent* Health = Target->FindComponentByClass<UProximaHealthComponent>();
+			if (!IsValid(Health) || Health->IsEliminated()) return false;
+			if (const APawn* Pawn = Cast<APawn>(Target)) return Mode->IsActiveParticipant(Pawn);
+			if (const AProximaGuardActor* Guard = Cast<AProximaGuardActor>(Target))
+			{
+				const UProximaInventoryContainerComponent* Equipment = Guard->GetNpcEquipmentContainer();
+				return Guard->IsGuardConfigured() && IsValid(Equipment) && Equipment->GetRaidInstanceId() == RaidId;
+			}
+			const AProximaCivilianActor* Civilian = Cast<AProximaCivilianActor>(Target);
+			return Civilian && Civilian->IsConfiguredForRaid(RaidId);
+		});
+	if (!Hitscan->ConfigureHitscan(WeaponComponent, RaidId, WeaponId, DefinitionId, Weapon->Range, Weapon->Damage,
+		ECC_Visibility, Weapon->MaxTransactions, true, true, Character->MakeRaidShotValidator(), TargetPolicy))
+	{
+		Hitscan->DestroyComponent();
+		return false;
+	}
+	if (!ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(
+		this, RuntimeCatalog->Document, MapId, RaidId, OutFailure)) return false;
+	OutFailure.Reset();
+	return true;
+}

@@ -1,0 +1,61 @@
+# Original draft flat material swatches; no textures; not a UE PBR material.
+newmtl Hull
+Kd 0.21 0.25 0.25
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Panel
+Kd 0.34 0.38 0.37
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Frame
+Kd 0.12 0.15 0.16
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Deck
+Kd 0.13 0.16 0.17
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl DeckPanel
+Kd 0.24 0.27 0.27
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Grip
+Kd 0.11 0.13 0.13
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Seal
+Kd 0.045 0.055 0.055
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Metal
+Kd 0.45 0.47 0.46
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Fastener
+Kd 0.45 0.48 0.46
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Diffuser
+Kd 0.82 0.85 0.75
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Screen
+Kd 0.05 0.11 0.12
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Safety
+Kd 0.68 0.42 0.11
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Transit
+Kd 0.13 0.35 0.42
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Reclamation
+Kd 0.24 0.38 0.27
+Ks 0.1 0.1 0.1
+Ns 24
+newmtl Marking
+Kd 0.84 0.83 0.7
+Ks 0.1 0.1 0.1
+Ns 24

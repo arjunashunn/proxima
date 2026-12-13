@@ -6,6 +6,8 @@
 
 class UProximaWeaponComponent;
 class UProximaThreatWarningComponent;
+class APawn;
+struct FProximaNpcDeathEvent;
 
 // The raid integration must bind this on the server for both guard and target.
 DECLARE_DELEGATE_RetVal_OneParam(bool, FProximaGuardParticipantCheck, const AActor*);
@@ -44,6 +46,7 @@ public:
 
     void SetParticipantValidator(FProximaGuardParticipantCheck Validator);
     bool ConfigureBehavior(const FProximaGuardBehaviorConfig& Config);
+    bool AlertCivilianDeathOnServer(const FProximaNpcDeathEvent& Event);
 
     UFUNCTION(BlueprintPure, Category="Proxima|Guard")
     EProximaGuardState GetGuardState() const { return State; }
@@ -72,11 +75,15 @@ protected:
     int32 MaxCandidates = 0;
 
 private:
+    friend class FProximaGuardUnavailableWeaponTest;
     EProximaGuardState State = EProximaGuardState::Inactive;
     FProximaGuardParticipantCheck ParticipantValidator;
     TWeakObjectPtr<UProximaWeaponComponent> BoundWeapon;
     TWeakObjectPtr<AActor> ObservedTarget;
     TWeakObjectPtr<UProximaThreatWarningComponent> ObservedWarning;
+    TWeakObjectPtr<APawn> AlertedTarget;
+    TSet<FGuid> ProcessedCivilianAlerts;
+    double AlertUntil = 0.0;
     FGuid PendingRequestId;
     double NextSenseTime = 0.0;
     double NextAttemptTime = 0.0;

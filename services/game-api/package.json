@@ -1,0 +1,14 @@
+{
+  "name": "@proxima/game-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Authenticated HTTP boundary for local and dedicated Proxima game services",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start:local": "node src/server.js"
+  }
+}

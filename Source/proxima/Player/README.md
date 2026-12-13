@@ -21,6 +21,17 @@ missing or invalid identity fails closed. The repository does not yet provide
 the upstream identity issuer, so production registration remains an integration
 prerequisite.
 
+Before activating a locally composed raid, the server checks
+`HasSafeAuthoritativePlacement()` after NPC composition. It checks the current
+capsule's blocking responses, collision scene, overlap and trusted view without
+moving the pawn. Future trusted teleport or dedicated-spawn code must check the
+exact destination capsule center and rotation using
+`HasSafeAuthoritativePlacementAt()` before mutation and reject unsafe placement;
+this helper does not intercept arbitrary engine/Blueprint movement or make a
+later check-and-move atomic. Forced unswept overlaps still fail the trusted view
+check rather than ignoring civilians. Inherited spawn, dedicated and external
+teleport paths require integration and runtime/multiplayer validation.
+
 Finalized result details replicate only to the owning client through its
 extraction component; raid GameState replicates lifecycle state, not the roster's
 participant results. Server-side result storage is raid-local and is not durable
@@ -60,20 +71,20 @@ overwrite it. Passing null explicitly clears selection; call
 The native interact input and `GetInteractionPrompt` use the camera suggestion;
 explicit-selection callers can use `GetSelectedInteractionPrompt`. Both
 prompts are hidden without viewport focus. Search contents are delivered only
-after those checks succeed and while the same target remains selected with
-viewport focus. Suggestions
+after those checks succeed and while the same target remains selected. An
+in-flight search is preserved while viewport focus moves to the loot UI. Suggestions
 clear on focus loss, unpossession, elimination and teardown.
 Changing or clearing the selection invalidates pending search responses, and a
 newer search supersedes the older response.
 
-Loot sources currently have no native collision shape: placed content must add
-a query collision primitive that blocks the configured trace channel. GameMode
+Loot sources have a native query sphere; it must block the configured trace
+channel and placed content must keep its target collision aligned. GameMode
 bootstrap binds live-participant request/access/transfer policies, initializes
 a participant-owned 20-slot primary inventory destination, and allows active
 participants to access shared raid loot. The GameMode's item-definition
 allowlist is empty by default and must be configured from approved
 Content Definitions; unlisted items and over-limit stacks fail closed. No
-production loot placement or map is present in this checkout. The owner-only search view exposes only
+production loot placement or map collision has been validated in-engine. The owner-only search view exposes only
 item ID, definition ID, and quantity, and the HUD can display that
 server-confirmed snapshot and dispatch an item take. The client cannot choose a
 destination; the server resolves the assigned primary Inventory destination.
@@ -84,7 +95,7 @@ eligibility, authority/session, range, or line-of-sight changes. UI consumers
 must clear the view on invalidation and never treat an old snapshot as
 authorization. Viewport focus is shared in split screen and needs platform
 testing.
-Take results are tracked independently and delivered across focus or selection
+Interaction and take results are tracked independently and delivered across focus or selection
 changes while the same local owner and session remain. Consumers must stay
 subscribed while transfers are in flight.
 The server issues an owner-only session ID for each possession/connection and
@@ -107,8 +118,20 @@ per-player movement mappings on unpossession and end play. They require a
 local PlayerController and its initialized `PlayerInput`; failure is logged.
 Client restart or controller replication restores removed mappings when the
 same native-bound input component is retained.
-Other controller gameplay inputs, rebinding, sensitivity settings, and
-accessibility options remain unimplemented. UI input modes and focus behavior need in-engine testing.
+Opening a gameplay modal can call `CancelHeldRunInput()` to prevent a swallowed
+release from leaving sprint latched. Possession loss clears pending movement
+intent and returns the authoritative gait to walk.
+Locomotion defaults are held Left Shift to run (release returns to walk), Left
+Alt to request walk, C to toggle crouch/stand, Z to toggle prone/stand, and
+Space to request standing. In prone stance, movement is crawling. An assigned
+`InputConfig` can provide boolean Run, Walk, Crouch, Prone, and Stand actions;
+those actions are part of the config asset contract and are not silently
+replaced when an explicit config is incomplete.
+Gamepad defaults use left stick to move, right stick to look, right trigger to
+fire, north to reload, west to interact, east to toggle crouch, south to stand,
+left-stick hold to run, and right-stick click to toggle prone. Rebinding,
+sensitivity settings, and accessibility options remain unimplemented. UI input
+modes, opening-frame consumption, and focus behavior need in-engine testing.
 Legacy-axis compatibility with the project's eventual Enhanced Input settings
 also requires validation in the target engine.
 
@@ -122,8 +145,16 @@ changing it on an already-bound input component requires a fresh component
 server-side raid, interaction, weapon, ammunition, or damage authorization.
 
 For player-controlled pawns, the weapon ignores the requested aim and uses the
-server controller's current control rotation; the shot origin remains the
-actor location. Both actions require an authoritative, possessed owner, living
+server controller's current control rotation and stance-derived trusted view
+origin. The local view and interaction LOS use the same origin calculation. It
+sweeps a 5 cm sphere against Camera and Visibility; only a loot source's native
+query sphere is skipped for this clearance check, not for targeting or shots.
+Missing or penetrating clearance fails closed for shots and interactions; the
+display camera falls back to capsule center and requests an opaque black local
+camera fade until clearance returns. The fade is cleared on unpossession and
+teardown; other camera-fade systems must coordinate ownership with it.
+Fade behavior, eye heights, camera transitions and collision-channel
+configuration require in-engine validation. Both actions require an authoritative, possessed owner, living
 health and the server eligibility validator. Reload rechecks eligibility at
 completion and releases its reservation on failure. AI/non-player actor aim
 continues to use its supplied server-side direction.
@@ -133,7 +164,7 @@ trusted server code; neither is supplied here. The wrapper validates the shot's
 raid and server-observed view but does not replace content, target, equipment,
 trace or mitigation policy. No client damage or hit is accepted.
 View rotation is server-observed but can originate in client input; turn-rate,
-rewind, camera obstruction, raid termination and network abuse policies remain
+rewind, camera obstruction tuning, raid termination and network abuse policies remain
 unapproved. No production mappings, weapon tuning or assets are provided.
 Persistent result settlement, reconnect policy, and the canonical identity
 provider remain unresolved.
@@ -149,3 +180,54 @@ validator cannot be inspected through its current API: a trusted server must
 bind the correct consumer and wrapper. A mismatched consumer can reject an
 already accepted shot after ammunition is consumed. Policies must be synchronous
 and side-effect-free.
+
+## Authoritative locomotion
+
+`AProximaCharacter` replicates `EProximaPlayerStance` (Standing, Crouched,
+Prone) and `EProximaPlayerGait` (Walk, Run) to non-owning peers. The owning
+client predicts input with `UProximaCharacterMovement` and a custom
+`FSavedMove_Character`; two stance bits and a run bit travel with the normal
+timestamped CharacterMovement move. Changes cannot be combined away and are
+marked important for retransmission. The server validates each movement intent
+against possession, current raid participant status, elimination, configured
+speeds, and its own collision; client prediction never sets server state.
+Trusted server code can use `SetMovementStanceOnServer` and
+`SetMovementGaitOnServer`; those methods reject non-authority calls.
+
+Walk, run, crouch, and crawl speeds plus crouch/prone capsule dimensions are
+editable character defaults (initial values are 300, 600, 180, and 100 cm/s;
+the initial crouch capsule half-height is 60 cm and prone radius/half-height are
+32/36 cm). Standing dimensions are captured from the character capsule during
+component initialization; the inherited native default is 34 cm radius and 88 cm
+half-height. A transition that expands the capsule first checks the destination
+shape against `ECC_Pawn` blocking collision using the scaled capsule and its
+orientation, preserves the base along the movement gravity-up direction while
+resizing, and leaves the previous stance unchanged if obstructed. The camera
+tracks the capsule center and the skeletal mesh's world base is preserved; that
+does not rotate or animate the body into a prone pose. Map collision must block
+`ECC_Pawn` for safe stand-up checks. This is native movement state and capsule
+handling only; approved skeletal animation/pose assets are still required for
+production-quality crouch and prone presentation.
+Crouching or going prone resets gait to Walk; a player must request Run again
+after standing. Rejected transitions and trusted authoritative changes request
+normal CharacterMovement corrections. Packed correction responses carry the
+accepted stance/gait captured at the correction's move timestamp; the owner
+restores that baseline only for an unacknowledged matching move and then UE
+replays newer saved input. A correction without a matching snapshot is not
+acknowledged. Both peers must use matching builds with packed movement RPCs.
+`Proxima.Player.Locomotion.AuthoritativeStancesAndObstruction` covers stance
+speed/capsule changes, scale-aware base and camera/mesh geometry, and rejects
+stand-up when `ECC_Pawn` collision blocks the expanded capsule. It also checks
+rapid authoritative transitions. `Proxima.Player.Locomotion.PredictionAndCorrection`
+tests intent encoding, invalid and unauthorized input, move combining, timestamp
+ordering, and correction snapshot serialization. These source tests are not
+runtime multiplayer packet-loss/replay evidence. Capsule changes, movement
+bases, floor checks, pose/camera behavior, timestamps, acknowledgements,
+root-motion corrections and network loss/reordering still require UE 5.8
+compilation and multiplayer validation.
+
+The health component's `OnDamageTransactionApplied(const FProximaDamageResult&)`
+is the available authoritative accepted-damage/death observation for server
+integrations. It exposes the stable damage transaction ID, target, damage source,
+amount and elimination flag. It does not provide weapon provenance, a victim
+role taxonomy, durable consequence service, or corpse-custody callback.

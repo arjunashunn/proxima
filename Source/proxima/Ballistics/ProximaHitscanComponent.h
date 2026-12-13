@@ -49,6 +49,7 @@ private:
     friend class UProximaWeaponComponent;
     friend class FProximaHitscanTest;
     friend class FProximaHitscanPreconsumptionTest;
+    friend class FProximaHitscanDurableAuthorityTest;
 
     bool CanResolveWeaponShot(const UProximaWeaponComponent* ExpectedWeapon, const FGuid& ExpectedRaidId,
         const FGuid& ExpectedWeaponId, FName ExpectedDefinitionId, EProximaBallisticPolicy ExpectedPolicy) const;

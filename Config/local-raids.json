@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "raids": [
+    {
+      "raid_id": "ship_maintenance_bay",
+      "map_id": "ship_maintenance_bay",
+      "map_package": "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid"
+    },
+    {
+      "raid_id": "ship_transit_concourse",
+      "map_id": "ship_transit_concourse",
+      "map_package": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid"
+    },
+    {
+      "raid_id": "ship_reclamation_plant",
+      "map_id": "ship_reclamation_plant",
+      "map_package": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid"
+    }
+  ]
+}

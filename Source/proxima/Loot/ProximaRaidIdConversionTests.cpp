@@ -13,8 +13,8 @@ bool FProximaRaidIdConversionTest::RunTest(const FString& Parameters)
 	const FGuid Original(0x01234567, 0x89ABCDEF, 0x13579BDF, 0x2468ACE0);
 	FProximaRaidId RaidId;
 	TestTrue(TEXT("Valid GUID converts to raid identity"), FProximaRaidId::TryFromGuid(Original, RaidId));
-	const FString Canonical = Original.ToString(EGuidFormats::Digits);
-	TestEqual(TEXT("Raid identity uses the engine's canonical Digits format"), RaidId.Value, Canonical);
+	const FString Canonical = Original.ToString(EGuidFormats::DigitsLower);
+	TestEqual(TEXT("Raid identity uses canonical lowercase Digits format"), RaidId.Value, Canonical);
 
 	FGuid Parsed;
 	TestTrue(TEXT("Canonical identity converts back to GUID"), RaidId.TryToGuid(Parsed));
@@ -34,7 +34,7 @@ bool FProximaRaidIdConversionTest::RunTest(const FString& Parameters)
 		Canonical.LeftChop(1),
 		Canonical + TEXT("0"),
 		TEXT("Z") + Canonical.Mid(1),
-		Canonical.ToLower()
+		Canonical.ToUpper()
 	};
 	for (const FString& InvalidId : InvalidIds)
 	{

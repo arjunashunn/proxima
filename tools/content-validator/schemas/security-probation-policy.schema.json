@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "required": ["schema_version", "policy_id", "policy_version", "catalog_id", "catalog_version", "scope", "trigger", "effect", "repeat_incident", "recovery", "recovery_raid_requirement", "raid_admission", "extraction"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "policy_id": {"const": "proxima.shipboard.civilian_security_probation"},
+    "policy_version": {"const": "1.0.0"},
+    "catalog_id": {"const": "proxima.shipboard.first_playable"},
+    "catalog_version": {"const": "1.0.0"},
+    "scope": {"const": "local_development"},
+    "trigger": {"const": "committed_player_attributed_civilian_death"},
+    "effect": {"const": "MISSION_ACCEPTANCE_SUSPENDED"},
+    "repeat_incident": {"const": "latest_committed_death_wins"},
+    "recovery": {"const": "SUCCESSFUL_EXTRACTION_IN_LATER_RAID"},
+    "recovery_raid_requirement": {"const": "distinct_raid_admitted_not_before_latest_death"},
+    "raid_admission": {"const": "allowed"},
+    "extraction": {"const": "allowed"}
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,1445 @@
+{
+  "schema": 1,
+  "status": "draft",
+  "units": "cm",
+  "kit_uv_cm_per_unit": 100,
+  "sources": [
+    {
+      "path": "content/ship-art/kit/ShipKit.mtl",
+      "sha256": "fd3d1804d58c22e5d45e222b2f8f40c1de20e2db04f2eee613e8aa2c1ff5e7a7"
+    },
+    {
+      "path": "content/ship-art/doors/ShipDoor.mtl",
+      "sha256": "78a6fc3bd81523aa565a0e30977481a012efce23acfb0434c82381754e396482"
+    },
+    {
+      "path": "content/ship-art/materials/materials.json",
+      "sha256": "b74667247229a72487fa04af8ace91539d32c46164600993a7105ab33d6a0bbc"
+    }
+  ],
+  "textures": [
+    {
+      "name": "T_Kit_Deck_BaseColor",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Deck_BaseColor",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Deck_BaseColor.png",
+        "sha256": "67c27454a87104a36c29c6484c77269ae67f73bb93d87a3b14c0f9a41f847a53"
+      },
+      "channel": "BaseColor",
+      "srgb": true
+    },
+    {
+      "name": "T_Kit_Deck_Normal",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Deck_Normal",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Deck_Normal.png",
+        "sha256": "39881d7f35fa52ec046a499f1b083f33ce4c5014ecc47ef27f3f80dd3fec6e95"
+      },
+      "channel": "Normal",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Deck_Roughness",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Deck_Roughness",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Deck_Roughness.png",
+        "sha256": "36e3a7250cd37482c06f61480e2d95f7eb42010f22240c4eec49dc469b6d2089"
+      },
+      "channel": "Roughness",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Hull_BaseColor",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Hull_BaseColor",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Hull_BaseColor.png",
+        "sha256": "b962bd7bface3b51857954a4c67a66d26e5105d22d2e06b4810d30f58fc1f006"
+      },
+      "channel": "BaseColor",
+      "srgb": true
+    },
+    {
+      "name": "T_Kit_Hull_Normal",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Hull_Normal",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Hull_Normal.png",
+        "sha256": "9b454ece19c18afb08091faaed0de0dc021e27ca37a1a155933f9847eebfb1ee"
+      },
+      "channel": "Normal",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Hull_Roughness",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Hull_Roughness",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Hull_Roughness.png",
+        "sha256": "61054af1e0314dd55f2f1126c7c7d5b1ea90dfbea4fb6e2ad1b66ecb06d491dc"
+      },
+      "channel": "Roughness",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Metal_BaseColor",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Metal_BaseColor",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Metal_BaseColor.png",
+        "sha256": "968c315f145167c9154174265391d6b1bc8efa24c3dafcd7916e44881f6296b7"
+      },
+      "channel": "BaseColor",
+      "srgb": true
+    },
+    {
+      "name": "T_Kit_Metal_Normal",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Metal_Normal",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Metal_Normal.png",
+        "sha256": "e79fa5463fb2f3fa8993a67e87066574f543339f77d7641704235d06ab06e85a"
+      },
+      "channel": "Normal",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Metal_Roughness",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Metal_Roughness",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Metal_Roughness.png",
+        "sha256": "e44f0484eb6d97d471bfa35b657c2105ea0081e2c4a22e4bd2691f02b10c89db"
+      },
+      "channel": "Roughness",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Reclamation_BaseColor",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Reclamation_BaseColor",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Reclamation_BaseColor.png",
+        "sha256": "5917c0171b6ed594b8c8e9b444438e2f35966a1d2e0f839912971051d4885d36"
+      },
+      "channel": "BaseColor",
+      "srgb": true
+    },
+    {
+      "name": "T_Kit_Reclamation_Normal",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Reclamation_Normal",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Reclamation_Normal.png",
+        "sha256": "7a657ab72fcf490b738d61a5433658194374dea6aafa1bef91e6883cca0c3827"
+      },
+      "channel": "Normal",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Reclamation_Roughness",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Reclamation_Roughness",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Reclamation_Roughness.png",
+        "sha256": "c2947cac20f423119262c3735a83632364aafb1661476659f06e9e87a76adc38"
+      },
+      "channel": "Roughness",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Safety_BaseColor",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Safety_BaseColor",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Safety_BaseColor.png",
+        "sha256": "0812236d243838f036610dece5d71984cfca85f760d498209faaaf54983342eb"
+      },
+      "channel": "BaseColor",
+      "srgb": true
+    },
+    {
+      "name": "T_Kit_Safety_Normal",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Safety_Normal",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Safety_Normal.png",
+        "sha256": "651ce7af133c2529516a1fc73e39fc75e6faa35ff226a2c7684192acc841bb41"
+      },
+      "channel": "Normal",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Safety_Roughness",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Safety_Roughness",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Safety_Roughness.png",
+        "sha256": "87783a1d8a420e3f554b3faf6c963833880888c55a65ce5e06b3898db73da6ab"
+      },
+      "channel": "Roughness",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Transit_BaseColor",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Transit_BaseColor",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Transit_BaseColor.png",
+        "sha256": "abbfe48b7d06b6f1f9fcf9c50860e97b2d7257630d8a49587fc20dc18bcffa20"
+      },
+      "channel": "BaseColor",
+      "srgb": true
+    },
+    {
+      "name": "T_Kit_Transit_Normal",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Transit_Normal",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Transit_Normal.png",
+        "sha256": "e8fda8a98ee74be080eff468a05d8fee8c153a49447b44be3677a35bfa26446c"
+      },
+      "channel": "Normal",
+      "srgb": false
+    },
+    {
+      "name": "T_Kit_Transit_Roughness",
+      "package": "/Game/ShipArt/Materials/Textures/T_Kit_Transit_Roughness",
+      "source": {
+        "path": "content/ship-art/materials/T_Kit_Transit_Roughness.png",
+        "sha256": "937ad1b8faed347744d0d74ebce8703a79a93f7cdac342d661dc915cd2792f71"
+      },
+      "channel": "Roughness",
+      "srgb": false
+    }
+  ],
+  "materials": [
+    {
+      "name": "M_Ship_kit_Deck",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Deck",
+      "group": "kit",
+      "slot": "Deck",
+      "family": "Deck",
+      "color": [
+        0.13,
+        0.16,
+        0.17
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_DeckPanel",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_DeckPanel",
+      "group": "kit",
+      "slot": "DeckPanel",
+      "family": "Deck",
+      "color": [
+        0.24,
+        0.27,
+        0.27
+      ],
+      "tint": [
+        1.846153846153846,
+        1.6875,
+        1.588235294117647
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Diffuser",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Diffuser",
+      "group": "kit",
+      "slot": "Diffuser",
+      "family": null,
+      "color": [
+        0.82,
+        0.85,
+        0.75
+      ],
+      "tint": null,
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Fastener",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Fastener",
+      "group": "kit",
+      "slot": "Fastener",
+      "family": "Metal",
+      "color": [
+        0.45,
+        0.48,
+        0.46
+      ],
+      "tint": [
+        1.0,
+        1.0212765957446808,
+        1.0
+      ],
+      "metallic": 1
+    },
+    {
+      "name": "M_Ship_kit_Frame",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Frame",
+      "group": "kit",
+      "slot": "Frame",
+      "family": "Hull",
+      "color": [
+        0.12,
+        0.15,
+        0.16
+      ],
+      "tint": [
+        0.5714285714285714,
+        0.6,
+        0.64
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Grip",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Grip",
+      "group": "kit",
+      "slot": "Grip",
+      "family": "Deck",
+      "color": [
+        0.11,
+        0.13,
+        0.13
+      ],
+      "tint": [
+        0.8461538461538461,
+        0.8125,
+        0.7647058823529411
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Hull",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Hull",
+      "group": "kit",
+      "slot": "Hull",
+      "family": "Hull",
+      "color": [
+        0.21,
+        0.25,
+        0.25
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Marking",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Marking",
+      "group": "kit",
+      "slot": "Marking",
+      "family": null,
+      "color": [
+        0.84,
+        0.83,
+        0.7
+      ],
+      "tint": null,
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Metal",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Metal",
+      "group": "kit",
+      "slot": "Metal",
+      "family": "Metal",
+      "color": [
+        0.45,
+        0.47,
+        0.46
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1
+    },
+    {
+      "name": "M_Ship_kit_Panel",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Panel",
+      "group": "kit",
+      "slot": "Panel",
+      "family": "Hull",
+      "color": [
+        0.34,
+        0.38,
+        0.37
+      ],
+      "tint": [
+        1.6190476190476193,
+        1.52,
+        1.48
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Reclamation",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Reclamation",
+      "group": "kit",
+      "slot": "Reclamation",
+      "family": "Reclamation",
+      "color": [
+        0.24,
+        0.38,
+        0.27
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Safety",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Safety",
+      "group": "kit",
+      "slot": "Safety",
+      "family": "Safety",
+      "color": [
+        0.68,
+        0.42,
+        0.11
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Screen",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Screen",
+      "group": "kit",
+      "slot": "Screen",
+      "family": null,
+      "color": [
+        0.05,
+        0.11,
+        0.12
+      ],
+      "tint": null,
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Seal",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Seal",
+      "group": "kit",
+      "slot": "Seal",
+      "family": null,
+      "color": [
+        0.045,
+        0.055,
+        0.055
+      ],
+      "tint": null,
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_kit_Transit",
+      "package": "/Game/ShipArt/Materials/M_Ship_kit_Transit",
+      "group": "kit",
+      "slot": "Transit",
+      "family": "Transit",
+      "color": [
+        0.13,
+        0.35,
+        0.42
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_doors_Frame",
+      "package": "/Game/ShipArt/Materials/M_Ship_doors_Frame",
+      "group": "doors",
+      "slot": "Frame",
+      "family": "Hull",
+      "color": [
+        0.21,
+        0.24,
+        0.24
+      ],
+      "tint": [
+        1.0,
+        0.96,
+        0.96
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_doors_Handle",
+      "package": "/Game/ShipArt/Materials/M_Ship_doors_Handle",
+      "group": "doors",
+      "slot": "Handle",
+      "family": "Safety",
+      "color": [
+        0.55,
+        0.35,
+        0.12
+      ],
+      "tint": [
+        0.8088235294117647,
+        0.8333333333333333,
+        1.0909090909090908
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_doors_PaintedMetal",
+      "package": "/Game/ShipArt/Materials/M_Ship_doors_PaintedMetal",
+      "group": "doors",
+      "slot": "PaintedMetal",
+      "family": "Hull",
+      "color": [
+        0.24,
+        0.28,
+        0.29
+      ],
+      "tint": [
+        1.1428571428571428,
+        1.12,
+        1.16
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_doors_Panel",
+      "package": "/Game/ShipArt/Materials/M_Ship_doors_Panel",
+      "group": "doors",
+      "slot": "Panel",
+      "family": "Hull",
+      "color": [
+        0.38,
+        0.41,
+        0.4
+      ],
+      "tint": [
+        1.8095238095238095,
+        1.64,
+        1.6
+      ],
+      "metallic": 0
+    },
+    {
+      "name": "M_Ship_doors_Reinforcement",
+      "package": "/Game/ShipArt/Materials/M_Ship_doors_Reinforcement",
+      "group": "doors",
+      "slot": "Reinforcement",
+      "family": "Metal",
+      "color": [
+        0.16,
+        0.19,
+        0.19
+      ],
+      "tint": [
+        0.35555555555555557,
+        0.4042553191489362,
+        0.41304347826086957
+      ],
+      "metallic": 1
+    },
+    {
+      "name": "M_Ship_doors_Seal",
+      "package": "/Game/ShipArt/Materials/M_Ship_doors_Seal",
+      "group": "doors",
+      "slot": "Seal",
+      "family": null,
+      "color": [
+        0.055,
+        0.065,
+        0.067
+      ],
+      "tint": null,
+      "metallic": 0
+    }
+  ],
+  "meshes": [
+    {
+      "name": "SM_Bulkhead_25x600",
+      "package": "/Game/ShipLayouts/Assets/SM_Bulkhead_25x600",
+      "source": {
+        "path": "content/ship-art/kit/SM_Bulkhead_25x600.obj",
+        "sha256": "5d5f86195fdfe78f77dcd3ddd3992def20652ff87dc3818c731f9227b5fa59ec"
+      },
+      "group": "kit",
+      "slots": [
+        "Hull",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -12.5,
+          -300.0
+        ],
+        [
+          25.0,
+          12.5,
+          300.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Bulkhead_300x600",
+      "package": "/Game/ShipLayouts/Assets/SM_Bulkhead_300x600",
+      "source": {
+        "path": "content/ship-art/kit/SM_Bulkhead_300x600.obj",
+        "sha256": "2ffca37b24f64026eca9bef8b2900b6b962e0516654dc19ff1600df400dfac90"
+      },
+      "group": "kit",
+      "slots": [
+        "Fastener",
+        "Frame",
+        "Hull",
+        "Metal",
+        "Panel",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -150.0,
+          -300.0
+        ],
+        [
+          25.0,
+          150.0,
+          300.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Bulkhead_300x600_Conduit",
+      "package": "/Game/ShipArt/Kit/SM_Bulkhead_300x600_Conduit",
+      "source": {
+        "path": "content/ship-art/kit/SM_Bulkhead_300x600_Conduit.obj",
+        "sha256": "5138823f226286a0d25a584810ed72f049315f3684c3f58fd0e1d61edec30bcc"
+      },
+      "group": "kit",
+      "slots": [
+        "Fastener",
+        "Frame",
+        "Hull",
+        "Metal",
+        "Panel",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -150.0,
+          -300.0
+        ],
+        [
+          25.0,
+          150.0,
+          300.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Bulkhead_300x600_Intake",
+      "package": "/Game/ShipArt/Kit/SM_Bulkhead_300x600_Intake",
+      "source": {
+        "path": "content/ship-art/kit/SM_Bulkhead_300x600_Intake.obj",
+        "sha256": "7287193c4c8cf35f31f8c85d4ed4b6a5432dc58d6d33b089ebdd3927a92192fb"
+      },
+      "group": "kit",
+      "slots": [
+        "Fastener",
+        "Frame",
+        "Hull",
+        "Metal",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -150.0,
+          -300.0
+        ],
+        [
+          25.0,
+          150.0,
+          300.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Bulkhead_50x600",
+      "package": "/Game/ShipLayouts/Assets/SM_Bulkhead_50x600",
+      "source": {
+        "path": "content/ship-art/kit/SM_Bulkhead_50x600.obj",
+        "sha256": "c8cb6b99d10381ede3658a7f8b411d195daeeafd3639b76d54156c28bb73e474"
+      },
+      "group": "kit",
+      "slots": [
+        "Hull",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -25.0,
+          -300.0
+        ],
+        [
+          25.0,
+          25.0,
+          300.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_CoolantManifold",
+      "package": "/Game/ShipArt/Kit/SM_CoolantManifold",
+      "source": {
+        "path": "content/ship-art/kit/SM_CoolantManifold.obj",
+        "sha256": "5c94dcfd489cef2234cb08a655ee255ce2943aabecdc4065bebbda8da3f053a9"
+      },
+      "group": "kit",
+      "slots": [
+        "DeckPanel",
+        "Frame",
+        "Metal",
+        "Panel",
+        "Reclamation",
+        "Safety",
+        "Screen",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -110.0,
+          -75.0,
+          -110.0
+        ],
+        [
+          110.0,
+          75.0,
+          114.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Cover_300",
+      "package": "/Game/ShipLayouts/Assets/SM_Cover_300",
+      "source": {
+        "path": "content/ship-art/kit/SM_Cover_300.obj",
+        "sha256": "23fa6ad32e4596af5e7ab6f54309d7fff2664ad5840f896caffed2f100b9484d"
+      },
+      "group": "kit",
+      "slots": [
+        "Fastener",
+        "Frame",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -150.0,
+          -100.0
+        ],
+        [
+          25.0,
+          150.0,
+          100.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Cover_300x250",
+      "package": "/Game/ShipLayouts/Assets/SM_Cover_300x250",
+      "source": {
+        "path": "content/ship-art/kit/SM_Cover_300x250.obj",
+        "sha256": "091691ff8cd0c9d5d147097272fac6c705359ccb1c781de3e9fd4f3bfc3511bc"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -150.0,
+          -125.0
+        ],
+        [
+          25.0,
+          150.0,
+          125.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Cover_50",
+      "package": "/Game/ShipLayouts/Assets/SM_Cover_50",
+      "source": {
+        "path": "content/ship-art/kit/SM_Cover_50.obj",
+        "sha256": "1f92ddb7d0cbf0cd4e688b7b4110c58e35940e71c3513b05c835eafabcb4c0ef"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -25.0,
+          -100.0
+        ],
+        [
+          25.0,
+          25.0,
+          100.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Cover_50x250",
+      "package": "/Game/ShipLayouts/Assets/SM_Cover_50x250",
+      "source": {
+        "path": "content/ship-art/kit/SM_Cover_50x250.obj",
+        "sha256": "112798c0eb35b53572db02c15edeebe400010a716d8bc27c3f0f13d38bc3c01b"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -25.0,
+          -125.0
+        ],
+        [
+          25.0,
+          25.0,
+          125.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Deck_300",
+      "package": "/Game/ShipLayouts/Assets/SM_Deck_300",
+      "source": {
+        "path": "content/ship-art/kit/SM_Deck_300.obj",
+        "sha256": "5ae07ba22cdf506d550c15b5400a1eab15dbffeaf6fffb46f2723bc960c289bb"
+      },
+      "group": "kit",
+      "slots": [
+        "Deck",
+        "DeckPanel",
+        "Fastener",
+        "Grip"
+      ],
+      "bounds_cm": [
+        [
+          -150.0,
+          -150.0,
+          -50.0
+        ],
+        [
+          150.0,
+          150.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Deck_300_Service",
+      "package": "/Game/ShipArt/Kit/SM_Deck_300_Service",
+      "source": {
+        "path": "content/ship-art/kit/SM_Deck_300_Service.obj",
+        "sha256": "4345b81433b9d8840f7009415c3ba68d49cf2b139c570f25838479c779fec857"
+      },
+      "group": "kit",
+      "slots": [
+        "Deck",
+        "DeckPanel",
+        "Fastener",
+        "Grip",
+        "Metal",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -150.0,
+          -150.0,
+          -50.0
+        ],
+        [
+          150.0,
+          150.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Deck_50",
+      "package": "/Game/ShipLayouts/Assets/SM_Deck_50",
+      "source": {
+        "path": "content/ship-art/kit/SM_Deck_50.obj",
+        "sha256": "6e32c3ab82aedc45c584963b7525ecc3ac0a4f054e2cb23d37a452190cf3374f"
+      },
+      "group": "kit",
+      "slots": [
+        "Deck",
+        "DeckPanel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -25.0,
+          -50.0
+        ],
+        [
+          25.0,
+          25.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Deck_50x300",
+      "package": "/Game/ShipLayouts/Assets/SM_Deck_50x300",
+      "source": {
+        "path": "content/ship-art/kit/SM_Deck_50x300.obj",
+        "sha256": "0fdf3ff1621777ae01c90c938ce327f00444beb438369238f9cb2bc3be31b648"
+      },
+      "group": "kit",
+      "slots": [
+        "Deck",
+        "DeckPanel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -150.0,
+          -50.0
+        ],
+        [
+          25.0,
+          150.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Luminaire_180",
+      "package": "/Game/ShipArt/Kit/SM_Luminaire_180",
+      "source": {
+        "path": "content/ship-art/kit/SM_Luminaire_180.obj",
+        "sha256": "2d1ede3279ee20bf21c10c5a581bca429a6e493ab9eb688ffd05d4f7ef8b0495"
+      },
+      "group": "kit",
+      "slots": [
+        "Diffuser",
+        "Fastener",
+        "Frame"
+      ],
+      "bounds_cm": [
+        [
+          -90.0,
+          -18.0,
+          -10.0
+        ],
+        [
+          90.0,
+          18.0,
+          10.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Overhead_300",
+      "package": "/Game/ShipLayouts/Assets/SM_Overhead_300",
+      "source": {
+        "path": "content/ship-art/kit/SM_Overhead_300.obj",
+        "sha256": "e946255f449f52f2791ad9f150870a0cae818191d652e9eceea294306158f018"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Hull",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -150.0,
+          -150.0,
+          -50.0
+        ],
+        [
+          150.0,
+          150.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Overhead_300_Service",
+      "package": "/Game/ShipArt/Kit/SM_Overhead_300_Service",
+      "source": {
+        "path": "content/ship-art/kit/SM_Overhead_300_Service.obj",
+        "sha256": "a93e997c9ca788df95b569117a0ac2801bbfc78d9efc65cc521b266a19945841"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Hull",
+        "Metal",
+        "Panel",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -150.0,
+          -150.0,
+          -50.0
+        ],
+        [
+          150.0,
+          150.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Overhead_50",
+      "package": "/Game/ShipLayouts/Assets/SM_Overhead_50",
+      "source": {
+        "path": "content/ship-art/kit/SM_Overhead_50.obj",
+        "sha256": "c27c91cd8982f240a284b5a7d70460d6db904c08997818fc3c95563eb8662897"
+      },
+      "group": "kit",
+      "slots": [
+        "Hull",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -25.0,
+          -50.0
+        ],
+        [
+          25.0,
+          25.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_Overhead_50x300",
+      "package": "/Game/ShipLayouts/Assets/SM_Overhead_50x300",
+      "source": {
+        "path": "content/ship-art/kit/SM_Overhead_50x300.obj",
+        "sha256": "1312261e35f5bb9c2ffa33734ea30bee3a990dab8fd7d4e8ebad4f7498ffae7d"
+      },
+      "group": "kit",
+      "slots": [
+        "Hull",
+        "Panel"
+      ],
+      "bounds_cm": [
+        [
+          -25.0,
+          -150.0,
+          -50.0
+        ],
+        [
+          25.0,
+          150.0,
+          50.0
+        ]
+      ],
+      "collision": "box"
+    },
+    {
+      "name": "SM_ReclamationVessel",
+      "package": "/Game/ShipArt/Kit/SM_ReclamationVessel",
+      "source": {
+        "path": "content/ship-art/kit/SM_ReclamationVessel.obj",
+        "sha256": "2b4c4a917fb6937d24ed7963885c5984d31bad60ae405c79d545296b532c19ba"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Marking",
+        "Reclamation",
+        "Safety"
+      ],
+      "bounds_cm": [
+        [
+          -47.0,
+          -47.0,
+          -100.0
+        ],
+        [
+          49.0,
+          47.0,
+          78.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_ServiceBench",
+      "package": "/Game/ShipArt/Kit/SM_ServiceBench",
+      "source": {
+        "path": "content/ship-art/kit/SM_ServiceBench.obj",
+        "sha256": "199984ba7d1120421850bde449f799a6bb944581edd9906aa0eb5f1da641ae5c"
+      },
+      "group": "kit",
+      "slots": [
+        "DeckPanel",
+        "Frame",
+        "Panel",
+        "Safety"
+      ],
+      "bounds_cm": [
+        [
+          -90.0,
+          -40.0,
+          -55.0
+        ],
+        [
+          90.0,
+          40.0,
+          47.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_ServiceCart",
+      "package": "/Game/ShipArt/Kit/SM_ServiceCart",
+      "source": {
+        "path": "content/ship-art/kit/SM_ServiceCart.obj",
+        "sha256": "10aa8ea9458fce1f635d376f6075545fcb2f74037259eb13b8c7d893b7705413"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Metal",
+        "Panel",
+        "Safety",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -82.0,
+          -54.0,
+          -65.0
+        ],
+        [
+          82.0,
+          54.0,
+          100.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Sign_Maintenance",
+      "package": "/Game/ShipArt/Kit/SM_Sign_Maintenance",
+      "source": {
+        "path": "content/ship-art/kit/SM_Sign_Maintenance.obj",
+        "sha256": "db74946e37fcfc680f9fc38069962a3a621535867f9452bae72baf34c0e15d8e"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Marking",
+        "Safety"
+      ],
+      "bounds_cm": [
+        [
+          -5.0,
+          -90.0,
+          -30.0
+        ],
+        [
+          5.0,
+          90.0,
+          30.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Sign_Maintenance_Reverse",
+      "package": "/Game/ShipArt/Kit/SM_Sign_Maintenance_Reverse",
+      "source": {
+        "path": "content/ship-art/kit/SM_Sign_Maintenance_Reverse.obj",
+        "sha256": "a04e663fbc68563cce4edf8cd611beacda6bad6795d4e68ff8ed0f194022a438"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Marking",
+        "Safety"
+      ],
+      "bounds_cm": [
+        [
+          -5.0,
+          -90.0,
+          -30.0
+        ],
+        [
+          5.0,
+          90.0,
+          30.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Sign_Reclamation",
+      "package": "/Game/ShipArt/Kit/SM_Sign_Reclamation",
+      "source": {
+        "path": "content/ship-art/kit/SM_Sign_Reclamation.obj",
+        "sha256": "781af0b4d5fe3eab9ff4ab22d58bb4adddc981f433901cd4eba567858b97fcec"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Marking",
+        "Reclamation"
+      ],
+      "bounds_cm": [
+        [
+          -5.0,
+          -90.0,
+          -30.0
+        ],
+        [
+          5.0,
+          90.0,
+          30.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Sign_Reclamation_Reverse",
+      "package": "/Game/ShipArt/Kit/SM_Sign_Reclamation_Reverse",
+      "source": {
+        "path": "content/ship-art/kit/SM_Sign_Reclamation_Reverse.obj",
+        "sha256": "86bf1a7d5f23c3060fa3c2f6d6fd7f96dcfd56e57b141cae31d9900f4e640d92"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Marking",
+        "Reclamation"
+      ],
+      "bounds_cm": [
+        [
+          -5.0,
+          -90.0,
+          -30.0
+        ],
+        [
+          5.0,
+          90.0,
+          30.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Sign_Transit",
+      "package": "/Game/ShipArt/Kit/SM_Sign_Transit",
+      "source": {
+        "path": "content/ship-art/kit/SM_Sign_Transit.obj",
+        "sha256": "96fc7797b6499cfa7a77c5ee971054b0723df749d5512453132a1f81045662ca"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Marking",
+        "Transit"
+      ],
+      "bounds_cm": [
+        [
+          -5.0,
+          -90.0,
+          -30.0
+        ],
+        [
+          5.0,
+          90.0,
+          30.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_Sign_Transit_Reverse",
+      "package": "/Game/ShipArt/Kit/SM_Sign_Transit_Reverse",
+      "source": {
+        "path": "content/ship-art/kit/SM_Sign_Transit_Reverse.obj",
+        "sha256": "cd32f6a4a7e01b5ffd9e4d9214f4122c04945e169ed67f77f7435d4abf2f5917"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Marking",
+        "Transit"
+      ],
+      "bounds_cm": [
+        [
+          -5.0,
+          -90.0,
+          -30.0
+        ],
+        [
+          5.0,
+          90.0,
+          30.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_TransitBench",
+      "package": "/Game/ShipArt/Kit/SM_TransitBench",
+      "source": {
+        "path": "content/ship-art/kit/SM_TransitBench.obj",
+        "sha256": "b7fe0679825ff8ba4947be7a49b003c7f22dfadb30d0669b8a7d37da1455687d"
+      },
+      "group": "kit",
+      "slots": [
+        "Frame",
+        "Transit"
+      ],
+      "bounds_cm": [
+        [
+          -100.0,
+          -30.0,
+          -50.0
+        ],
+        [
+          100.0,
+          30.0,
+          62.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_TransitKiosk",
+      "package": "/Game/ShipArt/Kit/SM_TransitKiosk",
+      "source": {
+        "path": "content/ship-art/kit/SM_TransitKiosk.obj",
+        "sha256": "852d1f9eaa2876cba1dacf913b8a4720bd38872a5da2de71dce201197c9e5ac8"
+      },
+      "group": "kit",
+      "slots": [
+        "Fastener",
+        "Frame",
+        "Hull",
+        "Screen",
+        "Seal",
+        "Transit"
+      ],
+      "bounds_cm": [
+        [
+          -52.0,
+          -70.0,
+          -110.0
+        ],
+        [
+          52.0,
+          70.0,
+          112.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_ShipDoor_Frame",
+      "package": "/Game/ShipArt/Doors/SM_ShipDoor_Frame",
+      "source": {
+        "path": "content/ship-art/doors/SM_ShipDoor_Frame.obj",
+        "sha256": "8a8b8bedf9a24c6e1849d2a7f0f74edf50049306f9834af5ee4dcc838d1efed2"
+      },
+      "group": "doors",
+      "slots": [
+        "Frame",
+        "Reinforcement"
+      ],
+      "bounds_cm": [
+        [
+          -12.0,
+          -16.0,
+          0.0
+        ],
+        [
+          12.0,
+          316.0,
+          416.0
+        ]
+      ],
+      "collision": "none"
+    },
+    {
+      "name": "SM_ShipDoor_Leaf",
+      "package": "/Game/ShipArt/Doors/SM_ShipDoor_Leaf",
+      "source": {
+        "path": "content/ship-art/doors/SM_ShipDoor_Leaf.obj",
+        "sha256": "af786859f57c48943e571eacfba22debf3b220089ac3f26a80f8f53c87f3091a"
+      },
+      "group": "doors",
+      "slots": [
+        "Handle",
+        "PaintedMetal",
+        "Panel",
+        "Reinforcement",
+        "Seal"
+      ],
+      "bounds_cm": [
+        [
+          -4.0,
+          0.0,
+          0.0
+        ],
+        [
+          4.0,
+          296.0,
+          396.0
+        ]
+      ],
+      "collision": "none"
+    }
+  ]
+}

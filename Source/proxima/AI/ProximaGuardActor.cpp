@@ -2,9 +2,22 @@
 
 #include "AI/ProximaGuardDecision.h"
 #include "AI/ProximaGuardHealthComponent.h"
+#include "AI/ProximaNpcDeathRecoverySubsystem.h"
+#include "Animation/AnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Dom/JsonObject.h"
+#include "Core/ProximaGameApiSubsystem.h"
+#include "Inventory/ProximaInventoryComponent.h"
+#include "Net/UnrealNetwork.h"
+#include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
+#include "Raid/ProximaRaidMapCatalog.h"
+#include "TimerManager.h"
+#include "UObject/StrongObjectPtr.h"
 
 namespace
 {
@@ -16,20 +29,39 @@ namespace
 
 bool FProximaGuardActorConfig::IsValid() const
 {
-    return RaidId.IsValid() && WeaponId.IsValid() && !WeaponDefinition.IsNone() && !AmmoDefinition.IsNone() &&
-        ProximaGuardDecision::IsConfigurationValid(Behavior.SightRange, Behavior.AttackRange, Behavior.SenseInterval,
-            Behavior.AttackInterval, Behavior.RetryInterval, Behavior.WarningInterval, Behavior.MaxCandidates) &&
-        FMath::IsFinite(InitialHealth) && InitialHealth > 0.0f &&
-        FMath::IsFinite(MaxAcceptedDamage) && MaxAcceptedDamage > 0.0f &&
-        FMath::IsFinite(CollisionRadius) && CollisionRadius > 0.0f &&
-        FMath::IsFinite(WeaponFireInterval) && WeaponFireInterval > 0.0f &&
-        FMath::IsFinite(ReloadDuration) && ReloadDuration > 0.0f &&
-        Capacity > 0 && InitialAmmo > 0 && InitialAmmo <= Capacity &&
-        FMath::IsFinite(HitscanRange) && HitscanRange >= Behavior.AttackRange &&
-        FMath::IsFinite(HitscanDamage) && HitscanDamage > 0.0f &&
-        IsValidChannel(HitscanChannel) && IsValidChannel(IncomingDamageChannel) &&
-        MaxShotTransactions >= InitialAmmo && bApprovedTracePolicy && bApprovedNoMitigation &&
-        (!bEnablePatrol || Patrol.IsValid());
+    if (!RaidId.IsValid() || !NpcEntityId.IsValid() || !WeaponId.IsValid() ||
+        WeaponDefinition.IsNone() || AmmoDefinition.IsNone() ||
+        !::IsValid(CharacterMesh.Get()) || !AnimationClass || !MeshRelativeTransform.IsValid() ||
+        !ProximaGuardDecision::IsConfigurationValid(Behavior.SightRange, Behavior.AttackRange, Behavior.SenseInterval,
+            Behavior.AttackInterval, Behavior.RetryInterval, Behavior.WarningInterval, Behavior.MaxCandidates) ||
+        !FMath::IsFinite(InitialHealth) || InitialHealth <= 0.0f ||
+        !FMath::IsFinite(MaxAcceptedDamage) || MaxAcceptedDamage <= 0.0f ||
+        !FMath::IsFinite(CollisionRadius) || CollisionRadius <= 0.0f ||
+        !FMath::IsFinite(WeaponFireInterval) || WeaponFireInterval <= 0.0f ||
+        !FMath::IsFinite(ReloadDuration) || ReloadDuration <= 0.0f ||
+        Capacity <= 0 || InitialAmmo <= 0 || InitialAmmo > Capacity ||
+        !FMath::IsFinite(HitscanRange) || HitscanRange < Behavior.AttackRange ||
+        !FMath::IsFinite(HitscanDamage) || HitscanDamage <= 0.0f ||
+        !IsValidChannel(HitscanChannel) || !IsValidChannel(IncomingDamageChannel) ||
+        MaxShotTransactions < InitialAmmo || !bApprovedTracePolicy || !bApprovedNoMitigation ||
+        (bEnablePatrol && !Patrol.IsValid()))
+    {
+        return false;
+    }
+
+    TSet<FGuid> EquipmentIds;
+    EquipmentIds.Add(WeaponId);
+    for (const FProximaInventoryItem& Item : AdditionalEquipmentItems)
+    {
+        if (!Item.InstanceId.IsValid() || EquipmentIds.Contains(Item.InstanceId) ||
+            Item.DefinitionId.IsNone() || Item.Quantity <= 0 || Item.RaidInstanceId != RaidId ||
+            Item.ProvenanceSource != FName(TEXT("NpcEquipment")) || !Item.TransferHistory.IsEmpty())
+        {
+            return false;
+        }
+        EquipmentIds.Add(Item.InstanceId);
+    }
+    return true;
 }
 
 AProximaGuardActor::AProximaGuardActor()
@@ -40,10 +72,16 @@ AProximaGuardActor::AProximaGuardActor()
     SetRootComponent(Collision);
     Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Visual = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("GuardVisual"));
+    Visual->SetupAttachment(Collision);
+    Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Visual->SetVisibility(false, true);
     Guard = CreateDefaultSubobject<UProximaGuardComponent>(TEXT("GuardBehavior"));
     Guard->SetAutoActivate(false);
     Health = CreateDefaultSubobject<UProximaGuardHealthComponent>(TEXT("GuardHealth"));
     Weapon = CreateDefaultSubobject<UProximaWeaponComponent>(TEXT("GuardWeapon"));
+    Equipment = CreateDefaultSubobject<UProximaInventoryContainerComponent>(TEXT("GuardEquipment"));
+    Equipment->SetIsReplicated(false);
     Hitscan = CreateDefaultSubobject<UProximaHitscanComponent>(TEXT("GuardHitscan"));
     Patrol = CreateDefaultSubobject<UProximaGuardPatrolComponent>(TEXT("GuardPatrol"));
 }
@@ -51,19 +89,63 @@ AProximaGuardActor::AProximaGuardActor()
 void AProximaGuardActor::PostInitializeComponents()
 {
     Super::PostInitializeComponents();
+    if (HasAuthority())
+    {
+        Health->BindLethalDamageCommitOnServer(
+            FProximaLethalDamageCommit::CreateUObject(this, &AProximaGuardActor::CommitLethalDamageOnServer));
+        Health->BindDamageEligibilityOnServer(
+            FProximaDamageEligibilityCheck::CreateUObject(this, &AProximaGuardActor::CanReceiveDamageOnServer));
+    }
     Health->OnEliminated.AddUniqueDynamic(this, &AProximaGuardActor::HandleEliminated);
+}
+
+void AProximaGuardActor::CommitLethalDamageOnServer(const FProximaDamageResult& Damage)
+{
+    HandleEliminated(Damage.DamageSource.Get());
 }
 
 bool AProximaGuardActor::ConfigureGuard(const FProximaGuardActorConfig& Config, FProximaGuardActorPolicies Policies)
 {
     UWorld* World = GetWorld();
     const AProximaGameState* Raid = World ? World->GetGameState<AProximaGameState>() : nullptr;
+    AProximaGameMode* GameMode = World ? World->GetAuthGameMode<AProximaGameMode>() : nullptr;
     FGuid CurrentRaidId;
+    if (GameMode)
+    {
+        if (!Policies.ResolveInstigator.IsBound())
+        {
+            Policies.ResolveInstigator = GameMode->MakeNpcDeathInstigatorResolverOnServer();
+        }
+        if (!Policies.NpcDeath.IsBound())
+        {
+            Policies.NpcDeath = GameMode->MakeNpcDeathHandlerOnServer();
+        }
+    }
+    bool bApprovedEquipment = GameMode && Config.IsValid() &&
+        GameMode->IsLootItemDefinitionApprovedOnServer(Config.WeaponDefinition, 1);
+    if (bApprovedEquipment)
+    {
+        for (const FProximaInventoryItem& Item : Config.AdditionalEquipmentItems)
+        {
+            if (!GameMode->IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity))
+            {
+                bApprovedEquipment = false;
+                break;
+            }
+        }
+    }
     if (!HasAuthority() || GetOwner() || !World || World->GetNetMode() == NM_Client || bConfigurationAttempted ||
-        !Config.IsValid() || !Policies.IsBound() || !Raid || !Raid->RaidInstanceId.TryToGuid(CurrentRaidId) ||
+        !Config.IsValid() || Config.InitialAmmo != 0 || !Policies.IsBound() || !GameMode || !Raid ||
+        !World->GetSubsystem<UProximaNpcDeathRecoverySubsystem>() || !Raid->RaidInstanceId.TryToGuid(CurrentRaidId) ||
         CurrentRaidId != Config.RaidId || !IsValid(Guard) || !Guard->IsRegistered() || Guard->IsActive() ||
-        !IsValid(Health) || !Health->IsRegistered() || !IsValid(Weapon) || !Weapon->IsRegistered() ||
+        !IsValid(Health) || !Health->IsRegistered() || !Health->HasLethalDamageCommitOnServer() ||
+        !Health->HasDamageEligibilityOnServer() ||
+        !IsValid(Weapon) || !Weapon->IsRegistered() ||
+        !Weapon->HasDurableAmmoAuthority() ||
+        !IsValid(Equipment) || !Equipment->IsRegistered() || !IsValid(Visual) || !Visual->IsRegistered() ||
+        Config.AdditionalEquipmentItems.Num() + 1 > Equipment->GetMaxItemSlots() ||
         !IsValid(Hitscan) || !Hitscan->IsRegistered() || !IsValid(Collision) || !Collision->IsRegistered() ||
+        !bApprovedEquipment ||
         (Config.bEnablePatrol && (!IsValid(Patrol) || !Patrol->IsRegistered() || Patrol->IsActive())))
     {
         return false;
@@ -71,6 +153,7 @@ bool AProximaGuardActor::ConfigureGuard(const FProximaGuardActorConfig& Config, 
 
     bConfigurationAttempted = true;
     RaidId = Config.RaidId;
+    NpcEntityId = Config.NpcEntityId;
     BoundPolicies = MoveTemp(Policies);
     Guard->SetParticipantValidator(FProximaGuardParticipantCheck::CreateUObject(this, &AProximaGuardActor::IsParticipantEligible));
     Weapon->SetEligibilityValidator(FProximaWeaponEligibilityCheck::CreateUObject(this, &AProximaGuardActor::IsWeaponEligible));
@@ -92,18 +175,88 @@ bool AProximaGuardActor::ConfigureGuard(const FProximaGuardActorConfig& Config, 
         return false;
     }
 
+    FProximaInventoryItem EquippedWeapon;
+    EquippedWeapon.InstanceId = Config.WeaponId;
+    EquippedWeapon.DefinitionId = Config.WeaponDefinition;
+    EquippedWeapon.Quantity = 1;
+    EquippedWeapon.RaidInstanceId = Config.RaidId;
+    EquippedWeapon.ProvenanceSource = FName(TEXT("NpcEquipment"));
+    if (!Equipment->InitializeContainer(FGuid::NewGuid(), Config.RaidId, this) ||
+        !Equipment->AddItem(EquippedWeapon))
+    {
+        DisableGuard();
+        return false;
+    }
+    for (const FProximaInventoryItem& Item : Config.AdditionalEquipmentItems)
+    {
+        if (!Equipment->AddItem(Item))
+        {
+            DisableGuard();
+            return false;
+        }
+    }
+
     Collision->SetSphereRadius(Config.CollisionRadius);
     Collision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     Collision->SetCollisionResponseToChannel(Config.IncomingDamageChannel, ECR_Block);
     Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     bConfigured = true;
     SetReplicateMovement(Config.bEnablePatrol);
+    NpcDeathCommittedHandle = GameMode->OnNpcDeathCommitted().AddUObject(
+        this, &AProximaGuardActor::HandleNpcDeathCommitted);
+    if (!NpcDeathCommittedHandle.IsValid())
+    {
+        DisableGuard();
+        return false;
+    }
+    ReplicatedCharacterMesh = Config.CharacterMesh;
+    ReplicatedAnimationClass = Config.AnimationClass;
+    ReplicatedMeshRelativeTransform = Config.MeshRelativeTransform;
+    ApplyReplicatedPresentation();
     Guard->Activate(true);
     if (Config.bEnablePatrol)
     {
         Patrol->Activate(true);
     }
     return true;
+}
+
+bool AProximaGuardActor::SpawnConfiguredLootSourcesOnServer()
+{
+    UWorld* World = GetWorld();
+    if (!HasAuthority() || !World || World->GetNetMode() == NM_Client || !bDeathEventDispatched ||
+        !IsValid(Health) || !Health->IsEliminated())
+    {
+        return false;
+    }
+
+    if (bHasPendingCommittedReceipt) RetryCorpsePlacementOnServer();
+    return false;
+}
+
+bool AProximaGuardActor::RetryPendingDeathEventOnServer()
+{
+    if (!HasAuthority() || !bDeathEventDispatched || bDeathEventAccepted ||
+        !PendingDeathEvent.IsValid() || !BoundPolicies.NpcDeath.IsBound())
+    {
+        return false;
+    }
+
+    const TWeakObjectPtr<AProximaGuardActor> WeakSelf(this);
+    const FProximaNpcDeathHandler Handler = BoundPolicies.NpcDeath;
+    const FProximaNpcDeathReceipt Receipt = Handler.Execute(PendingDeathEvent);
+    const bool bAccepted = Receipt.IsValidFor(PendingDeathEvent);
+    if (!WeakSelf.IsValid())
+    {
+        return bAccepted;
+    }
+    bDeathEventAccepted = bAccepted;
+    if (!bAccepted)
+    {
+        UE_LOG(LogTemp, Error, TEXT("NPC death event %s remains pending after authoritative handler rejection."),
+            *PendingDeathEvent.EventId.ToString());
+    }
+    return bDeathEventAccepted;
 }
 
 bool AProximaGuardActor::HasActiveRaid() const
@@ -120,6 +273,11 @@ bool AProximaGuardActor::CanAct() const
 {
     return bConfigured && HasActiveRaid() && IsValid(Health) && !Health->IsEliminated() &&
         Health->GetHealth() > 0.0f && BoundPolicies.Participant.IsBound() && BoundPolicies.Participant.Execute(this);
+}
+
+bool AProximaGuardActor::CanReceiveDamageOnServer() const
+{
+    return bConfigured && HasActiveRaid() && IsValid(Collision) && Collision->IsQueryCollisionEnabled();
 }
 
 bool AProximaGuardActor::IsParticipantEligible(const AActor* Actor) const
@@ -144,11 +302,235 @@ bool AProximaGuardActor::IsTargetEligible(const FProximaAcceptedShot& Shot, cons
         BoundPolicies.Target.IsBound() && BoundPolicies.Target.Execute(Shot, Target);
 }
 
+void AProximaGuardActor::HandleNpcDeathCommitted(
+    const FProximaNpcDeathEvent& Event, const FProximaNpcDeathReceipt& Receipt)
+{
+    FGuid LootCustodyId;
+    FGuid CorpseContainerId;
+    if (!HasAuthority() || !bDeathEventDispatched || !PendingDeathEvent.IsValid() ||
+        Event.EventId != PendingDeathEvent.EventId || Event.VictimActor.Get() != this ||
+        Event.VictimRole != EProximaNpcRole::Combatant || Event.RaidInstanceId != RaidId ||
+        Event.VictimEntityId != PendingDeathEvent.VictimEntityId ||
+        !Receipt.IsValidFor(Event) || !Receipt.IsValidFor(PendingDeathEvent) ||
+        !FGuid::ParseExact(Receipt.LootCustodyId, EGuidFormats::DigitsLower, LootCustodyId) ||
+        !FGuid::ParseExact(Receipt.CorpseContainerId, EGuidFormats::DigitsLower, CorpseContainerId))
+    {
+        return;
+    }
+
+    const FProximaNpcDeathReceipt* ExistingReceipt =
+        bHasPendingCommittedReceipt ? &PendingCommittedDeathReceipt : nullptr;
+    if (ExistingReceipt)
+    {
+        if (Receipt.LootCustodyId != ExistingReceipt->LootCustodyId ||
+            Receipt.CorpseContainerId != ExistingReceipt->CorpseContainerId ||
+            Receipt.SnapshotRevision != ExistingReceipt->SnapshotRevision)
+        {
+            UE_LOG(LogTemp, Error, TEXT("NPC death event %s received a conflicting replay after custody commit."),
+                *Event.EventId.ToString());
+            return;
+        }
+    }
+    else
+    {
+        PendingCommittedDeathReceipt = Receipt;
+        bHasPendingCommittedReceipt = true;
+    }
+
+    RetryCorpsePlacementOnServer();
+}
+
+void AProximaGuardActor::RetryCorpsePlacementOnServer()
+{
+    UWorld* World = GetWorld();
+    if (!HasAuthority() || !World || !bHasPendingCommittedReceipt || bCustodyReadInFlight)
+    {
+        return;
+    }
+    if (!HasActiveRaid())
+    {
+        const AProximaGameState* Raid = World->GetGameState<AProximaGameState>();
+        FGuid CurrentRaidId;
+        if (Raid && Raid->RaidPhase == EProximaRaidPhase::Paused &&
+            Raid->RaidInstanceId.TryToGuid(CurrentRaidId) && CurrentRaidId == RaidId)
+        {
+            World->GetTimerManager().SetTimer(CorpsePlacementRetryTimer, this,
+                &AProximaGuardActor::RetryCorpsePlacementOnServer, 1.0f, false);
+        }
+        return;
+    }
+    UGameInstance* GameInstance = World->GetGameInstance();
+    UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+    FName MapId;
+    FString Failure;
+    if (!Api || !World->GetOutermost() ||
+        !UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(World->GetOutermost()->GetName(), MapId))
+    {
+        if (UProximaNpcDeathRecoverySubsystem* Recovery = World->GetSubsystem<UProximaNpcDeathRecoverySubsystem>())
+            Recovery->NotifyCustodyFailureOnServer(PendingDeathEvent.EventId, TEXT("Current corpse custody service or raid map is unavailable."));
+        World->GetTimerManager().SetTimer(CorpsePlacementRetryTimer, this,
+            &AProximaGuardActor::RetryCorpsePlacementOnServer, 2.0f, false);
+        return;
+    }
+
+    bCustodyReadInFlight = true;
+    const TWeakObjectPtr<AProximaGuardActor> WeakSelf(this);
+    const bool bQueued = Api->GetNpcDeathCurrentCustody(MapId.ToString(), RaidId, PendingDeathEvent.EventId,
+        FProximaGameApiCompletion::CreateLambda([WeakSelf](const FProximaGameApiResponse& Response)
+        {
+            AProximaGuardActor* Self = WeakSelf.Get();
+            if (!Self || Self->IsActorBeingDestroyed()) return;
+            Self->bCustodyReadInFlight = false;
+            UWorld* CurrentWorld = Self->GetWorld();
+            if (!CurrentWorld) return;
+            if (!Self->HasActiveRaid())
+            {
+                Self->RetryCorpsePlacementOnServer();
+                return;
+            }
+
+            FString EventId, Custody, Container, State;
+            double Revision = 0.0;
+            bool bAvailable = false;
+            const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+            const FProximaNpcDeathReceipt& Receipt = Self->PendingCommittedDeathReceipt;
+            const bool bExactOriginal = Response.bSucceeded && Response.Body.IsValid() &&
+                Response.Body->TryGetStringField(TEXT("event_id"), EventId) &&
+                EventId == Receipt.EventId.ToString(EGuidFormats::DigitsLower) &&
+                Response.Body->TryGetStringField(TEXT("loot_custody_id"), Custody) &&
+                Custody == Receipt.LootCustodyId &&
+                Response.Body->TryGetStringField(TEXT("corpse_container_id"), Container) &&
+                Container == Receipt.CorpseContainerId &&
+                Response.Body->TryGetNumberField(TEXT("snapshot_revision"), Revision) &&
+                Revision == static_cast<double>(Receipt.SnapshotRevision) &&
+                Response.Body->TryGetStringField(TEXT("state"), State) && State == TEXT("AVAILABLE") &&
+                Response.Body->TryGetBoolField(TEXT("claim_available"), bAvailable) && bAvailable &&
+                Response.Body->TryGetArrayField(TEXT("items"), Items) && Items &&
+                Items->Num() == Receipt.Items.Num() && Items->Num() > 0;
+            if (UProximaNpcDeathRecoverySubsystem* Recovery = CurrentWorld->GetSubsystem<UProximaNpcDeathRecoverySubsystem>())
+                Recovery->NotifyCustodyFailureOnServer(Self->PendingDeathEvent.EventId,
+                    bExactOriginal
+                        ? TEXT("Current custody matched, but no fenced lease or unique corpse placement authorizes presentation.")
+                        : (Response.bSucceeded ? TEXT("Current custody changed; complete equipment reconciliation is unavailable.")
+                            : Response.ErrorMessage));
+            if (!Response.bSucceeded && Response.bRetryable)
+                CurrentWorld->GetTimerManager().SetTimer(Self->CorpsePlacementRetryTimer, Self,
+                    &AProximaGuardActor::RetryCorpsePlacementOnServer, 2.0f, false);
+        }), Failure);
+    if (!bQueued)
+    {
+        bCustodyReadInFlight = false;
+        if (UProximaNpcDeathRecoverySubsystem* Recovery = World->GetSubsystem<UProximaNpcDeathRecoverySubsystem>())
+            Recovery->NotifyCustodyFailureOnServer(PendingDeathEvent.EventId, Failure);
+        World->GetTimerManager().SetTimer(CorpsePlacementRetryTimer, this,
+            &AProximaGuardActor::RetryCorpsePlacementOnServer, 2.0f, false);
+    }
+}
+
+bool AProximaGuardActor::ResolveCorpsePlacementCandidateOnServer(const AActor* Guard, const FVector2D& Offset,
+    const float Radius, FVector& OutCandidate)
+{
+    UWorld* World = IsValid(Guard) ? Guard->GetWorld() : nullptr;
+    if (!IsValid(Guard) || !Guard->HasAuthority() || !World || !World->GetPhysicsScene() ||
+        !FMath::IsFinite(Radius) || Radius <= 0.0f || Guard->GetActorLocation().ContainsNaN() ||
+        !FMath::IsFinite(Offset.X) || !FMath::IsFinite(Offset.Y)) return false;
+    const FVector Origin = Guard->GetActorLocation();
+    const FVector Probe = Origin + FVector(Offset.X, Offset.Y, 0.0);
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(ProximaCorpsePlacement), false, Guard);
+    FCollisionObjectQueryParams FloorObjects;
+    FloorObjects.AddObjectTypesToQuery(ECC_WorldStatic);
+    FHitResult Floor;
+    if (!World->LineTraceSingleByObjectType(Floor, Probe + FVector(0, 0, 100),
+        Probe - FVector(0, 0, 250), FloorObjects, Params) || Floor.bStartPenetrating ||
+        Floor.ImpactPoint.ContainsNaN() || Floor.ImpactNormal.ContainsNaN() || Floor.ImpactNormal.Z < 0.7f) return false;
+    const FVector Candidate = Floor.ImpactPoint + FVector(0, 0, Radius + 2.0f);
+    if (World->OverlapBlockingTestByChannel(Candidate, FQuat::Identity, ECC_Visibility,
+        FCollisionShape::MakeSphere(Radius), Params)) return false;
+    FHitResult PathHit;
+    if (World->LineTraceSingleByChannel(PathHit, Origin, Candidate, ECC_Visibility, Params)) return false;
+    OutCandidate = Candidate;
+    return true;
+}
+
 void AProximaGuardActor::HandleEliminated(AActor* DamageSource)
 {
-    if (HasAuthority())
+    if (!HasAuthority() || bDeathEventDispatched || !bConfigured || !IsValid(Health))
     {
+        return;
+    }
+
+    TStrongObjectPtr<AProximaGuardActor> KeepAlive(this);
+    const FProximaDamageResult& DamageResult = Health->GetLastAppliedDamageResult();
+    if (!DamageResult.bEliminated || DamageResult.Target != this || !DamageResult.TransactionId.IsValid())
+    {
+        return;
+    }
+
+    bDeathEventDispatched = true;
+    FProximaNpcDeathEvent DeathEvent;
+    DeathEvent.EventId = DamageResult.TransactionId;
+    DeathEvent.RaidInstanceId = RaidId;
+    DeathEvent.VictimEntityId = NpcEntityId;
+    DeathEvent.VictimRole = EProximaNpcRole::Combatant;
+    DeathEvent.VictimActor = this;
+    DeathEvent.InstigatorActor = DamageSource;
+    DeathEvent.Damage = DamageResult.Damage;
+    DeathEvent.WeaponInstanceId = DamageResult.DamageContext.WeaponInstanceId;
+    DeathEvent.WeaponDefinitionId = DamageResult.DamageContext.WeaponDefinitionId;
+    DeathEvent.FinalDamageSource = DamageResult.DamageContext.FinalDamageSource;
+    if (IsValid(Equipment))
+    {
+        DeathEvent.EquipmentItems = Equipment->GetItems();
+    }
+
+    PendingDeathEvent = DeathEvent;
+    UWorld* DeathWorld = GetWorld();
+    UProximaNpcDeathRecoverySubsystem* Recovery = DeathWorld
+        ? DeathWorld->GetSubsystem<UProximaNpcDeathRecoverySubsystem>() : nullptr;
+    if (!Recovery || !Recovery->TrackDeathOnServer(DeathEvent))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Guard death %s could not be tracked for recovery."), *DeathEvent.EventId.ToString());
         DisableGuard();
+        return;
+    }
+    const TWeakObjectPtr<AProximaGuardActor> WeakSelf(this);
+    FProximaParticipantId InstigatorPlayerId;
+    const FProximaNpcDeathInstigatorResolver Resolver = BoundPolicies.ResolveInstigator;
+    if (Resolver.IsBound() && Resolver.Execute(DamageSource, InstigatorPlayerId) && InstigatorPlayerId.IsValid())
+    {
+        DeathEvent.InstigatorPlayerId = MoveTemp(InstigatorPlayerId);
+    }
+    if (!WeakSelf.IsValid() || IsActorBeingDestroyed()) return;
+    PendingDeathEvent = DeathEvent;
+    if (!IsValid(Weapon) || Weapon->GetLoadedAmmo() != 0)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Guard death cannot commit equipment while loaded magazine custody is unavailable."));
+        DisableGuard();
+        return;
+    }
+    if (!DeathEvent.IsValid() || !BoundPolicies.NpcDeath.IsBound())
+    {
+        UE_LOG(LogTemp, Error, TEXT("NPC death event %s has no valid authoritative handler."),
+            *DeathEvent.EventId.ToString());
+    }
+    else
+    {
+        const FProximaNpcDeathHandler Handler = BoundPolicies.NpcDeath;
+        const FProximaNpcDeathReceipt Receipt = Handler.Execute(DeathEvent);
+        const bool bAccepted = Receipt.IsValidFor(DeathEvent);
+        if (WeakSelf.IsValid())
+        {
+            WeakSelf->bDeathEventAccepted = bAccepted;
+        }
+        if (!bAccepted)
+        {
+            UE_LOG(LogTemp, Error, TEXT("NPC death event %s was rejected by the authoritative raid death handler."),
+                *DeathEvent.EventId.ToString());
+        }
+    }
+    if (WeakSelf.IsValid())
+    {
+        WeakSelf->DisableGuard();
     }
 }
 
@@ -175,9 +557,55 @@ void AProximaGuardActor::DisableGuard()
 
 void AProximaGuardActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (UWorld* World = GetWorld())
+    {
+        if (UProximaNpcDeathRecoverySubsystem* Recovery = World->GetSubsystem<UProximaNpcDeathRecoverySubsystem>())
+            Recovery->NotifyActorLostOnServer(PendingDeathEvent.EventId, this);
+    }
+    if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(CorpsePlacementRetryTimer);
+    if (NpcDeathCommittedHandle.IsValid())
+    {
+        if (AProximaGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr)
+        {
+            GameMode->OnNpcDeathCommitted().Remove(NpcDeathCommittedHandle);
+        }
+        NpcDeathCommittedHandle.Reset();
+    }
     if (HasAuthority())
     {
         DisableGuard();
     }
     Super::EndPlay(EndPlayReason);
+}
+
+void AProximaGuardActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AProximaGuardActor, ReplicatedCharacterMesh);
+    DOREPLIFETIME(AProximaGuardActor, ReplicatedAnimationClass);
+    DOREPLIFETIME(AProximaGuardActor, ReplicatedMeshRelativeTransform);
+}
+
+void AProximaGuardActor::OnRep_GuardPresentation()
+{
+    ApplyReplicatedPresentation();
+}
+
+void AProximaGuardActor::ApplyReplicatedPresentation()
+{
+    if (!IsValid(Visual))
+    {
+        return;
+    }
+    if (IsValid(ReplicatedCharacterMesh) && IsValid(ReplicatedAnimationClass.Get()))
+    {
+        Visual->SetSkeletalMesh(ReplicatedCharacterMesh);
+        Visual->SetAnimInstanceClass(ReplicatedAnimationClass);
+        Visual->SetRelativeTransform(ReplicatedMeshRelativeTransform);
+        Visual->SetVisibility(true, true);
+    }
+    else
+    {
+        Visual->SetVisibility(false, true);
+    }
 }

@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "area_id": "ship_maintenance_bay",
+  "map": "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid",
+  "catalog_reference": {
+    "path": "content/game/shipboard-catalog.json",
+    "catalog_id": "proxima.shipboard.first_playable",
+    "catalog_version": "1.0.0"
+  },
+  "catalog_bindings": {
+    "guard_encounters": {"GuardPost": "shipboard.encounter.maintenance_watch"},
+    "loot_sources": {
+      "PrimaryParcel": "shipboard.loot.maintenance_primary_parcel",
+      "OptionalSalvage": "shipboard.loot.maintenance_optional_salvage"
+    },
+    "npc_providers": {"CivilianPostAnchor": "shipboard.npc.iven_daro"}
+  },
+  "description": "Enclosed maintenance worksite with an open apron, screened service loop, and separated return routes.",
+  "floor": {
+    "center": [2200, 1500, -50],
+    "size": [4400, 3000, 100]
+  },
+  "walls": [
+    {"name": "HullSouth", "center": [2200, 25, 300], "size": [4400, 50, 600]},
+    {"name": "HullNorth", "center": [2200, 2975, 300], "size": [4400, 50, 600]},
+    {"name": "HullWest", "center": [25, 1500, 300], "size": [50, 3000, 600]},
+    {"name": "HullEast", "center": [4375, 1500, 300], "size": [50, 3000, 600]},
+    {"name": "EntryScreenSouth", "center": [850, 375, 300], "size": [50, 750, 600]},
+    {"name": "EntryScreenNorth", "center": [850, 1375, 300], "size": [50, 650, 600]},
+    {"name": "LoopWestScreen", "center": [362.5, 1875, 300], "size": [675, 50, 600]},
+    {"name": "LoopCenterScreen", "center": [1987.5, 1875, 300], "size": [1975, 50, 600]},
+    {"name": "LoopEastScreen", "center": [3475, 1875, 300], "size": [650, 50, 600]},
+    {"name": "ParcelBaySouth", "center": [3200, 375, 300], "size": [50, 750, 600]},
+    {"name": "ParcelBayMiddle", "center": [3200, 1500, 300], "size": [50, 900, 600]},
+    {"name": "ParcelBayNorth", "center": [3200, 2625, 300], "size": [50, 750, 600]},
+    {"name": "ApronCover", "center": [1850, 1500, 100], "size": [350, 50, 200], "mesh_role": "cover"}
+  ],
+  "doors": [
+    {"name": "EntryDoor", "center": [850, 900, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
+    {"name": "ServiceLoopDoor", "center": [850, 1875, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
+    {"name": "ParcelBayDoorSouth", "center": [3200, 900, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
+    {"name": "ParcelBayDoorNorth", "center": [3200, 2100, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"}
+  ],
+  "markers": [
+    {"name": "PlayerStart", "kind": "spawn", "position": [300, 900, 100]},
+    {"name": "InspectionNook", "kind": "observation", "position": [650, 1100, 100]},
+    {"name": "ServiceEntry", "kind": "route", "position": [900, 2200, 100]},
+    {"name": "ServiceFar", "kind": "route", "position": [2900, 2200, 100]},
+    {"name": "GuardPost", "kind": "guard", "position": [2300, 1250, 100]},
+    {"name": "GuardPatrolEast", "kind": "patrol", "position": [2800, 1250, 100]},
+    {"name": "CivilianPostAnchor", "kind": "civilian_post_anchor", "position": [350, 2200, 100]},
+    {"name": "CivilianRoute01", "kind": "civilian_waypoint", "position": [1150, 2200, 100]},
+    {"name": "CivilianRoute02", "kind": "civilian_waypoint", "position": [1750, 2600, 100]},
+    {"name": "CivilianRoute03", "kind": "civilian_waypoint", "position": [2500, 2600, 100]},
+    {"name": "CivilianRoute04", "kind": "civilian_waypoint", "position": [2950, 2200, 100]},
+    {"name": "PrimaryParcel", "kind": "loot", "position": [3700, 900, 100]},
+    {"name": "OptionalSalvage", "kind": "loot", "position": [3700, 2200, 100]},
+    {"name": "ApronReturn", "kind": "extraction", "position": [2100, 400, 100]},
+    {"name": "ServiceReturn", "kind": "extraction", "position": [4050, 2200, 100]}
+  ],
+  "civilian_route_proposal": {
+    "status": "prototype_spatial_only",
+    "post_anchor": "CivilianPostAnchor",
+    "actor_post_marker": "CivilianPost",
+    "waypoints": ["CivilianRoute01", "CivilianRoute02", "CivilianRoute03", "CivilianRoute04"]
+  },
+  "nav": {"center": [2200, 1500, 150], "extent": [2200, 1500, 250]},
+  "grid_cm": 50,
+  "clearance_cm": 63,
+  "clearance_height_cm": 600,
+  "runtime_contracts": {
+    "geometry_assets": null,
+    "door_actor": {
+      "class_path": "/Script/proxima.ProximaDoor",
+      "owner_verified_interactable": true,
+      "editor_properties": {}
+    },
+    "door_mesh_asset": null,
+    "door_frame_asset": null,
+    "door_swing_clearance": null,
+    "loot_target": null,
+    "loot_interaction_policy": null,
+    "extraction_endpoint_ids": {
+      "ApronReturn": "ship_maintenance_bay.apron_return",
+      "ServiceReturn": "ship_maintenance_bay.service_return"
+    },
+    "extraction_radius_cm": 250,
+    "extraction_hold_seconds": 8,
+    "guard_configuration": null,
+    "civilian_configuration": null,
+    "environmental_object_bindings": null,
+    "approved_loot_catalog": null,
+    "npc_corpse_drop_policy": null,
+    "corpse_custody_consequence_provider": null,
+    "playable_startup_contract": null,
+    "dynamic_navigation": null
+  }
+}

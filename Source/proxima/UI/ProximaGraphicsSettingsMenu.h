@@ -43,9 +43,15 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	void Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) const;
+	void OpenFromMenu();
+	void CloseFromMenu();
+	bool RequestCloseFromMenu();
+	void OnLootViewClosed();
+	bool IsOpen() const { return bOpen; }
 
 private:
 	friend class FProximaGraphicsMenuInputTest;
+	friend class FProximaFrontendModeInputTest;
 
 	void RefreshInput();
 	void RemoveInput();
@@ -53,11 +59,14 @@ private:
 	void ToggleLoot();
 	void Dismiss();
 	void Close();
+	bool RequestClose();
+	void CancelDiscardConfirmation();
 	void Up();
 	void Down();
 	void Left();
 	void Right();
 	void Accept();
+	void CancelHeldRunInput() const;
 	UProximaPlayerSettingsSubsystem* GetSettings() const;
 
 	UPROPERTY(Transient)
@@ -67,4 +76,5 @@ private:
 	FText Feedback;
 	bool bOpen = false;
 	bool bAvailable = false;
+	bool bDiscardConfirmationPending = false;
 };

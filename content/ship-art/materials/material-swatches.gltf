@@ -1,0 +1,531 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Proxima original material studies"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Swatch_Hull",
+      "mesh": 0,
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Swatch_Deck",
+      "mesh": 1,
+      "translation": [
+        1.25,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Swatch_Safety",
+      "mesh": 2,
+      "translation": [
+        2.5,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Swatch_Transit",
+      "mesh": 3,
+      "translation": [
+        3.75,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Swatch_Reclamation",
+      "mesh": 4,
+      "translation": [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Swatch_Metal",
+      "mesh": 5,
+      "translation": [
+        6.25,
+        0,
+        0
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Swatch_Hull",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Swatch_Deck",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 1,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Swatch_Safety",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 2,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Swatch_Transit",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 3,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Swatch_Reclamation",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 4,
+          "mode": 4
+        }
+      ]
+    },
+    {
+      "name": "Swatch_Metal",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 5,
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "M_Kit_Hull",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 1,
+        "roughnessFactor": 1,
+        "metallicRoughnessTexture": {
+          "index": 1
+        }
+      },
+      "normalTexture": {
+        "index": 2,
+        "scale": 1
+      }
+    },
+    {
+      "name": "M_Kit_Deck",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 3
+        },
+        "metallicFactor": 1,
+        "roughnessFactor": 1,
+        "metallicRoughnessTexture": {
+          "index": 4
+        }
+      },
+      "normalTexture": {
+        "index": 5,
+        "scale": 1
+      }
+    },
+    {
+      "name": "M_Kit_Safety",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 6
+        },
+        "metallicFactor": 1,
+        "roughnessFactor": 1,
+        "metallicRoughnessTexture": {
+          "index": 7
+        }
+      },
+      "normalTexture": {
+        "index": 8,
+        "scale": 1
+      }
+    },
+    {
+      "name": "M_Kit_Transit",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 9
+        },
+        "metallicFactor": 1,
+        "roughnessFactor": 1,
+        "metallicRoughnessTexture": {
+          "index": 10
+        }
+      },
+      "normalTexture": {
+        "index": 11,
+        "scale": 1
+      }
+    },
+    {
+      "name": "M_Kit_Reclamation",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 12
+        },
+        "metallicFactor": 1,
+        "roughnessFactor": 1,
+        "metallicRoughnessTexture": {
+          "index": 13
+        }
+      },
+      "normalTexture": {
+        "index": 14,
+        "scale": 1
+      }
+    },
+    {
+      "name": "M_Kit_Metal",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 15
+        },
+        "metallicFactor": 1,
+        "roughnessFactor": 1,
+        "metallicRoughnessTexture": {
+          "index": 16
+        }
+      },
+      "normalTexture": {
+        "index": 17,
+        "scale": 1
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "Hull_BaseColor",
+      "uri": "T_Kit_Hull_BaseColor.png"
+    },
+    {
+      "name": "Hull_MetallicRoughness",
+      "uri": "T_Kit_Hull_MetallicRoughness.png"
+    },
+    {
+      "name": "Hull_Normal",
+      "uri": "T_Kit_Hull_Normal.png"
+    },
+    {
+      "name": "Deck_BaseColor",
+      "uri": "T_Kit_Deck_BaseColor.png"
+    },
+    {
+      "name": "Deck_MetallicRoughness",
+      "uri": "T_Kit_Deck_MetallicRoughness.png"
+    },
+    {
+      "name": "Deck_Normal",
+      "uri": "T_Kit_Deck_Normal.png"
+    },
+    {
+      "name": "Safety_BaseColor",
+      "uri": "T_Kit_Safety_BaseColor.png"
+    },
+    {
+      "name": "Safety_MetallicRoughness",
+      "uri": "T_Kit_Safety_MetallicRoughness.png"
+    },
+    {
+      "name": "Safety_Normal",
+      "uri": "T_Kit_Safety_Normal.png"
+    },
+    {
+      "name": "Transit_BaseColor",
+      "uri": "T_Kit_Transit_BaseColor.png"
+    },
+    {
+      "name": "Transit_MetallicRoughness",
+      "uri": "T_Kit_Transit_MetallicRoughness.png"
+    },
+    {
+      "name": "Transit_Normal",
+      "uri": "T_Kit_Transit_Normal.png"
+    },
+    {
+      "name": "Reclamation_BaseColor",
+      "uri": "T_Kit_Reclamation_BaseColor.png"
+    },
+    {
+      "name": "Reclamation_MetallicRoughness",
+      "uri": "T_Kit_Reclamation_MetallicRoughness.png"
+    },
+    {
+      "name": "Reclamation_Normal",
+      "uri": "T_Kit_Reclamation_Normal.png"
+    },
+    {
+      "name": "Metal_BaseColor",
+      "uri": "T_Kit_Metal_BaseColor.png"
+    },
+    {
+      "name": "Metal_MetallicRoughness",
+      "uri": "T_Kit_Metal_MetallicRoughness.png"
+    },
+    {
+      "name": "Metal_Normal",
+      "uri": "T_Kit_Metal_Normal.png"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    },
+    {
+      "sampler": 0,
+      "source": 3
+    },
+    {
+      "sampler": 0,
+      "source": 4
+    },
+    {
+      "sampler": 0,
+      "source": 5
+    },
+    {
+      "sampler": 0,
+      "source": 6
+    },
+    {
+      "sampler": 0,
+      "source": 7
+    },
+    {
+      "sampler": 0,
+      "source": 8
+    },
+    {
+      "sampler": 0,
+      "source": 9
+    },
+    {
+      "sampler": 0,
+      "source": 10
+    },
+    {
+      "sampler": 0,
+      "source": 11
+    },
+    {
+      "sampler": 0,
+      "source": 12
+    },
+    {
+      "sampler": 0,
+      "source": 13
+    },
+    {
+      "sampler": 0,
+      "source": 14
+    },
+    {
+      "sampler": 0,
+      "source": 15
+    },
+    {
+      "sampler": 0,
+      "source": 16
+    },
+    {
+      "sampler": 0,
+      "source": 17
+    }
+  ],
+  "samplers": [
+    {
+      "wrapS": 10497,
+      "wrapT": 10497,
+      "minFilter": 9987,
+      "magFilter": 9729
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 140,
+      "uri": "data:application/octet-stream;base64,AAAAvwAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAD8AAAAAAAAAvwAAAD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAgD8AAIA/AACAPwAAgD8AAAAAAAAAAAAAAAAAAAEAAgAAAAIAAwA="
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 48,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 48,
+      "byteLength": 48,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 96,
+      "byteLength": 32,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 128,
+      "byteLength": 12,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4,
+      "type": "VEC3",
+      "min": [
+        -0.5,
+        -0.5,
+        0
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 6,
+      "type": "SCALAR"
+    }
+  ]
+}

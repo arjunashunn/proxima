@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Misc/App.h"
+#include "Player/ProximaCharacter.h"
 #include "UI/ProximaRaidHUD.h"
 
 #define LOCTEXT_NAMESPACE "ProximaGraphicsSettingsMenu"
@@ -230,7 +231,13 @@ void UProximaGraphicsSettingsMenu::Toggle()
 {
 	if (bOpen)
 	{
-		Close();
+		if (RequestClose())
+		{
+			if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+			{
+				HUD->RefreshPrimaryMenuInput();
+			}
+		}
 		return;
 	}
 	if (!InputOwner.IsValid() || !MenuInput)
@@ -241,7 +248,9 @@ void UProximaGraphicsSettingsMenu::Toggle()
 	{
 		HUD->CloseLootView();
 	}
+	CancelHeldRunInput();
 	bOpen = true;
+	bDiscardConfirmationPending = false;
 	MenuInput->bBlockInput = true;
 	FProximaPlayerGraphicsSettings Current;
 	UProximaPlayerSettingsSubsystem* Settings = GetSettings();
@@ -257,6 +266,33 @@ void UProximaGraphicsSettingsMenu::Toggle()
 	}
 }
 
+void UProximaGraphicsSettingsMenu::OpenFromMenu()
+{
+	RefreshInput();
+	if (!bOpen)
+	{
+		Toggle();
+	}
+}
+
+void UProximaGraphicsSettingsMenu::CloseFromMenu()
+{
+	Close();
+}
+
+bool UProximaGraphicsSettingsMenu::RequestCloseFromMenu()
+{
+	return RequestClose();
+}
+
+void UProximaGraphicsSettingsMenu::OnLootViewClosed()
+{
+	if (MenuInput)
+	{
+		MenuInput->bBlockInput = bOpen;
+	}
+}
+
 void UProximaGraphicsSettingsMenu::ToggleLoot()
 {
 	if (bOpen || !InputOwner.IsValid() || !MenuInput)
@@ -266,7 +302,17 @@ void UProximaGraphicsSettingsMenu::ToggleLoot()
 	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
 	{
 		HUD->ToggleLootView();
+		if (HUD->IsLootViewOpen()) { CancelHeldRunInput(); }
 		MenuInput->bBlockInput = HUD->IsLootViewOpen();
+	}
+}
+
+void UProximaGraphicsSettingsMenu::CancelHeldRunInput() const
+{
+	const APlayerController* Controller = InputOwner.Get();
+	if (AProximaCharacter* Character = Controller ? Cast<AProximaCharacter>(Controller->GetPawn()) : nullptr)
+	{
+		Character->CancelHeldRunInput();
 	}
 }
 
@@ -274,7 +320,13 @@ void UProximaGraphicsSettingsMenu::Dismiss()
 {
 	if (bOpen)
 	{
-		Close();
+		if (RequestClose())
+		{
+			if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+			{
+				HUD->RefreshPrimaryMenuInput();
+			}
+		}
 		return;
 	}
 	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
@@ -291,27 +343,62 @@ void UProximaGraphicsSettingsMenu::Close()
 {
 	bOpen = false;
 	bAvailable = false;
+	bDiscardConfirmationPending = false;
 	if (MenuInput)
 	{
 		MenuInput->bBlockInput = false;
 	}
 }
 
+bool UProximaGraphicsSettingsMenu::RequestClose()
+{
+	if (bOpen && bAvailable && State.HasChanges() && !bDiscardConfirmationPending)
+	{
+		bDiscardConfirmationPending = true;
+		Feedback = LOCTEXT("DiscardConfirmation", "Changes are not applied. Close again to discard.");
+		return false;
+	}
+	Close();
+	return true;
+}
+
+void UProximaGraphicsSettingsMenu::CancelDiscardConfirmation()
+{
+	if (bDiscardConfirmationPending)
+	{
+		bDiscardConfirmationPending = false;
+		Feedback = FText::GetEmpty();
+	}
+}
+
 void UProximaGraphicsSettingsMenu::Up()
 {
+	CancelDiscardConfirmation();
 	if (bOpen && bAvailable) { State.Move(-1); }
 	else if (!bOpen) { if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->MoveLootSelection(-1); } }
 }
 void UProximaGraphicsSettingsMenu::Down()
 {
+	CancelDiscardConfirmation();
 	if (bOpen && bAvailable) { State.Move(1); }
 	else if (!bOpen) { if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->MoveLootSelection(1); } }
 }
-void UProximaGraphicsSettingsMenu::Left() { if (bOpen && bAvailable) { State.Adjust(-1); Feedback = FText::GetEmpty(); } }
-void UProximaGraphicsSettingsMenu::Right() { if (bOpen && bAvailable) { State.Adjust(1); Feedback = FText::GetEmpty(); } }
+void UProximaGraphicsSettingsMenu::Left()
+{
+	CancelDiscardConfirmation();
+	if (bOpen && bAvailable) { State.Adjust(-1); Feedback = FText::GetEmpty(); }
+	else if (!bOpen) { if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->MoveLootRecoveryPage(-1); } }
+}
+void UProximaGraphicsSettingsMenu::Right()
+{
+	CancelDiscardConfirmation();
+	if (bOpen && bAvailable) { State.Adjust(1); Feedback = FText::GetEmpty(); }
+	else if (!bOpen) { if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->MoveLootRecoveryPage(1); } }
+}
 
 void UProximaGraphicsSettingsMenu::Accept()
 {
+	CancelDiscardConfirmation();
 	if (!bOpen)
 	{
 		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->RequestSelectedLootTake(); }

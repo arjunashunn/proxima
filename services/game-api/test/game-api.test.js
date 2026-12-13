@@ -1,0 +1,2261 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { createServer } from 'node:net';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { issueLocalSessionLease, revokeLocalSessionLease } from '../src/local-session-issuer.js';
+import { loadIconProjection } from '../src/icon-projection.js';
+import { loadSecurityProbationPolicy } from '../src/security-probation-policy.js';
+import { startLocalListenServerFromEnvironment } from '../src/local-config.js';
+import {
+  createGameApiServer,
+  createLocalBearerAuthenticator,
+  createLocalPlayerStore,
+  createLocalRaidAdmissionProvider,
+  createLocalMissionProvider,
+  createShipboardMissionCatalog,
+  loadShipboardMissionCatalog,
+  loadShipboardCatalog,
+} from '../src/index.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+function fixture(t, options = {}) {
+  const directory = mkdtempSync(join(HERE, '.game-api-'));
+  const filename = join(directory, 'player-state.sqlite');
+  const gameplayCatalog = options.gameplayCatalog ?? null;
+  const store = createLocalPlayerStore(filename, { catalog: gameplayCatalog });
+  const authenticator = createLocalBearerAuthenticator({
+    playerToken: 'player-token-that-is-random-and-long-enough-001',
+    serverToken: 'server-token-that-is-random-and-long-enough-002',
+    accountId: 'account-local',
+    characterId: 'character-local',
+  });
+  const missionProvider = options.withLocalMissions
+    ? createLocalMissionProvider({
+      playerStore: store,
+      progressionDatabasePath: join(directory, 'mission-progress.sqlite'),
+      localAuthenticator: authenticator,
+      playerToken: PLAYER_TOKEN,
+      serverToken: SERVER_TOKEN,
+      catalog: options.missionCatalog,
+    })
+    : options.missionProvider ?? null;
+  const raidConfigs = new Map([['raid-maintenance', {
+    raid_id: 'raid-maintenance',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+  }]]);
+  const admissionProvider = options.admissionProvider
+    ?? createLocalRaidAdmissionProvider(raidConfigs, {
+      ids: { next: (kind) => kind === 'raid_instance'
+        ? '00000000000000000000000000000001'
+        : `${kind}_${kind === 'participant' ? 'player-1' : 'admission-1'}` },
+      ...(gameplayCatalog ? {
+        catalogId: gameplayCatalog.catalogId,
+        catalogVersion: gameplayCatalog.catalogVersion,
+      } : {}),
+    });
+  const server = createGameApiServer({
+    mode: 'local-listen-server',
+    authenticator,
+    store,
+    gameplayCatalog,
+    admissionProvider,
+    missionProvider,
+    deathAuthority: options.deathAuthority ?? null,
+    iconManifestPath: options.iconManifestPath,
+  });
+  const cleanup = async () => {
+    if (server.listening) await new Promise((resolve) => server.close(resolve));
+    try { missionProvider?.close?.(); } catch {}
+    try { store.close(); } catch {}
+    rmSync(directory, { recursive: true, force: true });
+  };
+  if (!options.manualCleanup) t.after(cleanup);
+  return { directory, filename, store, server, authenticator, cleanup };
+}
+
+async function listen(server) {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+function headers(token, extra = {}) {
+  return { Authorization: `Bearer ${token}`, ...extra };
+}
+
+const PLAYER_TOKEN = 'player-token-that-is-random-and-long-enough-001';
+const SERVER_TOKEN = 'server-token-that-is-random-and-long-enough-002';
+
+test('security probation policy is exact, catalog-bound, and required at startup', async (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-policy-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, 'policy.json');
+  const catalog = loadShipboardCatalog();
+  const valid = loadSecurityProbationPolicy(undefined, catalog);
+  assert.equal(valid.effect, 'MISSION_ACCEPTANCE_SUSPENDED');
+  assert.equal(valid.recovery, 'SUCCESSFUL_EXTRACTION_IN_LATER_RAID');
+  assert.throws(() => loadSecurityProbationPolicy(join(directory, 'missing.json'), catalog));
+  writeFileSync(filename, '{invalid');
+  assert.throws(() => loadSecurityProbationPolicy(filename, catalog));
+  for (const altered of [
+    { ...valid, policy_version: '1.0.1' },
+    { ...valid, catalog_id: 'other' },
+    { ...valid, catalog_version: '2.0.0' },
+    { ...valid, recovery: 'NONE' },
+    { ...valid, unexpected: true },
+    Object.fromEntries(Object.entries(valid).filter(([key]) => key !== 'trigger')),
+  ]) {
+    writeFileSync(filename, JSON.stringify(altered));
+    assert.throws(() => loadSecurityProbationPolicy(filename, catalog));
+  }
+  writeFileSync(filename, JSON.stringify(valid));
+  assert.throws(() => loadSecurityProbationPolicy(filename, { ...catalog, catalogVersion: '2.0.0' }));
+  const env = {
+    PROXIMA_SERVICE_MODE: 'local-listen-server',
+    PROXIMA_LOCAL_DATABASE_PATH: join(directory, 'state.sqlite'),
+    PROXIMA_LOCAL_ACCOUNT_ID: 'account', PROXIMA_LOCAL_CHARACTER_ID: 'character',
+    PROXIMA_LOCAL_HOST: '127.0.0.1', PROXIMA_LOCAL_PORT: '23456',
+    PROXIMA_LOCAL_PLAYER_TOKEN: PLAYER_TOKEN, PROXIMA_LOCAL_SERVER_TOKEN: SERVER_TOKEN,
+    PROXIMA_LOCAL_LEASE_EPOCH: '1',
+    PROXIMA_SECURITY_PROBATION_POLICY_PATH: join(directory, 'missing.json'),
+  };
+  await assert.rejects(startLocalListenServerFromEnvironment({ env }), /security probation policy/);
+  const listener = createServer();
+  await new Promise((resolve, reject) => {
+    listener.once('error', reject);
+    listener.listen(0, '127.0.0.1', resolve);
+  });
+  env.PROXIMA_LOCAL_PORT = String(listener.address().port);
+  await new Promise((resolve) => listener.close(resolve));
+  env.PROXIMA_SECURITY_PROBATION_POLICY_PATH = filename;
+  env.PROXIMA_LOCAL_LEASE_EPOCH = String(issueLocalSessionLease({
+    filename: env.PROXIMA_LOCAL_DATABASE_PATH, credential: SERVER_TOKEN,
+  }));
+  const running = await startLocalListenServerFromEnvironment({ env });
+  try {
+    const response = await fetch(`http://127.0.0.1:${env.PROXIMA_LOCAL_PORT}/v1/health/ready`, {
+      headers: headers(PLAYER_TOKEN),
+    });
+    assert.equal(response.status, 200);
+  } finally {
+    await running.close();
+  }
+});
+
+function extractedResult() {
+  return {
+    schemaVersion: 1,
+    resultVersion: 1,
+    raidInstanceId: '00000000000000000000000000000001',
+    participantId: 'participant_player-1',
+    outcome: 'Extracted',
+    reason: null,
+    lootSnapshotRef: 'snapshot-1',
+    finalizedSequence: 4,
+    idempotencyKey: 'extraction-1',
+  };
+}
+
+function raidLossResult({ outcome = 'Killed', idempotencyKey = 'raid-loss-1' } = {}) {
+  return {
+    schemaVersion: 1,
+    resultVersion: 1,
+    raidInstanceId: '00000000000000000000000000000001',
+    participantId: 'participant_player-1',
+    outcome,
+    reason: 'PlayerEliminated',
+    lootSnapshotRef: '',
+    finalizedSequence: 5,
+    idempotencyKey,
+  };
+}
+
+function extractedSnapshot() {
+  return {
+    schemaVersion: 1,
+    snapshotVersion: 1,
+    reference: 'snapshot-1',
+    raidInstanceId: '00000000000000000000000000000001',
+    participantId: 'participant_player-1',
+    finalizedSequence: 4,
+    items: [{
+      schemaVersion: 1,
+      instanceId: '000000000000000000000000000000a1',
+      definitionId: 'loot-definition-1',
+      quantity: 2,
+      provenance: { raidInstanceId: '00000000000000000000000000000001', source: 'extraction' },
+    }],
+  };
+}
+
+test('local HTTP journey durably admits, extracts loot, and returns the full profile', async (t) => {
+  const f = fixture(t);
+  const baseUrl = await listen(f.server);
+  const initial = await fetch(`${baseUrl}/v1/profile/loadout`, { headers: headers(PLAYER_TOKEN) });
+  assert.equal(initial.status, 200);
+  assert.deepEqual((await initial.json()).stash, []);
+
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'admission-request-1' }),
+  });
+  assert.equal(admission.status, 200);
+  const admissionBody = await admission.json();
+  assert.equal(admissionBody.map_package, '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid');
+  assert.equal(admissionBody.account_id, 'account-local');
+  assert.deepEqual(admissionBody.loadout_items, []);
+
+  const admissionRetry = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'admission-request-1' }),
+  });
+  assert.equal(admissionRetry.status, 200);
+  assert.equal((await admissionRetry.json()).replayed, true);
+
+  const result = extractedResult();
+  const snapshot = extractedSnapshot();
+  const statusRequest = (token, body = { schema_version: 1, result, snapshot }) =>
+    fetch(`${baseUrl}/v1/raids/raid-maintenance/extraction-status`, {
+      method: 'POST',
+      headers: headers(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body),
+    });
+  const before = await statusRequest(SERVER_TOKEN);
+  assert.deepEqual(await before.json(), { ok: true, state: 'UNKNOWN' });
+  assert.equal((await statusRequest(PLAYER_TOKEN)).status, 403);
+  const extraction = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result, snapshot }),
+  });
+  assert.equal(extraction.status, 200);
+  const receipt = await extraction.json();
+  assert.equal(receipt.ok, true);
+  assert.equal(receipt.retained_item_ids[0], '000000000000000000000000000000a1');
+  assert.equal(receipt.retained_inventory.account_id, 'account-local');
+  assert.equal(receipt.retained_inventory.stash[0].definition_id, 'loot-definition-1');
+
+  const status = await statusRequest(SERVER_TOKEN);
+  const statusBody = await status.json();
+  assert.equal(statusBody.state, 'COMMITTED');
+  assert.equal(statusBody.receipt.settlement_id, receipt.settlement_id);
+  const mismatch = await statusRequest(SERVER_TOKEN, {
+    schema_version: 1, result, snapshot: { ...snapshot, items: [] },
+  });
+  assert.equal(mismatch.status, 409);
+  assert.equal((await mismatch.json()).error.code, 'IDEMPOTENCY_KEY_CONFLICT');
+  const restartedStore = createLocalPlayerStore(f.filename);
+  try {
+    assert.equal(restartedStore.getExtractionStatus({
+      raidId: 'raid-maintenance',
+      principal: { accountId: 'account-local', characterId: 'character-local' },
+      result, snapshot,
+    }).receipt.settlement_id, receipt.settlement_id);
+  } finally {
+    restartedStore.close();
+  }
+
+  const replay = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result, snapshot }),
+  });
+  assert.equal(replay.status, 200);
+  const replayReceipt = await replay.json();
+  assert.equal(replayReceipt.replayed, true);
+  assert.deepEqual(replayReceipt.retained_inventory.stash, receipt.retained_inventory.stash);
+
+  const save = await fetch(`${baseUrl}/v1/profile/loadout`, {
+    method: 'PUT',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      expected_revision: receipt.retained_inventory.revision,
+      expected_account_id: 'account-local',
+      slots: [{ slot_id: 'primary', instance_id: '000000000000000000000000000000a1' }],
+    }),
+  });
+  assert.equal(save.status, 409);
+  assert.equal((await save.json()).error.code, 'UNSUPPORTED_LOADOUT_SLOT');
+
+  const stale = await fetch(`${baseUrl}/v1/profile/loadout`, {
+    method: 'PUT',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ expected_revision: 0, expected_account_id: 'account-local', slots: [] }),
+  });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).error.code, 'STALE_PROFILE_REVISION');
+
+  await new Promise((resolve) => f.server.close(resolve));
+  f.store.close();
+  const reopened = createLocalPlayerStore(f.filename);
+  assert.equal(reopened.getProfile('account-local').stash[0].instance_id, '000000000000000000000000000000a1');
+  assert.deepEqual(reopened.getProfile('account-local').slots, []);
+  reopened.close();
+});
+
+test('profile identity is credential-derived and player credentials cannot admit or extract', async (t) => {
+  const f = fixture(t);
+  const baseUrl = await listen(f.server);
+  const forgedProfile = await fetch(`${baseUrl}/v1/profile/loadout`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(forgedProfile.status, 200);
+  const staleLoadoutIdentity = await fetch(`${baseUrl}/v1/profile/loadout`, {
+    method: 'PUT',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      expected_revision: 0,
+      expected_account_id: 'changed-account',
+      slots: [],
+    }),
+  });
+  assert.equal(staleLoadoutIdentity.status, 409);
+  assert.equal((await staleLoadoutIdentity.json()).error.code, 'ACCOUNT_IDENTITY_MISMATCH');
+  const putWithIdentityAssertion = await fetch(`${baseUrl}/v1/profile/loadout`, {
+    method: 'PUT',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ account_id: 'someone-else', expected_revision: 0, slots: [] }),
+  });
+  assert.equal(putWithIdentityAssertion.status, 400);
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1 }),
+  });
+  assert.equal(admission.status, 403);
+  const extraction = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result: extractedResult(), snapshot: extractedSnapshot() }),
+  });
+  assert.equal(extraction.status, 403);
+});
+
+test('missing mission provider is an actionable unavailable error, never a fixture view', async (t) => {
+  const f = fixture(t);
+  const baseUrl = await listen(f.server);
+  const response = await fetch(`${baseUrl}/v1/missions/provider-views`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.error.code, 'MISSION_PROVIDER_UNAVAILABLE');
+  assert.equal(body.error.retryable, true);
+  assert.ok(body.error.correlation_id);
+});
+
+test('default local mission provider serves authored views without claiming runtime readiness', async (t) => {
+  const f = fixture(t, { withLocalMissions: true });
+  const baseUrl = await listen(f.server);
+  const response = await fetch(`${baseUrl}/v1/missions/provider-views`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  const bodyText = await response.text();
+  assert.equal(response.status, 200, bodyText);
+  const body = JSON.parse(bodyText);
+  assert.equal(body.account_id, 'account-local');
+  assert.equal(body.provider_id, 'proxima.shipboard-operations');
+  assert.equal(body.missions.length, 3);
+  assert.ok(body.missions.every((mission) => mission.status === 'Unavailable'
+    && mission.unavailable_reason === 'RUNTIME_AUTHORITY_UNAVAILABLE'));
+  const acceptance = await fetch(`${baseUrl}/v1/missions/shipboard-maintenance-bay-return/accept`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      idempotency_key: 'accept-unavailable-mission',
+      expected_account_id: 'account-local',
+    }),
+  });
+  assert.equal(acceptance.status, 409);
+  assert.equal((await acceptance.json()).error.code, 'MISSION_NOT_AVAILABLE');
+});
+
+test('mission catalog rejects mismatched authored extraction binding as unconfigured', () => {
+  const document = structuredClone(loadShipboardCatalog().document);
+  const extraction = document.extractions.find((entry) => entry.map_id === 'ship_maintenance_bay');
+  extraction.endpoint_id = 'ship_maintenance_bay.wrong_endpoint';
+  const catalog = createShipboardMissionCatalog({ document });
+  assert.equal(catalog.missions.get('shipboard-maintenance-bay-return').unavailable_reason,
+    'EXTRACTION_ENDPOINTS_UNCONFIGURED');
+  assert.equal(catalog.missions.get('shipboard-maintenance-bay-return').available, false);
+});
+
+test('mission views project the authored objective count', async (t) => {
+  const document = structuredClone(loadShipboardCatalog().document);
+  const mission = document.missions.find((entry) => entry.mission_id === 'shipboard-maintenance-bay-return');
+  document.goals.find((entry) => entry.goal_id === mission.goal_id).required_count = 2;
+  const f = fixture(t, { withLocalMissions: true, missionCatalog: createShipboardMissionCatalog({ document }) });
+  const baseUrl = await listen(f.server);
+  const response = await fetch(`${baseUrl}/v1/missions/provider-views`, { headers: headers(PLAYER_TOKEN) });
+  const result = await response.json();
+  assert.equal(result.missions.find((entry) => entry.mission_id === mission.mission_id).objectives[0].required_count, 2);
+});
+
+test('pre-acceptance extraction cannot be granted retroactively or block acceptance', async (t) => {
+  const sourceCatalog = loadShipboardMissionCatalog();
+  const testCatalog = {
+    ...sourceCatalog,
+    missions: new Map([...sourceCatalog.missions].map(([id, mission]) => [
+      id, { ...mission, available: true, unavailable_reason: null },
+    ])),
+  };
+  const f = fixture(t, { withLocalMissions: true, missionCatalog: testCatalog });
+  const baseUrl = await listen(f.server);
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'before-accept-admission' }),
+  });
+  assert.equal(admission.status, 200);
+  const extraction = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result: extractedResult(), snapshot: extractedSnapshot() }),
+  });
+  assert.equal(extraction.status, 200);
+  assert.equal(f.store.getPendingMissionEvents('account-local')[0].eligibility_state, 'INELIGIBLE');
+  const acceptance = await fetch(`${baseUrl}/v1/missions/shipboard-maintenance-bay-return/accept`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'accept-after-extraction', expected_account_id: 'account-local' }),
+  });
+  assert.equal(acceptance.status, 200);
+  assert.equal((await acceptance.json()).receipt.accepted, true);
+  assert.equal(f.store.getPendingMissionEvents('account-local').length, 0);
+  const replay = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result: extractedResult(), snapshot: extractedSnapshot() }),
+  });
+  assert.equal((await replay.json()).replayed, true);
+  const views = await fetch(`${baseUrl}/v1/missions/provider-views`, { headers: headers(PLAYER_TOKEN) });
+  const mission = (await views.json()).missions.find((entry) => entry.mission_id === 'shipboard-maintenance-bay-return');
+  assert.equal(mission.status, 'Active');
+  assert.equal(mission.objectives[0].committed_count, 0);
+});
+
+test('legacy unknown events are quarantined without blocking or granting later acceptance', async (t) => {
+  const f = fixture(t);
+  const baseUrl = await listen(f.server);
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'legacy-admission' }),
+  });
+  assert.equal(admission.status, 200);
+  const extraction = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result: extractedResult(), snapshot: extractedSnapshot() }),
+  });
+  assert.equal(extraction.status, 200);
+  f.store.close();
+  const legacy = new DatabaseSync(f.filename);
+  legacy.exec(`DROP TABLE local_mission_event_eligibility;
+    DROP TABLE local_session_lease; DROP TABLE local_custody_clock;
+    DROP TABLE local_session_credential_history; DROP TABLE local_ammo_operations;
+    DROP TABLE local_weapon_magazines; PRAGMA user_version = 12;`);
+  legacy.close();
+  const migrated = createLocalPlayerStore(f.filename);
+  const sourceCatalog = loadShipboardMissionCatalog();
+  const catalog = {
+    ...sourceCatalog,
+    missions: new Map([...sourceCatalog.missions].map(([id, mission]) => [
+      id, { ...mission, available: true, unavailable_reason: null },
+    ])),
+  };
+  const provider = createLocalMissionProvider({
+    playerStore: migrated, progressionDatabasePath: join(f.directory, 'legacy-progress.sqlite'),
+    localAuthenticator: f.authenticator, playerToken: PLAYER_TOKEN, serverToken: SERVER_TOKEN, catalog,
+  });
+  try {
+    assert.equal(migrated.getPendingMissionEvents('account-local')[0].eligibility_state, 'UNKNOWN');
+    const principal = f.authenticator.authenticate(PLAYER_TOKEN);
+    const result = migrated.acceptMissionWithSecurityGate('account-local', () => provider.acceptMission({
+      missionId: 'shipboard-maintenance-bay-return', idempotencyKey: 'legacy-accept', principal,
+    }));
+    assert.equal(result.ok, true);
+    assert.equal(result.receipt.accepted, true);
+    assert.equal(migrated.getPendingMissionEvents('account-local').length, 1);
+    const views = await provider.getProviderViews({ accountId: 'account-local', principal });
+    const mission = views.missions.find((entry) => entry.mission_id === 'shipboard-maintenance-bay-return');
+    assert.equal(mission.status, 'Active');
+    assert.equal(mission.objectives[0].committed_count, 0);
+    assert.equal(migrated.getPendingMissionEvents('account-local')[0].eligibility_state, 'UNKNOWN');
+  } finally {
+    provider.close();
+    migrated.close();
+  }
+});
+
+test('eligibility resolution is locked and failed reads cannot commit extraction', async (t) => {
+  const f = fixture(t);
+  const baseUrl = await listen(f.server);
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'eligibility-lock-admission' }),
+  });
+  assert.equal(admission.status, 200);
+  const other = new DatabaseSync(f.filename);
+  other.exec('PRAGMA busy_timeout = 0');
+  const unbind = f.store.bindMissionEligibilityResolver(() => {
+    assert.throws(() => other.exec('BEGIN IMMEDIATE'), /locked/i);
+    throw new Error('progression database unavailable');
+  });
+  try {
+    const extraction = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+      method: 'POST',
+      headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ schema_version: 1, result: extractedResult(), snapshot: extractedSnapshot() }),
+    });
+    assert.equal(extraction.status, 503);
+    assert.equal((await extraction.json()).error.code, 'MISSION_PROGRESS_UNAVAILABLE');
+    assert.equal(f.store.getPendingMissionEvents('account-local').length, 0);
+    assert.equal(f.store.getExtractionStatus({
+      raidId: 'raid-maintenance', principal: f.authenticator.authenticate(SERVER_TOKEN),
+      result: extractedResult(), snapshot: extractedSnapshot(),
+    }).state, 'UNKNOWN');
+  } finally {
+    unbind();
+    other.close();
+  }
+});
+
+test('shipboard mission catalog persists accepted goals and processes extraction through a durable outbox', async (t) => {
+  const sourceCatalog = loadShipboardMissionCatalog();
+  const testCatalog = {
+    ...sourceCatalog,
+    missions: new Map([...sourceCatalog.missions].map(([id, mission]) => [
+      id,
+      { ...mission, available: true, unavailable_reason: null },
+    ])),
+  };
+  const f = fixture(t, { withLocalMissions: true, missionCatalog: testCatalog });
+  const baseUrl = await listen(f.server);
+  const missionId = 'shipboard-maintenance-bay-return';
+  const before = await fetch(`${baseUrl}/v1/missions/provider-views`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  const beforeText = await before.text();
+  assert.equal(before.status, 200, beforeText);
+  const available = JSON.parse(beforeText).missions.find((mission) => mission.mission_id === missionId);
+  assert.equal(available.status, 'Available');
+  assert.equal(available.map_id, 'ship_maintenance_bay');
+
+  const staleIdentity = await fetch(`${baseUrl}/v1/missions/${missionId}/accept`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      idempotency_key: 'accept-maintenance-mission',
+      expected_account_id: 'changed-account',
+    }),
+  });
+  assert.equal(staleIdentity.status, 409);
+  assert.equal((await staleIdentity.json()).error.code, 'ACCOUNT_IDENTITY_MISMATCH');
+
+  const accepted = await fetch(`${baseUrl}/v1/missions/${missionId}/accept`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      idempotency_key: 'accept-maintenance-mission',
+      expected_account_id: 'account-local',
+    }),
+  });
+  assert.equal(accepted.status, 200);
+  const acceptance = await accepted.json();
+  assert.equal(acceptance.account_id, 'account-local');
+  assert.equal(acceptance.receipt.accepted, true);
+
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'mission-admission-1' }),
+  });
+  assert.equal(admission.status, 200);
+  const extraction = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      result: extractedResult(),
+      snapshot: extractedSnapshot(),
+    }),
+  });
+  assert.equal(extraction.status, 200);
+
+  const pendingEvent = f.store.getPendingMissionEvents('account-local')[0];
+  assert.equal(pendingEvent.eligibility_state, 'ELIGIBLE');
+  assert.equal(pendingEvent.goal_id, 'mission-maintenance-bay-return');
+  assert.equal(pendingEvent.goal_version, 1);
+  assert.ok(pendingEvent.acceptance_id);
+  const maintenanceMission = testCatalog.missions.get(missionId);
+  maintenanceMission.available = false;
+  await fetch(`${baseUrl}/v1/missions/provider-views`, { headers: headers(PLAYER_TOKEN) });
+  assert.equal(f.store.getPendingMissionEvents('account-local').length, 1);
+  maintenanceMission.available = true;
+  f.store.acknowledgeMissionEvent = () => { throw new Error('simulated crash before outbox acknowledgement'); };
+  const interrupted = await fetch(`${baseUrl}/v1/missions/provider-views`, { headers: headers(PLAYER_TOKEN) });
+  assert.equal(interrupted.status, 500);
+  delete f.store.acknowledgeMissionEvent;
+  assert.equal(f.store.getPendingMissionEvents('account-local').length, 1);
+  const recoveredStore = createLocalPlayerStore(f.filename);
+  const recoveredProvider = createLocalMissionProvider({
+    playerStore: recoveredStore,
+    progressionDatabasePath: join(f.directory, 'mission-progress.sqlite'),
+    localAuthenticator: f.authenticator,
+    playerToken: PLAYER_TOKEN,
+    serverToken: SERVER_TOKEN,
+    catalog: testCatalog,
+  });
+  try {
+    const recovered = await recoveredProvider.getProviderViews({
+      accountId: 'account-local', principal: f.authenticator.authenticate(PLAYER_TOKEN),
+    });
+    const recoveredMission = recovered.missions.find((mission) => mission.mission_id === missionId);
+    assert.equal(recoveredMission.status, 'Completed');
+    assert.equal(recoveredMission.objectives[0].committed_count, 1);
+    assert.equal(recoveredStore.getPendingMissionEvents('account-local').length, 0);
+  } finally {
+    recoveredProvider.close();
+    recoveredStore.close();
+  }
+  const after = await fetch(`${baseUrl}/v1/missions/provider-views`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(after.status, 200);
+  const completed = (await after.json()).missions.find((mission) => mission.mission_id === missionId);
+  assert.equal(completed.status, 'Completed');
+  assert.equal(completed.objectives[0].committed_count, 1);
+});
+
+test('readiness verifies a mode-matching bearer and reports unavailable capabilities', async (t) => {
+  const f = fixture(t);
+  const baseUrl = await listen(f.server);
+  const missingCredential = await fetch(`${baseUrl}/v1/health/ready`);
+  assert.equal(missingCredential.status, 401);
+  const response = await fetch(`${baseUrl}/v1/health/ready`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.mode, 'local-listen-server');
+  assert.equal(body.capabilities.loadout, true);
+  assert.equal(body.capabilities.mission_provider_views, false);
+  assert.equal(body.capabilities.raid_admission, true);
+  assert.equal(body.capabilities.npc_death_authority, true);
+  assert.equal(body.capabilities.npc_loot_custody, true);
+  assert.equal(body.capabilities.npc_loot_claims, true);
+});
+
+test('local NPC death authority commits corpse equipment and supports durable idempotent claims', async (t) => {
+  const gameplayCatalog = loadShipboardCatalog();
+  const f = fixture(t, { gameplayCatalog });
+  const baseUrl = await listen(f.server);
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'admission-request-1' }),
+  });
+  assert.equal(admission.status, 200);
+  const missingEquipmentSnapshot = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      event_id: '10000000000000000000000000000009',
+      raid_instance_id: '00000000000000000000000000000001',
+      victim: { entity_id: '20000000000000000000000000000009', role: 'Combatant' },
+      instigator_player_id: 'participant_player-1',
+      weapon: { instance_id: '30000000000000000000000000000001', definition_id: 'rifle-1' },
+      damage: 50,
+      final_damage_source: 'BallisticHitscan',
+    }),
+  });
+  assert.equal(missingEquipmentSnapshot.status, 400);
+
+  const event = {
+    schema_version: 1,
+    event_id: '10000000000000000000000000000001',
+    raid_instance_id: '00000000000000000000000000000001',
+    victim: { entity_id: '20000000000000000000000000000001', role: 'Combatant' },
+    instigator_player_id: 'participant_player-1',
+    weapon: { instance_id: '30000000000000000000000000000001', definition_id: 'rifle-1' },
+    damage: 50,
+    final_damage_source: 'BallisticHitscan',
+    equipment_items: [{
+      schemaVersion: 1,
+      instanceId: '40000000000000000000000000000001',
+      definitionId: 'shipboard.weapon.pressure_rivet_carbine',
+      quantity: 1,
+      provenance: {
+        raidInstanceId: '00000000000000000000000000000001',
+        source: 'NpcEquipment',
+        transferHistory: [],
+      },
+    }],
+  };
+  const first = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(event),
+  });
+  assert.equal(first.status, 200);
+  const receipt = await first.json();
+  assert.equal(receipt.claim_available, true);
+  assert.equal(receipt.snapshot_revision, 1);
+  assert.match(receipt.corpse_container_id, /^[0-9a-f]{32}$/);
+  assert.match(receipt.loot_custody_id, /^[0-9a-f]{32}$/);
+  assert.deepEqual(receipt.items, event.equipment_items);
+  const replay = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(event),
+  });
+  assert.equal(replay.status, 200);
+  const replayReceipt = await replay.json();
+  assert.equal(replayReceipt.replayed, true);
+  assert.deepEqual(replayReceipt.items, event.equipment_items);
+
+  const custodyPath = `/v1/raids/raid-maintenance/corpses/${receipt.loot_custody_id}`;
+  const initialCustodyResponse = await fetch(`${baseUrl}${custodyPath}`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(initialCustodyResponse.status, 200);
+  assert.deepEqual((await initialCustodyResponse.json()).items, event.equipment_items);
+  const playerCannotReadCorpse = await fetch(`${baseUrl}${custodyPath}`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(playerCannotReadCorpse.status, 403);
+
+  const operationId = '50000000000000000000000000000001';
+  const claimBody = {
+    schema_version: 1,
+    operation_id: operationId,
+    participant_id: 'participant_player-1',
+    expected_revision: 1,
+    source_container_id: receipt.corpse_container_id,
+    destination_container_id: '70000000000000000000000000000001',
+    item: {
+      ...event.equipment_items[0],
+      provenance: {
+        ...event.equipment_items[0].provenance,
+        transferHistory: [operationId],
+      },
+    },
+  };
+  const claimResponse = await fetch(`${baseUrl}${custodyPath}/claims`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(claimBody),
+  });
+  assert.equal(claimResponse.status, 409);
+  assert.equal((await claimResponse.json()).error.code, 'LOOT_OPERATION_NOT_REGISTERED');
+  const operationsPath = `${baseUrl}/v1/raids/raid-maintenance/participants/${claimBody.participant_id}/loot-operations`;
+  const registerResponse = await fetch(operationsPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      source_kind: 'NpcEquipment',
+      custody_id: receipt.loot_custody_id,
+      request: claimBody,
+    }),
+  });
+  assert.equal(registerResponse.status, 200, await registerResponse.clone().text());
+  const committedResponse = await fetch(`${baseUrl}${custodyPath}/claims`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(claimBody),
+  });
+  assert.equal(committedResponse.status, 200);
+  const claimReceipt = await committedResponse.json();
+  assert.equal(claimReceipt.status, 'Committed');
+  assert.equal(claimReceipt.committed_custody_revision, 2);
+  assert.deepEqual(claimReceipt.item, claimBody.item);
+  const unavailableRecovery = await fetch(`${baseUrl}/v1/raids/raid-maintenance/inventory`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(unavailableRecovery.status, 503);
+  assert.equal((await unavailableRecovery.json()).error.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+
+  const claimedCustodyResponse = await fetch(`${baseUrl}${custodyPath}`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(claimedCustodyResponse.status, 200);
+  const claimedCustody = await claimedCustodyResponse.json();
+  assert.equal(claimedCustody.snapshot_revision, 2);
+  assert.equal(claimedCustody.claim_available, false);
+  assert.deepEqual(claimedCustody.items, []);
+
+  const claimReplayResponse = await fetch(`${baseUrl}${custodyPath}/claims`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(claimBody),
+  });
+  assert.equal(claimReplayResponse.status, 200);
+  const claimReplay = await claimReplayResponse.json();
+  assert.equal(claimReplay.replayed, true);
+  assert.equal(claimReplay.committed_custody_revision, 2);
+  const operationPayloadConflict = await fetch(`${baseUrl}${custodyPath}/claims`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      ...claimBody,
+      destination_container_id: '70000000000000000000000000000002',
+    }),
+  });
+  assert.equal(operationPayloadConflict.status, 409);
+  assert.equal((await operationPayloadConflict.json()).error.code, 'LOOT_OPERATION_CONFLICT');
+
+  const corpseStatus = await fetch(`${baseUrl}/v1/raids/raid-maintenance/loot-operations/${operationId}`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(corpseStatus.status, 200);
+  const committedCorpseStatus = await corpseStatus.json();
+  assert.equal(committedCorpseStatus.source_kind, 'NpcEquipment');
+  const scopedCorpseStatus = await fetch(`${operationsPath}/${operationId}`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(scopedCorpseStatus.status, 200);
+  assert.deepEqual(await scopedCorpseStatus.json(), committedCorpseStatus);
+  const staleClaimResponse = await fetch(operationsPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      source_kind: 'NpcEquipment',
+      custody_id: receipt.loot_custody_id,
+      request: {
+        ...claimBody,
+        operation_id: '50000000000000000000000000000002',
+        expected_revision: 1,
+        item: {
+          ...event.equipment_items[0],
+          provenance: {
+            ...event.equipment_items[0].provenance,
+            transferHistory: ['50000000000000000000000000000002'],
+          },
+        },
+      },
+    }),
+  });
+  assert.equal(staleClaimResponse.status, 409);
+  assert.equal((await staleClaimResponse.json()).error.code, 'STALE_CORPSE_REVISION');
+
+  const civilian = {
+    ...event,
+    event_id: '10000000000000000000000000000002',
+    victim: { entity_id: '20000000000000000000000000000002', role: 'Civilian' },
+    equipment_items: [],
+  };
+  const civilianResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(civilian),
+  });
+  assert.equal(civilianResponse.status, 200);
+  const consequence = await civilianResponse.json();
+  assert.ok(consequence.consequence_id);
+  const incidentResponse = await fetch(`${baseUrl}/v1/profile/security-incidents`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(incidentResponse.status, 200);
+  const securityProfile = await incidentResponse.json();
+  assert.equal(securityProfile.incidents.length, 1);
+  assert.equal(securityProfile.probation.status, 'ACTIVE');
+  assert.equal(securityProfile.probation.effect, 'MISSION_ACCEPTANCE_SUSPENDED');
+  assert.equal(securityProfile.probation.consequence_id, consequence.consequence_id);
+  assert.equal(securityProfile.probation.recovery_condition,
+    'SUCCESSFUL_EXTRACTION_IN_LATER_RAID');
+  const unauthorizedSecurityProfile = await fetch(`${baseUrl}/v1/profile/security-incidents`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(unauthorizedSecurityProfile.status, 403);
+  const conflict = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ ...civilian, damage: 51 }),
+  });
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).error.code, 'DEATH_EVENT_CONFLICT');
+
+  const result = {
+    ...extractedResult(),
+    idempotencyKey: 'corpse-loot-extraction',
+  };
+  const snapshot = {
+    ...extractedSnapshot(),
+    items: [claimBody.item],
+  };
+  const extractionResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result, snapshot }),
+  });
+  assert.equal(extractionResponse.status, 503);
+  assert.equal((await extractionResponse.json()).error.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+  const omittedWeaponResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result, snapshot: { ...snapshot, items: [] } }),
+  });
+  assert.equal(omittedWeaponResponse.status, 503);
+  assert.equal((await omittedWeaponResponse.json()).error.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+  assert.equal(f.store.getSecurityProbation('account-local').status, 'ACTIVE');
+
+  await new Promise((resolve) => f.server.close(resolve));
+  f.store.close();
+  const reopened = createLocalPlayerStore(f.filename, { catalog: gameplayCatalog });
+  const recovered = reopened.recordNpcDeath({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    event: civilian,
+  });
+  assert.equal(recovered.replayed, true);
+  assert.equal(recovered.consequence_id, consequence.consequence_id);
+  assert.equal(reopened.getSecurityIncidents('account-local').length, 1);
+  assert.equal(reopened.getSecurityProbation('account-local').status, 'ACTIVE');
+  const recoveredClaim = reopened.claimNpcCorpseItem({
+    raidId: 'raid-maintenance',
+    custodyId: receipt.loot_custody_id,
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    operationId,
+    participantId: claimBody.participant_id,
+    expectedRevision: claimBody.expected_revision,
+    sourceContainerId: claimBody.source_container_id,
+    destinationContainerId: claimBody.destination_container_id,
+    item: claimBody.item,
+  });
+  assert.equal(recoveredClaim.replayed, true);
+  assert.equal(recoveredClaim.committed_custody_revision, 2);
+  reopened.close();
+});
+
+test('civilian probation blocks mission acceptance until successful extraction in a later raid', async (t) => {
+  const catalog = loadShipboardMissionCatalog();
+  const missionCatalog = {
+    ...catalog,
+    missions: new Map([...catalog.missions].map(([id, mission]) => [
+      id, { ...mission, available: true, unavailable_reason: null },
+    ])),
+  };
+  const f = fixture(t, { withLocalMissions: true, missionCatalog });
+  const baseUrl = await listen(f.server);
+  const initialProfile = await fetch(`${baseUrl}/v1/profile/security-incidents`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  const initialProbation = (await initialProfile.json()).probation;
+  assert.equal(initialProbation.status, 'CLEARED');
+  assert.equal(initialProbation.effect, 'NONE');
+  assert.equal(initialProbation.consequence_id, null);
+  const admissionResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'probation-source-admission' }),
+  });
+  assert.equal(admissionResponse.status, 200);
+  const admission = await admissionResponse.json();
+  const civilian = {
+    schema_version: 1,
+    event_id: '11000000000000000000000000000001',
+    raid_instance_id: admission.raid_instance_id,
+    victim: { entity_id: '22000000000000000000000000000001', role: 'Civilian' },
+    instigator_player_id: admission.participant_id,
+    weapon: { instance_id: '33000000000000000000000000000001', definition_id: 'test-weapon' },
+    damage: 50,
+    final_damage_source: 'BallisticHitscan',
+    equipment_items: [],
+  };
+  const unattributed = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ ...civilian, instigator_player_id: null }),
+  });
+  assert.equal(unattributed.status, 400);
+  const unattributedError = (await unattributed.json()).error;
+  assert.equal(unattributedError.code, 'INVALID_DEATH_EVENT');
+  assert.equal(unattributedError.retryable, false);
+  assert.deepEqual(f.store.getSecurityIncidents('account-local'), []);
+  assert.equal(f.store.getSecurityProbation('account-local').status, 'CLEARED');
+  const deathResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(civilian),
+  });
+  assert.equal(deathResponse.status, 200, await deathResponse.clone().text());
+
+  const missionUrl = `${baseUrl}/v1/missions/shipboard-maintenance-bay-return/accept`;
+  const acceptRequest = () => fetch(missionUrl, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      idempotency_key: 'mission-acceptance-probation',
+      expected_account_id: 'account-local',
+    }),
+  });
+  const blocked = await acceptRequest();
+  assert.equal(blocked.status, 409);
+  assert.equal((await blocked.json()).error.code, 'SECURITY_PROBATION_ACTIVE');
+
+  const sameRaidExtraction = f.store.settleExtraction({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    result: { ...extractedResult(), raidInstanceId: admission.raid_instance_id },
+    snapshot: { ...extractedSnapshot(), raidInstanceId: admission.raid_instance_id, items: [] },
+  });
+  assert.equal(sameRaidExtraction.ok, true);
+  assert.equal(f.store.getSecurityProbation('account-local').status, 'ACTIVE');
+
+  const laterRaidInstanceId = '00000000000000000000000000000002';
+  const laterAdmission = f.store.recordAdmission({
+    raid_id: 'raid-maintenance',
+    raid_instance_id: laterRaidInstanceId,
+    participant_id: admission.participant_id,
+    idempotency_key: 'probation-later-admission',
+    account_id: 'account-local',
+    character_id: 'character-local',
+    admission_id: 'probation-later-admission-record',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+  });
+  assert.equal(laterAdmission.ok, true);
+  const secondCivilian = {
+    ...civilian,
+    event_id: '11000000000000000000000000000002',
+    raid_instance_id: laterRaidInstanceId,
+    victim: { entity_id: '22000000000000000000000000000002', role: 'Civilian' },
+  };
+  const secondDeath = f.store.recordNpcDeath({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    event: secondCivilian,
+  });
+  assert.equal(secondDeath.ok, true);
+  const laterExtraction = f.store.settleExtraction({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    result: {
+      ...extractedResult(),
+      raidInstanceId: laterRaidInstanceId,
+      lootSnapshotRef: 'probation-later-snapshot',
+      idempotencyKey: 'probation-later-extraction',
+    },
+    snapshot: {
+      ...extractedSnapshot(),
+      raidInstanceId: laterRaidInstanceId,
+      reference: 'probation-later-snapshot',
+      items: [],
+    },
+  });
+  assert.equal(laterExtraction.ok, true);
+  assert.equal(f.store.getSecurityProbation('account-local').status, 'ACTIVE');
+  assert.equal(f.store.getSecurityProbation('account-local').consequence_id, secondDeath.consequence_id);
+  const thirdRaidInstanceId = '00000000000000000000000000000003';
+  assert.equal(f.store.recordAdmission({
+    raid_id: 'raid-maintenance',
+    raid_instance_id: thirdRaidInstanceId,
+    participant_id: admission.participant_id,
+    idempotency_key: 'probation-third-admission',
+    account_id: 'account-local',
+    character_id: 'character-local',
+    admission_id: 'probation-third-admission-record',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+  }).ok, true);
+  const recoveryResult = {
+    ...extractedResult(),
+    raidInstanceId: thirdRaidInstanceId,
+    lootSnapshotRef: 'probation-recovery-snapshot',
+    idempotencyKey: 'probation-recovery-extraction',
+  };
+  const recoverySnapshot = {
+    ...extractedSnapshot(),
+    raidInstanceId: thirdRaidInstanceId,
+    reference: 'probation-recovery-snapshot',
+    items: [],
+  };
+  const recovery = f.store.settleExtraction({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    result: recoveryResult,
+    snapshot: recoverySnapshot,
+  });
+  assert.equal(recovery.ok, true);
+  const recoveryReplay = f.store.settleExtraction({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    result: recoveryResult,
+    snapshot: recoverySnapshot,
+  });
+  assert.equal(recoveryReplay.replayed, true);
+  const probation = f.store.getSecurityProbation('account-local');
+  assert.equal(probation.status, 'CLEARED');
+  assert.equal(probation.effect, 'NONE');
+  assert.equal(probation.cleared_in_raid_instance_id, thirdRaidInstanceId);
+  const replayDeath = f.store.recordNpcDeath({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    event: civilian,
+  });
+  assert.equal(replayDeath.replayed, true);
+  assert.equal(f.store.getSecurityProbation('account-local').status, 'CLEARED');
+
+  const allowed = await acceptRequest();
+  assert.equal(allowed.status, 200, await allowed.clone().text());
+  assert.equal((await allowed.json()).receipt.accepted, true);
+});
+
+test('external mission acceptance fails closed rather than racing probation', async (t) => {
+  let called = false;
+  const f = fixture(t, {
+    missionProvider: {
+      async acceptMission() { called = true; return { ok: true }; },
+    },
+  });
+  const baseUrl = await listen(f.server);
+  const response = await fetch(`${baseUrl}/v1/missions/shipboard-maintenance-bay-return/accept`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      idempotency_key: 'external-accept',
+      expected_account_id: 'account-local',
+    }),
+  });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, 'MISSION_ACCEPTANCE_ATOMIC_GATE_UNAVAILABLE');
+  assert.equal(called, false);
+});
+
+test('probation gate holds the same SQLite write lock used by civilian death commits', (t) => {
+  const f = fixture(t);
+  const other = new DatabaseSync(f.filename);
+  other.exec('PRAGMA busy_timeout = 0');
+  try {
+    let callbackRan = false;
+    const result = f.store.acceptMissionWithSecurityGate('account-local', () => {
+      callbackRan = true;
+      assert.throws(() => other.exec('BEGIN IMMEDIATE'), /locked/i);
+      return { ok: true };
+    });
+    assert.equal(result.ok, true);
+    assert.equal(callbackRan, true);
+    other.exec('BEGIN IMMEDIATE');
+    let calledWhileLocked = false;
+    assert.throws(() => f.store.acceptMissionWithSecurityGate('account-local', () => {
+      calledWhileLocked = true;
+      return { ok: true };
+    }), /locked/i);
+    assert.equal(calledWhileLocked, false);
+    other.exec('ROLLBACK');
+  } finally {
+    other.close();
+  }
+});
+
+test('canonical catalog initializes durable starter loadout and static loot recovery', async (t) => {
+  const gameplayCatalog = loadShipboardCatalog();
+  const f = fixture(t, { gameplayCatalog });
+  const firstGrant = f.store.ensureStarterGrant('account-local');
+  const grantReplay = f.store.ensureStarterGrant('account-local');
+  assert.equal(firstGrant.ok, true);
+  assert.equal(grantReplay.replayed, true);
+  assert.deepEqual(grantReplay.items.map((item) => item.instance_id),
+    firstGrant.items.map((item) => item.instance_id));
+
+  const baseUrl = await listen(f.server);
+  const profileResponse = await fetch(`${baseUrl}/v1/profile/loadout`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(profileResponse.status, 200);
+  const profile = await profileResponse.json();
+  assert.equal(profile.catalog_id, gameplayCatalog.catalogId);
+  assert.equal(profile.catalog_version, gameplayCatalog.catalogVersion);
+  assert.equal(profile.stash_capacity_slots, 20);
+  assert.equal(profile.stash.length, 4);
+  assert.equal(profile.loadout_items.length, 4);
+  assert.equal(profile.supported_slots.length, 4);
+  assert.equal(new Set(profile.stash.map((item) => item.instance_id)).size, 4);
+
+  const raidsResponse = await fetch(`${baseUrl}/v1/catalog/raids`, { headers: headers(PLAYER_TOKEN) });
+  assert.equal(raidsResponse.status, 200);
+  const raidCatalog = await raidsResponse.json();
+  assert.equal(raidCatalog.account_id, 'account-local');
+  assert.equal(raidCatalog.catalog_id, gameplayCatalog.catalogId);
+  assert.equal(raidCatalog.catalog_version, gameplayCatalog.catalogVersion);
+  assert.equal(raidCatalog.maps.length, 3);
+  assert.deepEqual(raidCatalog.maps.map((entry) => entry.map_id).sort(),
+    ['ship_maintenance_bay', 'ship_reclamation_plant', 'ship_transit_concourse']);
+  assert.ok(raidCatalog.maps.every((entry) => typeof entry.display_name === 'string'
+    && !Object.hasOwn(entry, 'map_package')));
+  assert.equal((await fetch(`${baseUrl}/v1/catalog/raids`, { headers: headers(SERVER_TOKEN) })).status, 403);
+
+  const catalogResponse = await fetch(`${baseUrl}/v1/catalog/gameplay`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(catalogResponse.status, 200);
+  const publicCatalog = await catalogResponse.json();
+  assert.equal(publicCatalog.account_id, 'account-local');
+  assert.equal(publicCatalog.catalog_version, profile.catalog_version);
+  assert.equal(publicCatalog.icon_manifest_id, 'proxima.shipboard.item_icons');
+  assert.equal(publicCatalog.icon_manifest_version, '1.2.0');
+  assert.equal(publicCatalog.items.length, 11);
+  assert.equal(publicCatalog.items.find((item) => item.definition_id
+    === 'shipboard.weapon.pressure_rivet_carbine').weapon.rewind_policy, 'none');
+  assert.equal(publicCatalog.items.find((item) => item.definition_id
+    === 'shipboard.weapon.pressure_rivet_carbine').icon_key, 'icon.shipboard.pressure_rivet_carbine.v1');
+  assert.ok(!JSON.stringify(publicCatalog).includes('content/game/icons'));
+  assert.ok(!JSON.stringify(publicCatalog).includes('/Game/ShipArt/ItemIcons'));
+
+  const blockedAdmission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'catalog-admission-1' }),
+  });
+  assert.equal(blockedAdmission.status, 503);
+  assert.equal((await blockedAdmission.json()).error.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+  assert.equal(f.store.saveLoadout('account-local', profile.revision,
+    profile.slots.filter((slot) => slot.slot_id !== 'weapon_primary')).ok, true);
+  const admissionResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'catalog-admission-1' }),
+  });
+  assert.equal(admissionResponse.status, 200);
+  const admission = await admissionResponse.json();
+  assert.equal(admission.catalog_id, gameplayCatalog.catalogId);
+  assert.equal(admission.catalog_version, gameplayCatalog.catalogVersion);
+  assert.equal(admission.loadout_items.length, 3);
+  assert.ok(admission.loadout_items.every((item) => item.slot_id));
+  const activeAdmission = await fetch(`${baseUrl}/v1/raids/active-admission`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(activeAdmission.status, 200);
+  const resumedAdmission = await activeAdmission.json();
+  assert.equal(resumedAdmission.raid_instance_id, admission.raid_instance_id);
+  assert.equal(resumedAdmission.idempotency_key, 'catalog-admission-1');
+  assert.deepEqual(resumedAdmission.loadout_items, admission.loadout_items);
+
+  const mismatchedCatalogSave = await fetch(`${baseUrl}/v1/profile/loadout`, {
+    method: 'PUT',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      expected_revision: profile.revision,
+      expected_account_id: 'account-local',
+      expected_catalog_version: '0.0.0',
+      slots: [],
+    }),
+  });
+  assert.equal(mismatchedCatalogSave.status, 409);
+  assert.equal((await mismatchedCatalogSave.json()).error.code, 'CATALOG_VERSION_CONFLICT');
+
+  const lootId = 'shipboard.loot.maintenance_primary_parcel';
+  const openPath = `${baseUrl}/v1/raids/raid-maintenance/loot-sources/${lootId}/open`;
+  const openBody = { schema_version: 1, idempotency_key: 'world-loot-open-1' };
+  const openedResponse = await fetch(openPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(openBody),
+  });
+  assert.equal(openedResponse.status, 200);
+  const opened = await openedResponse.json();
+  assert.equal(opened.loot_id, lootId);
+  assert.equal(opened.map_id, 'ship_maintenance_bay');
+  assert.match(opened.container_id, /^[0-9a-f]{32}$/);
+  assert.match(opened.custody_id, /^[0-9a-f]{32}$/);
+  assert.match(opened.loot_custody_id, /^[0-9a-f]{32}$/);
+  assert.equal(opened.custody_id, opened.loot_custody_id);
+  assert.equal(opened.items.length, 3);
+  assert.ok(opened.items.every((item) => item.provenance.source === 'WorldLoot'));
+
+  const openReplay = await fetch(openPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(openBody),
+  });
+  assert.equal(openReplay.status, 200);
+  const replayedSource = await openReplay.json();
+  assert.equal(replayedSource.replayed, true);
+  assert.match(replayedSource.container_id, /^[0-9a-f]{32}$/);
+  assert.match(replayedSource.custody_id, /^[0-9a-f]{32}$/);
+  assert.match(replayedSource.loot_custody_id, /^[0-9a-f]{32}$/);
+  assert.equal(replayedSource.custody_id, replayedSource.loot_custody_id);
+  assert.equal(replayedSource.custody_id, opened.custody_id);
+  assert.deepEqual(replayedSource.items, opened.items);
+
+  const operationId = 'a1000000000000000000000000000001';
+  const item = opened.items[0];
+  const unknownOperationId = 'a1000000000000000000000000000002';
+  const unknownOperationStatus = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/loot-operations/${unknownOperationId}`,
+    { headers: headers(SERVER_TOKEN) },
+  );
+  assert.equal(unknownOperationStatus.status, 200);
+  const unknown = await unknownOperationStatus.json();
+  assert.deepEqual(Object.keys(unknown).sort(), ['ok', 'status', 'operation_id', 'raid_id'].sort());
+  assert.equal(unknown.status, 'Unknown');
+  assert.equal(unknown.operation_id, unknownOperationId);
+  assert.equal(unknown.raid_id, 'raid-maintenance');
+  const scopedUnknownResponse = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/participants/${admission.participant_id}/loot-operations/${unknownOperationId}`,
+    { headers: headers(SERVER_TOKEN) },
+  );
+  assert.equal(scopedUnknownResponse.status, 200);
+  assert.deepEqual(await scopedUnknownResponse.json(), unknown);
+  const unadmittedParticipantResponse = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/participants/unadmitted-player/loot-operations/${unknownOperationId}`,
+    { headers: headers(SERVER_TOKEN) },
+  );
+  assert.equal(unadmittedParticipantResponse.status, 403);
+  const playerScopedStatusResponse = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/participants/${admission.participant_id}/loot-operations/${unknownOperationId}`,
+    { headers: headers(PLAYER_TOKEN) },
+  );
+  assert.equal(playerScopedStatusResponse.status, 403);
+  const claimBody = {
+    schema_version: 1,
+    operation_id: operationId,
+    participant_id: admission.participant_id,
+    expected_revision: opened.snapshot_revision,
+    source_container_id: opened.container_id,
+    destination_container_id: 'a2000000000000000000000000000001',
+    item: {
+      ...item,
+      provenance: {
+        ...item.provenance,
+        transferHistory: [operationId],
+      },
+    },
+  };
+  const operationsPath = `${baseUrl}/v1/raids/raid-maintenance/participants/${admission.participant_id}/loot-operations`;
+  const claimPath = `${baseUrl}/v1/raids/raid-maintenance/loot-custodies/${opened.custody_id}/claims`;
+  const unregisteredWorldClaim = await fetch(claimPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(claimBody),
+  });
+  assert.equal(unregisteredWorldClaim.status, 409);
+  assert.equal((await unregisteredWorldClaim.json()).error.code, 'LOOT_OPERATION_NOT_REGISTERED');
+  const registerBody = {
+    schema_version: 1,
+    source_kind: 'WorldLoot',
+    custody_id: opened.custody_id,
+    request: claimBody,
+  };
+  const registeredResponse = await fetch(operationsPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(registerBody),
+  });
+  assert.equal(registeredResponse.status, 200, await registeredResponse.clone().text());
+  const registered = await registeredResponse.json();
+  assert.equal(registered.raid_instance_id, admission.raid_instance_id);
+  assert.equal(registered.participant_id, admission.participant_id);
+  assert.equal(registered.operations.length, 1);
+  assert.deepEqual(Object.keys(registered.operations[0]).sort(), [
+    'source_kind', 'custody_id', 'status', 'request', 'receipt', 'mutation_applied',
+  ].sort());
+  assert.equal(registered.operations[0].status, 'Pending');
+  assert.deepEqual(registered.operations[0].request, claimBody);
+  assert.equal(registered.operations[0].receipt, null);
+  assert.equal(registered.operations[0].mutation_applied, false);
+  const pendingStatus = await fetch(`${operationsPath}/${operationId}`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(pendingStatus.status, 409);
+  assert.equal((await pendingStatus.json()).error.code, 'LOOT_OPERATION_PENDING');
+  const prematureAck = await fetch(`${operationsPath}/${operationId}/reconciled`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1 }),
+  });
+  assert.equal(prematureAck.status, 409);
+  assert.equal((await prematureAck.json()).error.code, 'LOOT_OPERATION_PENDING');
+
+  const registerReplay = await fetch(operationsPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(registerBody),
+  });
+  assert.equal(registerReplay.status, 200);
+  assert.deepEqual((await registerReplay.json()).operations, registered.operations);
+  const conflictRegistration = await fetch(operationsPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      ...registerBody,
+      request: { ...claimBody, destination_container_id: 'a2000000000000000000000000000002' },
+    }),
+  });
+  assert.equal(conflictRegistration.status, 409);
+  assert.equal((await conflictRegistration.json()).error.code, 'LOOT_OPERATION_CONFLICT');
+  const discoveredPending = await fetch(operationsPath, { headers: headers(SERVER_TOKEN) });
+  assert.equal(discoveredPending.status, 200);
+  assert.deepEqual((await discoveredPending.json()).operations, registered.operations);
+  const reopenedPending = createLocalPlayerStore(f.filename, { catalog: gameplayCatalog });
+  try {
+    const persisted = reopenedPending.getLootOperationsForParticipant({
+      raidId: 'raid-maintenance',
+      participantId: admission.participant_id,
+      principal: f.authenticator.authenticate(SERVER_TOKEN),
+    });
+    assert.deepEqual(persisted.operations, registered.operations);
+  } finally {
+    reopenedPending.close();
+  }
+  const playerOutboxResponse = await fetch(operationsPath, { headers: headers(PLAYER_TOKEN) });
+  assert.equal(playerOutboxResponse.status, 403);
+
+  const claimResponse = await fetch(claimPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(claimBody),
+  });
+  assert.equal(claimResponse.status, 200);
+  const claimReceipt = await claimResponse.json();
+  assert.equal(claimReceipt.committed_custody_revision, 2);
+  const registrationAfterCommit = await fetch(operationsPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(registerBody),
+  });
+  assert.equal(registrationAfterCommit.status, 200);
+  const committedRegistration = await registrationAfterCommit.json();
+  assert.equal(committedRegistration.operations[0].status, 'Committed');
+  assert.deepEqual(committedRegistration.operations[0].receipt, claimReceipt);
+  const reopenedCommitted = createLocalPlayerStore(f.filename, { catalog: gameplayCatalog });
+  try {
+    const persisted = reopenedCommitted.getLootOperationsForParticipant({
+      raidId: 'raid-maintenance',
+      participantId: admission.participant_id,
+      principal: f.authenticator.authenticate(SERVER_TOKEN),
+    });
+    assert.deepEqual(persisted.operations, committedRegistration.operations);
+  } finally {
+    reopenedCommitted.close();
+  }
+  const conflictAfterCommit = await fetch(operationsPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      ...registerBody,
+      request: { ...claimBody, destination_container_id: 'a2000000000000000000000000000002' },
+    }),
+  });
+  assert.equal(conflictAfterCommit.status, 409);
+  assert.equal((await conflictAfterCommit.json()).error.code, 'LOOT_OPERATION_CONFLICT');
+
+  const operationStatus = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/loot-operations/${operationId}`,
+    { headers: headers(SERVER_TOKEN) },
+  );
+  assert.equal(operationStatus.status, 200);
+  const committed = await operationStatus.json();
+  assert.deepEqual(Object.keys(committed).sort(), [
+    'ok', 'status', 'operation_id', 'raid_id', 'raid_instance_id',
+    'participant_id', 'source_kind', 'custody_id', 'receipt',
+  ].sort());
+  assert.equal(committed.status, 'Committed');
+  assert.equal(committed.operation_id, operationId);
+  assert.equal(committed.raid_id, 'raid-maintenance');
+  assert.equal(committed.raid_instance_id, admission.raid_instance_id);
+  assert.equal(committed.participant_id, admission.participant_id);
+  assert.equal(committed.source_kind, 'WorldLoot');
+  assert.equal(committed.custody_id, opened.custody_id);
+  assert.deepEqual(committed.receipt, claimReceipt);
+  const participantCommittedResponse = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/participants/${admission.participant_id}/loot-operations/${operationId}`,
+    { headers: headers(SERVER_TOKEN) },
+  );
+  assert.equal(participantCommittedResponse.status, 200);
+  assert.deepEqual(await participantCommittedResponse.json(), committed);
+
+  const currentInventory = await fetch(`${baseUrl}/v1/raids/raid-maintenance/inventory`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(currentInventory.status, 200);
+  const inventory = await currentInventory.json();
+  assert.equal(inventory.raid_instance_id, admission.raid_instance_id);
+  assert.equal(inventory.catalog_version, gameplayCatalog.catalogVersion);
+  assert.equal(inventory.items.length, 4);
+  assert.ok(inventory.items.some((entry) => entry.instanceId === item.instanceId
+    && entry.provenance.transferHistory[0] === operationId));
+  const reconciledPath = `${operationsPath}/${operationId}/reconciled`;
+  const reconciledResponse = await fetch(reconciledPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1 }),
+  });
+  assert.equal(reconciledResponse.status, 200);
+  const reconciled = await reconciledResponse.json();
+  assert.equal(reconciled.operations[0].status, 'Committed');
+  assert.equal(reconciled.operations[0].mutation_applied, true);
+  const reconciliationReplay = await fetch(reconciledPath, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1 }),
+  });
+  assert.equal(reconciliationReplay.status, 200);
+  assert.equal((await reconciliationReplay.json()).operations[0].mutation_applied, true);
+});
+
+test('icon projection fails closed for a mismatched catalog manifest', async (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-icons-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, 'icons.json');
+  const manifest = JSON.parse(readFileSync(new URL('../../../content/game/icons/icon-manifest.json', import.meta.url), 'utf8'));
+  manifest.catalog_version = '99.0.0';
+  writeFileSync(filename, JSON.stringify(manifest));
+  const f = fixture(t, { gameplayCatalog: loadShipboardCatalog(), iconManifestPath: filename });
+  const baseUrl = await listen(f.server);
+  const unauthorized = await fetch(`${baseUrl}/v1/catalog/gameplay`, { headers: headers(SERVER_TOKEN) });
+  assert.equal(unauthorized.status, 403);
+  const response = await fetch(`${baseUrl}/v1/catalog/gameplay`, { headers: headers(PLAYER_TOKEN) });
+  assert.equal(response.status, 200);
+  const catalog = await response.json();
+  assert.equal(catalog.icon_manifest_id, null);
+  assert.equal(catalog.icon_manifest_version, null);
+  assert.ok(catalog.items.every((item) => item.icon_key === null));
+});
+
+test('icon projection rejects missing keys, invalid JSON, and missing manifests', (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-icon-invalid-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, 'icons.json');
+  const catalog = loadShipboardCatalog();
+  const manifest = JSON.parse(readFileSync(new URL('../../../content/game/icons/icon-manifest.json', import.meta.url), 'utf8'));
+  delete manifest.assets[0].icon_key;
+  writeFileSync(filename, JSON.stringify(manifest));
+  assert.equal(loadIconProjection(catalog, filename), null);
+  writeFileSync(filename, '{invalid');
+  assert.equal(loadIconProjection(catalog, filename), null);
+  assert.equal(loadIconProjection(catalog, join(directory, 'absent.json')), null);
+});
+
+test('configured death authority receives authenticated stable event identity and must confirm custody', async (t) => {
+  const seen = [];
+  const f = fixture(t, {
+    deathAuthority: {
+      async recordDeath(request) {
+        seen.push(request);
+        return {
+          ok: true,
+          event_id: request.event.event_id,
+          replayed: seen.length > 1,
+          corpse_container_id: '80000000000000000000000000000003',
+          loot_custody_id: '90000000000000000000000000000003',
+          items: request.event.equipment_items,
+          claim_available: true,
+          snapshot_revision: 1,
+        };
+      },
+    },
+  });
+  const baseUrl = await listen(f.server);
+  const event = {
+    schema_version: 1,
+    event_id: '10000000000000000000000000000003',
+    raid_instance_id: '00000000000000000000000000000001',
+    victim: { entity_id: '20000000000000000000000000000003', role: 'Combatant' },
+    instigator_player_id: 'participant_player-1',
+    weapon: { instance_id: '30000000000000000000000000000001', definition_id: 'rifle-1' },
+    damage: 50,
+    final_damage_source: 'BallisticHitscan',
+    equipment_items: [{
+      schemaVersion: 1,
+      instanceId: '40000000000000000000000000000003',
+      definitionId: 'guard-carbine',
+      quantity: 1,
+      provenance: {
+        raidInstanceId: '00000000000000000000000000000001',
+        source: 'NpcEquipment',
+        transferHistory: [],
+      },
+    }],
+  };
+  const response = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(event),
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.event_id, event.event_id);
+  assert.equal(result.loot_custody_id, '90000000000000000000000000000003');
+  assert.equal(seen[0].principal.kind, 'local_listen_server');
+  assert.equal(seen[0].event.instigator_player_id, 'participant_player-1');
+});
+
+test('terminal loss fails closed when weapon magazine custody is unknown', async (t) => {
+  const gameplayCatalog = loadShipboardCatalog();
+  const f = fixture(t, { gameplayCatalog });
+  const baseUrl = await listen(f.server);
+  const admissionResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'loss-admission-1' }),
+  });
+  assert.equal(admissionResponse.status, 200);
+
+  const item = {
+    schemaVersion: 1,
+    instanceId: '40000000000000000000000000000011',
+    definitionId: 'shipboard.weapon.pressure_rivet_carbine',
+    quantity: 1,
+    provenance: {
+      raidInstanceId: '00000000000000000000000000000001',
+      source: 'NpcEquipment',
+      transferHistory: [],
+    },
+  };
+  const deathEvent = {
+    schema_version: 1,
+    event_id: '10000000000000000000000000000011',
+    raid_instance_id: '00000000000000000000000000000001',
+    victim: { entity_id: '20000000000000000000000000000011', role: 'Combatant' },
+    instigator_player_id: 'participant_player-1',
+    weapon: { instance_id: '30000000000000000000000000000011', definition_id: 'test-player-weapon' },
+    damage: 50,
+    final_damage_source: 'BallisticHitscan',
+    equipment_items: [item],
+  };
+  const deathResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(deathEvent),
+  });
+  assert.equal(deathResponse.status, 200);
+  const corpse = await deathResponse.json();
+
+  const operationId = '50000000000000000000000000000011';
+  const claimBody = {
+    schema_version: 1,
+    operation_id: operationId,
+    participant_id: 'participant_player-1',
+    expected_revision: 1,
+    source_container_id: corpse.corpse_container_id,
+    destination_container_id: '70000000000000000000000000000011',
+    item: {
+      ...item,
+      provenance: { ...item.provenance, transferHistory: [operationId] },
+    },
+  };
+  const registered = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/participants/${claimBody.participant_id}/loot-operations`,
+    {
+      method: 'POST',
+      headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        schema_version: 1,
+        source_kind: 'NpcEquipment',
+        custody_id: corpse.loot_custody_id,
+        request: claimBody,
+      }),
+    },
+  );
+  assert.equal(registered.status, 200);
+  const claimResponse = await fetch(
+    `${baseUrl}/v1/raids/raid-maintenance/corpses/${corpse.loot_custody_id}/claims`,
+    {
+      method: 'POST',
+      headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(claimBody),
+    },
+  );
+  assert.equal(claimResponse.status, 200);
+
+  const request = {
+    schema_version: 1,
+    result: raidLossResult(),
+  };
+  const lossResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/losses`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(request),
+  });
+  assert.equal(lossResponse.status, 503);
+  assert.equal((await lossResponse.json()).error.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+
+  const replayResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/losses`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(request),
+  });
+  assert.equal(replayResponse.status, 503);
+  assert.equal((await replayResponse.json()).error.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+
+  const conflictingOutcome = await fetch(`${baseUrl}/v1/raids/raid-maintenance/losses`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result: raidLossResult({ outcome: 'Disconnected' }) }),
+  });
+  assert.equal(conflictingOutcome.status, 503);
+
+  await new Promise((resolve) => f.server.close(resolve));
+  f.store.close();
+  const reopened = createLocalPlayerStore(f.filename, { catalog: gameplayCatalog });
+  const recovered = reopened.recordRaidLoss({
+    raidId: 'raid-maintenance',
+    principal: f.authenticator.authenticate(SERVER_TOKEN),
+    result: request.result,
+  });
+  assert.equal(recovered.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+  assert.equal(reopened.getAdmissionByIdempotency('account-local', 'loss-admission-1').state, 'ADMITTED');
+  reopened.close();
+});
+
+test('local persistence rejects stale loadouts and mismatched or duplicate extraction events', (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-store-'));
+  const filename = join(directory, 'player-state.sqlite');
+  const store = createLocalPlayerStore(filename);
+  t.after(() => {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const principal = { accountId: 'account-local', characterId: 'character-local', kind: 'local_listen_server' };
+  const binding = {
+    raid_id: 'raid-maintenance',
+    raid_instance_id: '00000000000000000000000000000001',
+    participant_id: 'participant_player-1',
+    idempotency_key: 'admission-request-1',
+    account_id: 'account-local',
+    character_id: 'character-local',
+    admission_id: 'admission-1',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+  };
+  assert.equal(store.recordAdmission(binding).ok, true);
+  assert.equal(store.settleExtraction({
+    raidId: 'raid-maintenance', principal, result: extractedResult(), snapshot: extractedSnapshot(),
+  }).ok, true);
+  assert.equal(store.saveLoadout('account-local', 0, [
+    { slot_id: 'primary', instance_id: '000000000000000000000000000000a1' },
+  ]).ok, false);
+  const conflict = store.settleExtraction({
+    raidId: 'raid-maintenance',
+    principal,
+    result: { ...extractedResult(), reason: 'different payload' },
+    snapshot: extractedSnapshot(),
+  });
+  assert.equal(conflict.code, 'IDEMPOTENCY_KEY_CONFLICT');
+});
+
+test('admission fails closed when equipped item categories are unknown', (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-custody-'));
+  const store = createLocalPlayerStore(join(directory, 'player-state.sqlite'));
+  t.after(() => {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const principal = { accountId: 'account-local', characterId: 'character-local', kind: 'local_listen_server' };
+  const firstBinding = {
+    raid_id: 'raid-maintenance',
+    raid_instance_id: '00000000000000000000000000000001',
+    participant_id: 'participant_player-1',
+    idempotency_key: 'admission-request-1',
+    account_id: 'account-local',
+    character_id: 'character-local',
+    admission_id: 'admission-1',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+  };
+  assert.equal(store.recordAdmission(firstBinding).ok, true);
+  assert.equal(store.settleExtraction({
+    raidId: 'raid-maintenance', principal, result: extractedResult(), snapshot: extractedSnapshot(),
+  }).ok, true);
+  assert.equal(store.saveLoadout('account-local', 1, [
+    { slot_id: 'primary', instance_id: '000000000000000000000000000000a1' },
+  ]).ok, true);
+
+  const secondBinding = {
+    ...firstBinding,
+    raid_instance_id: '00000000000000000000000000000002',
+    participant_id: 'participant_2',
+    idempotency_key: 'admission-request-2',
+    admission_id: 'admission-2',
+  };
+  const admitted = store.recordAdmission(secondBinding);
+  assert.equal(admitted.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+  assert.equal(store.getProfile('account-local').stash.length, 1);
+  assert.equal(store.getAdmissionByIdempotency('account-local', 'admission-request-2'), null);
+});
+
+test('new unrecognized item categories do not bypass the magazine safety gate', (t) => {
+  const catalog = loadShipboardCatalog();
+  const items = new Map(catalog.items);
+  const definition = items.get('shipboard.medical.seal_patch');
+  items.set(definition.definition_id, { ...definition, category: 'future_category' });
+  const f = fixture(t, { gameplayCatalog: { ...catalog, items } });
+  assert.equal(f.store.ensureStarterGrant('account-local').ok, true);
+  const profile = f.store.getProfile('account-local');
+  const medicalSlot = profile.slots.find((slot) => slot.slot_id === 'medical');
+  assert.equal(f.store.saveLoadout('account-local', profile.revision, [medicalSlot]).ok, true);
+  const result = f.store.recordAdmission({
+    raid_id: 'raid-maintenance',
+    raid_instance_id: '00000000000000000000000000000001',
+    participant_id: 'participant_player-1',
+    idempotency_key: 'unknown-category-admission',
+    account_id: 'account-local',
+    character_id: 'character-local',
+    admission_id: 'unknown-category-record',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+    catalog_id: catalog.catalogId,
+    catalog_version: catalog.catalogVersion,
+  });
+  assert.equal(result.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+});
+
+function admitStarterLoadout(t) {
+  const catalog = loadShipboardCatalog();
+  const f = fixture(t, { gameplayCatalog: catalog });
+  assert.equal(f.store.ensureStarterGrant('account-local').ok, true);
+  const profile = f.store.getProfile('account-local');
+  assert.equal(f.store.saveLoadout('account-local', profile.revision,
+    profile.slots.filter((slot) => slot.slot_id !== 'weapon_primary')).ok, true);
+  const principal = f.authenticator.authenticate(SERVER_TOKEN);
+  const admission = f.store.recordAdmission({
+    raid_id: 'raid-maintenance',
+    raid_instance_id: '00000000000000000000000000000001',
+    participant_id: 'participant_player-1',
+    idempotency_key: 'ammo-admission',
+    account_id: 'account-local',
+    character_id: 'character-local',
+    admission_id: 'ammo-admission-record',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+    catalog_id: catalog.catalogId,
+    catalog_version: catalog.catalogVersion,
+  });
+  assert.equal(admission.ok, true);
+  const carried = f.store.getCurrentRaidInventory({ raidId: 'raid-maintenance', principal });
+  assert.equal(carried.ok, true);
+  return { ...f, principal, carried };
+}
+
+test('extraction retains only authoritative reduced ammunition and audits it once', (t) => {
+  const f = admitStarterLoadout(t);
+  const ammo = f.carried.items.find((item) => item.definitionId === 'shipboard.ammo.captive_bolt_round');
+  const medical = f.carried.items.find((item) => item.definitionId === 'shipboard.medical.seal_patch');
+  assert.equal(ammo.quantity, 18);
+  assert.equal(medical.quantity, 2);
+  const base = { ...extractedSnapshot(), items: structuredClone(f.carried.items) };
+  const settle = (snapshot) => f.store.settleExtraction({
+    raidId: 'raid-maintenance', principal: f.principal, result: extractedResult(), snapshot,
+  });
+  const altered = (id, patch) => ({
+    ...base,
+    items: base.items.map((item) => item.instanceId === id ? { ...item, ...patch } : item),
+  });
+  assert.equal(settle(altered(ammo.instanceId, { quantity: 19 })).code, 'ITEM_SNAPSHOT_MISMATCH');
+  assert.equal(settle(altered(ammo.instanceId, {
+    quantity: 12, provenance: { ...ammo.provenance, source: 'WorldLoot' },
+  })).code, 'ITEM_SNAPSHOT_MISMATCH');
+  assert.equal(settle(altered(ammo.instanceId, {
+    quantity: 12, provenance: { ...ammo.provenance, transferHistory: ['aa000000000000000000000000000001'] },
+  })).code, 'ITEM_SNAPSHOT_MISMATCH');
+  assert.equal(settle(altered(medical.instanceId, { quantity: 1 })).code, 'ITEM_SNAPSHOT_MISMATCH');
+  assert.equal(settle({
+    ...base,
+    items: [...base.items, {
+      ...ammo, instanceId: 'ff000000000000000000000000000001',
+      provenance: { ...ammo.provenance, raidInstanceId: extractedResult().raidInstanceId },
+    }],
+  }).code, 'ITEM_CUSTODY_NOT_FOUND');
+  assert.throws(() => settle(altered(ammo.instanceId, { quantity: 0 })), /item is invalid/);
+  const reduced = altered(ammo.instanceId, { quantity: 12 });
+  const first = settle(reduced);
+  assert.equal(first.ok, true);
+  assert.equal(first.retained_inventory.stash.find((item) => item.instance_id === ammo.instanceId).quantity, 12);
+  const replay = settle(reduced);
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.settlement_id, first.settlement_id);
+  assert.equal(replay.retained_inventory.stash.find((item) => item.instance_id === ammo.instanceId).quantity, 12);
+  assert.equal(settle(altered(ammo.instanceId, { quantity: 11 })).code, 'IDEMPOTENCY_KEY_CONFLICT');
+  const db = new DatabaseSync(f.filename);
+  try {
+    const records = db.prepare(`SELECT instance_id, previous_quantity, retained_quantity, consumed_quantity
+      FROM local_extraction_ammo_consumption WHERE settlement_id = ?`).all(first.settlement_id);
+    assert.equal(records.length, 1);
+    assert.equal(records[0].instance_id, ammo.instanceId);
+    assert.equal(records[0].previous_quantity, 18);
+    assert.equal(records[0].retained_quantity, 12);
+    assert.equal(records[0].consumed_quantity, 6);
+  } finally {
+    db.close();
+  }
+});
+
+test('empty ammo stack is omitted on extraction and loss never retains ammo', async (t) => {
+  await t.test('exhausted stack', (child) => {
+    const f = admitStarterLoadout(child);
+    const ammo = f.carried.items.find((item) => item.definitionId === 'shipboard.ammo.captive_bolt_round');
+    const receipt = f.store.settleExtraction({
+      raidId: 'raid-maintenance',
+      principal: f.principal,
+      result: extractedResult(),
+      snapshot: { ...extractedSnapshot(), items: f.carried.items.filter((item) => item.instanceId !== ammo.instanceId) },
+    });
+    assert.equal(receipt.ok, true);
+    assert.ok(receipt.lost_item_ids.includes(ammo.instanceId));
+    assert.ok(!receipt.retained_inventory.stash.some((item) => item.instance_id === ammo.instanceId));
+  });
+  await t.test('terminal loss', (child) => {
+    const f = admitStarterLoadout(child);
+    const ammo = f.carried.items.find((item) => item.definitionId === 'shipboard.ammo.captive_bolt_round');
+    const request = { raidId: 'raid-maintenance', principal: f.principal, result: raidLossResult() };
+    const loss = f.store.recordRaidLoss(request);
+    assert.equal(loss.ok, true);
+    assert.ok(loss.lost_item_ids.includes(ammo.instanceId));
+    assert.ok(!loss.retained_inventory.stash.some((item) => item.instance_id === ammo.instanceId));
+    assert.equal(f.store.recordRaidLoss(request).replayed, true);
+  });
+});
+
+test('migrates v4 corpse custody schema without losing existing database content', (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-migration-'));
+  const filename = join(directory, 'player-state.sqlite');
+  const legacy = new DatabaseSync(filename);
+  legacy.exec(`
+    PRAGMA application_id = 1346916689;
+    PRAGMA user_version = 4;
+    CREATE TABLE local_profiles (account_id TEXT PRIMARY KEY, revision INTEGER, slots_json TEXT);
+    CREATE TABLE local_inventory (instance_id TEXT PRIMARY KEY);
+    CREATE TABLE local_admissions (idempotency_key TEXT PRIMARY KEY);
+    CREATE TABLE local_extractions (settlement_id TEXT PRIMARY KEY);
+    CREATE TABLE local_extraction_items (settlement_id TEXT, instance_id TEXT);
+    CREATE TABLE local_audit (sequence INTEGER PRIMARY KEY);
+    CREATE TABLE local_npc_deaths (event_id TEXT PRIMARY KEY);
+    CREATE TABLE local_corpse_custody (
+      corpse_container_id TEXT PRIMARY KEY,
+      loot_custody_id TEXT NOT NULL UNIQUE,
+      event_id TEXT NOT NULL UNIQUE REFERENCES local_npc_deaths(event_id),
+      raid_id TEXT NOT NULL,
+      raid_instance_id TEXT NOT NULL,
+      participant_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      victim_entity_id TEXT NOT NULL,
+      items_json TEXT NOT NULL,
+      snapshot_revision INTEGER NOT NULL,
+      claim_available INTEGER NOT NULL,
+      state TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE local_corpse_claims (
+      operation_id TEXT PRIMARY KEY,
+      payload_digest TEXT NOT NULL,
+      corpse_container_id TEXT NOT NULL REFERENCES local_corpse_custody(corpse_container_id),
+      loot_custody_id TEXT NOT NULL,
+      raid_id TEXT NOT NULL,
+      raid_instance_id TEXT NOT NULL,
+      participant_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      instance_id TEXT NOT NULL,
+      receipt_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX local_corpse_claims_item ON local_corpse_claims(loot_custody_id, instance_id);
+    CREATE TABLE local_security_incidents (consequence_id TEXT PRIMARY KEY);
+    CREATE TABLE local_mission_outbox (event_id TEXT PRIMARY KEY);
+    INSERT INTO local_npc_deaths(event_id) VALUES ('legacy-death');
+    INSERT INTO local_corpse_custody(
+      corpse_container_id, loot_custody_id, event_id, raid_id, raid_instance_id,
+      participant_id, account_id, victim_entity_id, items_json, claim_available,
+      snapshot_revision, state, created_at
+    ) VALUES (
+      'legacy-corpse', 'legacy-custody', 'legacy-death', 'raid', 'raid-instance',
+      'participant', 'account', 'victim', '[]', 0, 1, 'EMPTY', '2026-01-01T00:00:00.000Z'
+    );
+  `);
+  legacy.close();
+
+  const migrated = createLocalPlayerStore(filename);
+  migrated.close();
+  const verify = new DatabaseSync(filename);
+  assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 17);
+  assert.equal(verify.prepare(`SELECT snapshot_revision FROM local_corpse_custody
+    WHERE corpse_container_id = 'legacy-corpse'`).get().snapshot_revision, 1);
+  assert.equal(verify.prepare(`SELECT COUNT(*) AS count FROM local_corpse_claims`).get().count, 0);
+  assert.equal(verify.prepare(`SELECT COUNT(*) AS count FROM local_losses`).get().count, 0);
+  verify.close();
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+});
+
+test('upgrades v11 to preserve prior data and track extraction ammo consumption', (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-ammo-migration-'));
+  const filename = join(directory, 'player-state.sqlite');
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const original = createLocalPlayerStore(filename);
+  original.close();
+  const legacy = new DatabaseSync(filename);
+  legacy.exec(`
+    DROP TABLE local_extraction_ammo_consumption;
+    DROP TABLE local_mission_event_eligibility;
+    DROP TABLE local_session_lease;
+    DROP TABLE local_custody_clock;
+    DROP TABLE local_session_credential_history;
+    DROP TABLE local_ammo_operations;
+    DROP TABLE local_weapon_magazines;
+    PRAGMA user_version = 11;
+    INSERT INTO local_audit(event, account_id, reference_id, created_at)
+      VALUES ('BEFORE_AMMO_MIGRATION', 'account-local', 'existing', '2026-01-01T00:00:00.000Z');
+  `);
+  legacy.close();
+  const upgraded = createLocalPlayerStore(filename);
+  upgraded.close();
+  const verify = new DatabaseSync(filename);
+  try {
+    assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 17);
+    assert.equal(verify.prepare(`SELECT COUNT(*) AS count FROM local_audit
+      WHERE event = 'BEFORE_AMMO_MIGRATION'`).get().count, 1);
+    assert.equal(verify.prepare(`SELECT COUNT(*) AS count FROM local_extraction_ammo_consumption`).get().count, 0);
+  } finally {
+    verify.close();
+  }
+});
+
+test('upgrades every intermediate ammo and lease schema independently', (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-migration-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  for (const version of [13, 14, 15, 16]) {
+    const filename = join(directory, `v${version}.sqlite`);
+    createLocalPlayerStore(filename).close();
+    const db = new DatabaseSync(filename);
+    if (version < 17) {
+      for (const column of ['acknowledgement_json', 'acknowledged_digest', 'acknowledged_revision',
+        'acknowledged_epoch', 'projection_status']) {
+        db.exec(`ALTER TABLE local_ammo_operations DROP COLUMN ${column}`);
+      }
+    }
+    if (version < 16) db.exec('DROP TABLE local_ammo_operations; DROP TABLE local_weapon_magazines;');
+    if (version < 15) db.exec('DROP TABLE local_session_credential_history;');
+    if (version < 14) db.exec('DROP TABLE local_session_lease; DROP TABLE local_custody_clock;');
+    db.exec(`PRAGMA user_version = ${version};`);
+    db.close();
+    createLocalPlayerStore(filename).close();
+    const verify = new DatabaseSync(filename);
+    assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 17);
+    assert.ok(verify.prepare("SELECT name FROM pragma_table_info('local_ammo_operations') WHERE name = 'acknowledgement_json'").get());
+    verify.close();
+  }
+});
+
+test('leased ammo operations persist exact replay, rejection, and unresolved shot recovery', async (t) => {
+  const f = fixture(t, { manualCleanup: true });
+  f.store.close();
+  const source = loadShipboardCatalog();
+  const items = new Map(source.items);
+  const weaponDefinition = items.get('shipboard.weapon.pressure_rivet_carbine');
+  items.set(weaponDefinition.definition_id, {
+    ...weaponDefinition, weapon: { ...weaponDefinition.weapon, initial_ammo: 2 },
+  });
+  const catalog = { ...source, items };
+  const epoch = issueLocalSessionLease({ filename: f.filename, credential: SERVER_TOKEN });
+  const store = createLocalPlayerStore(f.filename, { catalog, session: { epoch, credential: SERVER_TOKEN } });
+  const grant = store.ensureStarterGrant('account-local');
+  const weapon = grant.items.find((item) => item.slot_id === 'weapon_primary');
+  const ammo = grant.items.find((item) => item.slot_id === 'ammo_reserve');
+  assert.equal(store.saveLoadout('account-local', store.getProfile('account-local').revision, []).ok, true);
+  const admissionProvider = createLocalRaidAdmissionProvider(new Map([['raid-maintenance', {
+    raid_id: 'raid-maintenance', map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+  }]]), {
+    ids: { next: (kind) => kind === 'raid_instance' ? '00000000000000000000000000000001'
+      : `${kind}_${kind === 'participant' ? 'player-1' : 'admission-1'}` },
+    catalogId: catalog.catalogId, catalogVersion: catalog.catalogVersion,
+  });
+  const server = createGameApiServer({
+    mode: 'local-listen-server', authenticator: f.authenticator, store, gameplayCatalog: catalog, admissionProvider,
+  });
+  t.after(async () => {
+    if (server.listening) await new Promise((resolve) => server.close(resolve));
+    try { store.close(); } catch {}
+    await f.cleanup();
+  });
+  const baseUrl = await listen(server);
+  const admission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST', headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'ammo-test-admission' }),
+  });
+  assert.equal(admission.status, 200);
+  const db = new DatabaseSync(f.filename);
+  db.prepare(`UPDATE local_inventory SET location_kind = 'raid', custody_raid_instance_id = ?
+    WHERE instance_id IN (?, ?)`).run('00000000000000000000000000000001', weapon.instance_id, ammo.instance_id);
+  db.close();
+  const path = `${baseUrl}/v1/raids/raid-maintenance/participants/participant_player-1`;
+  const query = '?raid_instance_id=00000000000000000000000000000001';
+  const snapshotResponse = await fetch(`${path}/ammo-snapshot${query}`, { headers: headers(SERVER_TOKEN) });
+  assert.equal(snapshotResponse.status, 200);
+  const initial = (await snapshotResponse.json()).snapshot;
+  assert.equal(initial.magazines[0].loaded_rounds, 2);
+  assert.equal((await fetch(`${path}/ammo-snapshot${query}`, { headers: headers(PLAYER_TOKEN) })).status, 403);
+  const reload = {
+    schema_version: 1, operation_id: '00000000000000000000000000000101',
+    raid_instance_id: initial.raid_instance_id, participant_id: initial.participant_id,
+    weapon_instance_id: weapon.instance_id, lease_epoch: epoch,
+    expected_custody_revision: initial.custody_revision,
+    expected_magazine_revision: initial.magazines[0].revision,
+    kind: 'RELOAD', rounds: 3,
+    debits: [{ instance_id: ammo.instance_id, definition_id: ammo.definition_id, expected_quantity: 18, quantity: 3 }],
+    effect: null,
+  };
+  const post = (body) => fetch(`${path}/ammo-operations`, {
+    method: 'POST', headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }), body: JSON.stringify(body),
+  });
+  const committed = await (await post(reload)).json();
+  assert.equal(committed.status, 'COMMITTED');
+  assert.equal(committed.snapshot.magazines[0].loaded_rounds, 5);
+  assert.equal(committed.snapshot.items.find((item) => item.instance_id === ammo.instance_id).quantity, 15);
+  const replay = await (await post(reload)).json();
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.snapshot.magazines[0].loaded_rounds, 5);
+  const rejectedRequest = { ...reload, operation_id: '00000000000000000000000000000102' };
+  assert.equal((await post(rejectedRequest)).status, 503);
+  const acknowledge = async (receipt) => {
+    const current = await (await fetch(`${path}/ammo-snapshot${query}`, { headers: headers(SERVER_TOKEN) })).json();
+    const body = {
+      schema_version: 1, operation_id: receipt.operation_id, raid_instance_id: initial.raid_instance_id,
+      participant_id: initial.participant_id, lease_epoch: epoch, payload_digest: receipt.payload_digest,
+      expected_custody_revision: current.snapshot.custody_revision, snapshot_digest: current.snapshot_digest,
+    };
+    const url = `${path}/ammo-operations/${receipt.operation_id}/projection-ack`;
+    const submit = (value) => fetch(url, {
+      method: 'POST', headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }), body: JSON.stringify(value),
+    });
+    const mismatch = await submit({ ...body, snapshot_digest: '0'.repeat(64) });
+    assert.equal(mismatch.status, 409);
+    assert.equal((await submit({ ...body, expected_custody_revision: body.expected_custody_revision + 1 })).status, 409);
+    assert.equal((await submit({ ...body, lease_epoch: epoch + 1 })).status, 503);
+    assert.equal((await submit({ ...body, payload_digest: '0'.repeat(64) })).status, 409);
+    const response = await submit(body);
+    assert.equal(response.status, 200);
+    const acknowledgement = await response.json();
+    assert.equal(acknowledgement.status, 'ACKNOWLEDGED');
+    assert.equal((await (await submit(body)).json()).replayed, true);
+    return acknowledgement;
+  };
+  const reloadAck = await acknowledge(committed);
+  assert.equal(reloadAck.snapshot.pending_ammo_projections.length, 0);
+  const recoveredReload = await (await fetch(`${path}/ammo-operations/${reload.operation_id}${query}`, {
+    headers: headers(SERVER_TOKEN),
+  })).json();
+  assert.equal(recoveredReload.acknowledgement.status, 'ACKNOWLEDGED');
+  const rejected = await (await post(rejectedRequest)).json();
+  assert.equal(rejected.status, 'NOT_COMMITTED');
+  assert.equal(rejected.reason, 'STALE_CUSTODY_REVISION');
+  assert.equal((await (await post(rejectedRequest)).json()).replayed, true);
+  const rejectionAck = await acknowledge(rejected);
+  const conflict = await post({ ...reload, rounds: 2, debits: [{ ...reload.debits[0], quantity: 2 }] });
+  assert.equal(conflict.status, 409);
+  const fire = {
+    ...reload, operation_id: '00000000000000000000000000000103',
+    expected_custody_revision: rejectionAck.snapshot.custody_revision,
+    expected_magazine_revision: rejectionAck.snapshot.magazines[0].revision,
+    kind: 'FIRE', rounds: 1, debits: [],
+    effect: { effect_id: '00000000000000000000000000000104', payload: { shot: 'test-shot' } },
+  };
+  const fired = await (await post(fire)).json();
+  assert.equal(fired.status, 'COMMITTED');
+  assert.equal(fired.effect_status, 'PENDING');
+  assert.equal(fired.snapshot.magazines[0].loaded_rounds, 4);
+  assert.equal(fired.snapshot.pending_effects[0].effect_id, fire.effect.effect_id);
+  assert.equal((await (await post(fire)).json()).replayed, true);
+  const fireAck = await acknowledge(fired);
+  assert.equal(fireAck.effect_status, 'PENDING');
+  const next = await post({ ...fire, operation_id: '00000000000000000000000000000105' });
+  assert.equal(next.status, 503);
+  const settlement = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
+    method: 'POST', headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, result: extractedResult(), snapshot: { ...extractedSnapshot(), items: [] } }),
+  });
+  assert.equal(settlement.status, 503);
+  assert.equal((await settlement.json()).error.code, 'PENDING_SHOT_EFFECT');
+  const nextCredential = 'next-local-server-credential-000000000000000000';
+  const nextEpoch = issueLocalSessionLease({ filename: f.filename, credential: nextCredential });
+  const restarted = createLocalPlayerStore(f.filename, { catalog, session: { epoch: nextEpoch, credential: nextCredential } });
+  try {
+    assert.equal(restarted.ensureStarterGrant('account-local').replayed, true);
+    const discovered = restarted.getAmmoOperations({
+      principal: f.authenticator.authenticate(SERVER_TOKEN), raidId: 'raid-maintenance',
+      raidInstanceId: initial.raid_instance_id, participantId: initial.participant_id, operationId: fire.operation_id,
+    });
+    assert.equal(discovered.state, 'COMMITTED');
+    assert.equal(discovered.receipt.effect_status, 'PENDING');
+    assert.deepEqual(discovered.request, fire);
+    assert.throws(() => store.getProfile('account-local'), { code: 'LOCAL_LEASE_FENCED' });
+  } finally {
+    restarted.close();
+  }
+});
+
+test('launcher leases fence stale and unleased stores across rotation and restart', (t) => {
+  const f = fixture(t);
+  const firstCredential = 'first-launcher-server-credential-0000000000000000';
+  const secondCredential = 'second-launcher-server-credential-000000000000000';
+  const firstEpoch = issueLocalSessionLease({ filename: f.filename, credential: firstCredential });
+  assert.equal(firstEpoch, 1);
+  assert.throws(() => f.store.getProfile('account-local'), { code: 'LOCAL_LEASE_FENCED' });
+  const first = createLocalPlayerStore(f.filename, { session: { epoch: firstEpoch, credential: firstCredential } });
+  assert.equal(first.saveLoadout('account-local', 0, []).ok, true);
+  assert.throws(() => issueLocalSessionLease({ filename: f.filename, credential: firstCredential }), /fresh/);
+  const secondEpoch = issueLocalSessionLease({ filename: f.filename, credential: secondCredential });
+  assert.equal(secondEpoch, 2);
+  assert.throws(() => issueLocalSessionLease({ filename: f.filename, credential: firstCredential }), /fresh/);
+  assert.throws(() => first.saveLoadout('account-local', 1, []), { code: 'LOCAL_LEASE_FENCED' });
+  assert.equal(revokeLocalSessionLease({ filename: f.filename, credential: firstCredential, epoch: firstEpoch }), false);
+  const second = createLocalPlayerStore(f.filename, { session: { epoch: secondEpoch, credential: secondCredential } });
+  assert.equal(second.getProfile('account-local').revision, 1);
+  second.close();
+  const reopened = createLocalPlayerStore(f.filename, { session: { epoch: secondEpoch, credential: secondCredential } });
+  assert.equal(reopened.saveLoadout('account-local', 1, []).ok, true);
+  assert.equal(revokeLocalSessionLease({ filename: f.filename, credential: secondCredential, epoch: secondEpoch }), true);
+  assert.throws(() => reopened.getProfile('account-local'), { code: 'LOCAL_LEASE_FENCED' });
+  reopened.close();
+  first.close();
+});
+
+test('dedicated mode refuses local credentials and missing TLS/provider authority', () => {
+  const localAuthenticator = createLocalBearerAuthenticator({
+    playerToken: PLAYER_TOKEN,
+    serverToken: SERVER_TOKEN,
+    accountId: 'account-local',
+    characterId: 'character-local',
+  });
+  assert.throws(() => createGameApiServer({
+    mode: 'dedicated-server',
+    authenticator: localAuthenticator,
+  }), /authenticator mode/);
+  assert.throws(() => createGameApiServer({
+    mode: 'dedicated-server',
+    authenticator: { mode: 'dedicated-server', authenticate: () => null },
+  }), /TLS key and certificate/);
+});
+
+test('local authenticator rejects short or shared player/server credentials', () => {
+  assert.throws(() => createLocalBearerAuthenticator({
+    playerToken: 'short',
+    serverToken: SERVER_TOKEN,
+    accountId: 'account-local',
+    characterId: 'character-local',
+  }), /at least 32 characters/);
+  assert.throws(() => createLocalBearerAuthenticator({
+    playerToken: PLAYER_TOKEN,
+    serverToken: PLAYER_TOKEN,
+    accountId: 'account-local',
+    characterId: 'character-local',
+  }), /must be distinct/);
+});

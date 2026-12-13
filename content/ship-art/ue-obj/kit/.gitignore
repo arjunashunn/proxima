@@ -1,0 +1,2 @@
+# Authored intermediate Wavefront sources, not compiler object files.
+!*.obj

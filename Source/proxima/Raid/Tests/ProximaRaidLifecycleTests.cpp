@@ -1,5 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Combat/ProximaHealthComponent.h"
+#include "Core/ProximaGameApiSubsystem.h"
+#include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/EngineBaseTypes.h"
@@ -7,14 +10,16 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Interaction/ProximaInteractionComponent.h"
+#include "Interaction/ProximaInteractable.h"
 #include "Loot/ProximaLootSource.h"
 #include "GameFramework/WorldSettings.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaExtractionZone.h"
+#include "Raid/ProximaRaidRuntimeCatalog.h"
 #include "Player/ProximaCharacter.h"
-#include "UI/ProximaRaidHUD.h"
+#include "UI/ProximaFrontEndHUD.h"
 #include "UObject/UnrealType.h"
 #include "Misc/AutomationTest.h"
 #include "Tests/ProximaAutomationWorld.h"
@@ -113,9 +118,127 @@ bool FProximaRaidNativeClassDefaultsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Raid game mode spawns the native Proxima character"),
 		GameModeDefaults->DefaultPawnClass == AProximaCharacter::StaticClass());
 	TestTrue(TEXT("Raid game mode uses the native raid HUD"),
-		GameModeDefaults->HUDClass == AProximaRaidHUD::StaticClass());
+		GameModeDefaults->HUDClass == AProximaFrontEndHUD::StaticClass());
 	TestTrue(TEXT("Raid game mode uses its native replicated game state"),
 		GameModeDefaults->GameStateClass == AProximaGameState::StaticClass());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaProviderReadinessResetTest,
+	"Proxima.Raid.Provider.ReadinessResetsWithRaidAndPhase",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaProviderReadinessResetTest::RunTest(const FString& Parameters)
+{
+	FScopedRaidClosureWorld TestWorld;
+	if (!TestWorld.Initialize(TEXT("ProximaProviderReadinessWorld"))) return false;
+	AProximaGameState* State = TestWorld.World->GetGameState<AProximaGameState>();
+	if (!TestNotNull(TEXT("Authoritative game state"), State)) return false;
+	FProximaRaidId First;
+	First.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
+	State->SetAuthoritativeRaidState(First, EProximaRaidPhase::Active, 1);
+	FProximaProviderReadiness Ready;
+	Ready.Status = EProximaProviderReadiness::Available;
+	Ready.RaidInstanceId = First.Value;
+	Ready.ProviderId = TEXT("provider.test");
+	State->SetAuthoritativeProviderReadiness(Ready);
+	State->SetAuthoritativeRaidState(First, EProximaRaidPhase::Closing, 2);
+	TestTrue(TEXT("Closing resets readiness to unknown"),
+		State->ProviderReadiness.Status == EProximaProviderReadiness::Unknown);
+	State->SetAuthoritativeProviderReadiness(Ready);
+	FProximaRaidId Second;
+	Second.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
+	State->SetAuthoritativeRaidState(Second, EProximaRaidPhase::Active, 1);
+	TestTrue(TEXT("A new raid cannot inherit old availability"),
+		State->ProviderReadiness.Status == EProximaProviderReadiness::Unknown &&
+		State->ProviderReadiness.RaidInstanceId.IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaLootRegistryReservationTest,
+	"Proxima.Raid.Loot.AtomicRegistryReservation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaLootRegistryReservationTest::RunTest(const FString& Parameters)
+{
+	FScopedRaidClosureWorld TestWorld;
+	if (!TestWorld.Initialize(TEXT("ProximaLootRegistryReservationWorld"))) return false;
+	AProximaGameMode* Mode = TestWorld.World->GetAuthGameMode<AProximaGameMode>();
+	AProximaGameState* State = TestWorld.World->GetGameState<AProximaGameState>();
+	FGuid RaidId;
+	if (!Mode || !State || !State->RaidInstanceId.TryToGuid(RaidId)) return false;
+	const FGuid Existing = FGuid::NewGuid();
+	const FGuid Fresh = FGuid::NewGuid();
+	TestTrue(TEXT("Prior committed ID is registered"), Mode->RegisterLootInstanceOnServer(RaidId, Existing));
+	FGuid Reservation;
+	TestFalse(TEXT("Late conflict rejects an entire batch"),
+		Mode->ReserveLootInstancesOnServer(RaidId, { Fresh, Existing }, Reservation));
+	TestFalse(TEXT("Rejected batch produces no rollback token"), Reservation.IsValid());
+	TestTrue(TEXT("Earlier batch ID was not poisoned by the later conflict"),
+		Mode->RegisterLootInstanceOnServer(RaidId, Fresh));
+	const FGuid First = FGuid::NewGuid();
+	const FGuid Second = FGuid::NewGuid();
+	TestTrue(TEXT("Distinct IDs reserve atomically"),
+		Mode->ReserveLootInstancesOnServer(RaidId, { First, Second }, Reservation));
+	TestTrue(TEXT("Failed source can roll back its own reservation"),
+		Mode->RollbackLootInstanceReservationOnServer(Reservation));
+	TestFalse(TEXT("Rollback token cannot be reused"), Mode->RollbackLootInstanceReservationOnServer(Reservation));
+	TestTrue(TEXT("Rolled-back first ID is available"), Mode->RegisterLootInstanceOnServer(RaidId, First));
+	TestTrue(TEXT("Rolled-back second ID is available"), Mode->RegisterLootInstanceOnServer(RaidId, Second));
+	TestFalse(TEXT("Rollback never unregisters an older committed ID"),
+		Mode->RegisterLootInstanceOnServer(RaidId, Existing));
+	const FGuid Committed = FGuid::NewGuid();
+	TestTrue(TEXT("New source reserves its item"),
+		Mode->ReserveLootInstancesOnServer(RaidId, { Committed }, Reservation));
+	TestTrue(TEXT("Successful source commits its reservation"),
+		Mode->CommitLootInstanceReservationOnServer(Reservation));
+	TestFalse(TEXT("Committed reservation cannot be rolled back"),
+		Mode->RollbackLootInstanceReservationOnServer(Reservation));
+	TestFalse(TEXT("Committed item identity remains globally unique"),
+		Mode->RegisterLootInstanceOnServer(RaidId, Committed));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaCatalogExtractionMarkerTest,
+	"Proxima.Raid.Catalog.ExtractionMarkersRejectWrongClassDuplicates",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaCatalogExtractionMarkerTest::RunTest(const FString& Parameters)
+{
+	FScopedRaidClosureWorld TestWorld;
+	FProximaRaidRuntimeCatalog Catalog;
+	FString Failure;
+	if (!TestWorld.Initialize(TEXT("ProximaExtractionCatalogWorld")) ||
+		!FProximaRaidRuntimeCatalog::Load(Catalog, Failure) || Catalog.Extractions.IsEmpty()) return false;
+	const FName MapId = Catalog.Extractions[0].MapId;
+	TArray<AProximaExtractionZone*> Zones;
+	for (const FProximaCatalogExtraction& Entry : Catalog.Extractions)
+	{
+		if (Entry.MapId != MapId) continue;
+		AProximaExtractionZone* Zone = TestWorld.World->SpawnActor<AProximaExtractionZone>();
+		if (!Zone) return false;
+		Zone->Tags = {FName(*FString::Printf(TEXT("ShipLayout.%s"), *MapId.ToString())),
+			FName(*FString::Printf(TEXT("ShipMarker.%s"), *Entry.MarkerId.ToString()))};
+		Zone->EndpointId.Value = Entry.EndpointId;
+		Zone->ZoneRadius = Entry.Radius;
+		Zone->HoldDurationSeconds = Entry.HoldSeconds;
+		Zone->TriggerVolume->SetSphereRadius(Entry.Radius);
+		Zones.Add(Zone);
+	}
+	TestTrue(TEXT("Authoritative catalog enables only matching authored zones"),
+		Catalog.ConfigureExtractionEndpoints(TestWorld.World, MapId, Failure));
+	for (AProximaExtractionZone* Zone : Zones) Zone->SetAvailable(false);
+	AActor* WrongClassMarker = TestWorld.World->SpawnActor<AActor>();
+	if (!WrongClassMarker) return false;
+	WrongClassMarker->Tags = Zones[0]->Tags;
+	TestFalse(TEXT("Same marker tags on a non-zone actor make the binding ambiguous"),
+		Catalog.ConfigureExtractionEndpoints(TestWorld.World, MapId, Failure));
+	TestFalse(TEXT("Validation failure does not partly enable another endpoint"), Zones.Last()->bAvailable);
+	TestFalse(TEXT("A failed revalidation revokes the old actor approval"),
+		Catalog.IsConfiguredExtractionZone(MapId, Zones[0]));
 	return true;
 }
 
@@ -146,6 +269,9 @@ bool FProximaRaidTrustedBootstrapTest::RunTest(const FString& Parameters)
 
 	TestNull(TEXT("Bootstrap is not exposed as a reflected client-callable function"),
 		AProximaGameMode::StaticClass()->FindFunctionByName(FName(TEXT("BootstrapAuthenticatedParticipant"))));
+	GameMode->LootInteractionRangeCm = 250;
+	GameMode->LootRequestBurstCapacity = 6;
+	GameMode->LootRequestsPerSecond = 3;
 
 	FProximaParticipantId AuthenticatedParticipantId;
 	AuthenticatedParticipantId.Value = TEXT("auth-issued-participant");
@@ -286,6 +412,128 @@ bool FProximaRaidTrustedBootstrapTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaExtractionInteractionTest,
+	"Proxima.Raid.Extraction.AuthoritativeInteraction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaExtractionInteractionTest::RunTest(const FString& Parameters)
+{
+	FScopedRaidClosureWorld TestWorld;
+	if (!TestWorld.Initialize(TEXT("ProximaExtractionInteractionWorld"))) return false;
+	AProximaGameState* State = TestWorld.World->GetGameState<AProximaGameState>();
+	AProximaCharacter* Character = TestWorld.SpawnParticipant(TEXT("extraction-test"), false);
+	if (!State || !Character) return false;
+	UProximaExtractionComponent* Extraction = Character->FindComponentByClass<UProximaExtractionComponent>();
+	UProximaHealthComponent* Health = Character->FindComponentByClass<UProximaHealthComponent>();
+	UProximaInteractionComponent* Interaction = Character->FindComponentByClass<UProximaInteractionComponent>();
+	if (!Extraction || !Health || !Interaction) return false;
+
+	const FTransform Transform(FRotator::ZeroRotator, Character->GetActorLocation() + FVector(100, 0, 0));
+	AProximaExtractionZone* Zone = TestWorld.World->SpawnActorDeferred<AProximaExtractionZone>(
+		AProximaExtractionZone::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Zone) return false;
+	Zone->EndpointId.Value = TEXT("test.exit");
+	Zone->ZoneRadius = 250.0f;
+	Zone->HoldDurationSeconds = 8.0f;
+	Zone->FinishSpawning(Transform);
+	Zone->SetAvailable(true);
+	Zone->TriggerVolume->UpdateOverlaps();
+	TestFalse(TEXT("Unregistered participant cannot start extraction"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+
+	TestTrue(TEXT("Test range is configured"), Interaction->ConfigureLootInteractionOnServer(250.0f, 4.0f, 2.0f));
+	bool bPolicyApproved = true;
+	TestTrue(TEXT("Injected endpoint policy is installed before identity"),
+		Extraction->InstallExtractionEligibilityPolicyOnServer(FProximaExtractionEligibilityCheck::CreateLambda(
+			[Zone, &bPolicyApproved](const APawn*, const AProximaExtractionZone* Candidate)
+			{ return bPolicyApproved && Candidate == Zone; })));
+	FProximaParticipantId Participant;
+	Participant.Value = TEXT("extraction-test");
+	State->RaidPhase = EProximaRaidPhase::WaitingPlayers;
+	TestTrue(TEXT("Test participant binds"), Extraction->BindParticipantIdentity(Participant));
+	TestTrue(TEXT("Test participant registers"), Extraction->SetParticipantEligible(true));
+	State->RaidPhase = EProximaRaidPhase::Active;
+	TestFalse(TEXT("Uninitialized health cannot authorize extraction"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	TestTrue(TEXT("Test health policy initialized"), Health->InitializeHealthFromPolicyOnServer(100.0f, 100.0f, 100.0f));
+	TestTrue(TEXT("Configured zone overlaps the participant"), Zone->IsActorInside(Character));
+	bPolicyApproved = false;
+	TestFalse(TEXT("Injected endpoint policy can veto interaction"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	bPolicyApproved = true;
+	Zone->SetActorLocation(Character->GetActorLocation() + FVector(500, 0, 0));
+	Zone->TriggerVolume->UpdateOverlaps();
+	TestFalse(TEXT("Distant endpoint cannot be activated"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	Zone->SetActorLocation(Transform.GetLocation());
+	Zone->TriggerVolume->UpdateOverlaps();
+
+	AActor* Blocker = TestWorld.World->SpawnActor<AActor>();
+	if (!Blocker) return false;
+	UBoxComponent* Collision = NewObject<UBoxComponent>(Blocker);
+	Blocker->SetRootComponent(Collision);
+	Collision->SetBoxExtent(FVector(5, 100, 200));
+	Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Collision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	Collision->RegisterComponent();
+	Blocker->SetActorLocation(Character->GetActorLocation() + FVector(50, 0, 0));
+	TestFalse(TEXT("A wall blocks server extraction interaction"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	Blocker->Destroy();
+
+	TestTrue(TEXT("Authorized interaction starts the server hold"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	TestTrue(TEXT("Interaction acknowledges Starting, not completion"),
+		Extraction->ExtractionState == EProximaExtractionState::Starting);
+	Extraction->AdvanceOnServer();
+	TestTrue(TEXT("Server advances to Holding"), Extraction->ExtractionState == EProximaExtractionState::Holding);
+	TestTrue(TEXT("Interacting again cancels the same hold"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	TestTrue(TEXT("Cancellation is authoritative"), Extraction->ExtractionState == EProximaExtractionState::Cancelled);
+	TestTrue(TEXT("A cancelled pre-settlement attempt can start again"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	Zone->SetAvailable(false);
+	Extraction->AdvanceOnServer();
+	TestTrue(TEXT("Loss of endpoint availability cancels the hold"),
+		Extraction->ExtractionState == EProximaExtractionState::Cancelled);
+	Zone->SetAvailable(true);
+	Extraction->ExtractionState = EProximaExtractionState::Settling;
+	Extraction->ServerRequestBeginExtraction(Zone);
+	TestTrue(TEXT("Direct RPC cannot replace an uncertain settlement"),
+		Extraction->ExtractionState == EProximaExtractionState::Settling);
+	TestFalse(TEXT("Interaction cannot replace an uncertain settlement"),
+		IProximaInteractable::Execute_Interact(Zone, Character));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaTravelFailureScopeTest,
+	"Proxima.Raid.Travel.PreservesUncertainAdmissionIdentity",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaTravelFailureScopeTest::RunTest(const FString& Parameters)
+{
+	FScopedRaidClosureWorld First, Other;
+	if (!First.Initialize(TEXT("ProximaTravelFailureWorld")) ||
+		!Other.Initialize(TEXT("ProximaOtherTravelFailureWorld"))) return false;
+	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>(First.World->GetGameInstance());
+	if (!Api) return false;
+	const FName MapId(TEXT("ship_maintenance_bay"));
+	Api->SetLocalRaidTravelContext(MapId);
+	FString Original, After;
+	TestTrue(TEXT("Travel identity is established"), Api->GetLocalRaidAdmissionIdempotencyKey(MapId, Original));
+	Api->HandleTravelFailure(Other.World, static_cast<ETravelFailure::Type>(0), TEXT("other world"));
+	TestTrue(TEXT("Other world failure preserves identity"), Api->GetLocalRaidAdmissionIdempotencyKey(MapId, After));
+	TestEqual(TEXT("Other world retains the same key"), After, Original);
+	Api->HandleTravelFailure(First.World, static_cast<ETravelFailure::Type>(0), TEXT("uncorrelated failure"));
+	TestTrue(TEXT("Uncorrelated same-world failure keeps admission pending"),
+		Api->GetLocalRaidAdmissionIdempotencyKey(MapId, After));
+	TestEqual(TEXT("Ambiguous failure cannot remint the key"), After, Original);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidLifecycleTest, "Proxima.Raid.Lifecycle.TerminalFinalizationGate", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FProximaRaidLifecycleTest::RunTest(const FString& Parameters)
@@ -364,8 +612,8 @@ bool FProximaRaidClosingFinalizationTest::RunTest(const FString& Parameters)
 	ExtractedParticipant->ServerRequestBeginExtraction(CompletedZone);
 	TestWorld.World->Tick(LEVELTICK_All, 0.01f);
 	TestWorld.World->Tick(LEVELTICK_All, 0.02f);
-	TestTrue(TEXT("A completed extraction is finalized before raid closure"),
-		ExtractedParticipant->ExtractionState == EProximaExtractionState::Complete);
+	TestTrue(TEXT("Extraction cannot finalize without a durable service receipt"),
+		ExtractedParticipant->ExtractionState != EProximaExtractionState::Complete);
 	TestTrue(TEXT("Raid remains active while other participants are unresolved"),
 		GameState->RaidPhase == EProximaRaidPhase::Active);
 
@@ -390,49 +638,25 @@ bool FProximaRaidClosingFinalizationTest::RunTest(const FString& Parameters)
 	TestWorld.World->Tick(LEVELTICK_All, 0.01f);
 	TestTrue(TEXT("Extraction is still incomplete while holding"), ExtractingParticipant->ExtractionState == EProximaExtractionState::Holding);
 
-	TestTrue(TEXT("Normal closing finalizes every unresolved participant"), GameMode->BeginRaidClosing());
-	TestTrue(TEXT("All terminal outcomes complete the raid"), GameState->RaidPhase == EProximaRaidPhase::Complete);
+	TestFalse(TEXT("Normal closing cannot finalize unresolved losses without durable receipts"), GameMode->BeginRaidClosing());
+	TestTrue(TEXT("Raid remains closing while settlement is unconfirmed"), GameState->RaidPhase == EProximaRaidPhase::Closing);
 	TestTrue(TEXT("Closing cancels an incomplete extraction hold"),
 		ExtractingParticipant->ExtractionState == EProximaExtractionState::Cancelled);
 	TestTrue(TEXT("Cancellation identifies normal raid closure"), ExtractingParticipant->CancellationReason == TEXT("RaidClosed"));
-	TestTrue(TEXT("Closing preserves a previously finalized extraction"),
-		ExtractedParticipant->FinalizedResult.Outcome == EProximaRaidOutcome::Extracted);
-	TestTrue(TEXT("Incomplete extraction does not become success"),
-		ExtractingParticipant->FinalizedResult.Outcome == EProximaRaidOutcome::Abandoned);
-	TestTrue(TEXT("Unresolved participant receives a terminal result"),
-		UnresolvedParticipant->FinalizedResult.Outcome == EProximaRaidOutcome::Abandoned);
-	TestEqual(TEXT("One result is stored for each registered participant"), GameState->FinalizedRaidResults.Num(), 3);
-
-	TMap<FString, FString> ResultKeysByParticipant;
-	for (const FProximaRaidResult& Result : GameState->FinalizedRaidResults)
-	{
-		if (Result.ParticipantId.Value == TEXT("closing-extracted-participant"))
-		{
-			TestTrue(TEXT("Normal closure preserves the original extraction result"),
-				Result.Outcome == EProximaRaidOutcome::Extracted && Result.Reason == TEXT("ExtractionCompleted"));
-		}
-		else
-		{
-			TestTrue(TEXT("Normal closure records abandonment rather than fabricated extraction or abort"),
-				Result.Outcome == EProximaRaidOutcome::Abandoned);
-			TestTrue(TEXT("Normal closure records the precise unresolved reason"),
-				Result.Reason == TEXT("RaidClosedUnextracted"));
-		}
-		TestTrue(TEXT("Each finalized result has an idempotency key"), Result.IdempotencyKey.IsValid());
-		ResultKeysByParticipant.Add(Result.ParticipantId.Value, Result.IdempotencyKey.Value);
-	}
+	TestFalse(TEXT("Unconfirmed extraction does not become a finalized result"),
+		ExtractedParticipant->FinalizedResult.ParticipantId.IsValid());
+	TestFalse(TEXT("Incomplete extraction does not fabricate abandonment settlement"),
+		ExtractingParticipant->FinalizedResult.ParticipantId.IsValid());
+	TestFalse(TEXT("Unresolved participant does not receive a fabricated terminal result"),
+		UnresolvedParticipant->FinalizedResult.ParticipantId.IsValid());
+	TestEqual(TEXT("No terminal results exist without committed receipts"), GameState->FinalizedRaidResults.Num(), 0);
 
 	const int32 ClosedSequence = GameState->RaidSequence;
-	TestTrue(TEXT("Repeated close is idempotent"), GameMode->BeginRaidClosing());
-	TestTrue(TEXT("Transitioning to Closing cannot bypass close finalization"),
+	TestFalse(TEXT("Repeated close still waits for durable settlement"), GameMode->BeginRaidClosing());
+	TestFalse(TEXT("Transitioning to Closing cannot bypass durable finalization"),
 		GameMode->TransitionRaidPhase(EProximaRaidPhase::Closing));
-	TestEqual(TEXT("Repeated close does not add duplicate results"), GameState->FinalizedRaidResults.Num(), 3);
+	TestEqual(TEXT("Repeated close does not fabricate results"), GameState->FinalizedRaidResults.Num(), 0);
 	TestEqual(TEXT("Repeated close does not advance the terminal lifecycle"), GameState->RaidSequence, ClosedSequence);
-	for (const FProximaRaidResult& Result : GameState->FinalizedRaidResults)
-	{
-		TestTrue(TEXT("Repeated close preserves the original idempotency key"),
-			ResultKeysByParticipant.FindRef(Result.ParticipantId.Value) == Result.IdempotencyKey.Value);
-	}
 
 	return true;
 }
@@ -463,15 +687,10 @@ bool FProximaRaidAbortOutcomeTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("Registered participant allows raid activation"), GameMode->ActivateRaid());
-	TestTrue(TEXT("Abort records the raid failure"), GameMode->AbortRaid());
-	TestTrue(TEXT("Raid enters the aborted phase"), GameState->RaidPhase == EProximaRaidPhase::Aborted);
-	TestEqual(TEXT("Abort finalizes the participant once"), GameState->FinalizedRaidResults.Num(), 1);
-	if (GameState->FinalizedRaidResults.Num() == 1)
-	{
-		const FProximaRaidResult& Result = GameState->FinalizedRaidResults[0];
-		TestTrue(TEXT("Abort uses the aborted outcome"), Result.Outcome == EProximaRaidOutcome::Aborted);
-		TestTrue(TEXT("Abort records its specific reason"), Result.Reason == TEXT("RaidAborted"));
-	}
+	TestFalse(TEXT("Abort cannot invent an unsupported durable loss policy"), GameMode->AbortRaid());
+	TestTrue(TEXT("Raid remains closing until abort settlement policy exists"),
+		GameState->RaidPhase == EProximaRaidPhase::Closing);
+	TestEqual(TEXT("Abort does not fabricate participant settlement"), GameState->FinalizedRaidResults.Num(), 0);
 
 	return true;
 }

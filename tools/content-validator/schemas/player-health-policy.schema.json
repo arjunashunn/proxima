@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "required": ["schema_version", "policy_id", "policy_version", "catalog_id", "catalog_version", "scope", "initial_health", "max_health", "max_accepted_damage", "initialization", "persistence"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "policy_id": {"const": "proxima.shipboard.player_health"},
+    "policy_version": {"const": "1.0.0"},
+    "catalog_id": {"const": "proxima.shipboard.first_playable"},
+    "catalog_version": {"const": "1.0.0"},
+    "scope": {"const": "local_development"},
+    "initial_health": {"type": "number", "const": 100},
+    "max_health": {"type": "number", "const": 100},
+    "max_accepted_damage": {"type": "number", "const": 100},
+    "initialization": {"const": "new_raid_participant_only"},
+    "persistence": {"const": "raid_memory_only"}
+  },
+  "additionalProperties": false
+}
