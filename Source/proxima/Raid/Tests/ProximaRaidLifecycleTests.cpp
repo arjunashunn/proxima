@@ -2,10 +2,12 @@
 
 #include "Components/SphereComponent.h"
 #include "Engine/GameInstance.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Interaction/ProximaInteractionComponent.h"
+#include "Loot/ProximaLootSource.h"
 #include "GameFramework/WorldSettings.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
@@ -15,6 +17,7 @@
 #include "UI/ProximaRaidHUD.h"
 #include "UObject/UnrealType.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 
 namespace
 {
@@ -24,13 +27,7 @@ namespace
 
 		bool Initialize(const FName WorldName)
 		{
-			World = UWorld::CreateWorld(EWorldType::Game, false, WorldName);
-			if (!World)
-			{
-				return false;
-			}
-
-			World->InitializeNewWorld(UWorld::InitializationValues()
+			World = ProximaAutomation::CreateTestWorld(WorldName, UWorld::InitializationValues()
 				.AllowAudioPlayback(false)
 				.RequiresHitProxies(false)
 				.CreatePhysicsScene(true)
@@ -38,6 +35,11 @@ namespace
 				.CreateAISystem(false)
 				.ShouldSimulatePhysics(false)
 				.SetTransactional(false));
+			if (!World)
+			{
+				return false;
+			}
+
 
 			UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
 			if (!GameInstance)
@@ -210,6 +212,11 @@ bool FProximaRaidTrustedBootstrapTest::RunTest(const FString& Parameters)
 			AdmissionPolicy, WeaponPolicy, ShotPolicy, FProximaExtractionEligibilityCheck()));
 	TestFalse(TEXT("Missing extraction policy leaves the raid without an eligible participant"), GameMode->ActivateRaid());
 
+	FProximaLootItemDefinition BootstrapLootDefinition;
+	BootstrapLootDefinition.DefinitionId = TEXT("test.bootstrap-loot");
+	BootstrapLootDefinition.MaxStackQuantity = 2;
+	GameMode->LootItemDefinitions.Add(BootstrapLootDefinition);
+
 	TestTrue(TEXT("Authenticated identity and all approved server policies compose the participant"),
 		GameMode->BootstrapAuthenticatedParticipant(Character, AuthenticatedParticipantId, WeaponInstanceId,
 			AdmissionPolicy, WeaponPolicy, ShotPolicy, ExtractionPolicy));
@@ -217,6 +224,43 @@ bool FProximaRaidTrustedBootstrapTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Composed participant is recognized by server raid membership"), GameMode->IsActiveParticipant(Character));
 	TestTrue(TEXT("Character exposes its installed server shot policy while active"),
 		Character->MakeRaidShotValidator().IsBound());
+	FGuid PrimaryDestinationId;
+	TestTrue(TEXT("Participant bootstrap initializes the inventory and primary destination"),
+		Character->GetInventoryComponent()->ResolvePrimaryDestinationOnServer(PrimaryDestinationId));
+	TestTrue(TEXT("Loot interaction receives a validated server range and request budget"),
+		Character->GetInteractionComponent()->HasValidLootInteractionConfigurationOnServer());
+	TestEqual(TEXT("Participant destination capacity is configured"), Character->GetRaidInventoryDestination()->GetMaxItemSlots(),
+		GameMode->ParticipantInventoryMaxItemSlots);
+
+	AProximaLootSource* LootSource = TestWorld.World->SpawnActor<AProximaLootSource>();
+	TestNotNull(TEXT("Bootstrap test loot source exists"), LootSource);
+	if (!LootSource)
+	{
+		return false;
+	}
+	FProximaInventoryItem LootItem;
+	LootItem.InstanceId = FGuid::NewGuid();
+	LootItem.DefinitionId = BootstrapLootDefinition.DefinitionId;
+	LootItem.Quantity = 1;
+	LootItem.RaidInstanceId = RaidInstanceId;
+	LootItem.ProvenanceSource = TEXT("test.bootstrap-placement");
+	TestTrue(TEXT("GameMode binds source access and approves configured item"),
+		LootSource->InitializeLootOnServer(LootItem));
+
+	UProximaInteractionComponent* Interaction = Character->GetInteractionComponent();
+	Interaction->SynchronizeAuthoritySession();
+	TestTrue(TEXT("Composed participant receives an authority interaction session"),
+		Interaction->InteractionSessionId.IsValid());
+	Interaction->ServerRequestLootSearch_Implementation(LootSource, Interaction->InteractionSessionId, 1);
+	TestTrue(TEXT("Composed request and access validators authorize current search"),
+		Interaction->SessionLootSnapshotIds.Contains(TWeakObjectPtr<AProximaLootSource>(LootSource)));
+	const FGuid LootSnapshotId = Interaction->SessionLootSnapshotIds.FindRef(TWeakObjectPtr<AProximaLootSource>(LootSource));
+	const FGuid TakeOperationId = FGuid::NewGuid();
+	Interaction->ServerRequestLootTake_Implementation(LootSource, LootItem.InstanceId, LootSnapshotId,
+		TakeOperationId, Interaction->InteractionSessionId, 2);
+	TestEqual(TEXT("Composed transfer validator moves loot to the bootstrapped destination"),
+		Character->GetRaidInventoryDestination()->GetItems().Num(), 1);
+	TestEqual(TEXT("Successful composed take consumes its source"), LootSource->Contents->GetItems().Num(), 0);
 
 	Zone->TriggerVolume->UpdateOverlaps();
 	TestTrue(TEXT("Composed participant is inside the configured extraction endpoint"), Zone->IsActorInside(Character));

@@ -2,9 +2,10 @@
 
 #include "AI/ProximaGuardActor.h"
 #include "AI/ProximaGuardPatrolComponent.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "NavigationSystem.h"
 #include <limits>
 
@@ -26,7 +27,7 @@ namespace
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardPatrolConfigTest, "Proxima.AI.Guard.Patrol.Configuration",
-    EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FProximaGuardPatrolConfigTest::RunTest(const FString& Parameters)
 {
@@ -55,14 +56,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGuardPatrolNoNavigationTest, "Proxima.A
 
 bool FProximaGuardPatrolNoNavigationTest::RunTest(const FString& Parameters)
 {
-    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaGuardPatrolNoNavigation"));
+    UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaGuardPatrolNoNavigation"), UWorld::InitializationValues()
+        .AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
     if (!TestNotNull(TEXT("World created"), World))
     {
         return false;
     }
-    World->InitializeNewWorld(UWorld::InitializationValues()
-        .AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
-        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
     World->InitializeActorsForPlay(FURL());
     World->BeginPlay();
     AProximaGuardActor* Actor = World->SpawnActor<AProximaGuardActor>();

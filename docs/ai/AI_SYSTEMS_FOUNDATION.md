@@ -1,23 +1,26 @@
 # AI Systems Foundation
 
-**Status:** Proposed architecture contract; documentation only; not implemented  
+**Status:** Architecture contract with a partial native guard implementation; not Beta-accepted
 **Scope:** AI needed by the first executable raid foundation  
 **Basis:** [SWARM_MASTER_PROMPT.md](../../.github/SWARM_MASTER_PROMPT.md), [007_AI_SYSTEMS.md](../../.github/prompt_library/007_AI_SYSTEMS.md), [SWARM_BASELINE.md](../architecture/SWARM_BASELINE.md), and [RAID_FOUNDATION_SPEC.md](../design/RAID_FOUNDATION_SPEC.md)
 
 ## 1. Purpose and decision status
 
 Define a server-authoritative, testable NPC AI boundary for the first raid, while
-keeping later AI features from becoming hidden prerequisites. The repository
-baseline reports no gameplay classes, maps, assets, configuration, or tests.
-This document specifies proposals and contracts only; it is not evidence that
-AI exists or that any scale target has been achieved.
+keeping later AI features from becoming hidden prerequisites. A native guard,
+guard actor, optional patrol component, and Unreal automation-test sources are
+present under `Source/proxima/AI`. This is a partial implementation of the
+proposed contract, not evidence that the first raid is integrated, validated,
+or Beta-ready. The referenced source has not received compiler or runtime
+validation in this task, and no scale target is claimed.
 
 The first playable raid is approved to include one hostile guard archetype.
 Therefore:
 
 - **Approved scope:** One modest hostile guard archetype, with no squad
-  coordination. The AI Navigation and Perception, AI Combat Behavior, and
-  Squad and Faction AI ownership domains remain planned, not implemented.
+  coordination. Guard behavior and optional patrol code exist; production
+  content, encounter tuning, full perception/navigation integration, and
+  Squad and Faction AI remain unaccepted or planned.
 - **Still unresolved:** The guard's exact archetype, encounter behavior,
   tuning, navigation profile, and acceptance budgets.
 - **Not a claim:** No NPC count, server capacity, frame rate, or multiplayer
@@ -308,10 +311,12 @@ Before any AI slice is accepted, QA should cover:
 - Repeatable dedicated-server profiling under an approved workload, with
   CPU, memory, navigation, and network metrics recorded.
 
-No tests or performance runs are reported as completed by this document.
-Implementation and its verification remain blocked by the baseline's
-unavailable engine/toolchain, absent gameplay modules and test harness, and
-unapproved numeric-budget decisions.
+Automation-test source exists, but no automation, compiler, dedicated-server,
+multiplayer, profiling, or performance run is reported as completed by this
+document. Acceptance remains blocked on those runs, live integration with the
+raid's participant policy and map navigation data, content/encounter approvals,
+and unapproved numeric-budget decisions. Compiler validation was not run for
+this change.
 
 ## 11. Decisions requiring approval
 

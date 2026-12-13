@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Combat/ProximaHealthComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -37,6 +38,7 @@ AProximaCharacter::AProximaCharacter()
 	InteractionComponent = CreateDefaultSubobject<UProximaInteractionComponent>(TEXT("InteractionComponent"));
 	HealthComponent = CreateDefaultSubobject<UProximaHealthComponent>(TEXT("HealthComponent"));
 	InventoryComponent = CreateDefaultSubobject<UProximaInventoryComponent>(TEXT("InventoryComponent"));
+	RaidInventoryDestination = CreateDefaultSubobject<UProximaInventoryContainerComponent>(TEXT("RaidInventoryDestination"));
 	WeaponComponent = CreateDefaultSubobject<UProximaWeaponComponent>(TEXT("WeaponComponent"));
 	ThreatWarningComponent = CreateDefaultSubobject<UProximaThreatWarningComponent>(TEXT("ThreatWarningComponent"));
 	ExtractionComponent = CreateDefaultSubobject<UProximaExtractionComponent>(TEXT("ExtractionComponent"));
@@ -162,6 +164,22 @@ bool AProximaCharacter::BindRaidParticipantIdentity(const FProximaParticipantId&
 	return ExtractionComponent->SetParticipantEligible(true);
 }
 
+bool AProximaCharacter::InitializeRaidInventoryOnServer(const FGuid& RaidId, const int32 MaxItemSlots)
+{
+	if (!HasAuthority() || !RaidId.IsValid() || !IsValid(InventoryComponent) ||
+		InventoryComponent->IsInitialized() || !IsValid(RaidInventoryDestination) ||
+		RaidInventoryDestination->GetOwner() != this || RaidInventoryDestination->GetContainerId().IsValid() ||
+		!RaidInventoryDestination->SetMaxItemSlotsOnServer(MaxItemSlots))
+	{
+		return false;
+	}
+
+	return InventoryComponent->InitializeInventory(RaidId) &&
+		RaidInventoryDestination->InitializeContainer(FGuid::NewGuid(), RaidId, this) &&
+		InventoryComponent->RegisterContainer(RaidInventoryDestination) &&
+		InventoryComponent->AssignPrimaryDestination(RaidInventoryDestination);
+}
+
 bool AProximaCharacter::InstallRaidWeaponPolicies(const FGuid& RaidId, const FGuid& WeaponId, FProximaWeaponEligibilityCheck WeaponPolicy,
 	FProximaHitscanShotValidator ShotPolicy)
 {
@@ -209,20 +227,20 @@ bool AProximaCharacter::IsRaidWeaponEligible(const AActor* Actor) const
 
 bool AProximaCharacter::IsRaidShotEligible(const FProximaAcceptedShot& Shot) const
 {
-	const APlayerController* Controller = Cast<APlayerController>(GetController());
+	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
 	if (Shot.Attacker != this || Shot.RaidInstanceId != WeaponPolicyRaidId ||
 		Shot.WeaponInstanceId != WeaponPolicyWeaponId || !IsRaidWeaponEligible(this) ||
-		!IsValid(Controller) || Controller->GetPawn() != this || GetOwner() != Controller ||
+		!IsValid(PlayerController) || PlayerController->GetPawn() != this || GetOwner() != PlayerController ||
 		Shot.AimDirection.ContainsNaN() || !Shot.AimDirection.IsUnit() ||
-		Controller->GetControlRotation().ContainsNaN() ||
-		!FVector(Shot.AimDirection).Equals(Controller->GetControlRotation().Vector(), KINDA_SMALL_NUMBER) ||
+		PlayerController->GetControlRotation().ContainsNaN() ||
+		!FVector(Shot.AimDirection).Equals(PlayerController->GetControlRotation().Vector(), KINDA_SMALL_NUMBER) ||
 		!AdditionalShotPolicy.IsBound() || !AdditionalShotPolicy.Execute(Shot))
 	{
 		return false;
 	}
-	return IsRaidWeaponEligible(this) && GetController() == Controller && Controller->GetPawn() == this &&
-		GetOwner() == Controller && !Controller->GetControlRotation().ContainsNaN() &&
-		FVector(Shot.AimDirection).Equals(Controller->GetControlRotation().Vector(), KINDA_SMALL_NUMBER);
+	return IsRaidWeaponEligible(this) && GetController() == PlayerController && PlayerController->GetPawn() == this &&
+		GetOwner() == PlayerController && !PlayerController->GetControlRotation().ContainsNaN() &&
+		FVector(Shot.AimDirection).Equals(PlayerController->GetControlRotation().Vector(), KINDA_SMALL_NUMBER);
 }
 
 void AProximaCharacter::ApplyEliminationRestrictions()
@@ -312,6 +330,7 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 		PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &AProximaCharacter::RequestInteraction);
 		PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AProximaCharacter::RequestFire);
 		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AProximaCharacter::RequestReload);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &AProximaCharacter::RequestInteraction);
 		BoundPlayerInputComponent = PlayerInputComponent;
 		BoundInputConfig.Reset();
 		bBoundNativeInput = true;

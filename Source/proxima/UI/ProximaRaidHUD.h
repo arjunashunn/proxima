@@ -8,7 +8,10 @@
 #include "ProximaRaidHUD.generated.h"
 
 class APlayerController;
+class UCanvas;
+class UProximaGraphicsSettingsMenu;
 class UProximaThreatWarningComponent;
+class UProximaWeaponComponent;
 
 // A local presentation snapshot, never a source of gameplay decisions.
 struct PROXIMA_API FProximaRaidHUDStatus
@@ -20,11 +23,13 @@ struct PROXIMA_API FProximaRaidHUDStatus
 	bool bHasHealth = false;
 	float Health = 0.0f;
 	bool bEliminated = false;
+	FString WeaponStatus = TEXT("Weapon: unavailable");
 
 	static FProximaRaidHUDStatus ReadLocal(const APlayerController* Controller);
 	FString RaidText() const;
 	FString ExtractionText() const;
 	FString HealthText() const;
+	FString WeaponText() const { return WeaponStatus; }
 };
 
 UCLASS()
@@ -42,15 +47,39 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Proxima|UI|Loot")
 	bool RequestLootSearch();
 
+	UFUNCTION(BlueprintCallable, Category = "Proxima|UI|Loot")
+	bool RequestLootTake(int32 ItemIndex);
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|UI|Loot")
+	bool GetLootSnapshot(TArray<FProximaLootViewItem>& OutItems) const;
+
+	void ToggleLootView();
+	void CloseLootView();
+	bool IsLootViewOpen() const { return bLootViewOpen; }
+	void MoveLootSelection(int32 Direction);
+	void RequestSelectedLootTake();
+
 private:
 	friend class FProximaRaidHUDThreatTest;
 	friend class FProximaRaidHUDInteractionTest;
+	friend class FProximaRaidHUDWeaponTest;
+	friend class FProximaGraphicsMenuInputTest;
+
+	UPROPERTY(VisibleAnywhere, Category = "Proxima|Settings")
+	TObjectPtr<UProximaGraphicsSettingsMenu> GraphicsSettingsMenu;
 
 	TWeakObjectPtr<UProximaThreatWarningComponent> BoundThreatWarning;
 	bool bThreatWarningActive = false;
 	TWeakObjectPtr<UProximaInteractionComponent> BoundInteraction;
+	TWeakObjectPtr<UProximaWeaponComponent> BoundWeapon;
 	FString LastInteractionFeedback;
 	FString LastLootFeedback;
+	TArray<FProximaLootViewItem> LootSnapshotItems;
+	TWeakObjectPtr<AProximaLootSource> LootSnapshotTarget;
+	FString LastWeaponFeedback;
+	bool bLootViewOpen = false;
+	FGuid SelectedLootItemId;
+	FGuid PendingLootOperationId;
 
 	UProximaThreatWarningComponent* GetLocalThreatWarning() const;
 	void RefreshThreatWarningBinding();
@@ -58,6 +87,11 @@ private:
 	UProximaInteractionComponent* GetLocalInteraction() const;
 	void RefreshInteractionBinding();
 	void ClearInteractionBinding();
+	UProximaWeaponComponent* GetLocalWeapon() const;
+	void RefreshWeaponBinding();
+	void ClearWeaponBinding();
+	bool DispatchLootTake(int32 ItemIndex, FGuid OperationId);
+	void DrawLootView(UCanvas& InCanvas);
 
 	UFUNCTION()
 	void HandleThreatWarningChanged(bool bActive);
@@ -66,8 +100,11 @@ private:
 	void HandleInteractionResult(AActor* Target, EProximaInteractionResult Result);
 
 	UFUNCTION()
-	void HandleLootSearchResult(AProximaLootSource* Target, bool bAccepted, const TArray<FProximaInventoryItem>& Items);
+	void HandleLootSearchResult(AProximaLootSource* Target, bool bAccepted, bool bCurrentAtServerResponse, const TArray<FProximaLootViewItem>& Items);
 
 	UFUNCTION()
 	void HandleLootTakeResult(FGuid OperationId, bool bAccepted, FName Reason);
+
+	UFUNCTION()
+	void HandleWeaponActionResolved(FGuid RequestId, FName Result);
 };

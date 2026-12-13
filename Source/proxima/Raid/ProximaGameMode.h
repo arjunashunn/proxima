@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Ballistics/ProximaHitscanComponent.h"
 #include "GameFramework/GameModeBase.h"
+#include "Inventory/ProximaInventoryComponent.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameState.h"
 #include "Raid/ProximaRaidResult.h"
@@ -13,9 +14,22 @@ class AController;
 class AProximaCharacter;
 class APlayerController;
 class APawn;
+class AProximaLootSource;
 
 // Server-only, synchronous, side-effect-free admission policy for an identity already authenticated by its issuer.
 DECLARE_DELEGATE_RetVal_TwoParams(bool, FProximaRaidParticipantAdmissionPolicy, const FProximaRaidId&, const FProximaParticipantId&);
+
+USTRUCT(BlueprintType)
+struct PROXIMA_API FProximaLootItemDefinition
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Proxima|Loot")
+	FName DefinitionId;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Proxima|Loot", meta = (ClampMin = "1"))
+	int32 MaxStackQuantity = 1;
+};
 
 UCLASS()
 class PROXIMA_API AProximaGameMode : public AGameModeBase
@@ -45,8 +59,10 @@ public:
 
 	// Trusted C++ server composition entry point. The caller supplies an identity already authenticated
 	// by its issuer; this method checks raid admission but does not authenticate or derive that identity.
-	// All policies are required and server-injected. A configured extraction endpoint must exist in the
-	// current map; weapon/loadout provisioning remains owned by its existing server subsystem.
+	// All admission, weapon, shot, and extraction policies are required and server-injected. A configured
+	// extraction endpoint must exist in the current map. This bootstrap also composes server loot policy,
+	// interaction limits, and a participant-owned inventory destination; approved item definitions remain
+	// server-configured and fail closed when absent.
 	// Weapon and extraction delegates are retained by their owning objects, so captured state must outlive them.
 	bool BootstrapAuthenticatedParticipant(
 		AProximaCharacter* Character,
@@ -56,6 +72,16 @@ public:
 		const FProximaWeaponEligibilityCheck& WeaponPolicy,
 		const FProximaHitscanShotValidator& ShotPolicy,
 		const FProximaExtractionEligibilityCheck& ExtractionPolicy);
+
+	// Server-authored item catalog. An empty or ambiguous catalog fails closed.
+	UPROPERTY(EditDefaultsOnly, Category = "Proxima|Loot")
+	TArray<FProximaLootItemDefinition> LootItemDefinitions;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Proxima|Loot", meta = (ClampMin = "1", ClampMax = "100"))
+	int32 ParticipantInventoryMaxItemSlots = 20;
+
+	bool IsLootItemDefinitionApprovedOnServer(FName DefinitionId, int32 Quantity) const;
+	bool ConfigureLootSourceOnServer(AProximaLootSource* LootSource);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Proxima|Raid")
 	bool FinalizeParticipantOutcome(UProximaExtractionComponent* Participant, EProximaRaidOutcome Outcome, const FString& Reason);
@@ -83,6 +109,12 @@ private:
 	void UpdateRaidCompletionState();
 	bool FinalizeUnresolvedParticipants(EProximaRaidOutcome Outcome, const FString& Reason);
 	void CancelActiveExtractions(const TCHAR* Reason);
+	bool ValidateLootRequestOnServer(const APawn* Pawn) const;
+	bool ValidateLootAccessOnServer(const APawn* Pawn, const AProximaLootSource* LootSource) const;
+	bool ValidateInventoryTransferOnServer(const AActor* Participant,
+		const UProximaInventoryContainerComponent* Source,
+		const UProximaInventoryContainerComponent* Destination,
+		const FProximaInventoryItem& Item) const;
 
 	TMap<FString, TWeakObjectPtr<UProximaExtractionComponent>> RegisteredParticipants;
 	TMap<TWeakObjectPtr<APlayerController>, FProximaParticipantId> ParticipantIdsByController;

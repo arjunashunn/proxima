@@ -261,7 +261,8 @@ void UProximaGuardComponent::SenseAndAct(double Now)
 
 void UProximaGuardComponent::OnWeaponActionResolved(FGuid RequestId, FName Result)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || !PendingRequestId.IsValid() || RequestId != PendingRequestId)
+    if (!GetOwner() || !GetOwner()->HasAuthority() ||
+        !ProximaGuardDecision::IsCurrentActionResolution(PendingRequestId, RequestId))
     {
         return;
     }
@@ -291,6 +292,7 @@ void UProximaGuardComponent::ClearObservedTarget()
     UProximaThreatWarningComponent* Warning = ObservedWarning.Get();
     ObservedWarning.Reset();
     ObservedTarget.Reset();
+    PendingRequestId.Invalidate();
     if (IsValid(Warning))
     {
         Warning->RemoveThreatSource(this);

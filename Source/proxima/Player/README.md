@@ -10,10 +10,12 @@ restart or re-possession does not clear them. Collision-dependent corpse
 interaction requires a separate approved design. `AProximaGameMode::Logout` records a
 `Disconnected` outcome from the server-cached identity bound at registration.
 
-A trusted server integration must call `BindRaidParticipantIdentity` with the
-participant ID issued by the approved authentication or matchmaking owner,
-after the pawn has a server PlayerController and PlayerState and the raid is accepting participants. The call binds
-that identity and registers extraction eligibility. There is deliberately no
+A trusted server integration must call
+`AProximaGameMode::BootstrapAuthenticatedParticipant` with the participant ID
+issued by the approved authentication or matchmaking owner, after the pawn has
+a server PlayerController and PlayerState and the raid is accepting
+participants. The bootstrap binds that identity and registers extraction
+eligibility while composing inventory and loot policies. There is deliberately no
 fallback to `PlayerId`, actor name, GUID generation, or client-supplied identity;
 missing or invalid identity fails closed. The repository does not yet provide
 the upstream identity issuer, so production registration remains an integration
@@ -22,11 +24,10 @@ prerequisite.
 Finalized result details replicate only to the owning client through its
 extraction component; raid GameState replicates lifecycle state, not the roster's
 participant results. Server-side result storage is raid-local and is not durable
-settlement. No health, raid, inventory, weapon, ammunition or ballistic
-configuration is supplied by the character.
+settlement. The character does not invent or supply health, weapon, ammunition,
+or ballistic policy.
 
-The server must initialize health and inventory, register authorized inventory
-containers, configure the weapon from approved data, call
+The server must initialize health, configure the weapon from approved data, call
 `InstallRaidWeaponPolicies` with the current raid ID, approved weapon instance
 ID and the existing approved
 equipment and shot policies, and bind an approved ballistics consumer using
@@ -38,14 +39,16 @@ none exists, setup installs the supplied weapon policy. Later attempts to replac
 that validator fail. The gate checks both configured weapon and raid IDs before
 fire or reload can consume or reserve ammo. Damage also
 requires an approved `MaxAcceptedDamage`. Fire and reload use one request per
-action start. Interaction
-also requires its own approved range, target and active raid configuration.
+action start. Interaction range and raid request policies are composed by the
+GameMode bootstrap; missing bootstrap still fails closed.
 
 ## Interaction and loot
 
-Configure a positive finite `MaxInteractionRange` and trace channel on the
-character's interaction component on both client and server. While the local
-game viewport has focus, a trace from the active character camera suggests the
+The participant bootstrap configures a validated 250 cm server interaction
+range and a bounded request budget (burst 6, refill 3/second), replicating the
+range only to the owning client for local targeting. The server independently
+checks range and line of sight. A configured trace channel is still required.
+While the local game viewport has focus, a trace from the active character camera suggests the
 first visible interactable or loot source within that range. The trace is only
 a suggestion: the server separately checks active participant membership,
 range and line of sight. Interacting with a suggested loot source requests a
@@ -64,14 +67,23 @@ Changing or clearing the selection invalidates pending search responses, and a
 newer search supersedes the older response.
 
 Loot sources currently have no native collision shape: placed content must add
-a query collision primitive that blocks the configured trace channel. Approved
-loot placement, request-rate and access policies, raid membership, and
-interaction range are still required. The existing loot result delegate carries
-the authorized list, but an item-list/selection UI and destination selection
-for `RequestLootTake` remain integration seams. Since taking rechecks the
-current focused suggestion, a future UI that captures focus must explicitly
-design a safe selection and revalidation flow rather than retaining stale
-targets. Viewport focus is shared in split screen and needs platform testing.
+a query collision primitive that blocks the configured trace channel. GameMode
+bootstrap binds live-participant request/access/transfer policies, initializes
+a participant-owned 20-slot primary inventory destination, and allows active
+participants to access shared raid loot. The GameMode's item-definition
+allowlist is empty by default and must be configured from approved
+Content Definitions; unlisted items and over-limit stacks fail closed. No
+production loot placement or map is present in this checkout. The owner-only search view exposes only
+item ID, definition ID, and quantity, and the HUD can display that
+server-confirmed snapshot and dispatch an item take. The client cannot choose a
+destination; the server resolves the assigned primary Inventory destination.
+Every take revalidates the current focused target, issued snapshot token, access,
+raid eligibility, reach, and Inventory transfer policy. Browsing is invalidated
+on content changes and on the next server interaction tick after access,
+eligibility, authority/session, range, or line-of-sight changes. UI consumers
+must clear the view on invalidation and never treat an old snapshot as
+authorization. Viewport focus is shared in split screen and needs platform
+testing.
 Take results are tracked independently and delivered across focus or selection
 changes while the same local owner and session remain. Consumers must stay
 subscribed while transfers are in flight.
@@ -88,15 +100,15 @@ server builds. A new session must search again before taking loot.
 
 When no `InputConfig` asset is assigned, a locally controlled pawn installs
 per-player native defaults: W/S move forward/back, A/D strafe, mouse moves the
-view, E interacts, left mouse fires, and R reloads. These are first-playable
-keyboard/mouse defaults, not production control or balance decisions. They
+view, E or gamepad west interacts, left mouse fires, and R reloads. These are
+first-playable defaults, not production control or balance decisions. They
 use the player's input stack rather than polling keys, and remove their
 per-player movement mappings on unpossession and end play. They require a
 local PlayerController and its initialized `PlayerInput`; failure is logged.
 Client restart or controller replication restores removed mappings when the
 same native-bound input component is retained.
-They do not provide controller input, rebinding, sensitivity settings, or
-accessibility options. UI input modes and focus behavior need in-engine testing.
+Other controller gameplay inputs, rebinding, sensitivity settings, and
+accessibility options remain unimplemented. UI input modes and focus behavior need in-engine testing.
 Legacy-axis compatibility with the project's eventual Enhanced Input settings
 also requires validation in the target engine.
 

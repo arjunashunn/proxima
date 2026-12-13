@@ -2,7 +2,7 @@
 
 #include "Ballistics/ProximaHitscanComponent.h"
 #include "Combat/ProximaHealthComponent.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "Inventory/ProximaInventoryComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameMode.h"
@@ -25,13 +26,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaCharacterEliminationAutomationTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaPlayerEliminationTest"));
-	if (!TestNotNull(TEXT("Test world created"), World))
-	{
-		return false;
-	}
-
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaPlayerEliminationTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(false)
@@ -39,6 +34,11 @@ bool FProximaCharacterEliminationAutomationTest::RunTest(const FString& Paramete
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
+
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -196,14 +196,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaPlayerWeaponInputAutomationTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaPlayerWeaponInputTest"));
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaPlayerWeaponInputTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
 	if (!TestNotNull(TEXT("Test world created"), World))
 	{
 		return false;
 	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
-		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
-		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -325,14 +324,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaPlayerRaidWeaponAutomationTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaPlayerRaidWeaponTest"));
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaPlayerRaidWeaponTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
 	if (!TestNotNull(TEXT("Test world created"), World))
 	{
 		return false;
 	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
-		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
-		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -525,14 +523,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaPlayerWeaponIdentityAutomationTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaPlayerWeaponIdentityTest"));
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaPlayerWeaponIdentityTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
 	if (!TestNotNull(TEXT("Test world created"), World))
 	{
 		return false;
 	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
-		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
-		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());

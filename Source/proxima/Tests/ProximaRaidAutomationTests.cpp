@@ -4,12 +4,13 @@
 #include "Combat/ProximaHealthComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "Inventory/ProximaInventoryComponent.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
@@ -26,13 +27,7 @@ namespace
 
 		bool Initialize(const FName WorldName, const bool bWithRaidGameMode = false)
 		{
-			World = UWorld::CreateWorld(EWorldType::Game, false, WorldName);
-			if (!World)
-			{
-				return false;
-			}
-
-			World->InitializeNewWorld(UWorld::InitializationValues()
+			World = ProximaAutomation::CreateTestWorld(WorldName, UWorld::InitializationValues()
 				.AllowAudioPlayback(false)
 				.RequiresHitProxies(false)
 				.CreatePhysicsScene(true)
@@ -40,6 +35,11 @@ namespace
 				.CreateAISystem(false)
 				.ShouldSimulatePhysics(false)
 				.SetTransactional(false));
+			if (!World)
+			{
+				return false;
+			}
+
 
 			if (bWithRaidGameMode)
 			{

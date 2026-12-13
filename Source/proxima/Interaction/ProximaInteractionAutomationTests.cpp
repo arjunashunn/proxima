@@ -1,13 +1,14 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Components/BoxComponent.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Loot/ProximaLootSource.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -17,12 +18,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaInteractionAcquisitionTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaInteractionSuggestionTest"));
-	if (!TestNotNull(TEXT("World created"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaInteractionSuggestionTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(true)
@@ -30,6 +26,10 @@ bool FProximaInteractionAcquisitionTest::RunTest(const FString& Parameters)
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("World created"), World))
+	{
+		return false;
+	}
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
@@ -88,6 +88,15 @@ bool FProximaInteractionAcquisitionTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("Explicitly clearing the target does not select camera loot"), Interaction->ResolveTarget(false));
 	Interaction->UseAutomaticInteractionTarget();
 	TestTrue(TEXT("Automatic mode restores the camera selection"), Interaction->ResolveTarget(false) == Blocker);
+	Interaction->CurrentLootSnapshotTarget = Blocker;
+	Interaction->CurrentLootSnapshotId = FGuid::NewGuid();
+	FProximaLootViewItem CachedViewItem;
+	CachedViewItem.ItemId = FGuid::NewGuid();
+	Interaction->CurrentLootSnapshotItems.Add(CachedViewItem);
+	Interaction->SetInteractionTarget(Loot);
+	Interaction->SetInteractionTarget(Blocker);
+	TestFalse(TEXT("Changing the selected target clears the server snapshot token"), Interaction->CurrentLootSnapshotId.IsValid());
+	TestTrue(TEXT("Changing the selected target clears cached item views"), Interaction->CurrentLootSnapshotItems.IsEmpty());
 	Interaction->SynchronizeAuthoritySession();
 	Interaction->SetInteractionTarget(Blocker);
 	Interaction->SetAutomaticTarget(Loot);
@@ -134,12 +143,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaInteractionOwnershipTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaInteractionOwnershipTest"));
-	if (!TestNotNull(TEXT("World created"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaInteractionOwnershipTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(false)
@@ -147,6 +151,10 @@ bool FProximaInteractionOwnershipTest::RunTest(const FString& Parameters)
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("World created"), World))
+	{
+		return false;
+	}
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
@@ -171,8 +179,10 @@ bool FProximaInteractionOwnershipTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("First interaction ID consumed"), Interaction->LastInteractionRequestId, 8u);
 	TestEqual(TEXT("First loot ID consumed"), Interaction->LastLootRequestId, 8u);
 	Interaction->SessionSearchedSources.Add(TWeakObjectPtr<AProximaLootSource>(Loot));
+	Interaction->SessionLootSnapshotIds.Add(TWeakObjectPtr<AProximaLootSource>(Loot), FGuid::NewGuid());
 	First->UnPossess();
 	TestFalse(TEXT("Unpossession immediately invalidates the session"), Interaction->InteractionSessionId.IsValid());
+	TestTrue(TEXT("Unpossession clears server browse capabilities"), Interaction->SessionLootSnapshotIds.IsEmpty());
 	Second->Possess(Character);
 	Interaction->SynchronizeAuthoritySession();
 	const FGuid NewSession = Interaction->InteractionSessionId;
@@ -200,7 +210,7 @@ bool FProximaInteractionOwnershipTest::RunTest(const FString& Parameters)
 	Interaction->PendingInteractionRequestId = 1;
 	const FGuid OperationId = FGuid::NewGuid();
 	Interaction->TrackLootTakeRequest(2, OperationId, Second);
-	Interaction->ClientLootSearchResult_Implementation(Loot, OldSession, 1, true, TArray<FProximaInventoryItem>());
+	Interaction->ClientLootSearchResult_Implementation(Loot, OldSession, 1, true, true, FGuid::NewGuid(), TArray<FProximaLootViewItem>());
 	Interaction->ClientInteractionResult_Implementation(Loot, OldSession, 1, EProximaInteractionResult::Success);
 	Interaction->ClientLootTakeResult_Implementation(OldSession, 2, OperationId, true, NAME_None);
 	TestEqual(TEXT("Old search response cannot clear new pending request"), Interaction->PendingLootSearchRequestId, 1u);
@@ -231,12 +241,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FProximaInteractionTakeResultsTest::RunTest(const FString& Parameters)
 {
-	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaInteractionTakeResultsTest"));
-	if (!TestNotNull(TEXT("World created"), World))
-	{
-		return false;
-	}
-	World->InitializeNewWorld(UWorld::InitializationValues()
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaInteractionTakeResultsTest"), UWorld::InitializationValues()
 		.AllowAudioPlayback(false)
 		.RequiresHitProxies(false)
 		.CreatePhysicsScene(false)
@@ -244,6 +249,10 @@ bool FProximaInteractionTakeResultsTest::RunTest(const FString& Parameters)
 		.CreateAISystem(false)
 		.ShouldSimulatePhysics(false)
 		.SetTransactional(false));
+	if (!TestNotNull(TEXT("World created"), World))
+	{
+		return false;
+	}
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();

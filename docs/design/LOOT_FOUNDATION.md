@@ -3,7 +3,9 @@
 **Status:** Proposed foundation contract; not implemented  
 **Scope:** Loot discovery, acquisition, raid-local provenance, and terminal reward settlement for the first authoritative raid  
 **Owner:** Loot and Rewards (#14)  
-**Upstream dependencies:** Inventory (missing `docs/design/INVENTORY_FOUNDATION.md`; required before implementation), Raid and Extraction Lifecycle (#15), Content Definitions (#44), Combat, AI, Level/Environment, and Persistence
+**Upstream dependencies:** Inventory (`docs/design/INVENTORY_FOUNDATION.md` is a proposal, not an approved contract), Raid and Extraction Lifecycle (#15), Content Definitions (#44), Combat, AI, Level/Environment, and Persistence
+
+**Implementation note:** The current branch adds a bounded Unreal search/take path with server-issued browse snapshots, invalidation, Inventory transfer integration, and composition from authenticated participant bootstrap. The runtime uses provisional 20-slot participant capacity, 250 cm interaction reach, and a 6-token/3-per-second request budget; these are implementation defaults, not approved balance or canonical schema. The GameMode item-definition allowlist remains empty until Content Definitions supplies approved entries. See [First-raid loot browsing and taking](LOOT_INTERACTION_BETA.md).
 
 This document defines subsystem boundaries and first-slice interfaces only. It does not select economy prices, currencies, item fields, loot tables, or game-specific drops. Numeric odds, quantities, capacities, loss rules, and spawn layouts are **UNKNOWN** and require approved upstream contracts and balancing.
 

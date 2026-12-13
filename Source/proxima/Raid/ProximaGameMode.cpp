@@ -1,12 +1,16 @@
 #include "Raid/ProximaGameMode.h"
 
 #include "Core/ProximaLog.h"
+#include "Components/SphereComponent.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Interaction/ProximaInteractionComponent.h"
+#include "Inventory/ProximaInventoryComponent.h"
+#include "Loot/ProximaLootSource.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaExtractionZone.h"
@@ -16,7 +20,7 @@ namespace
 {
 	bool HasConfiguredExtractionEndpoint(UWorld* World)
 	{
-		if (!World || !World->GetPersistentLevel())
+		if (!World || !World->PersistentLevel)
 		{
 			return false;
 		}
@@ -27,7 +31,7 @@ namespace
 			if (IsValid(Zone) && Zone->HasAuthority() && Zone->EndpointId.IsValid() &&
 				FMath::IsFinite(Zone->ZoneRadius) && Zone->ZoneRadius > 0.0f &&
 				FMath::IsFinite(Zone->HoldDurationSeconds) && Zone->HoldDurationSeconds > 0.0f &&
-				IsValid(Zone->TriggerVolume))
+				IsValid(Zone->TriggerVolume.Get()))
 			{
 				return true;
 			}
@@ -219,6 +223,9 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 	FGuid RaidInstanceId;
 	APlayerController* PlayerController = IsValid(Character) ? Cast<APlayerController>(Character->GetController()) : nullptr;
 	UProximaExtractionComponent* Extraction = IsValid(Character) ? Character->FindComponentByClass<UProximaExtractionComponent>() : nullptr;
+	UProximaInteractionComponent* Interaction = IsValid(Character) ? Character->GetInteractionComponent() : nullptr;
+	UProximaInventoryComponent* Inventory = IsValid(Character) ? Character->GetInventoryComponent() : nullptr;
+	UProximaInventoryContainerComponent* Destination = IsValid(Character) ? Character->GetRaidInventoryDestination() : nullptr;
 
 	if (!HasAuthority() || !World || World->GetAuthGameMode<AProximaGameMode>() != this ||
 		!HasConfiguredExtractionEndpoint(World) ||
@@ -226,6 +233,10 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 		!PlayerController || !PlayerController->HasAuthority() || PlayerController->GetPawn() != Character ||
 		!PlayerController->GetPlayerState<APlayerState>() || !IsValid(Extraction) ||
 		!IsValid(Extraction->GetOwner()) || Extraction->GetOwner() != Character || !Extraction->GetOwner()->HasAuthority() ||
+		!IsValid(Interaction) || Interaction->GetOwner() != Character ||
+		!IsValid(Inventory) || Inventory->GetOwner() != Character || Inventory->IsInitialized() ||
+		!IsValid(Destination) || Destination->GetOwner() != Character || Destination->GetContainerId().IsValid() ||
+		ParticipantInventoryMaxItemSlots < 1 || ParticipantInventoryMaxItemSlots > 100 ||
 		!AuthenticatedParticipantId.IsValid() || !WeaponInstanceId.IsValid() ||
 		!RaidGameState || RaidGameState->RaidPhase != EProximaRaidPhase::WaitingPlayers ||
 		!RaidGameState->RaidInstanceId.TryToGuid(RaidInstanceId) ||
@@ -275,7 +286,90 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 		return false;
 	}
 
+	Interaction->SetLootRequestValidator(FProximaLootRequestValidator::CreateUObject(
+		this, &AProximaGameMode::ValidateLootRequestOnServer));
+	Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateUObject(
+		this, &AProximaGameMode::ValidateInventoryTransferOnServer));
+	if (!Interaction->ConfigureLootInteractionOnServer(250.0f, 6.0f, 3.0f) ||
+		!Character->InitializeRaidInventoryOnServer(RaidInstanceId, ParticipantInventoryMaxItemSlots))
+	{
+		return false;
+	}
+
 	return Character->BindRaidParticipantIdentity(AuthenticatedParticipantId);
+}
+
+bool AProximaGameMode::IsLootItemDefinitionApprovedOnServer(const FName DefinitionId, const int32 Quantity) const
+{
+	if (!HasAuthority() || DefinitionId.IsNone() || Quantity <= 0)
+	{
+		return false;
+	}
+
+	const FProximaLootItemDefinition* Match = nullptr;
+	for (const FProximaLootItemDefinition& Definition : LootItemDefinitions)
+	{
+		if (Definition.DefinitionId != DefinitionId)
+		{
+			continue;
+		}
+		if (Match)
+		{
+			return false;
+		}
+		Match = &Definition;
+	}
+	return Match && Match->MaxStackQuantity > 0 && Quantity <= Match->MaxStackQuantity;
+}
+
+bool AProximaGameMode::ConfigureLootSourceOnServer(AProximaLootSource* LootSource)
+{
+	if (!HasAuthority() || !GetWorld() || GetWorld()->GetAuthGameMode<AProximaGameMode>() != this ||
+		!IsValid(LootSource) || LootSource->GetWorld() != GetWorld() || !LootSource->HasAuthority())
+	{
+		return false;
+	}
+	LootSource->SetLootAccessValidator(FProximaLootAccessValidator::CreateUObject(
+		this, &AProximaGameMode::ValidateLootAccessOnServer));
+	return true;
+}
+
+bool AProximaGameMode::ValidateLootRequestOnServer(const APawn* Pawn) const
+{
+	const UProximaInteractionComponent* Interaction = IsValid(Pawn)
+		? Pawn->FindComponentByClass<UProximaInteractionComponent>() : nullptr;
+	return IsActiveParticipant(Pawn) && IsValid(Interaction) && Interaction->GetOwner() == Pawn &&
+		Interaction->HasValidLootInteractionConfigurationOnServer();
+}
+
+bool AProximaGameMode::ValidateLootAccessOnServer(const APawn* Pawn, const AProximaLootSource* LootSource) const
+{
+	const AProximaGameState* RaidState = GetProximaGameState();
+	FGuid RaidId;
+	return IsActiveParticipant(Pawn) && IsValid(LootSource) && LootSource->GetWorld() == GetWorld() &&
+		RaidState && RaidState->RaidPhase == EProximaRaidPhase::Active &&
+		RaidState->RaidInstanceId.TryToGuid(RaidId) && LootSource->GetLootRaidInstanceId() == RaidId;
+}
+
+bool AProximaGameMode::ValidateInventoryTransferOnServer(const AActor* Participant,
+	const UProximaInventoryContainerComponent* Source,
+	const UProximaInventoryContainerComponent* Destination,
+	const FProximaInventoryItem& Item) const
+{
+	const APawn* Pawn = Cast<APawn>(Participant);
+	const UProximaInventoryComponent* Inventory = IsValid(Pawn)
+		? Pawn->FindComponentByClass<UProximaInventoryComponent>() : nullptr;
+	const AProximaGameState* RaidState = GetProximaGameState();
+	FGuid RaidId;
+	return IsActiveParticipant(Pawn) && IsValid(Inventory) && Inventory->IsInitialized() &&
+		Inventory->GetRaidInstanceId().IsValid() && IsValid(Source) && IsValid(Destination) &&
+		RaidState && RaidState->RaidPhase == EProximaRaidPhase::Active &&
+		RaidState->RaidInstanceId.TryToGuid(RaidId) && Inventory->GetRaidInstanceId() == RaidId &&
+		Source->GetRaidInstanceId() == RaidId && Destination->GetRaidInstanceId() == RaidId &&
+		Destination->GetOwner() == Pawn && !Destination->IsLootClaimOnly() &&
+		Source->CanParticipantAccess(Pawn) && Destination->CanParticipantAccess(Pawn) &&
+		Destination->CanFitItemOnServer(Item) &&
+		Item.RaidInstanceId == RaidId && IsLootItemDefinitionApprovedOnServer(Item.DefinitionId, Item.Quantity);
 }
 
 bool AProximaGameMode::FinalizeParticipantOutcome(UProximaExtractionComponent* Participant, EProximaRaidOutcome Outcome, const FString& Reason)

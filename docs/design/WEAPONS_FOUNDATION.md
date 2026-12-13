@@ -1,6 +1,6 @@
 # Weapons Foundation
 
-**Status:** Proposed first-raid contract; documentation only, not implemented or approved  
+**Status:** Proposed first-raid contract; an owner-only weapon status presentation is implemented in `AProximaRaidHUD` (see [combat weapon status presentation](../qa/COMBAT_WEAPON_STATUS_PRESENTATION.md)); the remaining proposals are not approved or represented as complete.
 **Scope:** A small, server-authoritative weapon interaction for players and the first hostile guard  
 **Basis:** [Swarm master prompt](../../.github/SWARM_MASTER_PROMPT.md),
 [Systems Design Bible](../../.github/prompt_library/002_SYSTEMS_DESIGN_BIBLE.md),
@@ -180,6 +180,8 @@ The owning client may predict reversible firing/reload animation, recoil or
 audio for responsiveness, but must reconcile to authoritative state and
 acknowledgment/rejection without showing predicted damage as confirmed.
 Replicate owner-only ammunition, mode, reload state and sequence as needed.
+The current HUD presents the local owner's replicated weapon state and
+server-returned action result only; it does not predict a hit or infer damage.
 Other relevant clients receive only approved visible equipment and coarse
 action/cosmetic events; they do not receive private ammo, inventory,
 perception or hidden target information. Event relevance, ordering, reliability

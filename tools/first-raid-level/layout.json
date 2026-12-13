@@ -1,0 +1,34 @@
+{
+  "map": "/Game/FirstRaid/Maps/L_FirstRaid_Graybox",
+  "floor": {"center": [1800, 1200, -50], "size": [3600, 2400, 100]},
+  "walls": [
+    {"name": "HullSouth", "center": [1800, 25, 300], "size": [3600, 50, 600]},
+    {"name": "HullNorth", "center": [1800, 2375, 300], "size": [3600, 50, 600]},
+    {"name": "HullWest", "center": [25, 1200, 300], "size": [50, 2400, 600]},
+    {"name": "HullEast", "center": [3575, 1200, 300], "size": [50, 2400, 600]},
+    {"name": "VestibuleSouth", "center": [800, 275, 300], "size": [50, 550, 600]},
+    {"name": "VestibuleNorth", "center": [800, 1275, 300], "size": [50, 650, 600]},
+    {"name": "LoopWestScreen", "center": [300, 1600, 300], "size": [600, 50, 600]},
+    {"name": "LoopLongScreen", "center": [1650, 1600, 300], "size": [1200, 50, 600]},
+    {"name": "LoopEastScreen", "center": [3000, 1600, 300], "size": [1200, 50, 600]},
+    {"name": "BaySouth", "center": [2600, 200, 300], "size": [50, 400, 600]},
+    {"name": "BayMiddle", "center": [2600, 1250, 300], "size": [50, 700, 600]},
+    {"name": "BayNorth", "center": [2600, 2200, 300], "size": [50, 400, 600]},
+    {"name": "ApronCover", "center": [1500, 1200, 100], "size": [250, 50, 200]}
+  ],
+  "markers": [
+    {"name": "PlayerStart", "kind": "spawn", "position": [300, 700, 100]},
+    {"name": "InspectionNook", "kind": "observation", "position": [650, 800, 100]},
+    {"name": "ServiceEntry", "kind": "route", "position": [750, 1900, 100]},
+    {"name": "ServiceFar", "kind": "route", "position": [2850, 1900, 100]},
+    {"name": "GuardPost", "kind": "guard", "position": [1900, 1000, 100]},
+    {"name": "GuardPatrolEast", "kind": "patrol", "position": [2350, 1000, 100]},
+    {"name": "PrimaryParcel", "kind": "loot", "position": [3100, 650, 100]},
+    {"name": "OptionalSalvage", "kind": "loot", "position": [3100, 2100, 100]},
+    {"name": "ApronReturn", "kind": "extraction", "position": [1900, 300, 100]},
+    {"name": "ServiceReturn", "kind": "extraction", "position": [3400, 2100, 100]}
+  ],
+  "nav": {"center": [1800, 1200, 150], "extent": [1800, 1200, 250]},
+  "grid_cm": 50,
+  "clearance_cm": 50
+}

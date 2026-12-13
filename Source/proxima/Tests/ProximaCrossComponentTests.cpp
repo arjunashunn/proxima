@@ -6,12 +6,13 @@
 #include "Ballistics/ProximaHitscanComponent.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Engine/GameInstance.h"
-#include "Engine/URL.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatWarningComponent.h"
 #include "Raid/ProximaGameMode.h"
@@ -27,13 +28,7 @@ namespace
 
 		bool Initialize(const FName Name)
 		{
-			World = UWorld::CreateWorld(EWorldType::Game, false, Name);
-			if (!World)
-			{
-				return false;
-			}
-
-			World->InitializeNewWorld(UWorld::InitializationValues()
+			World = ProximaAutomation::CreateTestWorld(Name, UWorld::InitializationValues()
 				.AllowAudioPlayback(false)
 				.RequiresHitProxies(false)
 				.CreatePhysicsScene(true)
@@ -41,6 +36,11 @@ namespace
 				.CreateAISystem(false)
 				.ShouldSimulatePhysics(false)
 				.SetTransactional(false));
+			if (!World)
+			{
+				return false;
+			}
+
 
 			UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
 			World->SetGameInstance(GameInstance);

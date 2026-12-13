@@ -9,6 +9,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatWarningComponent.h"
+#include "Weapons/ProximaWeaponComponent.h"
+#include "UI/ProximaGraphicsSettingsMenu.h"
 
 FProximaRaidHUDStatus FProximaRaidHUDStatus::ReadLocal(const APlayerController* Controller)
 {
@@ -42,6 +44,37 @@ FProximaRaidHUDStatus FProximaRaidHUDStatus::ReadLocal(const APlayerController* 
 		Status.bHasHealth = true;
 		Status.Health = Health->GetHealth();
 		Status.bEliminated = Health->IsEliminated();
+	}
+
+	if (Pawn->IsLocallyControlled() && Pawn->GetController() == Controller)
+	{
+		if (const UProximaWeaponComponent* Weapon = Pawn->FindComponentByClass<UProximaWeaponComponent>())
+		{
+			if (Weapon->GetOwner() == Pawn)
+			{
+				const int32 LoadedAmmo = FMath::Max(0, Weapon->GetLoadedAmmo());
+				switch (Weapon->GetWeaponState())
+				{
+				case EProximaWeaponState::Unconfigured:
+					Status.WeaponStatus = TEXT("Weapon: awaiting state");
+					break;
+				case EProximaWeaponState::Ready:
+					Status.WeaponStatus = LoadedAmmo > 0
+						? FString::Printf(TEXT("Weapon: ready (%d loaded)"), LoadedAmmo)
+						: TEXT("Weapon: empty (0 loaded)");
+					break;
+				case EProximaWeaponState::Reloading:
+					Status.WeaponStatus = FString::Printf(TEXT("Weapon: reloading (%d loaded)"), LoadedAmmo);
+					break;
+				case EProximaWeaponState::Disabled:
+					Status.WeaponStatus = TEXT("Weapon: disabled");
+					break;
+				default:
+					Status.WeaponStatus = TEXT("Weapon: unknown");
+					break;
+				}
+			}
+		}
 	}
 	return Status;
 }
@@ -100,6 +133,7 @@ FString FProximaRaidHUDStatus::HealthText() const
 AProximaRaidHUD::AProximaRaidHUD()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	GraphicsSettingsMenu = CreateDefaultSubobject<UProximaGraphicsSettingsMenu>(TEXT("GraphicsSettingsMenu"));
 }
 
 UProximaThreatWarningComponent* AProximaRaidHUD::GetLocalThreatWarning() const
@@ -208,6 +242,82 @@ void AProximaRaidHUD::ClearInteractionBinding()
 	BoundInteraction.Reset();
 	LastInteractionFeedback.Reset();
 	LastLootFeedback.Reset();
+	LootSnapshotItems.Reset();
+	LootSnapshotTarget.Reset();
+	SelectedLootItemId.Invalidate();
+	PendingLootOperationId.Invalidate();
+}
+
+UProximaWeaponComponent* AProximaRaidHUD::GetLocalWeapon() const
+{
+	if (!IsValid(PlayerOwner) || !PlayerOwner->IsLocalController())
+	{
+		return nullptr;
+	}
+
+	AProximaCharacter* Character = Cast<AProximaCharacter>(PlayerOwner->GetPawn());
+	if (!IsValid(Character) || Character->GetController() != PlayerOwner || !Character->IsLocallyControlled())
+	{
+		return nullptr;
+	}
+
+	UProximaWeaponComponent* Weapon = Character->GetWeaponComponent();
+	return IsValid(Weapon) && Weapon->GetOwner() == Character && Weapon->IsRegistered() &&
+		Weapon->IsActive() && Weapon->HasBegunPlay() ? Weapon : nullptr;
+}
+
+void AProximaRaidHUD::RefreshWeaponBinding()
+{
+	UProximaWeaponComponent* Current = GetLocalWeapon();
+	if (!Current)
+	{
+		ClearWeaponBinding();
+		return;
+	}
+	if (BoundWeapon.Get() == Current)
+	{
+		return;
+	}
+
+	ClearWeaponBinding();
+	BoundWeapon = Current;
+	Current->OnActionResolved.AddUniqueDynamic(this, &AProximaRaidHUD::HandleWeaponActionResolved);
+}
+
+void AProximaRaidHUD::ClearWeaponBinding()
+{
+	if (UProximaWeaponComponent* Weapon = BoundWeapon.Get())
+	{
+		Weapon->OnActionResolved.RemoveDynamic(this, &AProximaRaidHUD::HandleWeaponActionResolved);
+	}
+	BoundWeapon.Reset();
+	LastWeaponFeedback.Reset();
+}
+
+void AProximaRaidHUD::HandleWeaponActionResolved(const FGuid RequestId, const FName Result)
+{
+	if (!BoundWeapon.IsValid() || BoundWeapon.Get() != GetLocalWeapon())
+	{
+		ClearWeaponBinding();
+		return;
+	}
+
+	if (Result == TEXT("Accepted")) LastWeaponFeedback = TEXT("Last weapon action: accepted");
+	else if (Result == TEXT("ReloadStarted")) LastWeaponFeedback = TEXT("Last weapon action: reload started");
+	else if (Result == TEXT("ReloadCompleted")) LastWeaponFeedback = TEXT("Last weapon action: reload completed");
+	else if (Result == TEXT("ReloadCancelled")) LastWeaponFeedback = TEXT("Last weapon action: reload cancelled");
+	else if (Result == TEXT("Empty")) LastWeaponFeedback = TEXT("Last weapon action: empty");
+	else if (Result == TEXT("Cadence")) LastWeaponFeedback = TEXT("Last weapon action: not ready");
+	else if (Result == TEXT("Reloading")) LastWeaponFeedback = TEXT("Last weapon action: reloading");
+	else if (Result == TEXT("NoReserve")) LastWeaponFeedback = TEXT("Last weapon action: no reserve ammunition");
+	else if (Result == TEXT("Disabled") || Result == TEXT("Unconfigured") || Result == TEXT("AttackerUnavailable"))
+	{
+		LastWeaponFeedback = TEXT("Last weapon action: unavailable");
+	}
+	else
+	{
+		LastWeaponFeedback = TEXT("Last weapon action: not accepted");
+	}
 }
 
 bool AProximaRaidHUD::RequestLootSearch()
@@ -220,6 +330,122 @@ bool AProximaRaidHUD::RequestLootSearch()
 	}
 	Interaction->RequestLootSearch();
 	return true;
+}
+
+bool AProximaRaidHUD::RequestLootTake(int32 ItemIndex)
+{
+	return DispatchLootTake(ItemIndex, FGuid::NewGuid());
+}
+
+bool AProximaRaidHUD::DispatchLootTake(int32 ItemIndex, FGuid OperationId)
+{
+	RefreshInteractionBinding();
+	UProximaInteractionComponent* Interaction = BoundInteraction.Get();
+	if (!Interaction || !LootSnapshotTarget.IsValid() || !LootSnapshotItems.IsValidIndex(ItemIndex))
+	{
+		return false;
+	}
+	AProximaLootSource* CurrentTarget = nullptr;
+	TArray<FProximaLootViewItem> CurrentItems;
+	if (!Interaction->GetServerConfirmedLootSnapshot(CurrentTarget, CurrentItems) || CurrentTarget != LootSnapshotTarget.Get() ||
+		!CurrentItems.IsValidIndex(ItemIndex) || CurrentItems[ItemIndex].ItemId != LootSnapshotItems[ItemIndex].ItemId)
+	{
+		LootSnapshotItems.Reset();
+		LootSnapshotTarget.Reset();
+		return false;
+	}
+	Interaction->RequestLootTake(CurrentItems[ItemIndex].ItemId, OperationId);
+	return true;
+}
+
+bool AProximaRaidHUD::GetLootSnapshot(TArray<FProximaLootViewItem>& OutItems) const
+{
+	OutItems.Reset();
+	const UProximaInteractionComponent* Interaction = GetLocalInteraction();
+	AProximaLootSource* CurrentTarget = nullptr;
+	if (!Interaction || !LootSnapshotTarget.IsValid() ||
+		!Interaction->GetServerConfirmedLootSnapshot(CurrentTarget, OutItems) || CurrentTarget != LootSnapshotTarget.Get())
+	{
+		OutItems.Reset();
+		return false;
+	}
+	return true;
+}
+
+void AProximaRaidHUD::ToggleLootView()
+{
+	if (bLootViewOpen)
+	{
+		CloseLootView();
+		return;
+	}
+	bLootViewOpen = true;
+	SelectedLootItemId.Invalidate();
+	TArray<FProximaLootViewItem> Items;
+	if (GetLootSnapshot(Items) && !Items.IsEmpty())
+	{
+		SelectedLootItemId = Items[0].ItemId;
+	}
+}
+
+void AProximaRaidHUD::CloseLootView()
+{
+	bLootViewOpen = false;
+	SelectedLootItemId.Invalidate();
+}
+
+void AProximaRaidHUD::MoveLootSelection(int32 Direction)
+{
+	if (!bLootViewOpen || Direction == 0 || PendingLootOperationId.IsValid())
+	{
+		return;
+	}
+	TArray<FProximaLootViewItem> Items;
+	if (!GetLootSnapshot(Items) || Items.IsEmpty())
+	{
+		SelectedLootItemId.Invalidate();
+		return;
+	}
+	int32 Index = Items.IndexOfByPredicate([this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; });
+	if (Index == INDEX_NONE)
+	{
+		Index = Direction > 0 ? 0 : Items.Num() - 1;
+	}
+	else
+	{
+		Index = (Index + (Direction > 0 ? 1 : -1) + Items.Num()) % Items.Num();
+	}
+	SelectedLootItemId = Items[Index].ItemId;
+}
+
+void AProximaRaidHUD::RequestSelectedLootTake()
+{
+	if (!bLootViewOpen || PendingLootOperationId.IsValid())
+	{
+		return;
+	}
+	TArray<FProximaLootViewItem> Items;
+	if (!GetLootSnapshot(Items))
+	{
+		SelectedLootItemId.Invalidate();
+		LastLootFeedback = TEXT("Loot view expired. Close and search again.");
+		return;
+	}
+	const int32 Index = Items.IndexOfByPredicate([this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; });
+	if (Index == INDEX_NONE)
+	{
+		LastLootFeedback = TEXT("Select a current item first.");
+		return;
+	}
+	PendingLootOperationId = FGuid::NewGuid();
+	const FGuid OperationId = PendingLootOperationId;
+	LastLootFeedback = TEXT("Take requested; awaiting server.");
+	if (!DispatchLootTake(Index, OperationId))
+	{
+		PendingLootOperationId.Invalidate();
+		SelectedLootItemId.Invalidate();
+		LastLootFeedback = TEXT("Loot view expired. Close and search again.");
+	}
 }
 
 void AProximaRaidHUD::HandleInteractionResult(AActor* Target, EProximaInteractionResult Result)
@@ -242,14 +468,37 @@ void AProximaRaidHUD::HandleInteractionResult(AActor* Target, EProximaInteractio
 	}
 }
 
-void AProximaRaidHUD::HandleLootSearchResult(AProximaLootSource* Target, bool bAccepted, const TArray<FProximaInventoryItem>& Items)
+void AProximaRaidHUD::HandleLootSearchResult(AProximaLootSource* Target, bool bAccepted, bool bCurrentAtServerResponse,
+	const TArray<FProximaLootViewItem>& Items)
 {
 	if (!BoundInteraction.IsValid() || BoundInteraction.Get() != GetLocalInteraction())
 	{
 		ClearInteractionBinding();
 		return;
 	}
-	LastLootFeedback = bAccepted ? TEXT("Last loot search: accepted") : TEXT("Last loot search: unavailable");
+	AProximaLootSource* CurrentTarget = nullptr;
+	TArray<FProximaLootViewItem> CurrentItems;
+	if (bAccepted && bCurrentAtServerResponse && IsValid(Target) &&
+		BoundInteraction->GetServerConfirmedLootSnapshot(CurrentTarget, CurrentItems) && CurrentTarget == Target)
+	{
+		if (LootSnapshotTarget.Get() != Target || !CurrentItems.ContainsByPredicate(
+			[this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; }))
+		{
+			SelectedLootItemId.Invalidate();
+		}
+		LootSnapshotTarget = Target;
+		LootSnapshotItems = CurrentItems;
+		LastLootFeedback = TEXT("Loot snapshot: server-confirmed; take revalidates");
+		return;
+	}
+	if (!Target || LootSnapshotTarget.Get() == Target || !bCurrentAtServerResponse)
+	{
+		LootSnapshotItems.Reset();
+		LootSnapshotTarget.Reset();
+		SelectedLootItemId.Invalidate();
+		PendingLootOperationId.Invalidate();
+	}
+	LastLootFeedback = bAccepted && bCurrentAtServerResponse ? TEXT("Last loot search: no current view") : TEXT("Last loot search: unavailable");
 }
 
 void AProximaRaidHUD::HandleLootTakeResult(FGuid OperationId, bool bAccepted, FName Reason)
@@ -259,6 +508,14 @@ void AProximaRaidHUD::HandleLootTakeResult(FGuid OperationId, bool bAccepted, FN
 		ClearInteractionBinding();
 		return;
 	}
+	if (PendingLootOperationId.IsValid() && PendingLootOperationId != OperationId)
+	{
+		return;
+	}
+	if (PendingLootOperationId.IsValid())
+	{
+		PendingLootOperationId.Invalidate();
+	}
 	LastLootFeedback = bAccepted ? TEXT("Last loot take: accepted") : TEXT("Last loot take: unavailable");
 }
 
@@ -267,12 +524,15 @@ void AProximaRaidHUD::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	RefreshThreatWarningBinding();
 	RefreshInteractionBinding();
+	RefreshWeaponBinding();
 }
 
 void AProximaRaidHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClearThreatWarningBinding();
 	ClearInteractionBinding();
+	ClearWeaponBinding();
+	CloseLootView();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -281,11 +541,16 @@ void AProximaRaidHUD::DrawHUD()
 	Super::DrawHUD();
 	RefreshThreatWarningBinding();
 	RefreshInteractionBinding();
+	RefreshWeaponBinding();
 	if (!Canvas || !GEngine || !GEngine->GetSmallFont() || !PlayerOwner || !PlayerOwner->IsLocalController())
 	{
 		return;
 	}
 
+	if (GraphicsSettingsMenu && !bLootViewOpen)
+	{
+		GraphicsSettingsMenu->Draw(*this, *Canvas);
+	}
 	const FProximaRaidHUDStatus Status = FProximaRaidHUDStatus::ReadLocal(PlayerOwner);
 	const float X = 24.0f;
 	float Y = 24.0f;
@@ -295,6 +560,13 @@ void AProximaRaidHUD::DrawHUD()
 	DrawText(Status.ExtractionText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
 	Y += LineHeight;
 	DrawText(Status.HealthText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	Y += LineHeight;
+	DrawText(Status.WeaponText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	if (!LastWeaponFeedback.IsEmpty())
+	{
+		Y += LineHeight;
+		DrawText(LastWeaponFeedback, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	}
 	if (bThreatWarningActive)
 	{
 		Y += LineHeight;
@@ -308,6 +580,19 @@ void AProximaRaidHUD::DrawHUD()
 	Y += LineHeight;
 	if (const UProximaInteractionComponent* Interaction = BoundInteraction.Get())
 	{
+		AProximaLootSource* SnapshotTarget = nullptr;
+		TArray<FProximaLootViewItem> SnapshotItems;
+		if (!Interaction->GetServerConfirmedLootSnapshot(SnapshotTarget, SnapshotItems) || SnapshotTarget != LootSnapshotTarget.Get())
+		{
+			LootSnapshotItems.Reset();
+			LootSnapshotTarget.Reset();
+			SelectedLootItemId.Invalidate();
+			PendingLootOperationId.Invalidate();
+		}
+		else
+		{
+			LootSnapshotItems = SnapshotItems;
+		}
 		const FString Prompt = Interaction->GetInteractionPrompt().ToString();
 		if (!Prompt.IsEmpty())
 		{
@@ -322,6 +607,8 @@ void AProximaRaidHUD::DrawHUD()
 	{
 		DrawText(TEXT("Interaction: unavailable"), FLinearColor::White, X, Y, GEngine->GetSmallFont());
 	}
+	Y += LineHeight;
+	DrawText(TEXT("Loot: interact to search; Tab / Back opens view"), FLinearColor::White, X, Y, GEngine->GetSmallFont());
 	if (!LastInteractionFeedback.IsEmpty())
 	{
 		Y += LineHeight;
@@ -331,5 +618,65 @@ void AProximaRaidHUD::DrawHUD()
 	{
 		Y += LineHeight;
 		DrawText(LastLootFeedback, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	}
+	if (bLootViewOpen) { DrawLootView(*Canvas); }
+}
+
+void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
+{
+	UFont* Font = GEngine ? GEngine->GetSmallFont() : nullptr;
+	if (!Font) { return; }
+	TArray<FString> Lines;
+	Lines.Add(TEXT("LOOT - LAST SERVER VIEW"));
+	Lines.Add(TEXT("Up/Down or D-pad: select"));
+	Lines.Add(TEXT("Enter / South: request take"));
+	Lines.Add(TEXT("Tab / Back / Esc / East: close"));
+	TArray<FProximaLootViewItem> Items;
+	if (!GetLootSnapshot(Items))
+	{
+		SelectedLootItemId.Invalidate();
+		Lines.Add(TEXT("No current view. Close and search again."));
+	}
+	else if (Items.IsEmpty())
+	{
+		SelectedLootItemId.Invalidate();
+		Lines.Add(TEXT("No items in the last server view."));
+	}
+	else
+	{
+		const int32 SelectedIndex = Items.IndexOfByPredicate([this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; });
+		const int32 First = SelectedIndex == INDEX_NONE ? 0 : (SelectedIndex / 6) * 6;
+		Lines.Add(FString::Printf(TEXT("Items %d-%d of %d"), First + 1, FMath::Min(First + 6, Items.Num()), Items.Num()));
+		for (int32 Index = First; Index < FMath::Min(First + 6, Items.Num()); ++Index)
+		{
+			Lines.Add(FString::Printf(TEXT("%s %d. %s x%d"), Index == SelectedIndex ? TEXT(">") : TEXT(" "),
+				Index + 1, *Items[Index].DefinitionId.ToString().Left(48), Items[Index].Quantity));
+		}
+		if (SelectedIndex == INDEX_NONE) { Lines.Add(TEXT("Select an item before taking.")); }
+	}
+	Lines.Add(PendingLootOperationId.IsValid() ? TEXT("Waiting for server response.") : TEXT("Take is rechecked by the server."));
+	if (!LastLootFeedback.IsEmpty()) { Lines.Add(LastLootFeedback); }
+
+	const float AvailableWidth = InCanvas.SizeX * 0.53f;
+	const float AvailableHeight = InCanvas.SizeY * 0.9f;
+	float MaxWidth = 0.0f;
+	float LineHeight = 0.0f;
+	for (const FString& Line : Lines)
+	{
+		float Width = 0.0f;
+		float Height = 0.0f;
+		GetTextSize(Line, Width, Height, Font);
+		MaxWidth = FMath::Max(MaxWidth, Width);
+		LineHeight = FMath::Max(LineHeight, Height);
+	}
+	if (MaxWidth <= 0.0f || LineHeight <= 0.0f || AvailableWidth <= 16.0f || AvailableHeight <= 16.0f) { return; }
+	const float Scale = FMath::Min(1.0f, FMath::Min((AvailableWidth - 16.0f) / MaxWidth,
+		(AvailableHeight - 16.0f) / (LineHeight * Lines.Num())));
+	const float X = InCanvas.SizeX - AvailableWidth;
+	const float Y = InCanvas.SizeY * 0.05f;
+	DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.95f), X, Y, AvailableWidth, LineHeight * Scale * Lines.Num() + 16.0f);
+	for (int32 Index = 0; Index < Lines.Num(); ++Index)
+	{
+		DrawText(Lines[Index], FLinearColor::White, X + 8.0f, Y + 8.0f + Index * LineHeight * Scale, Font, Scale);
 	}
 }
