@@ -5,6 +5,8 @@
 #include "ProximaWeaponComponent.generated.h"
 
 class UProximaInventoryComponent;
+class UProximaHitscanComponent;
+class AProximaCharacter;
 
 DECLARE_DELEGATE_RetVal_OneParam(bool, FProximaWeaponEligibilityCheck, const AActor*);
 
@@ -22,7 +24,7 @@ enum class EProximaBallisticPolicy : uint8
 {
     Unconfigured,
     ServerTrace,
-    ServerProjectile
+    ServerProjectile // Reserved; weapon configuration currently supports ServerTrace only.
 };
 
 USTRUCT(BlueprintType)
@@ -77,7 +79,10 @@ public:
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-    void SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+    bool SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+
+    bool MatchesConfiguration(const FGuid& InRaidInstanceId, const FGuid& InWeaponInstanceId) const;
+    void InterruptReload();
 
     bool ConfigureWeapon(FGuid RaidInstanceId, FGuid WeaponInstanceId, FName DefinitionId, int32 Capacity, int32 InitialLoadedAmmo,
         float InFireInterval, float InReloadDuration, FName InAmmoDefinitionId, EProximaBallisticPolicy InBallisticPolicy);
@@ -97,6 +102,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Weapons")
     FProximaWeaponActionResolved OnActionResolved;
 
+    // Observation only: this delegate is not an authoritative ballistic consumer.
     UPROPERTY(BlueprintAssignable, Category="Weapons")
     FProximaAcceptedShotEvent OnAcceptedShot;
 
@@ -114,6 +120,9 @@ protected:
     FGuid ActiveReloadOperationId;
 
 private:
+    friend class AProximaCharacter;
+    friend class UProximaHitscanComponent;
+
     struct FShotRequestRecord
     {
         FVector AimDirection = FVector::ZeroVector;
@@ -138,6 +147,15 @@ private:
     TMap<FGuid, FName> CancelReloadResults;
     FTimerHandle ReloadTimerHandle;
     FProximaWeaponEligibilityCheck EligibilityValidator;
+    FProximaWeaponEligibilityCheck RequiredEligibilityValidator;
+    TWeakObjectPtr<UProximaHitscanComponent> HitscanConsumer;
+    bool bEligibilityValidatorInstalled = false;
+    bool bRequiredEligibilityValidatorInstalled = false;
+
+    bool InstallRequiredEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+    bool EnsureEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
+    bool RegisterHitscanConsumer(UProximaHitscanComponent* Consumer);
+    void UnregisterHitscanConsumer(const UProximaHitscanComponent* Consumer);
 
     UFUNCTION(Server, Reliable)
     void ServerRequestFire(FGuid RequestId, FVector_NetQuantizeNormal AimDirection);
@@ -158,5 +176,6 @@ private:
 
     void CompleteReload();
     void NotifyActionResolved(FGuid RequestId, FName Result);
+    FName GetActionEligibilityFailure() const;
 };
 

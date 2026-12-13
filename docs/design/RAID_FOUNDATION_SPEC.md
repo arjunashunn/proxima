@@ -1,10 +1,16 @@
 # Raid Foundation Specification
 
-**Status:** Proposed foundation contract; not implemented  
+**Status:** Proposed foundation contract; partial native integration configured, not a playable raid
 **Scope:** The first playable authoritative raid/extraction loop only  
 **Repository basis:** [SWARM_MASTER_PROMPT.md](../../.github/SWARM_MASTER_PROMPT.md), [002_SYSTEMS_DESIGN_BIBLE.md](../../.github/prompt_library/002_SYSTEMS_DESIGN_BIBLE.md), [011_FEATURE_PROTOCOLS.md](../../.github/prompt_library/011_FEATURE_PROTOCOLS.md), and [SWARM_BASELINE.md](../architecture/SWARM_BASELINE.md)
 
-This document defines only the minimum raid lifecycle needed to enter a map, play under server authority, leave by an extraction, and receive a deterministic outcome. It is not a complete raid, game-mode, beta, or content specification. Repository evidence for gameplay implementation, network contracts, item schemas, accounts, matchmaking, and backend services does not currently exist; proposals below are explicitly marked as such.
+This document defines only the minimum raid lifecycle needed to enter a map, play under server authority, leave by an extraction, and receive a deterministic outcome. It is not a complete raid, game-mode, beta, or content specification. Repository evidence for a configured raid map, canonical network contracts, item schemas, accounts, matchmaking, and backend services does not currently exist; proposals below are explicitly marked as such.
+
+## Current native integration (partial)
+
+The project defaults to the native `AProximaGameMode` for client and server map starts. Its class defaults select `AProximaCharacter`, `AProximaGameState`, and `AProximaRaidHUD`. This only wires existing native classes; it does not create or select a map, endpoint actors, or production content.
+
+Participant setup remains an explicit trusted-server responsibility. After possession and valid player-state initialization, an approved identity authority must provide the participant identity to `AProximaCharacter::BindRaidParticipantIdentity`. The game mode and extraction component intentionally fail closed when identity is missing or registration is invalid; callers must not derive or invent an identity. Weapon use likewise remains disabled until its required raid and shot policies are explicitly installed. A map/host integration must also configure extraction endpoints with valid IDs, radius, hold duration, and server availability before they can be used.
 
 ## 1. Purpose
 

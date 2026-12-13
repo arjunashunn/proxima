@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "Core/ProximaTypes.h"
+#include "Raid/ProximaRaidResult.h"
 #include "ProximaGameState.generated.h"
 
 UENUM(BlueprintType)
@@ -34,10 +35,14 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Raid")
 	int32 RaidSequence = 0;
 
+	// Server-local result history; intentionally not reflected or replicated.
+	TArray<FProximaRaidResult> FinalizedRaidResults;
+
 private:
 	friend class AProximaGameMode;
 
 	void SetAuthoritativeRaidState(const FProximaRaidId& NewRaidInstanceId, EProximaRaidPhase NewPhase, int32 NewSequence);
+	bool AddAuthoritativeRaidResult(const FProximaRaidResult& Result);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };
