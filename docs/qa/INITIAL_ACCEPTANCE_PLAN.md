@@ -46,7 +46,7 @@ using a numeric budget as a release gate.
 
 | Stage | Scope and exit decision | Measurable exit evidence | Unresolved decisions / blockers |
 |---|---|---|---|
-| **Q0 — Qualification readiness** | Establish an approved architecture and reproducible test/build environment before implementation acceptance. | Five dependency matrices and subsystem ownership are reviewed; first-raid scope and contracts are approved; a clean checkout can build the intended target using documented steps; automated test command and evidence retention are identified. | A local incremental baseline editor build succeeded, but relied on an uncommitted engine change and a shortened drive path. Clean-checkout reproducibility, intended game/server targets, target hardware, and numeric network/performance budgets remain unverified. |
+| **Q0 — Qualification readiness** | Establish an approved architecture and reproducible test/build environment before implementation acceptance. | Five dependency matrices and subsystem ownership are reviewed; first-raid scope and contracts are approved; a clean checkout can build the intended target using documented steps; automated test command and evidence retention are identified. | A local incremental baseline editor build succeeded using an engine change now included in the pinned submodule commit and a shortened drive path. Clean-checkout reproducibility, intended game/server targets, target hardware, and numeric network/performance budgets remain unverified. |
 | **Q1 — First executable raid** | Qualify a small, runnable client/server raid slice, not a beta. Scope its critical journeys from approved contracts (such as connecting to a raid, executing the approved core loop, and completing/exiting with a verified result). | Clean build and startup; approved journeys pass their automated checks; server authority is demonstrated for scoped state changes; multiplayer tests pass on the agreed topology; static/security/exploit checks have no blocking findings; telemetry and profiling evidence is captured; docs and regression tests are present. Evidence is revision- and environment-specific. | Product owners must define the exact raid loop, supported player count/topology, game-state authority rules, target hardware, acceptable latency/bandwidth/frame-time/server-load budgets, load profile, and any service dependencies. No Q1 pass until required numeric budgets and toolchain are approved. |
 | **Q2 — Integrated progression systems** | Qualify each introduced persistence, progression, economy, AI, social, or content system against its contract and integration dependencies. | Per-feature test layers and feature-protocol evidence pass; persistence and transactional boundaries are exercised; cross-system journeys and upgrade/migration regression evidence pass; operational and telemetry signals are reviewed. | Numeric scale, availability, recovery, retention, privacy, and service SLAs remain owner decisions unless already approved. Beta-only systems are not implied by Q1. |
 | **Q3 — Beta qualification** | Qualify the complete beta scope from `014_BETA_READY_CRITERIA.md`. | Every listed beta criterion has current evidence and an accountable owner; exact content counts and 100-hour progression path are demonstrated; no placeholders, missing UI/systems, mock-data dependencies, or unresolved blockers remain; all applicable quality gates pass. | Beta hardware matrix, performance/load budgets, player scale, regions, availability/recovery targets, accessibility/localization acceptance measures, release support model, and deployment/toolchain setup require approval where not specified. Beta is not declared until all criteria and blockers are resolved. |
@@ -187,10 +187,11 @@ toolchain, decision, test, or evidence; neither grants feature completion.
 ## 7. Current qualification status
 
 **No acceptance verdict is issued.** An incremental baseline editor build
-succeeded locally using the Windows C++ toolchain, an uncommitted engine patch,
-and a shortened drive path. This is not a clean-checkout build or evidence that
-the separate gameplay draft compiles or runs. Engine-independent service and
-rules tests exist, but they do not establish a playable networked raid.
+succeeded locally using the Windows C++ toolchain, an engine patch now included
+in the pinned submodule commit, and a shortened drive path. This is not a
+clean-checkout build or evidence that integrated gameplay compiles or runs.
+Engine-independent service and rules tests exist, but they do not establish a
+playable networked raid.
 
 The first playable map, authoritative gameplay-to-service integration, and
 multiplayer runtime evidence remain outstanding. This plan does not claim that
