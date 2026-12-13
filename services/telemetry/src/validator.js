@@ -55,8 +55,16 @@ function checkString(value, path, limits, format) {
   if (EMAIL.test(value) || IPV4.test(value) || BEARER.test(value) || JWT.test(value) || SECRET_ASSIGNMENT.test(value) || PEM_PRIVATE_KEY.test(value) || PHONE.test(value)) {
     fail('sensitive_value', `${path} contains a prohibited personal or secret-like value`);
   }
-  if (format === 'date-time' && (!Number.isFinite(Date.parse(value)) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value))) {
-    fail('invalid_field', `${path} must be an ISO date-time`);
+  if (format === 'date-time') {
+    const date = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+    const year = date && Number(date[1]);
+    const month = date && Number(date[2]);
+    const day = date && Number(date[3]);
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (!date || !Number.isFinite(Date.parse(value)) || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) {
+      fail('invalid_field', `${path} must be an ISO date-time`);
+    }
   }
   if (format === 'event-name' && !EVENT_NAME.test(value)) fail('invalid_field', `${path} is not a valid event name`);
   if (format === 'token' && (!TOKEN.test(value) || value.length > 128)) fail('invalid_field', `${path} must be a bounded token`);
@@ -75,12 +83,19 @@ function scanValue(value, path, limits, depth = 0, stats = { properties: 0 }, an
     return;
   }
   if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) fail('invalid_value', `${path} must be a plain array`);
     if (value.length > limits.maxArrayLength) fail('array_too_large', `${path} exceeds the array limit`);
     if (ancestors.has(value)) fail('invalid_value', `${path} contains a cycle`);
     ancestors.add(value);
+    if (Reflect.ownKeys(value).length !== value.length + 1) fail('invalid_value', `${path} contains extra or missing properties`);
     for (let index = 0; index < value.length; index += 1) {
-      if (!Object.hasOwn(value, index)) fail('invalid_value', `${path} contains a sparse array`);
-      scanValue(value[index], `${path}[${index}]`, limits, depth + 1, stats, ancestors);
+      stats.properties += 1;
+      if (stats.properties > limits.maxProperties) fail('too_many_properties', 'Event exceeds the property limit');
+      const descriptor = Object.getOwnPropertyDescriptor(value, index);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) {
+        fail('invalid_value', `${path}[${index}] must be an enumerable data property`);
+      }
+      scanValue(descriptor.value, `${path}[${index}]`, limits, depth + 1, stats, ancestors);
     }
     ancestors.delete(value);
     return;
@@ -93,7 +108,7 @@ function scanValue(value, path, limits, depth = 0, stats = { properties: 0 }, an
     for (const key of Reflect.ownKeys(value)) {
       if (typeof key !== 'string') fail('invalid_value', `${path} contains a symbol key`);
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      if (!descriptor || !Object.hasOwn(descriptor, 'value')) fail('invalid_value', `${path}.${key} must be a data property`);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) fail('invalid_value', `${path}.${key} must be an enumerable data property`);
       stats.properties += 1;
       if (stats.properties > limits.maxProperties) fail('too_many_properties', 'Event exceeds the property limit');
       if (SENSITIVE_KEY.test(key)) fail('sensitive_field', `${path}.${key} is prohibited`);

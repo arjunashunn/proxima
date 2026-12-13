@@ -1,0 +1,14 @@
+{
+  "name": "@proxima/hideout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-independent hideout progression rules and transaction contracts.",
+  "scripts": {
+    "test": "node --test",
+    "benchmark": "node bench/hideout.bench.js"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

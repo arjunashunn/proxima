@@ -25,7 +25,7 @@ preparation cycle:
 4. Prepare a bounded kit for the next raid.
 5. Unlock the next useful choice through facilities, access, or reputation.
 
-The hideout is a settlement foothold, not a self-contained town simulation.
+The hideout is a shipboard foothold, not a self-contained town simulation.
 It represents space and services to which the player has a durable claim
 through a local household or crew agreement. Exact architecture, location,
 gravity, local institutions, and ownership law remain unapproved.
@@ -44,7 +44,7 @@ gravity, local institutions, and ownership law remain unapproved.
 - Feel accountable for access and resources while still being able to continue
   after a poor raid or a small mistake.
 - Preserve personal ownership boundaries while allowing explicit crew or
-  settlement interactions defined elsewhere.
+  shipboard community interactions defined elsewhere.
 - Keep ordinary hideout actions local, understandable, and independent of raid
   matchmaking.
 
@@ -75,15 +75,15 @@ gravity, local institutions, and ownership law remain unapproved.
    upgrade, work order, or transfer without double-consuming resources or
    granting duplicate outputs.
 
-## 4. Relationship to the settlement
+## 4. Relationship to shipboard communities
 
-The hideout is one player-facing manifestation of settlement life. It can
+The hideout is one player-facing manifestation of life aboard the ship. It can
 expose, but must not silently define, broader politics:
 
 - **Habitat Compact relationships** may determine access to maintained
   enclosed spaces or shared recovery capacity.
 - **Transit and worksite relationships** may determine route information,
-  contracted goods, or access to external work.
+  contracted goods, or access to work elsewhere aboard the ship.
 - **Mission records** may unlock an additional decision or explain provenance,
   but must not serve as a generic arbitrary upgrade currency.
 - **Unaffiliated households or crews** may share or delegate access only under
@@ -234,7 +234,7 @@ Candidate choices may include:
 
 - Immediate use of an approved treatment or prepared consumable.
 - Delay recovery while choosing a lower-risk kit or avoiding a resource cost.
-- Delegate to a settlement facility that has capacity or access availability.
+- Delegate to a shipboard facility that has capacity or access availability.
 - Return to a raid with an unresolved or persistent condition only when the
   Medical owner explicitly permits it.
 

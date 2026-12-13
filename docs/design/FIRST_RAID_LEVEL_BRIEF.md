@@ -1,7 +1,8 @@
 # First Raid Level Brief
 
 **Status:** Graybox proposal; setting and layout are unapproved  
-**Scope:** One compact contested worksite for the first authoritative raid slice  
+**Scope:** One compact contested worksite aboard the generation ship for the first authoritative raid slice.
+
 **Related contracts:** [World Foundation](../world/WORLD_FOUNDATION.md), [Raid Foundation](RAID_FOUNDATION_SPEC.md), [Network Foundation](../networking/NETWORK_FOUNDATION.md), [AI Systems Foundation](../ai/AI_SYSTEMS_FOUNDATION.md)
 
 ## Design intent
@@ -12,8 +13,8 @@ The design uses only high-level extraction-shooter ideas: incomplete information
 
 ## Assumptions and open parameters
 
-- **Setting assumption — TBD:** A small, locally contested service or materials worksite in the Proxima settlement. Its exact purpose, ownership, operating history, pressure environment, and reason rival crews can enter remain to be established against the World Foundation.
-- **Map assumptions — TBD:** Single connected play space; exact site, entry/spawn arrangement, orientation, verticality, environmental hazards, extraction fiction, and route permissions are undecided. Do not assume a planet surface, breathable air, Earth-normal gravity, or a particular transport technology.
+- **Setting:** A contested service or materials worksite aboard the generation ship. Its exact purpose, ownership, operating history, pressure environment, and reason rival crews can enter remain to be established against the World Foundation.
+- **Map assumptions — TBD:** Single connected shipboard play space; exact compartment, entry/spawn arrangement, orientation, verticality, environmental hazards, extraction fiction, and route permissions are undecided. Do not assume a planetary surface, Earth-normal gravity, or a particular transport technology.
 - **Scale — TBD:** Overall dimensions, traversal times, player count, party size, spawn count, guard tuning, loot quantity, and server/performance budgets are not set here. Validate scale against the raid, networking, and performance owners before production.
 - **Content assumptions — TBD:** Loot identities, capacity/encumbrance rules, access controls, extraction timings, guard sensory/tactical behavior, and whether both proposed exits are available in the first slice require owner approval.
 - **Proposal boundary:** These are design requirements for a graybox, not approved canon or authorization to implement. No map, asset, or code production is specified.
@@ -48,7 +49,7 @@ Propose two loot opportunities with different commitment profiles:
 - **Primary parcel:** A compact, clearly signposted objective in a work bay visible or inferable from the apron. It is the reliable “take value and consider leaving” option.
 - **Optional salvage:** A second cache on a service-loop branch. It offers additional potential value but costs time and can make the return trip riskier. Its final item type and capacity impact are **TBD**; do not assume a new inventory rule for this level.
 
-Propose two extraction endpoints, subject to the raid owner confirming credible worksite functions and whether both are in scope: a **near apron-side return point** that is quick to reach but exposed, and a **far service-side return point** reached by the longer loop. The endpoints are alternatives, not sequential objectives. Their exact fiction, availability, eligibility, and any shared-use rules are **TBD**.
+Propose two shipboard extraction endpoints, subject to the raid owner confirming credible worksite functions and whether both are in scope: a **near apron-side return point** that is quick to reach but exposed, and a **far service-side return point** reached by the longer loop. Each returns players to an area outside the contested raid space, not off the ship. The endpoints are alternatives, not sequential objectives. Their exact fiction, availability, eligibility, and any shared-use rules are **TBD**.
 
 The intended decision is observable in play: leave promptly with the primary parcel, spend more time for optional salvage and choose a return route, or abandon loot and prioritize a safer exit. Do not balance this through hidden timers or arbitrary access locks. Any extraction hold, cancellation, occupancy, and final outcome must follow the server-authoritative Raid Foundation contract; the level supplies validated endpoint locations and readable approaches, not a separate extraction system.
 

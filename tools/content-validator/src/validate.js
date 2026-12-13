@@ -108,6 +108,10 @@ export function validateRecords(entries, schemaSet = loadSchemas()) {
         add('error', 'ref.unresolved', ref.path, `${ref.id} does not resolve to any definition`);
         continue;
       }
+      if (target.family !== ref.family) {
+        add('error', 'ref.family_mismatch', ref.path, `${ref.id} is defined as ${target.family}, expected ${ref.family}`);
+        continue;
+      }
       if (target.lifecycle_state === 'retired' || target.lifecycle_state === 'rejected') {
         add('error', 'ref.dead_target', ref.path, `${ref.id} is ${target.lifecycle_state}`);
       } else if (target.lifecycle_state === 'deprecated' && ref.path !== '$.superseded_by') {
@@ -122,7 +126,9 @@ export function validateRecords(entries, schemaSet = loadSchemas()) {
     if (record.family === 'attachment') {
       for (const w of record.compatible_weapon_refs ?? []) {
         const weapon = unique(w);
-        if (weapon && weapon.no_attachment_support !== true && !(weapon.attachment_slots ?? []).includes(record.slot)) {
+        if (weapon && weapon.no_attachment_support !== true &&
+            (weapon.attachment_slots === undefined || Array.isArray(weapon.attachment_slots)) &&
+            !(weapon.attachment_slots ?? []).includes(record.slot)) {
           add('error', 'attachment.slot_unsupported', '$.slot', `weapon ${w} does not declare slot ${record.slot}`);
         } else if (weapon && weapon.no_attachment_support === true) {
           add('error', 'attachment.slot_unsupported', '$.compatible_weapon_refs', `weapon ${w} declares no attachment support`);

@@ -35,7 +35,9 @@ const ingest = createInMemoryTelemetryIngest({ limits: {
 const receipt = ingest.ingestBatch([event]);
 ```
 
-`ingestBatch` validates the complete batch before mutation, enforces configured event/byte bounds, and deduplicates identical `event_id` deliveries in memory. Reusing an ID for different content and exhausting deduplication capacity fail closed. Delivery, loss, retry, and storage durability are outside this stub; telemetry does not control gameplay outcomes.
+`ingestBatch` stages validated snapshots before mutation, enforces configured event/byte bounds, and deduplicates identical `event_id` deliveries in memory. Reentrant calls on the same ingest instance are rejected while a batch is being processed. Batch bytes are the UTF-8 size of the compact JSON array, including brackets and commas; `maxProperties` counts object properties and array elements. Reusing an ID for different content and exhausting deduplication capacity fail closed. Delivery, loss, retry, and storage durability are outside this stub; telemetry does not control gameplay outcomes.
+
+Event values must be ordinary JSON-shaped data, with enumerable data properties and plain arrays; accessors, array extensions, and non-enumerable fields are rejected. This reference API assumes trusted JavaScript execution and unmodified built-in prototypes, not hostile proxies or concurrent mutation by arbitrary code. Parse and limit untrusted transport input before calling it.
 
 `AntiAbuseSignalAggregator` aggregates counts for a fixed set of coarse signals only. It accepts no actor identifiers or evidence and triggers no enforcement, trust score, or moderation decision. Numeric thresholds and automated safeguards remain unapproved and out of scope.
 

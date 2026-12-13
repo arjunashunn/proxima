@@ -7,13 +7,22 @@ const DEAD = new Set(['UNHEALTHY', 'STOPPED']);
 
 // States: REGISTERING -> READY -> ALLOCATED -> RESETTING -> READY; any -> DRAINING | UNHEALTHY | STOPPED.
 // RESETTING (matchmaking-side) means the allocation ended and the server has not yet reported a safe reset.
-export function createServerRegistry(ctx) {
-  const servers = new Map();
-  const epochs = new Map();
+export const createServerState = () => ({ servers: new Map(), epochs: new Map() });
+
+export function createServerRegistry(ctx, state = createServerState()) {
+  const { servers, epochs } = state;
   let onAllocationLost = () => {};
 
   const view = (s) => structuredClone(s);
   const get = (id) => servers.get(id) ?? fail('SERVER_UNKNOWN', 'unknown server');
+
+  function verifyServer(serverId, credential) {
+    try {
+      return ctx.serverAuth.verify({ serverId, credential }) === true;
+    } catch {
+      return false;
+    }
+  }
 
   function markDead(s, state, reason) {
     const allocationId = s.allocationId;
@@ -34,6 +43,32 @@ export function createServerRegistry(ctx) {
     }
   }
 
+  function expireServer(s) {
+    if (DEAD.has(s.state)) return false;
+    const now = ctx.clock.now();
+    const to = ctx.config.heartbeatTimeoutMs;
+    if (to !== null && now - s.lastHeartbeatAt > to) {
+      ctx.noteReconciliation();
+      markDead(s, 'UNHEALTHY', 'HEARTBEAT_TIMEOUT');
+      return true;
+    }
+    if (s.state === 'DRAINING' && s.allocationId && s.drainDeadlineAt !== null && now >= s.drainDeadlineAt) {
+      ctx.noteReconciliation();
+      markDead(s, 'UNHEALTHY', 'DRAIN_DEADLINE_EXCEEDED');
+      return true;
+    }
+    return false;
+  }
+
+  function authenticate({ serverId, credential, leaseVersion }) {
+    if (!verifyServer(serverId, credential)) ctx.failServerAuthentication('UNAUTHORIZED', 'server credential rejected');
+    const s = servers.get(serverId) ?? ctx.failServerAuthentication('SERVER_UNKNOWN', 'unknown server');
+    if (s.leaseVersion !== leaseVersion) ctx.failServerAuthentication('LEASE_FENCED', 'stale lease version');
+    const expired = expireServer(s);
+    if (DEAD.has(s.state)) ctx.failServerAuthentication('SERVER_NOT_ACTIVE', `server is ${s.state}; re-register required`, expired);
+    return s;
+  }
+
   return {
     bindAllocationLossHandler(fn) {
       onAllocationLost = fn;
@@ -44,13 +79,17 @@ export function createServerRegistry(ctx) {
       nonEmptyString(serverId, 'serverId');
       nonEmptyString(buildId, 'buildId');
       nonEmptyString(endpoint, 'endpoint');
-      if (!ctx.serverAuth.verify({ serverId, credential })) fail('UNAUTHORIZED', 'server credential rejected');
+      if (!verifyServer(serverId, credential)) fail('UNAUTHORIZED', 'server credential rejected');
       const raid = (capabilities?.raidConfigVersions ?? []).filter((v) => ctx.config.supportedRaidConfigVersions.includes(v));
       const policy = (capabilities?.policyVersions ?? []).filter((v) => ctx.config.supportedPolicyVersions.includes(v));
       if (raid.length === 0 || policy.length === 0) fail('VERSION_INCOMPATIBLE', 'no supported raid/policy versions');
 
       const prior = servers.get(serverId);
-      const leaseVersion = (epochs.get(serverId) ?? 0) + 1;
+      const previousEpoch = epochs.get(serverId) ?? 0;
+      if (!Number.isSafeInteger(previousEpoch) || previousEpoch < 0 || previousEpoch >= Number.MAX_SAFE_INTEGER) {
+        fail('LEASE_EXHAUSTED', 'server lease sequence exhausted or invalid');
+      }
+      const leaseVersion = previousEpoch + 1;
       epochs.set(serverId, leaseVersion);
       const stranded = prior?.allocationId ?? null;
       const s = {
@@ -66,11 +105,9 @@ export function createServerRegistry(ctx) {
       return view(s);
     },
 
-    heartbeat({ schemaVersion, serverId, leaseVersion, sequence, processState, healthState, allocationId = null }) {
+    heartbeat({ schemaVersion, serverId, credential, leaseVersion, sequence, processState, healthState, allocationId = null }) {
       ctx.assertSchema(schemaVersion);
-      const s = get(serverId);
-      if (s.leaseVersion !== leaseVersion) fail('LEASE_FENCED', 'stale lease version');
-      if (DEAD.has(s.state)) fail('SERVER_NOT_ACTIVE', `server is ${s.state}; re-register required`);
+      const s = authenticate({ serverId, credential, leaseVersion });
       if (!Number.isInteger(sequence) || sequence <= s.lastSequence) fail('STALE_HEARTBEAT', 'non-monotonic heartbeat sequence');
       if (!PROCESS.has(processState) || !HEALTH.has(healthState)) fail('VALIDATION_FAILED', 'unknown process or health state');
       s.lastSequence = sequence;
@@ -82,6 +119,8 @@ export function createServerRegistry(ctx) {
         markDead(s, 'STOPPED', 'SERVER_REPORTED_STOPPED');
       } else if (processState === 'DRAINING') {
         startDrain(s, 'SERVER_REPORTED_DRAINING');
+      } else if (s.state === 'READY' && (processState !== 'READY' || allocationId !== null)) {
+        s.state = 'REGISTERING';
       } else if (
         processState === 'READY' && healthState === 'HEALTHY' && allocationId === null &&
         s.allocationId === null && ['REGISTERING', 'RESETTING'].includes(s.state)
@@ -108,30 +147,26 @@ export function createServerRegistry(ctx) {
     getServer: (id) => view(get(id)),
 
     sweep() {
-      const now = ctx.clock.now();
       const lost = [];
       for (const s of servers.values()) {
-        if (DEAD.has(s.state)) continue;
-        const to = ctx.config.heartbeatTimeoutMs;
-        if (to !== null && now - s.lastHeartbeatAt > to) {
-          markDead(s, 'UNHEALTHY', 'HEARTBEAT_TIMEOUT');
-          lost.push(s.serverId);
-        } else if (s.state === 'DRAINING' && s.allocationId && s.drainDeadlineAt !== null && now >= s.drainDeadlineAt) {
-          markDead(s, 'UNHEALTHY', 'DRAIN_DEADLINE_EXCEEDED');
-          lost.push(s.serverId);
-        }
+        if (expireServer(s)) lost.push(s.serverId);
       }
       return lost;
     },
 
     internal: {
       raw: get,
+      authenticate,
+      reconcile: (serverId) => expireServer(get(serverId)),
       pickAllocatable(raidConfigVersion, policyVersion) {
         return [...servers.values()]
-          .filter((s) =>
+          .filter((s) => {
+            expireServer(s);
+            return (
             s.state === 'READY' && s.health === 'HEALTHY' && s.allocationId === null &&
             s.capabilities.raidConfigVersions.includes(raidConfigVersion) &&
-            s.capabilities.policyVersions.includes(policyVersion))
+            s.capabilities.policyVersions.includes(policyVersion));
+          })
           .sort((a, b) => a.registeredSequence - b.registeredSequence)[0] ?? null;
       },
       reserve(s, allocationId) {

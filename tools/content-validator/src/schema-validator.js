@@ -81,11 +81,11 @@ export class SchemaSet {
     }
     if (typeOf(value) === 'object') {
       for (const key of schema.required ?? []) {
-        if (!(key in value)) errors.push({ path: `${path}.${key}`, rule: 'required', message: 'missing required field' });
+        if (!Object.hasOwn(value, key)) errors.push({ path: `${path}.${key}`, rule: 'required', message: 'missing required field' });
       }
       const props = schema.properties ?? {};
       for (const [key, v] of Object.entries(value)) {
-        if (key in props) this.#walk(v, props[key], file, `${path}.${key}`, errors, refs);
+        if (Object.hasOwn(props, key)) this.#walk(v, props[key], file, `${path}.${key}`, errors, refs);
         else if (schema.additionalProperties === false) errors.push({ path: `${path}.${key}`, rule: 'additionalProperties', message: 'unknown field' });
       }
     }

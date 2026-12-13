@@ -24,4 +24,9 @@ State transitions return new frozen values; callers retain the returned state. T
 
 Schema version `1` is the only supported version. Any other version fails closed. Balance-sensitive durations, cadence, item fit, inventory capacity, and initial health/ammunition are supplied by the caller; this package defines no production tuning. Weapon reload reservation/commit receipts model the Inventory boundary and do not mutate a canonical account reserve. Loot is consumed only after a matching successful inventory receipt. Raid results are immutable and same-key/different-payload retries are rejected.
 
+The provisional bridge in `services/settlement` translates `buildRaidResult` output and a
+caller-supplied trusted identity binding and loot snapshot into a settlement proposal.
+Raid-core's result is not itself a settlement payload or evidence of authorization; see
+the settlement README for supported outcomes, snapshot binding, and limitations.
+
 Numeric values in `test/` are explicitly test-only fixtures, not balance recommendations. The package contains original Proxima domain logic and no third-party runtime dependency.

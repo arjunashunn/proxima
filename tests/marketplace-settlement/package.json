@@ -1,0 +1,11 @@
+{
+  "name": "proxima-marketplace-settlement-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

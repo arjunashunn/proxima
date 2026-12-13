@@ -8,6 +8,8 @@ node --test
 ```
 
 Exit codes: `0` clean, `1` errors (or warnings with `--strict`), `2` usage error.
+Only `--json` and `--strict` are accepted options; unknown or duplicate options are usage errors.
+Use `--` before a directory whose name begins with `-`.
 Each `.json` file holds one record or an array of records; directories are walked recursively.
 
 ## Rules

@@ -10,12 +10,12 @@ implemented systems, asset counts, or delivery dates.
 ## Provisional visual language
 
 **Working direction (unapproved):** restrained, tactile industrial realism for
-a remote human settlement where maintenance and logistics are visible in the
+a generation ship where maintenance and logistics are visible in the
 built environment. Favor functional forms, repairable construction, clear
 human scale, and evidence of repeated use over spectacle, pristine
 science-fiction luxury, or generic military ornament. Environments should
 suggest people maintaining essential infrastructure without depicting
-constant catastrophe or a universally ruined colony.
+constant catastrophe or a uniformly ruined ship.
 
 - **Silhouette and composition:** establish readable shapes at gameplay
   distance; use structural rhythm, access routes, and controlled sightlines to
@@ -39,7 +39,8 @@ constant catastrophe or a universally ruined colony.
 - **Lighting and atmosphere:** favor plausible, motivated fixtures and
   legible gameplay values. Distinct lighting conditions may support orientation
   and mood, but must not obscure threats, routes, or interaction cues. Any
-  exterior, planetary, gravity, or habitat assumptions remain unapproved.
+  exterior, gravity, or habitat assumptions remain unapproved; playable
+  environments remain aboard the ship.
 - **Human presence:** use clothing, equipment, and personal objects to imply
   varied roles and lived experience, not fixed moral alignment or
   faction-wide uniformity. Avoid implying a finalized culture, language, or

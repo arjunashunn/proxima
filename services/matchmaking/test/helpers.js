@@ -17,7 +17,7 @@ export const TEST_CONFIG = {
   drainDeadlineMs: 300
 };
 
-export function setup(overrides = {}) {
+export function setup(overrides = {}, ports = {}, factory = createMatchmaking) {
   const clock = new ManualClock(1000);
   const events = new RecordingEvents();
   const revoked = new Set();
@@ -29,10 +29,10 @@ export function setup(overrides = {}) {
     }
   };
   const serverAuth = { verify: ({ credential }) => credential === 'good-cred' };
-  const mm = createMatchmaking({
+  const mm = factory({
     config: { ...TEST_CONFIG, ...overrides },
     clock, events, ids: new SequentialIds(),
-    signer: createHmacSigner(randomBytes(32)), identity, serverAuth
+    signer: createHmacSigner(randomBytes(32)), identity, serverAuth, ...ports
   });
   const server = (serverId = 'srv1', extra = {}) =>
     new MockGameServer({ matchmaking: mm, serverId, credential: 'good-cred', raidConfigVersions: ['rc1'], policyVersions: ['p1'], ...extra });

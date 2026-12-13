@@ -14,7 +14,7 @@ const authenticator = staticAuthenticator({
 
 function setup() {
   const store = createInMemoryStore();
-  const svc = createSettlementService({ store, clock: fixedClock(), ids: sequentialIds(), authenticator });
+  const svc = createSettlementService({ store, clock: fixedClock(), ids: sequentialIds(), authenticator, allowUnboundLocalPrototype: true });
   return { store, svc };
 }
 
@@ -116,7 +116,7 @@ test('rejects invalid payloads, key mismatch and identity mismatch', () => {
 
 test('failed commit leaves no partial state', () => {
   const store = createInMemoryStore();
-  const svc = createSettlementService({ store, clock: fixedClock(), ids: { next: () => { throw new Error('id down'); } }, authenticator });
+  const svc = createSettlementService({ store, clock: fixedClock(), ids: { next: () => { throw new Error('id down'); } }, authenticator, allowUnboundLocalPrototype: true });
   assert.throws(() => svc.settleRaidResult('cred-good', result(), 'key-1'));
   assert.equal(svc.reconcile().totals.settlements, 0);
   assert.equal(svc.getInventory('acc-1').length, 0);

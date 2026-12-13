@@ -1,0 +1,10 @@
+{
+  "name": "proxima-ue-acceptance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "preflight": "node ./run.js --preflight",
+    "run": "node ./run.js"
+  }
+}

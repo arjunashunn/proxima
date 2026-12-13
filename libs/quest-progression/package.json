@@ -1,0 +1,14 @@
+{
+  "name": "@proxima/quest-progression",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-independent authoritative quest progression rules for Proxima.",
+  "scripts": {
+    "test": "node --test",
+    "benchmark": "node ./bench/progression.bench.js"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

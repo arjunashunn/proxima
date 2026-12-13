@@ -33,6 +33,8 @@ export class MockGameServer {
     });
     this.#lease = s.leaseVersion;
     this.#seq = 0;
+    this.#assigned = null;
+    this.admitted.clear();
     this.#silent = false;
     return s;
   }
@@ -40,7 +42,7 @@ export class MockGameServer {
   heartbeat({ processState = 'READY', healthState = 'HEALTHY' } = {}) {
     if (this.#silent) return null;
     return this.#mm.servers.heartbeat({
-      schemaVersion: SCHEMA_VERSION, serverId: this.serverId, leaseVersion: this.#lease, sequence: ++this.#seq,
+      schemaVersion: SCHEMA_VERSION, serverId: this.serverId, credential: this.credential, leaseVersion: this.#lease, sequence: ++this.#seq,
       processState, healthState, allocationId: this.#assigned
     });
   }
@@ -56,7 +58,7 @@ export class MockGameServer {
 
   // Validates the lease and, on success, reports the raid world ready for admission.
   acceptAllocation(allocationId) {
-    const a = this.#mm.allocations.acceptAllocation({ allocationId, serverId: this.serverId, leaseVersion: this.#lease });
+    const a = this.#mm.allocations.acceptAllocation({ allocationId, serverId: this.serverId, credential: this.credential, leaseVersion: this.#lease });
     this.#assigned = allocationId;
     return a;
   }
@@ -69,12 +71,12 @@ export class MockGameServer {
 
   #decide(token, sessionId) {
     if (!this.#assigned) return { ok: false, reason: 'NO_ASSIGNMENT' };
-    const v = this.#mm.allocations.validateAdmission({ token, serverId: this.serverId, sessionId });
+    const v = this.#mm.allocations.validateAdmission({ token, serverId: this.serverId, credential: this.credential, leaseVersion: this.#lease, allocationId: this.#assigned, sessionId });
     if (!v.ok) return v;
     if (v.allocationId !== this.#assigned) return { ok: false, reason: 'ALLOCATION_MISMATCH' };
     if (this.admitted.has(v.accountId)) return { ok: false, reason: 'DUPLICATE_PARTICIPANT' };
     const allocation = this.#mm.allocations.confirmAdmission({
-      allocationId: v.allocationId, accountId: v.accountId, serverId: this.serverId,
+      allocationId: v.allocationId, accountId: v.accountId, serverId: this.serverId, credential: this.credential, leaseVersion: this.#lease,
       result: 'ACCEPTED', idempotencyKey: `admit:${v.accountId}`
     });
     this.admitted.set(v.accountId, v.characterId);
@@ -83,7 +85,7 @@ export class MockGameServer {
 
   reject(accountId, reason) {
     return this.#mm.allocations.confirmAdmission({
-      allocationId: this.#assigned, accountId, serverId: this.serverId,
+      allocationId: this.#assigned, accountId, serverId: this.serverId, credential: this.credential, leaseVersion: this.#lease,
       result: 'REJECTED', reason, idempotencyKey: `reject:${accountId}`
     });
   }

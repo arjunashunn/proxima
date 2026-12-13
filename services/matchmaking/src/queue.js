@@ -20,11 +20,13 @@ const fingerprint = (req) =>
       .sort((x, y) => (x[0] < y[0] ? -1 : 1))
   });
 
-export function createQueueService(ctx) {
-  const tickets = new Map();
-  const privateData = new Map(); // ticketId -> { sessions, revisions }
-  const byKey = new Map();
-  const activeByAccount = new Map();
+export const createQueueState = () => ({
+  tickets: new Map(), privateData: new Map(), byKey: new Map(), activeByAccount: new Map()
+});
+
+export function createQueueService(ctx, state = createQueueState()) {
+  const { tickets, privateData, byKey, activeByAccount } = state;
+  let reconcileAllocation = () => {};
 
   const view = (t) => structuredClone(t);
 
@@ -32,11 +34,26 @@ export function createQueueService(ctx) {
     t.state = state;
     t.terminalReason = reason;
     t.updatedSequence = ctx.nextSeq();
-    for (const m of t.participantRoster) activeByAccount.delete(m.accountId);
+    for (const m of t.participantRoster) {
+      if (activeByAccount.get(m.accountId) === t.queueTicketId) activeByAccount.delete(m.accountId);
+    }
     ctx.emit(`queue_ticket_${state.toLowerCase()}`, { queueTicketId: t.queueTicketId }, { reason });
   }
 
-  const get = (id) => tickets.get(id) ?? fail('TICKET_NOT_FOUND', 'unknown queue ticket');
+  function expire(t) {
+    if (t.state === 'QUEUED' && t.expiresAt !== null && ctx.clock.now() >= t.expiresAt) {
+      ctx.noteReconciliation();
+      terminate(t, 'EXPIRED', 'QUEUE_TIMEOUT');
+      return true;
+    }
+    return false;
+  }
+
+  const get = (id) => {
+    const t = tickets.get(id) ?? fail('TICKET_NOT_FOUND', 'unknown queue ticket');
+    expire(t);
+    return t;
+  };
 
   return {
     createTicket(req) {
@@ -45,13 +62,18 @@ export function createQueueService(ctx) {
       nonEmptyString(req.requesterAccountId, 'requesterAccountId');
       ctx.assertRaidConfig(req.raidConfigVersion);
       if (!Array.isArray(req.roster)) fail('VALIDATION_FAILED', 'roster must be an array');
+      for (const m of req.roster) {
+        nonEmptyString(m?.accountId, 'accountId');
+        nonEmptyString(m.characterId, 'characterId');
+        nonEmptyString(m.sessionId, 'sessionId');
+      }
 
       const fp = fingerprint(req);
-      const key = `${req.requesterAccountId}:${req.idempotencyKey}`;
+      const key = JSON.stringify([req.requesterAccountId, req.idempotencyKey]);
       const prior = byKey.get(key);
       if (prior) {
         if (prior.fp !== fp) fail('IDEMPOTENCY_CONFLICT', 'idempotency key reused with different request');
-        return view(tickets.get(prior.ticketId));
+        return view(get(prior.ticketId));
       }
 
       const { minPartySize, maxPartySize } = ctx.config;
@@ -78,15 +100,25 @@ export function createQueueService(ctx) {
       }
 
       const roster = [];
+      for (const t of tickets.values()) expire(t);
+      for (const m of req.roster) {
+        const activeId = activeByAccount.get(m.accountId);
+        const active = activeId && tickets.get(activeId);
+        if (active?.state === 'MATCHED') reconcileAllocation(active.allocationId);
+      }
       for (const m of req.roster) {
         if (m.readiness !== 'READY') fail('PARTY_INELIGIBLE', 'every member must be READY');
         if (activeByAccount.has(m.accountId)) fail('ALREADY_QUEUED', 'member already has an active ticket');
-        const id = ctx.identity.validateParticipant({ accountId: m.accountId, characterId: m.characterId, sessionId: m.sessionId });
+        const id = ctx.validateParticipant({
+          accountId: m.accountId, characterId: m.characterId, sessionId: m.sessionId, partyId: req.partyId ?? null
+        });
         if (!id?.ok) fail('IDENTITY_INVALID', 'identity validation failed', { reason: id?.reason });
         roster.push({ accountId: m.accountId, characterId: m.characterId, readiness: 'READY', identityRevision: id.identityRevision ?? null });
       }
 
       const queueTicketId = ctx.ids.next('qt');
+      nonEmptyString(queueTicketId, 'queueTicketId');
+      if (tickets.has(queueTicketId)) fail('ID_COLLISION', 'queue ticket ID already exists');
       const seq = ctx.nextSeq();
       const ticket = {
         queueTicketId,
@@ -120,7 +152,7 @@ export function createQueueService(ctx) {
       const t = get(queueTicketId);
       if (t.requesterAccountId !== requesterAccountId) fail('NOT_AUTHORIZED', 'only the ticket creator may cancel');
       if (t.state === 'CANCELLED') return view(t);
-      if (t.state !== 'QUEUED') fail('TICKET_NOT_CANCELLABLE', `ticket is ${t.state}`);
+      if (t.state !== 'QUEUED') ctx.failAfterReconciliation('TICKET_NOT_CANCELLABLE', `ticket is ${t.state}`);
       terminate(t, 'CANCELLED', 'USER_CANCELLED');
       return view(t);
     },
@@ -132,7 +164,7 @@ export function createQueueService(ctx) {
       for (const r of reasons) if (!REASONS.has(r)) fail('VALIDATION_FAILED', `unknown reason code ${r}`);
       const t = get(queueTicketId);
       if (!t.participantRoster.some((m) => m.accountId === accountId)) fail('NOT_AUTHORIZED', 'not a ticket participant');
-      if (t.state !== 'QUEUED') fail('TICKET_NOT_QUEUED', `ticket is ${t.state}`);
+      if (t.state !== 'QUEUED') ctx.failAfterReconciliation('TICKET_NOT_QUEUED', `ticket is ${t.state}`);
       const revisions = privateData.get(queueTicketId).revisions;
       if (!Number.isInteger(revision) || revision <= (revisions.get(accountId) ?? 0)) fail('STALE_REVISION', 'stale readiness revision');
       revisions.set(accountId, revision);
@@ -144,19 +176,15 @@ export function createQueueService(ctx) {
     },
 
     expireDue() {
-      const now = ctx.clock.now();
       const expired = [];
       for (const t of tickets.values()) {
-        if (t.state === 'QUEUED' && t.expiresAt !== null && now >= t.expiresAt) {
-          terminate(t, 'EXPIRED', 'QUEUE_TIMEOUT');
-          expired.push(t.queueTicketId);
-        }
+        if (expire(t)) expired.push(t.queueTicketId);
       }
       return expired;
     },
 
     queuedTicketIds: () =>
-      [...tickets.values()].filter((t) => t.state === 'QUEUED').sort((a, b) => a.createdSequence - b.createdSequence).map((t) => t.queueTicketId),
+      [...tickets.values()].filter((t) => { expire(t); return t.state === 'QUEUED'; }).sort((a, b) => a.createdSequence - b.createdSequence).map((t) => t.queueTicketId),
 
     // Internal surface for the allocation service.
     internal: {
@@ -167,8 +195,15 @@ export function createQueueService(ctx) {
         t.state = 'MATCHED';
         t.allocationId = allocationId;
         t.updatedSequence = ctx.nextSeq();
-        for (const m of t.participantRoster) activeByAccount.delete(m.accountId);
         ctx.emit('queue_ticket_matched', { queueTicketId: t.queueTicketId, allocationId });
+      },
+      bindAllocationReconciler(fn) { reconcileAllocation = fn; },
+      releaseMatched(ticketId, allocationId) {
+        const t = tickets.get(ticketId);
+        if (!t || t.state !== 'MATCHED' || t.allocationId !== allocationId) return;
+        for (const m of t.participantRoster) {
+          if (activeByAccount.get(m.accountId) === ticketId) activeByAccount.delete(m.accountId);
+        }
       },
       fail: (t, reason) => terminate(t, 'FAILED', reason)
     }

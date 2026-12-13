@@ -13,27 +13,40 @@ export function createInMemoryTelemetryIngest({ limits, registry = EVENT_SCHEMAS
   const configuredLimits = createTelemetryLimits(limits);
   const received = new Map();
   const storedEvents = [];
+  let ingesting = false;
 
   function ingestBatch(batch) {
+    if (ingesting) throw new Error('reentrant ingestion is not supported');
+    ingesting = true;
+    try {
+      return stageBatch(batch);
+    } finally {
+      ingesting = false;
+    }
+  }
+
+  function stageBatch(batch) {
     if (!Array.isArray(batch)) throw new TypeError('batch must be an array');
     if (batch.length > configuredLimits.maxBatchEvents) {
       throw new TelemetryValidationError('batch_too_large', 'batch exceeds the configured event count limit');
     }
 
-    let batchBytes = 0;
-    for (const event of batch) {
+    let batchBytes = 2;
+    if (batchBytes > configuredLimits.maxBatchBytes) {
+      throw new TelemetryValidationError('batch_too_large', 'batch exceeds the configured byte limit');
+    }
+    const additions = [];
+    const pending = new Map();
+    let duplicates = 0;
+    const batchLength = batch.length;
+    for (let index = 0; index < batchLength; index += 1) {
+      const event = batch[index];
       const validation = validateEvent(event, { limits: configuredLimits, registry });
-      batchBytes += validation.bytes;
+      batchBytes += validation.bytes + (index > 0 ? 1 : 0);
       if (batchBytes > configuredLimits.maxBatchBytes) {
         throw new TelemetryValidationError('batch_too_large', 'batch exceeds the configured byte limit');
       }
 
-    }
-
-    const additions = [];
-    const pending = new Map();
-    let duplicates = 0;
-    for (const event of batch) {
       const serialized = canonicalJson(event);
       const prior = pending.get(event.event_id) ?? received.get(event.event_id);
       if (prior !== undefined) {
@@ -44,15 +57,14 @@ export function createInMemoryTelemetryIngest({ limits, registry = EVENT_SCHEMAS
         continue;
       }
       pending.set(event.event_id, serialized);
-      additions.push(JSON.parse(serialized));
+      additions.push({ event: JSON.parse(serialized), serialized });
     }
 
     if (received.size + additions.length > configuredLimits.maxDedupeEntries) {
       throw new TelemetryValidationError('dedupe_capacity', 'in-memory deduplication capacity is exhausted');
     }
 
-    for (const event of additions) {
-      const serialized = canonicalJson(event);
+    for (const { event, serialized } of additions) {
       received.set(event.event_id, serialized);
       storedEvents.push(event);
     }

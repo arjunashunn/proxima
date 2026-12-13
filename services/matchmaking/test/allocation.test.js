@@ -84,7 +84,7 @@ test('admission: tampered, malformed, foreign-signed, and unknown-version grants
   f.server.acceptAllocation(f.a.allocationId);
   const g = grant(f, 1);
   const [body, sig] = g.token.split('.');
-  const check = (token) => f.mm.allocations.validateAdmission({ token, serverId: 's1', sessionId: 's-a1' }).reason;
+  const check = (token) => f.mm.allocations.validateAdmission({ token, serverId: 's1', credential: 'good-cred', leaseVersion: 1, allocationId: f.a.allocationId, sessionId: 's-a1' }).reason;
   assert.equal(check('nonsense'), 'GRANT_MALFORMED');
   assert.equal(check(undefined), 'GRANT_MALFORMED');
   assert.equal(check(`${body}x.${sig}`), 'GRANT_SIGNATURE_INVALID');
@@ -114,13 +114,14 @@ test('grants require ADMISSION_PENDING and roster membership', () => {
   rejects(() => grant(f, 1), 'ALLOCATION_STATE_INVALID');
   f.server.acceptAllocation(f.a.allocationId);
   rejects(() => f.mm.allocations.issueAdmissionGrant({ allocationId: f.a.allocationId, accountId: 'a9', sessionId: 's-a9' }), 'NOT_AUTHORIZED');
-  rejects(() => f.mm.allocations.acceptAllocation({ allocationId: f.a.allocationId, serverId: 's2', leaseVersion: 1 }), 'SERVER_MISMATCH');
+  f.readyServer('s2');
+  rejects(() => f.mm.allocations.acceptAllocation({ allocationId: f.a.allocationId, serverId: 's2', credential: 'good-cred', leaseVersion: 1 }), 'SERVER_MISMATCH');
 });
 
 test('confirmAdmission needs a validated grant, is idempotent, and rejection fails the allocation', () => {
   const f = partyFixture();
   f.server.acceptAllocation(f.a.allocationId);
-  const base = { allocationId: f.a.allocationId, serverId: 's1', accountId: 'a1', idempotencyKey: 'c1' };
+  const base = { allocationId: f.a.allocationId, serverId: 's1', credential: 'good-cred', leaseVersion: 1, accountId: 'a1', idempotencyKey: 'c1' };
   rejects(() => f.mm.allocations.confirmAdmission({ ...base, result: 'ACCEPTED' }), 'ADMISSION_NOT_VALIDATED');
   const r1 = f.mm.allocations.confirmAdmission({ ...base, result: 'REJECTED', reason: 'FULL' });
   assert.equal(r1.state, 'FAILED');
@@ -137,13 +138,13 @@ test('terminal allocation states are immutable; release preserves original reaso
   const again = f.mm.allocations.expireAllocation({ allocationId: f.a.allocationId, reason: 'LATE', idempotencyKey: 'e' });
   assert.equal(again.state, 'RELEASED');
   assert.equal(again.terminalReason, 'CANCELLED');
-  rejects(() => f.mm.allocations.acceptAllocation({ allocationId: f.a.allocationId, serverId: 's1', leaseVersion: 1 }), 'ALLOCATION_STATE_INVALID');
+  rejects(() => f.mm.allocations.acceptAllocation({ allocationId: f.a.allocationId, serverId: 's1', credential: 'good-cred', leaseVersion: 1 }), 'ALLOCATION_STATE_INVALID');
 });
 
 test('reservation and admission timeouts expire allocation and invalidate grants', () => {
-  const f = partyFixture();
+  const f = partyFixture({ heartbeatTimeoutMs: null });
   f.clock.advance(100);
-  f.mm.servers.heartbeat({ schemaVersion: 1, serverId: 's1', leaseVersion: 1, sequence: 5, processState: 'ALLOCATED', healthState: 'HEALTHY', allocationId: f.a.allocationId });
+  f.mm.servers.heartbeat({ schemaVersion: 1, serverId: 's1', credential: 'good-cred', leaseVersion: 1, sequence: 5, processState: 'ALLOCATED', healthState: 'HEALTHY', allocationId: f.a.allocationId });
   assert.deepEqual(f.mm.tick().expiredAllocations, [f.a.allocationId]);
   assert.equal(f.mm.allocations.getAllocation(f.a.allocationId).state, 'EXPIRED');
 
@@ -188,4 +189,96 @@ test('mock server refuses admission without assignment and with a mismatched all
   const f = setup();
   const s1 = f.readyServer('s1');
   assert.equal(s1.admit({ token: 'x', sessionId: 'y' }).reason, 'NO_ASSIGNMENT');
+});
+
+test('expired reservation and admission cannot advance without a tick', () => {
+  const f = partyFixture({ heartbeatTimeoutMs: null });
+  f.clock.advance(100);
+  rejects(() => f.server.acceptAllocation(f.a.allocationId), 'ALLOCATION_STATE_INVALID');
+  assert.equal(f.mm.allocations.getAllocation(f.a.allocationId).state, 'EXPIRED');
+
+  const g = partyFixture({ heartbeatTimeoutMs: null, grantTtlMs: null });
+  g.server.acceptAllocation(g.a.allocationId);
+  const token = grant(g, 1).token;
+  g.clock.advance(200);
+  assert.equal(g.server.admit({ token, sessionId: 's-a1' }).ok, false);
+  rejects(() => grant(g, 2), 'ALLOCATION_STATE_INVALID');
+  assert.equal(g.mm.allocations.getAllocation(g.a.allocationId).state, 'EXPIRED');
+});
+
+test('a consumed grant cannot be reissued for a second admission', () => {
+  const f = partyFixture();
+  f.server.acceptAllocation(f.a.allocationId);
+  const token = grant(f, 1).token;
+  assert.equal(f.server.admit({ token, sessionId: 's-a1' }).ok, true);
+  rejects(() => grant(f, 1), 'ADMISSION_ALREADY_DECIDED');
+});
+
+test('server-originated calls require the assigned authenticated lease', () => {
+  const f = partyFixture();
+  const base = { allocationId: f.a.allocationId, serverId: 's1', leaseVersion: f.server.leaseVersion };
+  rejects(() => f.mm.allocations.acceptAllocation({ ...base, credential: 'bad' }), 'UNAUTHORIZED');
+  f.server.acceptAllocation(f.a.allocationId);
+  const token = grant(f, 1).token;
+  assert.equal(f.mm.allocations.validateAdmission({ ...base, credential: 'bad', token, sessionId: 's-a1' }).reason, 'UNAUTHORIZED');
+  rejects(() => f.mm.allocations.confirmAdmission({ ...base, credential: 'bad', accountId: 'a1', result: 'REJECTED', idempotencyKey: 'bad' }), 'UNAUTHORIZED');
+  assert.equal(f.server.admit({ token, sessionId: 's-a1' }).ok, true);
+});
+
+test('admission must match the server current allocation before consuming the grant', () => {
+  const f = partyFixture();
+  f.server.acceptAllocation(f.a.allocationId);
+  const token = grant(f, 1).token;
+  const request = { token, serverId: 's1', leaseVersion: f.server.leaseVersion, credential: 'good-cred', sessionId: 's-a1' };
+  assert.equal(f.mm.allocations.validateAdmission({ ...request, allocationId: 'wrong' }).reason, 'ALLOCATION_MISMATCH');
+  assert.equal(f.server.admit({ token, sessionId: 's-a1' }).ok, true);
+});
+
+test('a consumed but unconfirmed grant cannot be reissued', () => {
+  const f = partyFixture();
+  f.server.acceptAllocation(f.a.allocationId);
+  const token = grant(f, 1).token;
+  const req = { token, serverId: 's1', credential: 'good-cred', leaseVersion: 1, allocationId: f.a.allocationId, sessionId: 's-a1' };
+  assert.equal(f.mm.allocations.validateAdmission(req).ok, true);
+  rejects(() => grant(f, 1), 'ADMISSION_ALREADY_VALIDATED');
+  const a = f.mm.allocations.confirmAdmission({ ...req, accountId: 'a1', result: 'ACCEPTED', idempotencyKey: 'confirm' });
+  assert.equal(a.participantRoster[0].admission, 'ACCEPTED');
+});
+
+test('identity revision is rechecked at grant issue and consumption', () => {
+  const f = partyFixture();
+  f.server.acceptAllocation(f.a.allocationId);
+  const token = grant(f, 1).token;
+  f.identity.revisions.set('a1', 2);
+  rejects(() => grant(f, 1), 'IDENTITY_INVALID');
+  assert.equal(f.server.admit({ token, sessionId: 's-a1' }).reason, 'IDENTITY_INVALID');
+});
+
+test('matched participants cannot queue again until allocation ends or expires', () => {
+  const f = partyFixture({ heartbeatTimeoutMs: null });
+  rejects(() => f.mm.queue.createTicket(f.ticketReq(1, { idempotencyKey: 'again' })), 'ALREADY_QUEUED');
+  f.clock.advance(100);
+  assert.equal(f.mm.queue.createTicket(f.ticketReq(1, { idempotencyKey: 'again' })).state, 'QUEUED');
+  assert.equal(f.mm.allocations.getAllocation(f.a.allocationId).state, 'EXPIRED');
+});
+
+test('stale server lease cannot validate or confirm admission after re-registration', () => {
+  const f = partyFixture();
+  f.server.acceptAllocation(f.a.allocationId);
+  const token = grant(f, 1).token;
+  const old = { allocationId: f.a.allocationId, serverId: 's1', credential: 'good-cred', leaseVersion: 1 };
+  f.server.start();
+  assert.equal(f.mm.allocations.validateAdmission({ ...old, token, sessionId: 's-a1' }).reason, 'LEASE_FENCED');
+  rejects(() => f.mm.allocations.confirmAdmission({ ...old, accountId: 'a1', result: 'REJECTED', idempotencyKey: 'old' }), 'LEASE_FENCED');
+});
+
+test('a validated grant cannot be confirmed after the admission deadline', () => {
+  const f = partyFixture({ heartbeatTimeoutMs: null });
+  f.server.acceptAllocation(f.a.allocationId);
+  const token = grant(f, 1).token;
+  const base = { allocationId: f.a.allocationId, serverId: 's1', credential: 'good-cred', leaseVersion: 1 };
+  assert.equal(f.mm.allocations.validateAdmission({ ...base, token, sessionId: 's-a1' }).ok, true);
+  f.clock.advance(200);
+  rejects(() => f.mm.allocations.confirmAdmission({ ...base, accountId: 'a1', result: 'ACCEPTED', idempotencyKey: 'late' }), 'ALLOCATION_STATE_INVALID');
+  assert.equal(f.mm.allocations.getAllocation(f.a.allocationId).state, 'EXPIRED');
 });

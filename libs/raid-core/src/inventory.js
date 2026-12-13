@@ -66,7 +66,7 @@ export function transferInventoryItem(state, request, policy) {
   const destination = Object.hasOwn(state.containers, request.destinationContainerId) ? state.containers[request.destinationContainerId] : undefined;
   if (!reason && (!source || !destination)) reason = 'ContainerUnavailable';
   else if (!reason && source.containerId === destination.containerId) reason = 'SameContainer';
-  else if (source.raidInstanceId !== request.raidInstanceId || destination.raidInstanceId !== request.raidInstanceId) reason = 'RaidMismatch';
+  else if (!reason && (source.raidInstanceId !== request.raidInstanceId || destination.raidInstanceId !== request.raidInstanceId)) reason = 'RaidMismatch';
   const itemIndex = source?.items.findIndex(item => item.instanceId === request.itemInstanceId) ?? -1;
   const item = itemIndex >= 0 ? source.items[itemIndex] : null;
   if (!reason && !item) reason = 'ItemUnavailable';

@@ -1,0 +1,13 @@
+{
+  "name": "@proxima/faction-standing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-independent faction-standing domain rules for Proxima.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

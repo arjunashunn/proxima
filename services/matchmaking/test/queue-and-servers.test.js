@@ -94,7 +94,7 @@ test('servers: stale heartbeats and fenced leases are rejected; degraded gets no
   const s = server('s1');
   s.start();
   s.reportReady();
-  const hb = { schemaVersion: SCHEMA_VERSION, serverId: 's1', leaseVersion: s.leaseVersion, processState: 'READY', healthState: 'HEALTHY' };
+  const hb = { schemaVersion: SCHEMA_VERSION, serverId: 's1', credential: 'good-cred', leaseVersion: s.leaseVersion, processState: 'READY', healthState: 'HEALTHY' };
   rejects(() => mm.servers.heartbeat({ ...hb, sequence: 1 }), 'STALE_HEARTBEAT');
   const old = s.leaseVersion;
   s.start(); // re-registration fences the previous lease
@@ -150,4 +150,54 @@ test('servers: idle draining server can be stopped', () => {
   readyServer('s1');
   mm.servers.drain({ serverId: 's1' });
   assert.equal(mm.servers.stop({ serverId: 's1' }).state, 'STOPPED');
+});
+
+test('expired tickets cannot be allocated or block a new ticket without a tick', () => {
+  const f = setup({ heartbeatTimeoutMs: null });
+  f.readyServer('s1');
+  const t = f.mm.queue.createTicket(f.ticketReq());
+  f.clock.advance(1000);
+  rejects(() => f.alloc(t.queueTicketId), 'TICKET_NOT_QUEUED');
+  assert.equal(f.mm.queue.getTicket(t.queueTicketId).state, 'EXPIRED');
+  assert.equal(f.mm.queue.createTicket(f.ticketReq(1, { idempotencyKey: 'new' })).state, 'QUEUED');
+});
+
+test('stale or no-longer-ready servers cannot be allocated without a sweep', () => {
+  const f = setup();
+  const s = f.readyServer('s1');
+  s.heartbeat({ processState: 'STARTING' });
+  const t = f.mm.queue.createTicket(f.ticketReq());
+  rejects(() => f.alloc(t.queueTicketId), 'SERVER_UNAVAILABLE');
+  s.reportReady();
+  f.clock.advance(51);
+  rejects(() => f.alloc(t.queueTicketId), 'SERVER_UNAVAILABLE');
+  rejects(() => s.reportReady(), 'SERVER_NOT_ACTIVE');
+});
+
+test('heartbeat requires credentials and cannot revive an expired lease', () => {
+  const f = setup();
+  const s = f.readyServer('s1');
+  const hb = { schemaVersion: 1, serverId: 's1', leaseVersion: s.leaseVersion, sequence: 2, processState: 'READY', healthState: 'HEALTHY' };
+  rejects(() => f.mm.servers.heartbeat({ ...hb, credential: 'bad' }), 'UNAUTHORIZED');
+  assert.equal(f.mm.servers.heartbeat({ ...hb, credential: 'good-cred' }).lastSequence, 2);
+  f.clock.advance(51);
+  rejects(() => f.mm.servers.heartbeat({ ...hb, credential: 'good-cred', sequence: 3 }), 'SERVER_NOT_ACTIVE');
+});
+
+test('queue idempotency keys distinguish delimiter-containing account and key values', () => {
+  const f = setup();
+  const req = (accountId, idempotencyKey) => ({
+    schemaVersion: 1, requesterAccountId: accountId, requesterCharacterId: `c-${accountId}`,
+    roster: [{ accountId, characterId: `c-${accountId}`, sessionId: `s-${accountId}`, readiness: 'READY' }],
+    raidConfigVersion: 'rc1', idempotencyKey
+  });
+  const first = f.mm.queue.createTicket(req('a:1', 'k'));
+  const second = f.mm.queue.createTicket(req('a', '1:k'));
+  assert.notEqual(first.queueTicketId, second.queueTicketId);
+});
+
+test('matchNext rejects invalid versions even when the queue is empty', () => {
+  const f = setup();
+  rejects(() => f.mm.matchNext({ schemaVersion: 2, matchmakingPolicyVersion: 'p1' }), 'UNSUPPORTED_VERSION');
+  rejects(() => f.mm.matchNext({ schemaVersion: 1, matchmakingPolicyVersion: 'bad' }), 'CONFIGURATION_MISMATCH');
 });

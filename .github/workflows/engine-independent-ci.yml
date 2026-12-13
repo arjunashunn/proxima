@@ -15,10 +15,24 @@ jobs:
       matrix:
         directory:
           - libs/raid-core
+          - libs/faction-standing
+          - libs/crafting
+          - libs/quest-progression
+          - libs/medical
+          - libs/hideout
+          - libs/armor
           - tools/content-validator
           - services/settlement
+          - services/economy
+          - services/marketplace
+          - services/progression
+          - services/inventory
+          - services/identity
           - services/matchmaking
           - services/telemetry
+          - tests/service-journey
+          - tests/ue-acceptance
+          - tests/marketplace-settlement
     defaults:
       run:
         working-directory: ${{ matrix.directory }}
@@ -27,6 +41,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
+      - name: Install identity dependency
+        if: matrix.directory == 'services/identity' || matrix.directory == 'tests/service-journey'
+        working-directory: services/identity
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run Node.js tests
         run: node --test
 

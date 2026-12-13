@@ -1,0 +1,14 @@
+{
+  "name": "@proxima/medical",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-independent authoritative medical domain transitions for Proxima.",
+  "scripts": {
+    "test": "node --test",
+    "benchmark": "node ./bench/medical.bench.js"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

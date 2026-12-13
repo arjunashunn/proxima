@@ -29,6 +29,9 @@ test('schema validator keywords', () => {
   const got = s.validate({ a: 1.5, b: 'y', c: ['q'], d: 1 }, schema).errors.map((e) => `${e.path}:${e.rule}`);
   assert.deepEqual(got.sort(), ['$.a:type', '$.b:enum', '$.c[0]:pattern', '$.d:additionalProperties'].sort());
   assert.equal(s.validate({}, schema).errors[0].rule, 'required');
+  assert.ok(s.validate({ toString: 'not a declared property' }, {
+    type: 'object', properties: { known: { type: 'string' } }, additionalProperties: false,
+  }).errors.some((e) => e.path === '$.toString' && e.rule === 'additionalProperties'));
 });
 
 test('stable ID parsing', () => {
@@ -76,6 +79,15 @@ test('dangling and wrong-family references', () => {
   assert.ok(r.includes('ref.family_mismatch'));
 });
 
+test('references reject IDs whose record declares a different family', () => {
+  const recs = fixtures();
+  const mismatchedTarget = recs.find((r) => r.family === 'item');
+  mismatchedTarget.stable_id = 'proxima.ammo.testfixture.identity_mismatch';
+  recs.find((r) => r.family === 'weapon').ammo_refs = [mismatchedTarget.stable_id];
+  const r = run(recs);
+  assert.ok(r.errors.some((e) => e.rule === 'ref.family_mismatch' && e.message.includes('defined as item')));
+});
+
 test('retired target is an error, deprecated is a warning', () => {
   const recs = fixtures();
   const ammoItem = recs.find((r) => r.stable_id.endsWith('sample_ammo_item'));
@@ -111,6 +123,13 @@ test('attachment slot must be declared by compatible weapon', () => {
   assert.ok(rules(run(recs)).includes('attachment.slot_unsupported'));
 });
 
+test('malformed weapon slots report a schema error without crashing reference checks', () => {
+  const recs = fixtures();
+  recs.find((r) => r.family === 'weapon').attachment_slots = 42;
+  const result = run(recs);
+  assert.ok(result.errors.some((e) => e.rule === 'schema.type' && e.path === '$.attachment_slots'));
+});
+
 test('missing required envelope fields reported, none defaulted', () => {
   const recs = fixtures();
   delete recs[0].revision;
@@ -126,4 +145,7 @@ test('CLI exit codes', () => {
   for (const rule of ['id.duplicate', 'ref.unresolved', 'schema_version.unsupported']) assert.match(bad.stdout, new RegExp(rule.replace('.', '\\.')));
   assert.equal(spawnSync(process.execPath, [cli], { encoding: 'utf8' }).status, 2);
   assert.equal(spawnSync(process.execPath, [cli, join(root, 'nonexistent')], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [cli, validDir, '--strcit'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [cli, '--unknown', validDir], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [cli, validDir, '--json', '--json'], { encoding: 'utf8' }).status, 2);
 });

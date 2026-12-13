@@ -86,7 +86,10 @@ function freezeSchema(schema) {
 }
 
 export const ENVELOPE_VERSION = 1;
-for (const definition of Object.values(envelopeFields)) Object.freeze(definition);
+for (const definition of Object.values(envelopeFields)) {
+  if (definition.items) Object.freeze(definition.items);
+  Object.freeze(definition);
+}
 export const ENVELOPE_FIELDS = Object.freeze(envelopeFields);
 
 export const EVENT_SCHEMAS = Object.freeze(Object.fromEntries(

@@ -1,0 +1,27 @@
+{
+  "project": "proxima.uproject",
+  "serverTarget": "Source/proximaServer.Target.cs",
+  "serverExecutable": "Binaries/Win64/proximaServer.exe",
+  "serverArgs": [],
+  "mapFile": "Content/Acceptance/ProximaAcceptance.umap",
+  "timeoutSeconds": 30,
+  "projectUnderTestRevision": null,
+  "projectUnderTest": "NOT ESTABLISHED",
+  "clients": [
+    {
+      "executable": "Binaries/Win64/proxima.exe",
+      "args": []
+    },
+    {
+      "executable": "Binaries/Win64/proxima.exe",
+      "args": []
+    }
+  ],
+  "limitations": [
+    "No independent scenario driver",
+    "No UE server/client subprocess contract",
+    "Log regex is not acceptance evidence",
+    "No accepted map or authoritative state-change marker",
+    "No revision evidence for the isolated gameplay draft"
+  ]
+}

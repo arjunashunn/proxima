@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 //   Clock:       { now(): string }                       ISO-8601 UTC
 //   IdGenerator: { next(prefix): string }
 //   Authenticator: { authenticate(credential): Principal | null }
-//     Principal = { id, kind: 'dedicated_server' | ..., trusted: boolean, permissions: string[] }
+//     Principal = { id, kind: 'dedicated_server' | ..., trusted: boolean, permissions: string[],
+//       serverLeaseVersion?: positive safe integer, serverCredentialId?: string }
+//     Lease and credential identity must be attested by the authenticator, not the result.
 //   Store: { transaction(fn(tx)) } where tx exposes idempotency, settlement, participant,
 //     inventory, quarantine and audit operations. The settlement service is the only writer
 //     of inventory (grantItems).

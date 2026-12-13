@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AntiAbuseSignalAggregator,
+  ENVELOPE_FIELDS,
   EVENT_SCHEMAS,
   TelemetryValidationError,
   createInMemoryTelemetryIngest,
@@ -160,6 +161,100 @@ test('canonical deduplication treats equivalent object key orders as the same ev
   const reordered = Object.fromEntries(Object.entries(original).reverse());
   reordered.payload = Object.fromEntries(Object.entries(original.payload).reverse());
   assert.deepEqual(ingest.ingestBatch([reordered]), { accepted: 0, duplicates: 1, totalStored: 1 });
+});
+
+test('rejects array accessors and extra properties without executing them', () => {
+  const ids = ['safe-id'];
+  Object.defineProperty(ids, '0', { enumerable: true, get() { throw new Error('must not execute'); } });
+  assertCode('invalid_value', () => validateEvent(event({ correlation_ids: ids }), { limits }));
+  const withToJSON = ['safe-id'];
+  withToJSON.toJSON = () => { throw new Error('must not execute'); };
+  assertCode('invalid_value', () => validateEvent(event({ correlation_ids: withToJSON }), { limits }));
+  const withSymbol = ['safe-id'];
+  withSymbol[Symbol('extra')] = 'secret';
+  assertCode('invalid_value', () => validateEvent(event({ correlation_ids: withSymbol }), { limits }));
+  assertCode('invalid_value', () => validateEvent(event({ correlation_ids: new (class extends Array {})('safe-id') }), { limits }));
+});
+
+test('rejects non-enumerable event properties that serialization would omit', () => {
+  const value = event();
+  Object.defineProperty(value, 'event_version', { value: 1, enumerable: false });
+  assertCode('invalid_value', () => validateEvent(value, { limits }));
+});
+
+test('stores the validated snapshot even if a later batch entry mutates the input', () => {
+  const ingest = createIngest();
+  const first = event();
+  const batch = [first, event({ event_id: 'event-2' })];
+  Object.defineProperty(batch, '1', {
+    get() {
+      first.payload.state = 'user@example.test';
+      return event({ event_id: 'event-2' });
+    }
+  });
+  ingest.ingestBatch(batch);
+  assert.equal(ingest.readEvents()[0].payload.state, 'active');
+});
+
+test('schema definitions cannot be modified through nested field definitions', () => {
+  assert.ok(Object.isFrozen(ENVELOPE_FIELDS.correlation_ids.items));
+  assert.throws(() => { ENVELOPE_FIELDS.correlation_ids.items.type = 'ignored'; }, TypeError);
+  assertCode('invalid_field', () => validateEvent(event({ correlation_ids: [42] }), { limits }));
+});
+
+test('rejects invalid calendar dates in timestamps', () => {
+  assertCode('invalid_field', () => validateEvent(event({ event_time: '2026-02-29T03:04:05Z' }), { limits }));
+  assertCode('invalid_field', () => validateEvent(event({ event_time: '2024-04-31T03:04:05Z' }), { limits }));
+  assert.equal(validateEvent(event({ event_time: '2024-02-29T03:04:05Z' }), { limits }).valid, true);
+});
+
+test('bounds traversal of nested array elements before schema validation', () => {
+  const value = event({ extra: [[1, 2, 3], [4, 5, 6]] });
+  assertCode('too_many_properties', () => validateEvent(value, { limits: { ...limits, maxProperties: 18 } }));
+});
+
+test('batch byte limit includes JSON array framing and separators', () => {
+  const first = event();
+  const second = event({ event_id: 'event-2' });
+  const exactBytes = Buffer.byteLength(JSON.stringify([first, second]));
+  const ingest = createIngest({ ...limits, maxBatchBytes: exactBytes - 1 });
+  assertCode('batch_too_large', () => ingest.ingestBatch([first, second]));
+  assert.equal(ingest.size, 0);
+  assert.equal(createIngest({ ...limits, maxBatchBytes: exactBytes }).ingestBatch([first, second]).accepted, 2);
+  assertCode('batch_too_large', () => createIngest({ ...limits, maxBatchBytes: 1 }).ingestBatch([]));
+});
+
+test('in-batch duplicate and capacity failures leave the store unchanged', () => {
+  const ingest = createIngest({ ...limits, maxDedupeEntries: 1 });
+  assert.deepEqual(ingest.ingestBatch([event(), event()]), { accepted: 1, duplicates: 1, totalStored: 1 });
+  const fresh = createIngest();
+  assertCode('event_id_conflict', () => fresh.ingestBatch([event(), event({ payload: { state: 'other' } })]));
+  assert.equal(fresh.size, 0);
+  const capacityLimited = createIngest({ ...limits, maxDedupeEntries: 1 });
+  assertCode('dedupe_capacity', () => capacityLimited.ingestBatch([event(), event({ event_id: 'event-2' })]));
+  assert.equal(capacityLimited.size, 0);
+});
+
+test('batch iteration cannot bypass the configured event count', () => {
+  const batch = [event()];
+  batch[Symbol.iterator] = () => { throw new Error('must not use custom iterator'); };
+  assert.equal(createIngest({ ...limits, maxBatchEvents: 1 }).ingestBatch(batch).accepted, 1);
+});
+
+test('rejects reentrant ingestion without partial writes and permits later retries', () => {
+  const ingest = createIngest();
+  const batch = [event(), event({ event_id: 'event-2' })];
+  Object.defineProperty(batch, '1', {
+    get() {
+      ingest.ingestBatch([event({ payload: { state: 'different' } })]);
+      return event({ event_id: 'event-2' });
+    }
+  });
+
+  assert.throws(() => ingest.ingestBatch(batch), /reentrant/i);
+  assert.equal(ingest.size, 0);
+  assert.deepEqual(ingest.ingestBatch([event()]), { accepted: 1, duplicates: 0, totalStored: 1 });
+  assert.deepEqual(ingest.ingestBatch([event()]), { accepted: 0, duplicates: 1, totalStored: 1 });
 });
 
 

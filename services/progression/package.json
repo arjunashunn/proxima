@@ -1,0 +1,18 @@
+{
+  "name": "@proxima/progression-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Authenticated integration boundary for quest progression",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./local-development/sqlite": "./src/local-development/sqliteStore.js"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

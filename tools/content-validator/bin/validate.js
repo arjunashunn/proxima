@@ -3,11 +3,24 @@ import { existsSync, statSync } from 'node:fs';
 import { validateDirectory } from '../src/validate.js';
 
 const args = process.argv.slice(2);
-const json = args.includes('--json');
-const strict = args.includes('--strict');
-const dirs = args.filter((a) => !a.startsWith('--'));
+let json = false;
+let strict = false;
+let options = true;
+let invalidArgument = false;
+const dirs = [];
+for (const arg of args) {
+  if (options && arg === '--') {
+    options = false;
+  } else if (options && arg.startsWith('--')) {
+    if (arg === '--json' && !json) json = true;
+    else if (arg === '--strict' && !strict) strict = true;
+    else invalidArgument = true;
+  } else {
+    dirs.push(arg);
+  }
+}
 
-if (dirs.length !== 1 || args.includes('--help')) {
+if (invalidArgument || dirs.length !== 1) {
   console.error('usage: validate <directory> [--json] [--strict]\n  exit 0 = clean, 1 = validation errors (or warnings with --strict), 2 = usage error');
   process.exit(2);
 }

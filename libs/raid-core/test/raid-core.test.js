@@ -179,6 +179,20 @@ test('inventory rejects conflicts, missing policy and same-key payload changes w
   assert.equal(stale.state.containers['pack-1'].items.length, 1);
 });
 
+test('stale inventory transfers reject safely even when containers are unavailable', () => {
+  const { item, state } = inventoryFixture();
+  const policy = { authorize: () => true, canFit: () => true };
+  const request = { raidInstanceId: 'raid-1', participantId: 'p-1', sourceContainerId: 'crate-1', destinationContainerId: 'pack-1', itemInstanceId: item.instanceId, idempotencyKey: 'pickup', sequence: 1 };
+  const first = transferInventoryItem(state, request, policy);
+  for (const missing of [{ sourceContainerId: 'missing' }, { destinationContainerId: 'missing' }]) {
+    const staleRequest = { ...request, ...missing, idempotencyKey: `stale-${Object.keys(missing)[0]}` };
+    const rejected = transferInventoryItem(first.state, staleRequest, policy);
+    assert.equal(rejected.receipt.reason, 'StaleSequence');
+    assert.equal(rejected.state.containers, first.state.containers);
+    assert.equal(transferInventoryItem(rejected.state, staleRequest, policy).receipt, rejected.receipt);
+  }
+});
+
 test('loot reservation is exclusive, expires, and commits only with inventory receipt', () => {
   const loot = createLootInstance({
     lootInstanceId: 'loot-1', raidInstanceId: 'raid-1',

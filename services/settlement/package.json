@@ -5,6 +5,9 @@
   "type": "module",
   "description": "Raid-result settlement service (ports and adapters, in-memory adapter only)",
   "main": "src/index.js",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "test": "node --test"
   }

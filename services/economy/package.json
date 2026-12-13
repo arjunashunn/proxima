@@ -1,0 +1,19 @@
+{
+  "name": "@proxima/economy-ledger",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Authenticated, idempotent account-currency ledger",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./local-development/sqlite": "./src/local-development/sqliteStore.js",
+    "./testing": "./src/testing/inMemoryStore.js"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@proxima/crafting",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-independent authoritative crafting rules and transaction contracts.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

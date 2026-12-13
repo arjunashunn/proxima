@@ -1,0 +1,19 @@
+{
+  "name": "@proxima/identity-foundation",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./local-development/sqlite": "./src/local-development/sqliteSessions.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "jose": "^6.3.0"
+  }
+}
