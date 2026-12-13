@@ -34,22 +34,18 @@ one spawn, 200 cm endpoint preview radius and lighting are test inputs, not
 approved balance or an agent profile. Both endpoints are alternatives inside
 the ship; neither implies travel off it.
 
-## Run only after the shared engine compilation has finished
+## Build and generate the level
 
-The commands below are PowerShell, using the existing shared engine checkout
-and this isolated worktree. They are **not executed by this delivery**. The
-uncommitted `ue-dev` compiler fixes have been merged here but require build
-verification and reconciliation with ongoing changes in that worktree.
-First the editor target needs a successful project build in this worktree.
-`-NoEngineChanges` makes UnrealBuildTool reject engine build actions;
-do not bypass it while this engine is shared.
+Run these PowerShell commands from the project root after preparing the pinned
+engine as described in the project README. The integrated gameplay build and
+authoring script have not yet been verified. Do not run concurrent builds
+against the same engine checkout.
 
 ```powershell
-Set-Location 'C:\Users\arjunas\.copilot\session-state\f5d536e2-8187-48e0-b53f-c815c57cb0b1\files\first-raid-integrated'
-$Engine = 'C:\Users\arjunas\Documents\repos\proxima\proxima-swarm\UnrealEngine'
+$Engine = Join-Path (Get-Location) 'UnrealEngine'
 $Project = Join-Path (Get-Location) 'proxima.uproject'
 $Script = Join-Path (Get-Location) 'tools\first-raid-level\author_level.py'
-& "$Engine\Engine\Build\BatchFiles\Build.bat" proximaEditor Win64 Development "-Project=$Project" -NoEngineChanges -WaitMutex
+& "$Engine\Engine\Build\BatchFiles\Build.bat" proximaEditor Win64 Development "-Project=$Project" -NoUBA -MaxParallelActions=2 -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw 'Editor target build failed; do not generate the map.' }
 & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$Project" "-ExecutePythonScript=$Script" -ScriptErrorsAreFatal -unattended -nop4 -nosplash -NullRHI -NoSound -stdout -FullStdOutLogOutput
 if ($LASTEXITCODE -ne 0) { throw 'Editor authoring failed; inspect the log and partial map.' }

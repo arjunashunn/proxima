@@ -88,7 +88,7 @@ bool FProximaInteractionAcquisitionTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("Explicitly clearing the target does not select camera loot"), Interaction->ResolveTarget(false));
 	Interaction->UseAutomaticInteractionTarget();
 	TestTrue(TEXT("Automatic mode restores the camera selection"), Interaction->ResolveTarget(false) == Blocker);
-	Interaction->CurrentLootSnapshotTarget = Blocker;
+	Interaction->CurrentLootSnapshotTarget = Loot;
 	Interaction->CurrentLootSnapshotId = FGuid::NewGuid();
 	FProximaLootViewItem CachedViewItem;
 	CachedViewItem.ItemId = FGuid::NewGuid();
