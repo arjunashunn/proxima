@@ -1,19 +1,9 @@
 # First-raid integration status
 
-This is an uncommitted integration on `swarm/first-raid-integrated`, based on
-`swarm/first-raid-draft` at `74d60acb59a19c93acd7044fe617b632db97cdc2`.
-It is **not yet a fully playable game**. No map has been generated, no Unreal
-build or editor has been run, and Unreal automation and multiplayer remain
-unvalidated. All proposed level geometry is inside a generation ship.
-
-At the last check, `main` had advanced to
-`889fe5356e8ac82157bdc4c741e9929f87409b34`, containing this branch's base
-and three additional commits. The shared engine gitlink also differs: `main` pins
-`e075f2f6fb90321c6f32d0083a9559e54f929cf2`; this branch's unchanged base pins
-`f45729c0b6f097038e72b52d366a62baeca3275b`. Recheck the refs and preserve the
-intended engine pin when incorporating the uncommitted changes; do not
-overwrite `main` or its separate worktree changes. Neither ref nor engine was
-changed by this reconciliation.
+The first-raid gameplay draft and subsequent integration are merged into main.
+It is **not yet a fully playable game**. No map has been generated, the
+integrated gameplay has not been built in Unreal, and automation and multiplayer
+remain unvalidated. All proposed level geometry is inside a generation ship.
 
 ## Integration and conflicts
 
@@ -25,17 +15,10 @@ loot and weapon cases. The level authoring scripts and editor-only plugin
 configuration are included as unverified authoring inputs, not a map.
 No server admission, transfer, access, or weapon validation was relaxed.
 
-For the exact current file inventory, including new files:
-
-```powershell
-git status --short --untracked-files=all
-git diff --stat
-```
-
 ## Reconciliation with gameplay-build worktree
 
-`..\ue-dev` was inspected without modification. Its uncommitted compiler and
-automation-world changes were merged, not copied over other agents' changes:
+The compiler and automation-world changes from the gameplay-build worktree
+were merged with the other agents' changes:
 
 * `proxima.Build.cs`: `PublicIncludePaths.Add(ModuleDirectory)`.
 * `Player/ProximaCharacter.cpp`: capsule include and local
@@ -58,10 +41,8 @@ automation-world changes were merged, not copied over other agents' changes:
 * The test worlds use the new `Tests/ProximaAutomationWorld.h` helper to pass
   initialization values during world creation. The same change was applied
   to the additional weapon HUD and graphics-menu tests in this integration.
-* `Config/DefaultInput.ini` was copied from `ue-dev` unchanged. It specifies
-  Enhanced Input defaults, legacy input scaling and axis settings; effects on
-  native and configured controls require runtime validation.
-
+The editor-generated `Config/DefaultInput.ini` was not retained: the build
+worker identified it as a generated file rather than an intended source change.
 The `ue-dev` change to `Config/DefaultEngine.ini` was **not copied**: it adds
 Android file-server settings including a security token and network access.
 Those settings are not needed for the source reconciliation, and publishing
@@ -72,33 +53,14 @@ The same include replacement was also applied to the newly introduced
 `UI/ProximaGraphicsSettingsMenuTests.cpp`, and `EditorContext` to the new
 guard action-correlation test. Neither additional fix exists in `ue-dev`.
 
-Ignoring line endings, these `ue-dev` changed files are identical here:
-`AI/ProximaGuardPatrolTests.cpp`, `Ballistics/ProximaHitscanTests.cpp`,
-`Player/ProximaCharacterAutomationTests.cpp`,
-`Tests/ProximaCrossComponentTests.cpp`, `Tests/ProximaRaidAutomationTests.cpp`,
-and `proxima.Build.cs`.
-The other ten changed `ue-dev` files additionally contain the corresponding
-loot, AI, combat, or native gamepad-interaction changes here. For an exact, up-to-date comparison of
-any such file before reconciling further build-worker changes, run from this
-worktree, substituting its path:
-
-```powershell
-git diff --no-index --ignore-space-at-eol -- '..\ue-dev\Source\proxima\Raid\ProximaGameMode.cpp' 'Source\proxima\Raid\ProximaGameMode.cpp'
-```
-
-The differing files are `AI/ProximaGuardActorTests.cpp`,
-`AI/ProximaGuardTests.cpp`, `Interaction/ProximaInteractionAutomationTests.cpp`,
-`Inventory/ProximaInventoryTransferTests.cpp`, `Loot/ProximaLootClaimTests.cpp`,
-`Player/ProximaCharacter.cpp`, `Player/ProximaNativeInputAutomationTests.cpp`, `Raid/ProximaGameMode.cpp`,
-`Raid/Tests/ProximaRaidLifecycleTests.cpp`, and `UI/ProximaRaidHUDTests.cpp`.
-The build worker may make additional changes after this snapshot; compare
-again before reconciling. No build-success claim is made for these fixes.
+The build worker may make additional changes after this snapshot; reconcile
+those separately. No build-success claim is made for these fixes.
 
 The loot, AI, combat, graphics-settings and level-authoring worktrees were
 compared again. No additional unmerged source changes were found. Differences
 in the shared HUD and settings files are the integrated loot view, weapon
-status, settings coexistence, and test-world changes; the level README uses
-this integration worktree. No level asset has been generated.
+status, settings coexistence, and test-world changes. No level asset has been
+generated.
 
 ## Validation and remaining work
 
