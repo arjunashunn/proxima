@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "policy_id": "proxima.shipboard.civilian_security_probation",
+  "policy_version": "1.0.0",
+  "catalog_id": "proxima.shipboard.first_playable",
+  "catalog_version": "1.0.0",
+  "scope": "local_development",
+  "trigger": "committed_player_attributed_civilian_death",
+  "effect": "MISSION_ACCEPTANCE_SUSPENDED",
+  "repeat_incident": "latest_committed_death_wins",
+  "recovery": "SUCCESSFUL_EXTRACTION_IN_LATER_RAID",
+  "recovery_raid_requirement": "distinct_raid_admitted_not_before_latest_death",
+  "raid_admission": "allowed",
+  "extraction": "allowed"
+}

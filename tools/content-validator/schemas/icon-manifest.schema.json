@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "required": ["schema_version", "manifest_id", "manifest_version", "catalog_id", "catalog_version", "artifact_status", "contract", "assets", "iconless_definition_ids"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "manifest_id": {"const": "proxima.shipboard.item_icons"},
+    "manifest_version": {"type": "string", "pattern": "^[1-9][0-9]*\\.[0-9]+\\.[0-9]+$"},
+    "catalog_id": {"type": "string", "pattern": "^proxima\\.shipboard\\.[a-z0-9_]+$"},
+    "catalog_version": {"type": "string", "pattern": "^[1-9][0-9]*\\.[0-9]+\\.[0-9]+$"},
+    "artifact_status": {"const": "source_only_not_imported"},
+    "contract": {
+      "type": "object",
+      "required": ["icon_key_pattern", "format", "width_px", "height_px", "pixel_format", "alpha", "color_space_intent", "atlas", "runtime_authority"],
+      "properties": {
+        "icon_key_pattern": {"const": "icon.shipboard.<item-token>.v1"},
+        "format": {"const": "PNG"},
+        "width_px": {"const": 256},
+        "height_px": {"const": 256},
+        "pixel_format": {"const": "RGBA8"},
+        "alpha": {"const": "transparent"},
+        "color_space_intent": {"const": "sRGB"},
+        "atlas": {"const": false},
+        "runtime_authority": {"const": "service_icon_key_plus_vetted_ui_allowlist"}
+      },
+      "additionalProperties": false
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["definition_id", "icon_key", "source_path", "sha256", "source_image_id", "proposed_unreal_package", "import_status"],
+        "properties": {
+          "definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
+          "icon_key": {"type": "string", "pattern": "^icon\\.shipboard\\.[a-z][a-z0-9_]*\\.v1$"},
+          "source_path": {"type": "string", "pattern": "^content/game/icons/shipboard/[A-Za-z0-9_.-]+\\.png$"},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "source_image_id": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+          "proposed_unreal_package": {"type": "string", "pattern": "^/Game/ShipArt/ItemIcons/Shipboard/T_Icon_[A-Za-z0-9]+$"},
+          "import_status": {"const": "not_imported"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "iconless_definition_ids": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"}
+    }
+  },
+  "additionalProperties": false
+}

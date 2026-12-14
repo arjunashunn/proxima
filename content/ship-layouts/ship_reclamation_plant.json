@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "area_id": "ship_reclamation_plant",
+  "map": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid",
+  "catalog_reference": {
+    "path": "content/game/shipboard-catalog.json",
+    "catalog_id": "proxima.shipboard.first_playable",
+    "catalog_version": "1.0.0"
+  },
+  "catalog_bindings": {
+    "guard_encounters": {"GuardPost": "shipboard.encounter.reclamation_watch"},
+    "loot_sources": {
+      "PrimaryRecovery": "shipboard.loot.reclamation_primary_recovery",
+      "OptionalRecovery": "shipboard.loot.reclamation_optional_recovery"
+    },
+    "npc_providers": {}
+  },
+  "description": "Enclosed process plant with staggered equipment cells, a peripheral service loop, and isolated recovery bays.",
+  "floor": {
+    "center": [2100, 2600, -50],
+    "size": [4200, 5200, 100]
+  },
+  "walls": [
+    {"name": "HullSouth", "center": [2100, 25, 300], "size": [4200, 50, 600]},
+    {"name": "HullNorth", "center": [2100, 5175, 300], "size": [4200, 50, 600]},
+    {"name": "HullWest", "center": [25, 2600, 300], "size": [50, 5200, 600]},
+    {"name": "HullEast", "center": [4175, 2600, 300], "size": [50, 5200, 600]},
+    {"name": "SouthCellWestLower", "center": [1050, 650, 300], "size": [50, 1100, 600]},
+    {"name": "SouthCellWestUpper", "center": [1050, 1700, 300], "size": [50, 400, 600]},
+    {"name": "SouthCellEastLower", "center": [3150, 650, 300], "size": [50, 1100, 600]},
+    {"name": "SouthCellEastUpper", "center": [3150, 1700, 300], "size": [50, 400, 600]},
+    {"name": "SouthCrossScreenWest", "center": [1012.5, 1800, 300], "size": [1975, 50, 600]},
+    {"name": "SouthCrossScreenEast", "center": [3237.5, 1800, 300], "size": [1875, 50, 600]},
+    {"name": "CenterScreenWest", "center": [1250, 2700, 300], "size": [50, 1200, 600]},
+    {"name": "CenterScreenEast", "center": [2950, 2700, 300], "size": [50, 1200, 600]},
+    {"name": "NorthCellWest", "center": [800, 4250, 300], "size": [50, 1400, 600]},
+    {"name": "NorthCellEastLower", "center": [3400, 3775, 300], "size": [50, 450, 600]},
+    {"name": "NorthCellEastUpper", "center": [3400, 4650, 300], "size": [50, 700, 600]},
+    {"name": "NorthCrossScreenWest", "center": [987.5, 3550, 300], "size": [1925, 50, 600]},
+    {"name": "NorthCrossScreenEast", "center": [3212.5, 3550, 300], "size": [1925, 50, 600]},
+    {"name": "ProcessCoverA", "center": [2050, 1550, 100], "size": [500, 50, 250], "mesh_role": "cover"},
+    {"name": "ProcessCoverB", "center": [2600, 3900, 100], "size": [400, 50, 250], "mesh_role": "cover"}
+  ],
+  "doors": [
+    {"name": "SouthCellDoor", "center": [1050, 1350, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
+    {"name": "SouthCellEastDoor", "center": [3150, 1350, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
+    {"name": "SouthServiceDoor", "center": [2150, 1800, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
+    {"name": "NorthCellDoor", "center": [3400, 4150, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
+    {"name": "NorthServiceDoor", "center": [2100, 3550, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"}
+  ],
+  "markers": [
+    {"name": "PlayerStart", "kind": "spawn", "position": [350, 800, 100]},
+    {"name": "ProcessObservation", "kind": "observation", "position": [700, 2150, 100]},
+    {"name": "ServiceEntry", "kind": "route", "position": [3800, 950, 100]},
+    {"name": "ServiceFar", "kind": "route", "position": [3800, 4650, 100]},
+    {"name": "GuardPost", "kind": "guard", "position": [2100, 2450, 100]},
+    {"name": "GuardPatrolEast", "kind": "patrol", "position": [2500, 2450, 100]},
+    {"name": "CivilianPostAnchor", "kind": "civilian_post_anchor", "position": [350, 400, 100]},
+    {"name": "CivilianRoute01", "kind": "civilian_waypoint", "position": [700, 400, 100]},
+    {"name": "CivilianRoute02", "kind": "civilian_waypoint", "position": [750, 1000, 100]},
+    {"name": "CivilianRoute03", "kind": "civilian_waypoint", "position": [700, 1650, 100]},
+    {"name": "CivilianRoute04", "kind": "civilian_waypoint", "position": [350, 1650, 100]},
+    {"name": "PrimaryRecovery", "kind": "loot", "position": [2100, 4550, 100]},
+    {"name": "OptionalRecovery", "kind": "loot", "position": [3700, 3150, 100]},
+    {"name": "SouthReturn", "kind": "extraction", "position": [350, 4700, 100]},
+    {"name": "NorthReturn", "kind": "extraction", "position": [3850, 400, 100]}
+  ],
+  "civilian_route_proposal": {
+    "status": "prototype_spatial_only",
+    "post_anchor": "CivilianPostAnchor",
+    "actor_post_marker": "CivilianPost",
+    "waypoints": ["CivilianRoute01", "CivilianRoute02", "CivilianRoute03", "CivilianRoute04"]
+  },
+  "nav": {"center": [2100, 2600, 150], "extent": [2100, 2600, 250]},
+  "grid_cm": 50,
+  "clearance_cm": 63,
+  "clearance_height_cm": 600,
+  "runtime_contracts": {
+    "geometry_assets": null,
+    "door_actor": {
+      "class_path": "/Script/proxima.ProximaDoor",
+      "owner_verified_interactable": true,
+      "editor_properties": {}
+    },
+    "door_mesh_asset": null,
+    "door_frame_asset": null,
+    "door_swing_clearance": null,
+    "loot_target": null,
+    "loot_interaction_policy": null,
+    "extraction_endpoint_ids": {
+      "SouthReturn": "ship_reclamation_plant.south_return",
+      "NorthReturn": "ship_reclamation_plant.north_return"
+    },
+    "extraction_radius_cm": 250,
+    "extraction_hold_seconds": 8,
+    "guard_configuration": null,
+    "civilian_configuration": null,
+    "environmental_object_bindings": null,
+    "approved_loot_catalog": null,
+    "npc_corpse_drop_policy": null,
+    "corpse_custody_consequence_provider": null,
+    "playable_startup_contract": null,
+    "dynamic_navigation": null
+  }
+}

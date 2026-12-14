@@ -19,6 +19,7 @@ enum class EProximaExtractionState : uint8
 	Inactive,
 	Starting,
 	Holding,
+	Settling,
 	Complete,
 	Cancelled
 };
@@ -75,10 +76,14 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerRequestCancelExtraction();
 
+	bool CanInteractWithZoneOnServer(const AProximaExtractionZone* Zone) const;
+	bool InteractWithZoneOnServer(AProximaExtractionZone* Zone);
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
 	friend class AProximaGameMode;
+	friend class FProximaExtractionInteractionTest;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AProximaExtractionZone> ActiveZone;
@@ -94,7 +99,7 @@ private:
 
 	bool SetFinalizedResultOnServer(const FProximaRaidResult& Result);
 	bool InstallExtractionEligibilityPolicyOnServer(FProximaExtractionEligibilityCheck Policy);
-	void BeginExtractionOnServer(AProximaExtractionZone* Zone);
+	bool BeginExtractionOnServer(AProximaExtractionZone* Zone);
 	bool IsEligibleOnServer(const AProximaExtractionZone* Zone) const;
 	void AdvanceOnServer();
 	void CancelOnServer(const TCHAR* Reason);

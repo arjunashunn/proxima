@@ -1,6 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "UI/ProximaRaidHUD.h"
+#include "UI/ProximaFrontendLayout.h"
+#include "Combat/ProximaHealthComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -9,8 +12,51 @@
 #include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatWarningComponent.h"
+#include "Raid/ProximaExtractionZone.h"
 #include "Weapons/ProximaWeaponComponent.h"
 #include "UObject/UnrealType.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaFrontendHitTest,
+	"Proxima.UI.FrontendHitRegions", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaFrontendHitTest::RunTest(const FString& Parameters)
+{
+	FProximaFrontendLayout Layout;
+	Layout.CanvasSize = FVector2D(800.0, 600.0);
+	Layout.PageTag = 1;
+	Layout.ModeTag = 2;
+	TestTrue(TEXT("Current page and mode accept pointer input"), Layout.IsCurrent(1, 2));
+	TestFalse(TEXT("A stale page cannot accept pointer input"), Layout.IsCurrent(2, 2));
+	TestFalse(TEXT("A stale frontend mode cannot accept pointer input"), Layout.IsCurrent(1, 3));
+	FVector2D Local;
+	TestTrue(TEXT("Split-screen mouse coordinates map to local canvas"),
+		FProximaFrontendLayout::ViewportToCanvas(FVector2D(1500, 250), FVector2D(2000, 1000),
+			FVector2D(0.5, 0), FVector2D(0.5, 1), FVector2D(1000, 1000), Local));
+	TestTrue(TEXT("The local canvas position is correct"), Local.Equals(FVector2D(500, 250)));
+	TestFalse(TEXT("A different split-screen player cannot click this canvas"),
+		FProximaFrontendLayout::ViewportToCanvas(FVector2D(500, 250), FVector2D(2000, 1000),
+			FVector2D(0.5, 0), FVector2D(0.5, 1), FVector2D(1000, 1000), Local));
+	TestFalse(TEXT("A zero-sized player viewport cannot accept clicks"),
+		FProximaFrontendLayout::ViewportToCanvas(FVector2D(0, 0), FVector2D(2000, 1000),
+			FVector2D(0, 0), FVector2D(0, 1), FVector2D(1000, 1000), Local));
+	Layout.Add(FBox2D(FVector2D(10.0, 10.0), FVector2D(100.0, 100.0)),
+		EProximaFrontendHitAction::Slot, 4);
+	Layout.Add(FBox2D(FVector2D(50.0, 50.0), FVector2D(90.0, 90.0)),
+		EProximaFrontendHitAction::StashItem, 8);
+	Layout.Add(FBox2D(FVector2D(5.0, 5.0), FVector2D(5.0, 20.0)),
+		EProximaFrontendHitAction::Save);
+	const FProximaFrontendHitRegion* Hit = Layout.HitTest(FVector2D(60.0, 60.0));
+	TestTrue(TEXT("Last drawn overlapping control wins"), Hit &&
+		Hit->Action == EProximaFrontendHitAction::StashItem && Hit->Index == 8);
+	Hit = Layout.HitTest(FVector2D(20.0, 20.0));
+	TestTrue(TEXT("Uncovered slot is selectable"), Hit && Hit->Action == EProximaFrontendHitAction::Slot && Hit->Index == 4);
+	TestNull(TEXT("Outside and zero-sized controls do not hit"), Layout.HitTest(FVector2D(5.0, 15.0)));
+	Layout.Reset();
+	TestNull(TEXT("Reset invalidates prior hit regions"), Layout.HitTest(FVector2D(60.0, 60.0)));
+	TestTrue(TEXT("Reset invalidates canvas and page/mode tags"),
+		Layout.CanvasSize.IsZero() && Layout.PageTag == INDEX_NONE && Layout.ModeTag == INDEX_NONE);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidHUDStatusTest, "Proxima.UI.RaidStatus", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -19,8 +65,28 @@ bool FProximaRaidHUDStatusTest::RunTest(const FString& Parameters)
 	FProximaRaidHUDStatus Status = FProximaRaidHUDStatus::ReadLocal(nullptr);
 	TestEqual(TEXT("Missing raid state is not active"), Status.RaidText(), FString(TEXT("Raid: awaiting state")));
 	TestEqual(TEXT("Missing extraction is not an available exit"), Status.ExtractionText(), FString(TEXT("Extraction: awaiting state")));
+	TestTrue(TEXT("Missing extraction has no cancellation instruction"), Status.ExtractionHintText().IsEmpty());
 	TestEqual(TEXT("Missing health is not elimination"), Status.HealthText(), FString(TEXT("Health: awaiting state")));
 	TestEqual(TEXT("Missing weapon is not reported as ready"), Status.WeaponText(), FString(TEXT("Weapon: unavailable")));
+	TestEqual(TEXT("Missing pawn does not imply a stance"), Status.StanceText(), FString(TEXT("Stance: unavailable")));
+	TestEqual(TEXT("Owner prediction is distinguished from server state"),
+		FProximaRaidHUDStatus::FormatStance(static_cast<uint8>(EProximaPlayerStance::Crouched), true),
+		FString(TEXT("Stance: crouched (local prediction)")));
+	TestEqual(TEXT("An authoritative stance is labeled as server state"),
+		FProximaRaidHUDStatus::FormatStance(static_cast<uint8>(EProximaPlayerStance::Prone), false),
+		FString(TEXT("Stance: prone (server state)")));
+	TestEqual(TEXT("Unknown stance does not imply standing"),
+		FProximaRaidHUDStatus::FormatStance(255, true), FString(TEXT("Stance: unknown")));
+	TestEqual(TEXT("Durable ammunition authority failure is explained"),
+		FProximaRaidHUDStatus::WeaponActionText(TEXT("DurableAmmoUnavailable")),
+		FString(TEXT("Weapon unavailable: persistent ammunition authority is unavailable.")));
+	TestEqual(TEXT("Unknown weapon result remains generic"),
+		FProximaRaidHUDStatus::WeaponActionText(TEXT("Unknown")), FString(TEXT("Last weapon action: not accepted")));
+	TestEqual(TEXT("Unresolved reload action does not claim a committed or cancelled result"),
+		FProximaRaidHUDStatus::WeaponActionText(TEXT("ReloadResolutionPending")),
+		FString(TEXT("Last reload action: unresolved; no outcome confirmed.")));
+	TestTrue(TEXT("No observed reload ID implies no unresolved reload message"), Status.ReloadResolutionText().IsEmpty());
+	TestFalse(TEXT("A missing local pawn does not claim an obstructed view"), Status.bLocalViewUnavailable);
 
 	Status.bHasRaidState = true;
 	Status.RaidPhase = EProximaRaidPhase::Active;
@@ -31,12 +97,22 @@ bool FProximaRaidHUDStatusTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Unknown phase fails closed"), Status.RaidText(), FString(TEXT("Raid: unknown")));
 
 	Status.bHasExtractionState = true;
+	Status.ExtractionState = EProximaExtractionState::Starting;
+	TestFalse(TEXT("Starting offers a cancellation request"), Status.ExtractionHintText().IsEmpty());
 	Status.ExtractionState = EProximaExtractionState::Holding;
-	TestEqual(TEXT("Holding is not completion"), Status.ExtractionText(), FString(TEXT("Extraction: holding")));
+	TestEqual(TEXT("Holding is not completion"), Status.ExtractionText(),
+		FString(TEXT("Extraction: holding (server state; not yet extracted)")));
+	TestEqual(TEXT("Holding exposes a request, not guaranteed cancellation"), Status.ExtractionHintText(),
+		FString(TEXT("Interact with the active extraction zone to request cancellation.")));
 	Status.ExtractionState = EProximaExtractionState::Cancelled;
-	TestEqual(TEXT("Cancellation is visible"), Status.ExtractionText(), FString(TEXT("Extraction: cancelled")));
+	TestEqual(TEXT("Stopped extraction does not assert settlement failed"), Status.ExtractionText(),
+		FString(TEXT("Extraction: stopped; settlement outcome may be unconfirmed")));
+	Status.ExtractionState = EProximaExtractionState::Settling;
+	TestEqual(TEXT("Pending settlement is not presented as extraction success"), Status.ExtractionText(),
+		FString(TEXT("Extraction: settlement pending; outcome unconfirmed")));
+	TestTrue(TEXT("Settlement offers no cancellation"), Status.ExtractionHintText().IsEmpty());
 	Status.ExtractionState = EProximaExtractionState::Complete;
-	TestEqual(TEXT("Completion is visible"), Status.ExtractionText(), FString(TEXT("Extraction: complete")));
+	TestEqual(TEXT("Completion is attributed to server state"), Status.ExtractionText(), FString(TEXT("Extraction: complete (server state)")));
 	Status.ExtractionState = static_cast<EProximaExtractionState>(255);
 	TestEqual(TEXT("Unknown extraction fails closed"), Status.ExtractionText(), FString(TEXT("Extraction: unknown")));
 
@@ -47,6 +123,67 @@ bool FProximaRaidHUDStatusTest::RunTest(const FString& Parameters)
 	Status.Health = 0.0f;
 	Status.bEliminated = true;
 	TestEqual(TEXT("Replicated elimination is shown"), Status.HealthText(), FString(TEXT("Health: eliminated")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaPrimaryMenuNavigationTest,
+	"Proxima.UI.PrimaryMenuNavigation", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
+{
+	FProximaPrimaryMenuState State;
+	TestTrue(TEXT("Menu starts at the title page"), State.Page == EProximaPrimaryMenuPage::Main);
+	TestEqual(TEXT("Menu starts on its first option"), State.SelectedOption, 0);
+
+	State.Move(-1);
+	TestEqual(TEXT("Main menu selection wraps upward"), State.SelectedOption, 4);
+	TestTrue(TEXT("Exit is a local menu action"), State.Confirm() == EProximaPrimaryMenuAction::Exit);
+	TestTrue(TEXT("Exit does not invent a gameplay transition"), State.Page == EProximaPrimaryMenuPage::Main);
+
+	State.SelectedOption = 0;
+	TestTrue(TEXT("Character entry opens its view"),
+		State.Confirm() == EProximaPrimaryMenuAction::CharacterLoadout);
+	TestTrue(TEXT("Character view is selected"), State.Page == EProximaPrimaryMenuPage::CharacterLoadout);
+	TestTrue(TEXT("A detail view cannot submit another main-menu action"),
+		State.Confirm() == EProximaPrimaryMenuAction::None);
+	State.Back();
+	TestTrue(TEXT("Back returns to the title menu"), State.Page == EProximaPrimaryMenuPage::Main);
+
+	State.SelectedOption = 2;
+	TestTrue(TEXT("Raid entry opens catalog selection"),
+		State.Confirm() == EProximaPrimaryMenuAction::RaidSelection);
+	TestEqual(TEXT("Raid catalog selection starts at its first real option"), State.SelectedOption, 0);
+	State.Move(-1, 3);
+	TestEqual(TEXT("Catalog selection wraps within the supplied option count"), State.SelectedOption, 2);
+	State.Page = EProximaPrimaryMenuPage::Loading;
+	State.Move(1, 3);
+	TestEqual(TEXT("An accepted travel request cannot change its loading selection"), State.SelectedOption, 2);
+	TestTrue(TEXT("Loading cannot submit another action"), State.Confirm() == EProximaPrimaryMenuAction::None);
+	State.Back();
+	TestTrue(TEXT("Loading cannot be dismissed into a false-ready menu"), State.Page == EProximaPrimaryMenuPage::Loading);
+	State.Page = EProximaPrimaryMenuPage::RaidSelection;
+	State.SelectedOption = 2;
+	State.Move(1, 0);
+	TestEqual(TEXT("An empty catalog clears a stale selection"), State.SelectedOption, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaDiscardConfirmationTest,
+	"Proxima.UI.DiscardConfirmation", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaDiscardConfirmationTest::RunTest(const FString& Parameters)
+{
+	FProximaDiscardConfirmation Confirmation;
+	TestTrue(TEXT("A clean profile leaves immediately"), Confirmation.Confirm(EProximaDiscardAction::Back, false));
+	TestFalse(TEXT("Dirty edits require confirmation"), Confirmation.Confirm(EProximaDiscardAction::Back, true));
+	TestFalse(TEXT("A different action cannot reuse the previous confirmation"),
+		Confirmation.Confirm(EProximaDiscardAction::Refresh, true));
+	TestTrue(TEXT("Repeating the same action confirms discarding edits"),
+		Confirmation.Confirm(EProximaDiscardAction::Refresh, true));
+	TestFalse(TEXT("Confirmation is consumed after use"), Confirmation.Confirm(EProximaDiscardAction::Refresh, true));
+	Confirmation.Reset();
+	TestFalse(TEXT("Other interaction cancels a pending confirmation"),
+		Confirmation.Confirm(EProximaDiscardAction::Refresh, true));
 	return true;
 }
 
@@ -80,20 +217,29 @@ bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	auto Configure = [this](UProximaWeaponComponent* Weapon, const int32 LoadedAmmo)
-	{
-		return TestNotNull(TEXT("Weapon component exists"), Weapon) &&
-			TestTrue(TEXT("Local weapon configuration succeeds"), Weapon->ConfigureWeapon(
-				FGuid::NewGuid(), FGuid::NewGuid(), TEXT("TestWeapon"), 4, LoadedAmmo, 0.25f, 1.0f,
-				TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
-	};
 	UProximaWeaponComponent* FirstWeapon = First->GetWeaponComponent();
 	UProximaWeaponComponent* SecondWeapon = Second->GetWeaponComponent();
-	if (!Configure(FirstWeapon, 3) || !Configure(SecondWeapon, 0))
+	FEnumProperty* StateProperty = FindFProperty<FEnumProperty>(UProximaWeaponComponent::StaticClass(), TEXT("State"));
+	FIntProperty* AmmoProperty = FindFProperty<FIntProperty>(UProximaWeaponComponent::StaticClass(), TEXT("LoadedAmmo"));
+	FStructProperty* ReloadIdProperty = FindFProperty<FStructProperty>(UProximaWeaponComponent::StaticClass(), TEXT("ActiveReloadOperationId"));
+	if (!TestNotNull(TEXT("First weapon exists"), FirstWeapon) || !TestNotNull(TEXT("Second weapon exists"), SecondWeapon) ||
+		!TestNotNull(TEXT("Replicated state property exists"), StateProperty) || !TestNotNull(TEXT("Replicated ammo property exists"), AmmoProperty) ||
+		!TestNotNull(TEXT("Replicated reload operation property exists"), ReloadIdProperty))
 	{
 		World->DestroyWorld(false);
 		return false;
 	}
+	TestFalse(TEXT("Real configuration fails without durable ammunition authority"), FirstWeapon->ConfigureWeapon(
+		FGuid::NewGuid(), FGuid::NewGuid(), TEXT("TestWeapon"), 4, 3, 0.25f, 1.0f,
+		TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
+	auto SetPresentationFixture = [StateProperty, AmmoProperty](UProximaWeaponComponent* Weapon, int32 LoadedAmmo)
+	{
+		StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
+			StateProperty->ContainerPtrToValuePtr<void>(Weapon), static_cast<uint8>(EProximaWeaponState::Ready));
+		AmmoProperty->SetPropertyValue_InContainer(Weapon, LoadedAmmo);
+	};
+	SetPresentationFixture(FirstWeapon, 3);
+	SetPresentationFixture(SecondWeapon, 0);
 
 	HUD->PlayerOwner = Controller;
 	Controller->Possess(First);
@@ -101,26 +247,96 @@ bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 	HUD->RefreshInteractionBinding();
 	TestTrue(TEXT("HUD binds only the possessed weapon"), HUD->BoundWeapon.Get() == FirstWeapon);
 	TestTrue(TEXT("Interaction remains bound alongside the weapon"), HUD->BoundInteraction.Get() == First->GetInteractionComponent());
-	First->GetInteractionComponent()->OnLootTakeResult.Broadcast(FGuid::NewGuid(), true, TEXT("Accepted"));
+	AProximaExtractionZone* Zone = World->SpawnActor<AProximaExtractionZone>();
+	if (TestNotNull(TEXT("Extraction zone fixture exists"), Zone))
+	{
+		First->GetInteractionComponent()->OnInteractionResult.Broadcast(Zone, EProximaInteractionResult::Success);
+		TestEqual(TEXT("An extraction interaction acknowledgement is not extraction completion"), HUD->LastInteractionFeedback,
+			FString(TEXT("Last extraction interaction: acknowledged; check server extraction state.")));
+		First->GetInteractionComponent()->OnInteractionResult.Broadcast(Zone, EProximaInteractionResult::Unauthorized);
+		TestEqual(TEXT("Rejected extraction interaction remains visible"), HUD->LastInteractionFeedback,
+			FString(TEXT("Last extraction interaction: not permitted")));
+	}
+	HUD->PendingLootOperationId = FGuid::NewGuid();
+	First->GetInteractionComponent()->OnLootTakeResult.Broadcast(HUD->PendingLootOperationId, true, TEXT("Accepted"));
 	TestEqual(TEXT("Loot feedback is preserved alongside weapon feedback"), HUD->LastLootFeedback, FString(TEXT("Last loot take: accepted")));
-	TestEqual(TEXT("Owner sees authoritative loaded rounds"), FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(),
-		FString(TEXT("Weapon: ready (3 loaded)")));
+	TestEqual(TEXT("Owner sees presentation fixture loaded rounds"), FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(),
+		FString(TEXT("Weapon state: ready (3 loaded; fire server-checked)")));
+	TestEqual(TEXT("Authority-owned local stance is not labeled predicted"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).StanceText(), FString(TEXT("Stance: standing (server state)")));
+	FGuid* ReloadId = ReloadIdProperty->ContainerPtrToValuePtr<FGuid>(FirstWeapon);
+	*ReloadId = FGuid::NewGuid();
+	TestEqual(TEXT("Retained reload ID is presented as unresolved, not committed"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText(),
+		FString(TEXT("Reload: local operation unresolved; no outcome confirmed.")));
+	StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
+		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint8>(EProximaWeaponState::Disabled));
+	TestFalse(TEXT("Disabled weapon still shows its unresolved reload ID"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
+	StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
+		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint8>(EProximaWeaponState::Unconfigured));
+	TestFalse(TEXT("Unconfigured weapon still shows its unresolved reload ID"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
+	SetPresentationFixture(FirstWeapon, 3);
+	FirstWeapon->UnregisterComponent();
+	TestTrue(TEXT("Unregistered weapon cannot expose a stale reload ID"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
+	FirstWeapon->RegisterComponent();
+	ReloadId->Invalidate();
+	AmmoProperty->SetPropertyValue_InContainer(FirstWeapon, -1);
+	TestEqual(TEXT("Invalid ammo cannot be presented as an empty magazine"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(), FString(TEXT("Weapon: ammo state unavailable")));
+	AmmoProperty->SetPropertyValue_InContainer(FirstWeapon, 3);
+	FirstWeapon->UnregisterComponent();
+	TestEqual(TEXT("An unregistered weapon is not shown as a current magazine"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(), FString(TEXT("Weapon: unavailable")));
+	FirstWeapon->RegisterComponent();
+	UProximaHealthComponent* Health = First->GetHealthComponent();
+	UProximaExtractionComponent* Extraction = First->FindComponentByClass<UProximaExtractionComponent>();
+	if (TestNotNull(TEXT("Health component exists"), Health) && TestNotNull(TEXT("Extraction component exists"), Extraction))
+	{
+		Health->UnregisterComponent();
+		Extraction->UnregisterComponent();
+		const FProximaRaidHUDStatus Unregistered = FProximaRaidHUDStatus::ReadLocal(Controller);
+		TestFalse(TEXT("Unregistered health is not current"), Unregistered.bHasHealth);
+		TestFalse(TEXT("Unregistered extraction state is not current"), Unregistered.bHasExtractionState);
+		Health->RegisterComponent();
+		Extraction->RegisterComponent();
+	}
+	UCapsuleComponent* Capsule = First->GetCapsuleComponent();
+	if (TestNotNull(TEXT("Local character capsule exists"), Capsule))
+	{
+		const float OriginalRadius = Capsule->GetUnscaledCapsuleRadius();
+		const float OriginalHalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
+		Capsule->SetCapsuleSize(1.0f, 1.0f);
+		TestTrue(TEXT("Invalid local view origin produces a warning"), FProximaRaidHUDStatus::ReadLocal(Controller).bLocalViewUnavailable);
+		Capsule->SetCapsuleSize(OriginalRadius, OriginalHalfHeight);
+	}
 	FirstWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("Empty"));
 	TestEqual(TEXT("Rejected empty fire receives clear feedback"), HUD->LastWeaponFeedback, FString(TEXT("Last weapon action: empty")));
+	FirstWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("DurableAmmoUnavailable"));
+	TestEqual(TEXT("Unavailable durable ammo is explained"), HUD->LastWeaponFeedback,
+		FString(TEXT("Weapon unavailable: persistent ammunition authority is unavailable.")));
+	FirstWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("ReloadResolutionPending"));
+	TestEqual(TEXT("Pending reload response remains unconfirmed"), HUD->LastWeaponFeedback,
+		FString(TEXT("Last reload action: unresolved; no outcome confirmed.")));
 	FirstWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("UnrecognizedServerReason"));
 	TestEqual(TEXT("Unknown result is not echoed into UI"), HUD->LastWeaponFeedback, FString(TEXT("Last weapon action: not accepted")));
 	SecondWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("Accepted"));
 	TestEqual(TEXT("Another pawn cannot change local feedback"), HUD->LastWeaponFeedback, FString(TEXT("Last weapon action: not accepted")));
 
+	*ReloadId = FGuid::NewGuid();
 	Controller->Possess(Second);
 	HUD->RefreshWeaponBinding();
 	HUD->RefreshInteractionBinding();
 	TestTrue(TEXT("Possession change binds the new weapon"), HUD->BoundWeapon.Get() == SecondWeapon);
+	TestTrue(TEXT("Previous pawn reload state is not shown for the new owner"),
+		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
 	TestTrue(TEXT("Possession change clears prior feedback"), HUD->LastWeaponFeedback.IsEmpty());
 	TestTrue(TEXT("Possession change clears old loot feedback"), HUD->LastLootFeedback.IsEmpty());
 	TestTrue(TEXT("Possession change binds the new interaction"), HUD->BoundInteraction.Get() == Second->GetInteractionComponent());
 	TestEqual(TEXT("Zero loaded rounds are shown as empty"), FProximaRaidHUDStatus::ReadLocal(Controller).WeaponText(),
-		FString(TEXT("Weapon: empty (0 loaded)")));
+		FString(TEXT("Weapon state: empty (0 loaded)")));
 	TestFalse(TEXT("Previous weapon is unbound"), FirstWeapon->OnActionResolved.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleWeaponActionResolved));
 	SecondWeapon->OnActionResolved.Broadcast(FGuid::NewGuid(), TEXT("ReloadStarted"));
 	TestEqual(TEXT("Reload start is confirmed from the weapon result"), HUD->LastWeaponFeedback,
@@ -266,7 +482,11 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No target still dispatches through the interaction API"), HUD->RequestLootSearch());
 	TestEqual(TEXT("No target reports unavailable"), HUD->LastLootFeedback, FString(TEXT("Last loot search: unavailable")));
 	FirstInteraction->OnInteractionResult.Broadcast(nullptr, EProximaInteractionResult::OutOfRange);
-	TestEqual(TEXT("Server interaction rejection is shown"), HUD->LastInteractionFeedback, FString(TEXT("Last interaction: out of range")));
+	TestEqual(TEXT("Server interaction rejection is shown"), HUD->LastInteractionFeedback,
+		FString(TEXT("Last interaction response [target unavailable]: out of range")));
+	FirstInteraction->OnInteractionResult.Broadcast(nullptr, EProximaInteractionResult::Obstructed);
+	TestEqual(TEXT("Server door obstruction is shown distinctly"), HUD->LastInteractionFeedback,
+		FString(TEXT("Last interaction response [target unavailable]: door obstructed")));
 
 	TArray<FProximaLootViewItem> Items;
 	FProximaLootViewItem Item;
@@ -289,6 +509,9 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	FirstInteraction->OnInteractionResult.Broadcast(Source, EProximaInteractionResult::OutOfRange);
+	TestTrue(TEXT("Interaction responses identify their target without claiming request order"),
+		HUD->LastInteractionFeedback.Contains(Source->GetName()) && HUD->LastInteractionFeedback.StartsWith(TEXT("Interaction response")));
 	FProximaLootViewItem OtherItem;
 	OtherItem.ItemId = FGuid::NewGuid();
 	OtherItem.DefinitionId = TEXT("SecondItem");
@@ -306,15 +529,54 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Selection wraps"), HUD->SelectedLootItemId == Item.ItemId);
 	HUD->PendingLootOperationId = FGuid::NewGuid();
 	const FGuid Pending = HUD->PendingLootOperationId;
+	HUD->PendingLootItemId = Item.ItemId;
+	HUD->PendingLootSource = Source;
 	HUD->LastLootFeedback = TEXT("Take requested; awaiting server.");
 	HUD->MoveLootSelection(1);
 	TestTrue(TEXT("Selection is held while a take is pending"), HUD->SelectedLootItemId == Item.ItemId);
+	FirstInteraction->OnLootTakeProgress.Broadcast(FGuid::NewGuid(), TEXT("DurableCommitRetryable"));
+	TestFalse(TEXT("Progress for another operation cannot enable retry"), HUD->bLootTakeRetryable);
+	FirstInteraction->OnLootTakeProgress.Broadcast(Pending, TEXT("DurableCommitPending"));
+	TestTrue(TEXT("Durable commit progress retains the operation and does not report completion"),
+		HUD->PendingLootOperationId == Pending && !HUD->bLootTakeRetryable &&
+		HUD->LastLootFeedback.Contains(TEXT("pending")));
+	TestFalse(TEXT("A duplicate take while pending is suppressed"), HUD->RequestLootTake(0));
+	TestTrue(TEXT("A duplicate take does not mint another operation"), HUD->PendingLootOperationId == Pending);
+	FirstInteraction->OnLootTakeProgress.Broadcast(Pending, TEXT("DurableCommitRetryable"));
+	TestTrue(TEXT("Retryable progress preserves the original operation"), HUD->bLootTakeRetryable && HUD->PendingLootOperationId == Pending);
+	FirstInteraction->ClearCurrentLootSnapshot();
+	TestTrue(TEXT("Browse invalidation does not complete the take"), HUD->PendingLootOperationId == Pending);
+	TestFalse(TEXT("Retry requires a fresh snapshot"), HUD->RetryPendingLootTake());
+	TestTrue(TEXT("A blocked retry keeps the original operation"), HUD->PendingLootOperationId == Pending);
+	FirstInteraction->CurrentLootSnapshotTarget = Source;
+	FirstInteraction->CurrentLootSnapshotId = FGuid::NewGuid();
+	FirstInteraction->CurrentLootSnapshotItems = Items;
+	FirstInteraction->OnLootSearchResult.Broadcast(Source, true, true, Items);
+	TestTrue(TEXT("A fresh view of the same source and item enables retry"), HUD->bLootRetrySnapshotReady);
+	FirstInteraction->OnLootTakeProgress.Broadcast(Pending, TEXT("SourceUnavailable"));
+	TestTrue(TEXT("Unavailable source remains unresolved, not rejected"),
+		HUD->PendingLootOperationId == Pending && !HUD->bLootTakeRetryable && HUD->LastLootFeedback.Contains(TEXT("unresolved")));
+	FirstInteraction->OnLootTakeProgress.Broadcast(Pending, TEXT("OperationItemConflict"));
+	FirstInteraction->OnLootTakeProgress.Broadcast(Pending, TEXT("DurableCommitRetryable"));
+	TestTrue(TEXT("Operation/item conflict remains unresolved and cannot be made retryable by later progress"),
+		HUD->PendingLootOperationId == Pending && HUD->bLootOperationConflict && !HUD->bLootTakeRetryable);
+	TestFalse(TEXT("Operation/item conflict cannot be retried locally"), HUD->RetryPendingLootTake());
+	HUD->SelectedLootItemId = Item.ItemId;
+	HUD->LastLootFeedback = TEXT("Take requested; awaiting server.");
 	FirstInteraction->OnLootTakeResult.Broadcast(FGuid::NewGuid(), true, TEXT("Accepted"));
 	TestTrue(TEXT("Unrelated results do not complete the pending operation"), HUD->PendingLootOperationId == Pending);
 	TestEqual(TEXT("Unrelated results do not report the pending take as accepted"), HUD->LastLootFeedback,
 		FString(TEXT("Take requested; awaiting server.")));
 	FirstInteraction->OnLootTakeResult.Broadcast(Pending, false, TEXT("Unavailable"));
 	TestFalse(TEXT("Matching result clears pending state"), HUD->PendingLootOperationId.IsValid());
+	TestFalse(TEXT("Terminal result clears operation conflict"), HUD->bLootOperationConflict);
+	FirstInteraction->OnLootTakeProgress.Broadcast(Pending, TEXT("DurableCommitRetryable"));
+	TestFalse(TEXT("Late progress cannot revive a terminal operation"), HUD->PendingLootOperationId.IsValid());
+	TestEqual(TEXT("Late progress does not replace terminal feedback"), HUD->LastLootFeedback,
+		FString(TEXT("Last loot take: unavailable")));
+	FirstInteraction->OnLootTakeResult.Broadcast(Pending, true, TEXT("Accepted"));
+	TestEqual(TEXT("A duplicate or late success cannot replace terminal feedback"), HUD->LastLootFeedback,
+		FString(TEXT("Last loot take: unavailable")));
 	Swap(FirstInteraction->CurrentLootSnapshotItems[0], FirstInteraction->CurrentLootSnapshotItems[1]);
 	HUD->RequestSelectedLootTake();
 	TestEqual(TEXT("Changed item order cannot dispatch a stale selection"), HUD->LastLootFeedback,
@@ -332,17 +594,89 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 		FString(TEXT("Loot view expired. Close and search again.")));
 	TestFalse(TEXT("Invalidated data is not exposed"), HUD->GetLootSnapshot(CurrentLootView));
 	TestTrue(TEXT("Invalidated data is cleared"), CurrentLootView.IsEmpty());
+	const FGuid RecoverySession = FGuid::NewGuid();
+	FirstInteraction->InteractionSessionId = RecoverySession;
+	FirstInteraction->ConfirmedRecoverySession = RecoverySession;
+	FirstInteraction->RecoveryReadyController = Controller;
+	FirstInteraction->RecoveryReadyLocalPlayer = Controller->GetLocalPlayer();
+	FProximaLootRecoveryUpdate Recovery;
+	Recovery.OperationId = FGuid::NewGuid();
+	Recovery.ItemId = Item.ItemId;
+	Recovery.Status = EProximaLootRecoveryStatus::Pending;
+	Recovery.Reason = TEXT("Pending");
+	HUD->PendingLootOperationId = Recovery.OperationId;
+	HUD->PendingLootItemId = Recovery.ItemId;
+	HUD->bLootTakeRetryable = true;
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(Recovery.OperationId, Recovery.ItemId, Recovery.Status, Recovery.Reason);
+	TestTrue(TEXT("An update absent from the session snapshot is ignored"), HUD->bLootTakeRetryable);
+	FirstInteraction->CurrentLootRecoveryUpdates.Add(Recovery.OperationId, Recovery);
+	HUD->PendingLootItemId = FGuid::NewGuid();
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(Recovery.OperationId, Recovery.ItemId, Recovery.Status, Recovery.Reason);
+	TestTrue(TEXT("A mismatched recovery item cannot change the pending take"), HUD->bLootTakeRetryable);
+	HUD->PendingLootItemId = Recovery.ItemId;
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(Recovery.OperationId, Recovery.ItemId, Recovery.Status, Recovery.Reason);
+	TestTrue(TEXT("Recovered pending status remains nonterminal"), HUD->PendingLootOperationId == Recovery.OperationId && !HUD->bLootTakeRetryable);
+	Recovery.Status = EProximaLootRecoveryStatus::Conflict;
+	Recovery.Reason = TEXT("Conflict");
+	FirstInteraction->CurrentLootRecoveryUpdates.Add(Recovery.OperationId, Recovery);
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(Recovery.OperationId, Recovery.ItemId, Recovery.Status, Recovery.Reason);
+	TestTrue(TEXT("Recovery conflict remains unresolved"), HUD->PendingLootOperationId == Recovery.OperationId &&
+		HUD->LastLootFeedback.Contains(TEXT("reconciliation")));
+	FirstInteraction->OnLootTakeProgress.Broadcast(Recovery.OperationId, TEXT("DurableCommitRetryable"));
+	TestFalse(TEXT("Retryable progress cannot override a recovery conflict"), HUD->bLootTakeRetryable);
+	TestFalse(TEXT("A conflict cannot be retried locally"), HUD->RetryPendingLootTake());
+	Recovery.Status = EProximaLootRecoveryStatus::Committed;
+	Recovery.Reason = TEXT("Committed");
+	FirstInteraction->CurrentLootRecoveryUpdates.Add(Recovery.OperationId, Recovery);
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(Recovery.OperationId, Recovery.ItemId, Recovery.Status, Recovery.Reason);
+	TestFalse(TEXT("A matching committed receipt completes the pending operation"), HUD->PendingLootOperationId.IsValid());
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(Recovery.OperationId, Recovery.ItemId, Recovery.Status, Recovery.Reason);
+	TestFalse(TEXT("A repeated committed receipt does not revive an operation"), HUD->PendingLootOperationId.IsValid());
+	FProximaLootRecoveryUpdate OtherRecovery = Recovery;
+	OtherRecovery.OperationId = FGuid::NewGuid();
+	OtherRecovery.Status = EProximaLootRecoveryStatus::Rejected;
+	FirstInteraction->CurrentLootRecoveryUpdates.Add(OtherRecovery.OperationId, OtherRecovery);
+	HUD->PendingLootOperationId = OtherRecovery.OperationId;
+	HUD->PendingLootItemId = OtherRecovery.ItemId;
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(Recovery.OperationId, Recovery.ItemId, Recovery.Status, Recovery.Reason);
+	TestTrue(TEXT("An unrelated recovery does not resolve the tracked take"), HUD->PendingLootOperationId == OtherRecovery.OperationId);
+	FirstInteraction->OnLootRecoveryUpdate.Broadcast(OtherRecovery.OperationId, OtherRecovery.ItemId, OtherRecovery.Status, OtherRecovery.Reason);
+	TestFalse(TEXT("A matching rejection resolves the tracked take without acceptance"), HUD->PendingLootOperationId.IsValid());
+	TestEqual(TEXT("A rejected receipt is not presented as accepted"), HUD->LastLootFeedback, FString(TEXT("Last loot take: unavailable")));
+	OtherRecovery.OperationId = FGuid::NewGuid();
+	OtherRecovery.Status = EProximaLootRecoveryStatus::Pending;
+	FirstInteraction->CurrentLootRecoveryUpdates.Add(OtherRecovery.OperationId, OtherRecovery);
+	HUD->LootSnapshotTarget = Source;
+	HUD->LootSnapshotItems = Items;
+	TestFalse(TEXT("An unresolved recovered item cannot be submitted as a new operation"), HUD->RequestLootTake(0));
+	TestFalse(TEXT("The blocked recovered item did not mint an operation"), HUD->PendingLootOperationId.IsValid());
+	TestTrue(TEXT("The recovered item block explains reconciliation"), HUD->LastLootFeedback.Contains(TEXT("recovery unresolved")));
+	TArray<FProximaLootRecoveryUpdate> RecoveryUpdates;
+	TestTrue(TEXT("The local recovery view is available"), HUD->GetLootRecoveryUpdates(RecoveryUpdates));
+	TestEqual(TEXT("Multiple recovered operations remain visible"), RecoveryUpdates.Num(), 3);
+	HUD->MoveLootRecoveryPage(1);
+	TestEqual(TEXT("Recovery view pages across operations"), HUD->LootRecoveryOffset, 1);
+	HUD->ClearInteractionBinding();
+	HUD->RefreshInteractionBinding();
+	HUD->GetLootRecoveryUpdates(RecoveryUpdates);
+	TestEqual(TEXT("Late binding reads the current recovery snapshot"), RecoveryUpdates.Num(), 3);
+	FirstInteraction->ConfirmedRecoverySession.Invalidate();
+	HUD->GetLootRecoveryUpdates(RecoveryUpdates);
+	TestTrue(TEXT("Losing the recovery session hides its old snapshot"), RecoveryUpdates.IsEmpty());
+	FirstInteraction->ConfirmedRecoverySession = RecoverySession;
 	HUD->CloseLootView();
 
 	Controller->Possess(Second);
 	HUD->RefreshInteractionBinding();
 	TestTrue(TEXT("New pawn is bound"), HUD->BoundInteraction.Get() == SecondInteraction);
+	HUD->GetLootRecoveryUpdates(RecoveryUpdates);
+	TestTrue(TEXT("Recovery updates from the previous pawn are not exposed"), RecoveryUpdates.IsEmpty());
 	TestTrue(TEXT("Old feedback is cleared"), HUD->LastInteractionFeedback.IsEmpty() && HUD->LastLootFeedback.IsEmpty());
 	TestFalse(TEXT("Old interaction is unbound"), FirstInteraction->OnLootSearchResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootSearchResult));
 	FirstInteraction->OnInteractionResult.Broadcast(nullptr, EProximaInteractionResult::Success);
 	TestTrue(TEXT("Old pawn cannot restore feedback"), HUD->LastInteractionFeedback.IsEmpty());
 	SecondInteraction->OnLootTakeResult.Broadcast(FGuid::NewGuid(), true, FName(TEXT("Accepted")));
-	TestEqual(TEXT("Take result reports server response only"), HUD->LastLootFeedback, FString(TEXT("Last loot take: accepted")));
+	TestTrue(TEXT("Unsolicited take success is not presented as a local operation"), HUD->LastLootFeedback.IsEmpty());
 	SecondInteraction->DestroyComponent();
 	HUD->RefreshInteractionBinding();
 	TestTrue(TEXT("Component teardown clears feedback"), HUD->LastLootFeedback.IsEmpty());
@@ -354,6 +688,8 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("HUD teardown unbinds interaction"), FirstInteraction->OnInteractionResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleInteractionResult));
 	TestFalse(TEXT("HUD teardown unbinds search"), FirstInteraction->OnLootSearchResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootSearchResult));
 	TestFalse(TEXT("HUD teardown unbinds take"), FirstInteraction->OnLootTakeResult.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootTakeResult));
+	TestFalse(TEXT("HUD teardown unbinds progress"), FirstInteraction->OnLootTakeProgress.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootTakeProgress));
+	TestFalse(TEXT("HUD teardown unbinds recovery"), FirstInteraction->OnLootRecoveryUpdate.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootRecoveryUpdate));
 	World->DestroyWorld(false);
 	return true;
 }

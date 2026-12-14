@@ -1,10 +1,18 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Ballistics/ProximaHitscanComponent.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/CameraTypes.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/ProximaHealthComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SphereComponent.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "Inventory/ProximaInventoryComponent.h"
+#include "Loot/ProximaLootSource.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -12,12 +20,276 @@
 #include "Misc/AutomationTest.h"
 #include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
+#include "Player/ProximaCharacterMovement.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
+#include "Serialization/BitReader.h"
+#include "Serialization/BitWriter.h"
 #include "TimerManager.h"
 #include "UObject/UnrealType.h"
 #include "Weapons/ProximaWeaponComponent.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaCharacterLocomotionAutomationTest,
+	"Proxima.Player.Locomotion.AuthoritativeStancesAndObstruction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaCharacterLocomotionAutomationTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaPlayerLocomotionTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false)
+		.RequiresHitProxies(false)
+		.CreatePhysicsScene(true)
+		.CreateNavigation(false)
+		.CreateAISystem(false)
+		.ShouldSimulatePhysics(false)
+		.SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+
+	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
+	if (!TestNotNull(TEXT("Character spawned"), Character))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	UCapsuleComponent* Capsule = Character->GetCapsuleComponent();
+	UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+	UCameraComponent* Camera = Character->FindComponentByClass<UCameraComponent>();
+	USkeletalMeshComponent* Mesh = Character->GetMesh();
+	if (!TestNotNull(TEXT("Character capsule exists"), Capsule) ||
+		!TestNotNull(TEXT("Character movement exists"), Movement) ||
+		!TestNotNull(TEXT("Character camera exists"), Camera) ||
+		!TestNotNull(TEXT("Character mesh exists"), Mesh))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	Character->SetActorScale3D(FVector(1.25f));
+	const float StandingHalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
+	const float InitialFeetZ = Character->GetActorLocation().Z - Capsule->GetScaledCapsuleHalfHeight();
+	const float InitialCameraZ = Camera->GetComponentLocation().Z;
+	const float InitialMeshZ = Mesh->GetComponentLocation().Z;
+	TestTrue(TEXT("Scaled standing capsule dimensions are honored"), FMath::IsNearlyEqual(Capsule->GetScaledCapsuleHalfHeight(), StandingHalfHeight * 1.25f));
+	TestTrue(TEXT("Walk speed is the initial gait"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 300.0f));
+	TestTrue(TEXT("Server accepts run gait"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Run));
+	TestTrue(TEXT("Run speed is applied on the server"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 600.0f));
+	TestTrue(TEXT("Server accepts crouch"), Character->SetMovementStanceOnServer(EProximaPlayerStance::Crouched));
+	TestEqual(TEXT("Crouch state replicates from authoritative property"), Character->GetMovementStance(), EProximaPlayerStance::Crouched);
+	const float CrouchedHalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
+	TestTrue(TEXT("Crouch lowers the capsule"), CrouchedHalfHeight < StandingHalfHeight);
+	TestTrue(TEXT("Crouch preserves the scaled capsule base"), FMath::IsNearlyEqual(Character->GetActorLocation().Z - Capsule->GetScaledCapsuleHalfHeight(), InitialFeetZ));
+	TestTrue(TEXT("Crouch lowers the camera with the capsule"), Camera->GetComponentLocation().Z < InitialCameraZ);
+	TestTrue(TEXT("Crouch preserves the mesh world base"), FMath::IsNearlyEqual(Mesh->GetComponentLocation().Z, InitialMeshZ));
+	const float CrouchedCameraZ = Camera->GetComponentLocation().Z;
+	TestEqual(TEXT("Crouching clears the run gait"), Character->GetMovementGait(), EProximaPlayerGait::Walk);
+	TestTrue(TEXT("Crouch uses crouch speed rather than run speed"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 180.0f));
+	TestFalse(TEXT("Run cannot be selected while crouched"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Run));
+
+	AActor* OverheadBlocker = World->SpawnActor<AActor>();
+	if (!TestNotNull(TEXT("Overhead blocker spawned"), OverheadBlocker))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	UBoxComponent* BlockerCollision = NewObject<UBoxComponent>(OverheadBlocker);
+	OverheadBlocker->AddInstanceComponent(BlockerCollision);
+	OverheadBlocker->SetRootComponent(BlockerCollision);
+	BlockerCollision->SetBoxExtent(FVector(30.0f, 30.0f, 10.0f));
+	BlockerCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	BlockerCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	BlockerCollision->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	BlockerCollision->RegisterComponent();
+	OverheadBlocker->SetActorLocation(FVector(0.0f, 0.0f, 85.0f));
+
+	TestFalse(TEXT("Stand-up from crouch is denied under an obstruction"),
+		Character->SetMovementStanceOnServer(EProximaPlayerStance::Standing));
+	TestEqual(TEXT("A denied crouch stand-up retains crouch"), Character->GetMovementStance(), EProximaPlayerStance::Crouched);
+	TestTrue(TEXT("Prone transition succeeds beneath the same obstruction"),
+		Character->SetMovementStanceOnServer(EProximaPlayerStance::Prone));
+	TestEqual(TEXT("Prone stance is applied"), Character->GetMovementStance(), EProximaPlayerStance::Prone);
+	const float ProneHalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
+	TestTrue(TEXT("Prone lowers the capsule below crouch height"), ProneHalfHeight < CrouchedHalfHeight);
+	TestTrue(TEXT("Prone preserves the scaled capsule base"), FMath::IsNearlyEqual(Character->GetActorLocation().Z - Capsule->GetScaledCapsuleHalfHeight(), InitialFeetZ));
+	TestTrue(TEXT("Prone lowers the camera below crouch height"), Camera->GetComponentLocation().Z < CrouchedCameraZ);
+	TestTrue(TEXT("Prone preserves the mesh world base"), FMath::IsNearlyEqual(Mesh->GetComponentLocation().Z, InitialMeshZ));
+	TestTrue(TEXT("Prone uses crawl speed"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 100.0f));
+
+	TestFalse(TEXT("Stand-up is denied when the expanded capsule would hit an obstruction"),
+		Character->SetMovementStanceOnServer(EProximaPlayerStance::Standing));
+	TestEqual(TEXT("A denied stand-up keeps prone state"), Character->GetMovementStance(), EProximaPlayerStance::Prone);
+	TestTrue(TEXT("A denied stand-up keeps the crawl capsule"), FMath::IsNearlyEqual(Capsule->GetUnscaledCapsuleHalfHeight(), ProneHalfHeight));
+	TestTrue(TEXT("A denied stand-up does not move the character"), FMath::IsNearlyEqual(
+		Character->GetActorLocation().Z - Capsule->GetScaledCapsuleHalfHeight(), InitialFeetZ));
+
+	OverheadBlocker->Destroy();
+	TestTrue(TEXT("Stand-up succeeds after the obstruction is removed"),
+		Character->SetMovementStanceOnServer(EProximaPlayerStance::Standing));
+	TestTrue(TEXT("Stand-up restores the default capsule height"),
+		FMath::IsNearlyEqual(Capsule->GetUnscaledCapsuleHalfHeight(), StandingHalfHeight));
+	TestTrue(TEXT("Stand-up restores the original capsule base"), FMath::IsNearlyEqual(
+		Character->GetActorLocation().Z - Capsule->GetScaledCapsuleHalfHeight(), InitialFeetZ));
+	TestTrue(TEXT("Stand-up restores the camera height"), FMath::IsNearlyEqual(Camera->GetComponentLocation().Z, InitialCameraZ));
+	TestTrue(TEXT("Stand-up preserves the mesh world base"), FMath::IsNearlyEqual(Mesh->GetComponentLocation().Z, InitialMeshZ));
+	TestTrue(TEXT("Standing after crawl returns to walk speed"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 300.0f));
+	TestTrue(TEXT("Run can be requested again after standing"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Run));
+	TestTrue(TEXT("Run speed is restored"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 600.0f));
+	TestTrue(TEXT("Server accepts walk gait"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Walk));
+	TestTrue(TEXT("Walk speed is restored"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 300.0f));
+
+	TestTrue(TEXT("Rapid sequence starts running"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Run));
+	TestTrue(TEXT("Rapid sequence enters prone"), Character->SetMovementStanceOnServer(EProximaPlayerStance::Prone));
+	TestTrue(TEXT("Prone transition immediately applies crawl speed"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 100.0f));
+	TestEqual(TEXT("Prone transition clears run"), Character->GetMovementGait(), EProximaPlayerGait::Walk);
+	TestFalse(TEXT("Rapid run request is rejected while prone"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Run));
+	TestTrue(TEXT("Rapid sequence moves from prone to crouch"), Character->SetMovementStanceOnServer(EProximaPlayerStance::Crouched));
+	TestTrue(TEXT("Crouch transition immediately applies crouch speed"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 180.0f));
+	TestTrue(TEXT("Rapid sequence stands"), Character->SetMovementStanceOnServer(EProximaPlayerStance::Standing));
+	TestTrue(TEXT("Rapid sequence can run again"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Run));
+	TestTrue(TEXT("Rapid sequence finishes walking"), Character->SetMovementGaitOnServer(EProximaPlayerGait::Walk));
+	TestEqual(TEXT("Rapid sequence leaves standing stance"), Character->GetMovementStance(), EProximaPlayerStance::Standing);
+	TestEqual(TEXT("Rapid sequence leaves walking gait"), Character->GetMovementGait(), EProximaPlayerGait::Walk);
+	TestTrue(TEXT("Rapid sequence restores standing capsule"), FMath::IsNearlyEqual(Capsule->GetUnscaledCapsuleHalfHeight(), StandingHalfHeight));
+	TestTrue(TEXT("Rapid sequence restores walking speed"), FMath::IsNearlyEqual(Movement->MaxWalkSpeed, 300.0f));
+
+	const FProperty* StanceProperty = Character->GetClass()->FindPropertyByName(TEXT("MovementStance"));
+	const FProperty* GaitProperty = Character->GetClass()->FindPropertyByName(TEXT("MovementGait"));
+	TestNotNull(TEXT("Custom movement component is installed"), Cast<UProximaCharacterMovement>(Movement));
+	TestNotNull(TEXT("Replicated stance property exists"), StanceProperty);
+	TestNotNull(TEXT("Replicated gait property exists"), GaitProperty);
+	if (StanceProperty)
+	{
+		TestTrue(TEXT("Stance is network replicated"), StanceProperty->HasAnyPropertyFlags(CPF_Net));
+	}
+	if (GaitProperty)
+	{
+		TestTrue(TEXT("Gait is network replicated"), GaitProperty->HasAnyPropertyFlags(CPF_Net));
+	}
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaMovementPredictionAutomationTest,
+	"Proxima.Player.Locomotion.PredictionAndCorrection",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaMovementPredictionAutomationTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaMovementPredictionTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false)
+		.RequiresHitProxies(false)
+		.CreatePhysicsScene(true)
+		.CreateNavigation(false)
+		.CreateAISystem(false)
+		.ShouldSimulatePhysics(false)
+		.SetTransactional(false));
+	if (!TestNotNull(TEXT("World created"), World))
+	{
+		return false;
+	}
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
+	UProximaCharacterMovement* Movement = Character ? Cast<UProximaCharacterMovement>(Character->GetCharacterMovement()) : nullptr;
+	if (!TestNotNull(TEXT("Character created"), Character) || !TestNotNull(TEXT("Custom movement installed"), Movement))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	uint8 Stance = 0;
+	bool bRun = false;
+	TestTrue(TEXT("Standing run encodes"), UProximaCharacterMovement::DecodeIntent(
+		UProximaCharacterMovement::EncodeIntent(0, true), Stance, bRun));
+	TestTrue(TEXT("Run decodes as standing run"), Stance == 0 && bRun);
+	TestFalse(TEXT("Prone run is rejected"), UProximaCharacterMovement::DecodeIntent(6, Stance, bRun));
+	TestFalse(TEXT("Unknown stance is rejected"), UProximaCharacterMovement::DecodeIntent(3, Stance, bRun));
+	TestFalse(TEXT("Unknown intent bits are rejected"), UProximaCharacterMovement::DecodeIntent(8, Stance, bRun));
+	TestFalse(TEXT("Unadmitted pawn cannot apply compressed run intent on server"),
+		Character->ApplyMovementIntent(EProximaPlayerStance::Standing, EProximaPlayerGait::Run));
+	TestEqual(TEXT("Rejected run leaves authoritative gait unchanged"), Character->GetMovementGait(), EProximaPlayerGait::Walk);
+
+	FProximaSavedMove Walk;
+	Walk.Intent = UProximaCharacterMovement::EncodeIntent(0, false);
+	FSavedMovePtr PronePtr(new FProximaSavedMove());
+	FProximaSavedMove* Prone = static_cast<FProximaSavedMove*>(PronePtr.Get());
+	Prone->Intent = UProximaCharacterMovement::EncodeIntent(2, false);
+	TestTrue(TEXT("Prone intent uses a custom compressed bit"),
+		(Prone->GetCompressedFlags() & FSavedMove_Character::FLAG_Custom_1) != 0);
+	TestFalse(TEXT("Stance changes cannot be combined away"), Walk.CanCombineWith(PronePtr, Character, 1.0f));
+	TestTrue(TEXT("Stance changes are important for retransmission"), Walk.IsImportantMove(PronePtr));
+	Movement->UpdateFromCompressedFlags(Prone->GetCompressedFlags());
+	TestEqual(TEXT("Compressed stance is restored for replay"), Movement->GetDesiredIntent(), Prone->Intent);
+	Movement->RequestRun(true);
+	TestEqual(TEXT("Prone cannot request run"), Movement->GetDesiredIntent(), Prone->Intent);
+	Movement->RequestStance(0);
+	Movement->RequestRun(true);
+	TestEqual(TEXT("Rapid stance and gait input retains latest run intent"), Movement->GetDesiredIntent(),
+		UProximaCharacterMovement::EncodeIntent(0, true));
+	Character->CancelHeldRunInput();
+	TestEqual(TEXT("Unpossessed pawn cannot use the local modal hook"), Movement->GetDesiredIntent(),
+		UProximaCharacterMovement::EncodeIntent(0, true));
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	if (TestNotNull(TEXT("Local controller created"), Controller))
+	{
+		Controller->Possess(Character);
+		Character->CancelHeldRunInput();
+		TestEqual(TEXT("Modal takeover cancels held run through movement intent"),
+			Movement->GetDesiredIntent(), UProximaCharacterMovement::EncodeIntent(0, false));
+		TestTrue(TEXT("Authoritative run can be selected before possession loss"),
+			Character->SetMovementGaitOnServer(EProximaPlayerGait::Run));
+		Movement->RequestStance(2);
+		Controller->UnPossess();
+		TestEqual(TEXT("Possession loss clears unconsumed stance intent"),
+			Movement->GetDesiredIntent(), UProximaCharacterMovement::EncodeIntent(0, false));
+		TestEqual(TEXT("Possession loss clears authoritative run"), Character->GetMovementGait(), EProximaPlayerGait::Walk);
+	}
+
+	FProximaClientPredictionData Prediction(*Movement);
+	FSavedMovePtr OldMove(new FProximaSavedMove());
+	FSavedMovePtr NewMove(new FProximaSavedMove());
+	FSavedMovePtr AckedMove(new FProximaSavedMove());
+	OldMove->TimeStamp = 1.0f;
+	AckedMove->TimeStamp = 2.0f;
+	NewMove->TimeStamp = 3.0f;
+	Prediction.SavedMoves.Add(OldMove);
+	Prediction.SavedMoves.Add(NewMove);
+	Prediction.LastAckedMove = AckedMove;
+	TestEqual(TEXT("Reordered older correction is rejected"), Prediction.GetSavedMoveIndex(1.0f), INDEX_NONE);
+	TestEqual(TEXT("Later unacknowledged move remains eligible"), Prediction.GetSavedMoveIndex(3.0f), 1);
+
+	Movement->CorrectionTimeStamp = 3.0f;
+	Movement->CorrectionIntent = UProximaCharacterMovement::EncodeIntent(2, false);
+	uint8 Snapshot = 0;
+	TestFalse(TEXT("A stale correction cannot read a newer snapshot"), Movement->GetCorrectionSnapshot(1.0f, Snapshot));
+	TestTrue(TEXT("Matching correction reads its exact snapshot"), Movement->GetCorrectionSnapshot(3.0f, Snapshot));
+	TestEqual(TEXT("Matching correction keeps authoritative stance"), Snapshot, UProximaCharacterMovement::EncodeIntent(2, false));
+	FClientAdjustment Adjustment;
+	Adjustment.TimeStamp = 3.0f;
+	FProximaMoveResponse Response;
+	Response.ServerFillResponseData(*Movement, Adjustment);
+	TestTrue(TEXT("Matching correction contains a stance snapshot"), Response.bHasIntent);
+	FBitWriter Writer(2048, true);
+	TestTrue(TEXT("Correction serializes"), Response.Serialize(*Movement, Writer, nullptr));
+	FBitReader Reader(Writer.GetData(), Writer.GetNumBits());
+	FProximaMoveResponse Received;
+	TestTrue(TEXT("Correction deserializes"), Received.Serialize(*Movement, Reader, nullptr));
+	TestTrue(TEXT("Correction preserves snapshot"), Received.bHasIntent && Received.AuthoritativeIntent == Snapshot);
+	Adjustment.TimeStamp = 1.0f;
+	Response.ServerFillResponseData(*Movement, Adjustment);
+	TestFalse(TEXT("Mismatched timestamp cannot attach a newer snapshot"), Response.bHasIntent);
+
+	World->DestroyWorld(false);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FProximaCharacterEliminationAutomationTest,
@@ -197,7 +469,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FProximaPlayerWeaponInputAutomationTest::RunTest(const FString& Parameters)
 {
 	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaPlayerWeaponInputTest"), UWorld::InitializationValues()
-		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true)
 		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
 	if (!TestNotNull(TEXT("Test world created"), World))
 	{
@@ -623,6 +895,148 @@ bool FProximaPlayerWeaponIdentityAutomationTest::RunTest(const FString& Paramete
 	}
 
 	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaTrustedViewOriginAutomationTest,
+	"Proxima.Player.Camera.TrustedOriginClearance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaTrustedViewOriginAutomationTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaTrustedViewOriginTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(true).CreateNavigation(false)
+		.CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+	if (!TestNotNull(TEXT("Test world created"), World))
+	{
+		return false;
+	}
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
+	AProximaLootSource* Loot = World->SpawnActor<AProximaLootSource>();
+	if (!TestNotNull(TEXT("Character spawned"), Character) || !TestNotNull(TEXT("Loot spawned"), Loot))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	TestTrue(TEXT("Player capsule participates in movement queries"), Character->GetCapsuleComponent()->IsQueryCollisionEnabled());
+	TestEqual(TEXT("Player capsule blocks NPC pawn collision"),
+		Character->GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Pawn), ECR_Block);
+	Loot->SetActorLocation(Character->GetActorLocation());
+	FVector Origin;
+	TestTrue(TEXT("Native loot sphere is ignored for view clearance even on initial overlap"),
+		Character->ResolveTrustedViewOrigin(Origin));
+	TestTrue(TEXT("Native loot query sphere does not block authoritative spawn placement"),
+		Character->HasSafeAuthoritativePlacement());
+	UCapsuleComponent* PlayerCapsule = Character->GetCapsuleComponent();
+	PlayerCapsule->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Ignore);
+	TestFalse(TEXT("Placement rejects a capsule configured to pass through civilian collision"),
+		Character->HasSafeAuthoritativePlacement());
+	PlayerCapsule->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+	AActor* Occupant = World->SpawnActor<AActor>();
+	if (TestNotNull(TEXT("Placement blocker spawned"), Occupant))
+	{
+		USphereComponent* OccupantCollision = NewObject<USphereComponent>(Occupant);
+		Occupant->AddInstanceComponent(OccupantCollision);
+		Occupant->SetRootComponent(OccupantCollision);
+		OccupantCollision->InitSphereRadius(34.0f);
+		OccupantCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		OccupantCollision->SetCollisionObjectType(ECC_WorldDynamic);
+		OccupantCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
+		OccupantCollision->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		OccupantCollision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		OccupantCollision->RegisterComponent();
+		Occupant->SetActorLocation(Character->GetActorLocation());
+		const FVector OriginalPosition = Character->GetActorLocation();
+		TestFalse(TEXT("Civilian-style blocking sphere rejects overlapping spawn"),
+			Character->HasSafeAuthoritativePlacement());
+		TestTrue(TEXT("Rejected placement never teleports player"), Character->GetActorLocation().Equals(OriginalPosition));
+		const FVector RemoteDestination = OriginalPosition + FVector(500.0f, 0.0f, 0.0f);
+		Occupant->SetActorLocation(RemoteDestination);
+		TestTrue(TEXT("Current position is safe after the occupant leaves"), Character->HasSafeAuthoritativePlacement());
+		TestFalse(TEXT("Exact teleport destination overlapping a civilian is rejected before moving"),
+			Character->HasSafeAuthoritativePlacementAt(RemoteDestination, PlayerCapsule->GetComponentQuat()));
+		TestTrue(TEXT("Teleport preflight leaves the player at the original position"),
+			Character->GetActorLocation().Equals(OriginalPosition));
+		TestTrue(TEXT("An unblocked exact destination passes preflight"),
+			Character->HasSafeAuthoritativePlacementAt(OriginalPosition + FVector(0.0f, 500.0f, 0.0f),
+				PlayerCapsule->GetComponentQuat()));
+		TestFalse(TEXT("A tilted capsule pose is rejected"),
+			Character->HasSafeAuthoritativePlacementAt(OriginalPosition, FRotator(30.0f, 0.0f, 0.0f).Quaternion()));
+		Occupant->SetActorLocation(OriginalPosition);
+		OccupantCollision->SetCollisionObjectType(ECC_WorldStatic);
+		TestFalse(TEXT("World obstruction rejects overlapping spawn"), Character->HasSafeAuthoritativePlacement());
+		Occupant->Destroy();
+		TestTrue(TEXT("Placement is accepted after obstruction is removed"), Character->HasSafeAuthoritativePlacement());
+	}
+	FMinimalViewInfo CameraView;
+	Character->CalcCamera(0.0f, CameraView);
+	TestTrue(TEXT("Rendered player camera uses the trusted view origin"), CameraView.Location.Equals(Origin, KINDA_SMALL_NUMBER));
+	const float StandingZ = Origin.Z;
+	TestTrue(TEXT("Standing view is above capsule center"), StandingZ > Character->GetActorLocation().Z);
+	TestTrue(TEXT("Crouching succeeds"), Character->SetMovementStanceOnServer(EProximaPlayerStance::Crouched));
+	TestTrue(TEXT("Crouched view resolves"), Character->ResolveTrustedViewOrigin(Origin));
+	TestTrue(TEXT("Crouch lowers resolved view"), Origin.Z < StandingZ);
+	const float CrouchedZ = Origin.Z;
+	TestTrue(TEXT("Prone succeeds"), Character->SetMovementStanceOnServer(EProximaPlayerStance::Prone));
+	TestTrue(TEXT("Prone view resolves"), Character->ResolveTrustedViewOrigin(Origin));
+	TestTrue(TEXT("Prone lowers resolved view"), Origin.Z < CrouchedZ);
+	TestTrue(TEXT("Standing succeeds"), Character->SetMovementStanceOnServer(EProximaPlayerStance::Standing));
+
+	UBoxComponent* Occluder = NewObject<UBoxComponent>(Loot);
+	Loot->AddInstanceComponent(Occluder);
+	Occluder->SetupAttachment(Loot->GetRootComponent());
+	Occluder->SetBoxExtent(FVector(20.0f, 20.0f, 5.0f));
+	Occluder->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Occluder->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Occluder->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	Occluder->RegisterComponent();
+	Occluder->SetWorldLocation(Character->GetActorLocation() + FVector(0.0f, 0.0f, 40.0f));
+	TestTrue(TEXT("Visibility-only obstruction clamps view"), Character->ResolveTrustedViewOrigin(Origin));
+	TestTrue(TEXT("Other components on a loot actor are not ignored"), Origin.Z < StandingZ - 10.0f);
+	Occluder->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	Occluder->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+	TestTrue(TEXT("Camera-only obstruction clamps view"), Character->ResolveTrustedViewOrigin(Origin));
+	TestTrue(TEXT("Camera-only obstruction limits eye height"), Origin.Z < StandingZ - 10.0f);
+	Occluder->SetWorldLocation(Character->GetActorLocation());
+	TestFalse(TEXT("Non-loot-sphere start penetration fails closed"), Character->ResolveTrustedViewOrigin(Origin));
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	APlayerCameraManager* Manager = World->SpawnActor<APlayerCameraManager>();
+	if (TestNotNull(TEXT("Local controller spawned"), Controller) && TestNotNull(TEXT("Camera manager spawned"), Manager))
+	{
+		Controller->PlayerCameraManager = Manager;
+		Controller->Possess(Character);
+		Character->CalcCamera(0.0f, CameraView);
+		TestTrue(TEXT("Invalid view requests an opaque local camera fade"), Character->ObstructedViewFadeManager.Get() == Manager);
+		Occluder->SetWorldLocation(Character->GetActorLocation() + FVector(0.0f, 0.0f, 200.0f));
+		Character->CalcCamera(0.0f, CameraView);
+		TestFalse(TEXT("Clear view releases the obstruction fade"), Character->ObstructedViewFadeManager.IsValid());
+		Controller->UnPossess();
+	}
+	World->DestroyWorld(false);
+
+	UWorld* NoPhysicsWorld = ProximaAutomation::CreateTestWorld(TEXT("ProximaViewWithoutPhysics"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false).CreateNavigation(false)
+		.CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+	if (TestNotNull(TEXT("No-physics world created"), NoPhysicsWorld))
+	{
+		NoPhysicsWorld->InitializeActorsForPlay(FURL());
+		NoPhysicsWorld->BeginPlay();
+		AProximaCharacter* NoPhysicsCharacter = NoPhysicsWorld->SpawnActor<AProximaCharacter>();
+		if (TestNotNull(TEXT("No-physics character spawned"), NoPhysicsCharacter))
+		{
+			TestFalse(TEXT("Missing collision scene fails closed"), NoPhysicsCharacter->ResolveTrustedViewOrigin(Origin));
+			TestFalse(TEXT("Missing collision scene rejects authoritative placement"),
+				NoPhysicsCharacter->HasSafeAuthoritativePlacement());
+			TestFalse(TEXT("Missing collision scene rejects a stance transition"),
+				NoPhysicsCharacter->SetMovementStanceOnServer(EProximaPlayerStance::Crouched));
+			TestEqual(TEXT("Rejected stance transition preserves stance"),
+				NoPhysicsCharacter->GetMovementStance(), EProximaPlayerStance::Standing);
+		}
+		NoPhysicsWorld->DestroyWorld(false);
+	}
 	return true;
 }
 

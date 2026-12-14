@@ -82,6 +82,7 @@ public:
     bool SetEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
 
     bool MatchesConfiguration(const FGuid& InRaidInstanceId, const FGuid& InWeaponInstanceId) const;
+    bool HasDurableAmmoAuthority() const;
     void InterruptReload();
 
     UFUNCTION(BlueprintPure, Category="Weapons")
@@ -89,6 +90,10 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Weapons")
     int32 GetLoadedAmmo() const { return LoadedAmmo; }
+
+    // Indicates only a retained local operation ID, not service persistence or outcome.
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    bool HasUnresolvedReload() const { return ActiveReloadOperationId.IsValid(); }
 
     bool ConfigureWeapon(FGuid RaidInstanceId, FGuid WeaponInstanceId, FName DefinitionId, int32 Capacity, int32 InitialLoadedAmmo,
         float InFireInterval, float InReloadDuration, FName InAmmoDefinitionId, EProximaBallisticPolicy InBallisticPolicy);
@@ -128,6 +133,8 @@ protected:
 private:
     friend class AProximaCharacter;
     friend class UProximaHitscanComponent;
+    friend class FProximaWeaponShotOriginTest;
+    friend class FProximaWeaponDurableAmmoTest;
 
     struct FShotRequestRecord
     {
@@ -150,7 +157,6 @@ private:
     TWeakObjectPtr<UProximaInventoryComponent> ReloadInventory;
     TMap<FGuid, FShotRequestRecord> ShotRequests;
     TMap<FGuid, FName> ReloadResults;
-    TMap<FGuid, FName> CancelReloadResults;
     FTimerHandle ReloadTimerHandle;
     FProximaWeaponEligibilityCheck EligibilityValidator;
     FProximaWeaponEligibilityCheck RequiredEligibilityValidator;
@@ -162,6 +168,7 @@ private:
     bool EnsureEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
     bool RegisterHitscanConsumer(UProximaHitscanComponent* Consumer);
     void UnregisterHitscanConsumer(const UProximaHitscanComponent* Consumer);
+    bool ResolveAuthoritativeShotOrigin(FVector& OutOrigin) const;
 
     UFUNCTION(Server, Reliable)
     void ServerRequestFire(FGuid RequestId, FVector_NetQuantizeNormal AimDirection);

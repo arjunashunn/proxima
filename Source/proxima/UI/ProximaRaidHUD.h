@@ -1,17 +1,26 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/EngineBaseTypes.h"
 #include "GameFramework/HUD.h"
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameState.h"
+#include "UI/ProximaFrontendViewModel.h"
+#include "UI/ProximaFrontendLayout.h"
 #include "ProximaRaidHUD.generated.h"
 
 class APlayerController;
+class AProximaCivilianActor;
+class APawn;
 class UCanvas;
+class UInputComponent;
+class UNetDriver;
 class UProximaGraphicsSettingsMenu;
+class UProximaFrontendIconRegistry;
 class UProximaThreatWarningComponent;
 class UProximaWeaponComponent;
+class UTexture;
 
 // A local presentation snapshot, never a source of gameplay decisions.
 struct PROXIMA_API FProximaRaidHUDStatus
@@ -23,13 +32,22 @@ struct PROXIMA_API FProximaRaidHUDStatus
 	bool bHasHealth = false;
 	float Health = 0.0f;
 	bool bEliminated = false;
+	bool bLocalViewUnavailable = false;
+	bool bHasUnresolvedReload = false;
 	FString WeaponStatus = TEXT("Weapon: unavailable");
+	FString StanceStatus = TEXT("Stance: unavailable");
 
 	static FProximaRaidHUDStatus ReadLocal(const APlayerController* Controller);
 	FString RaidText() const;
 	FString ExtractionText() const;
+	FString ExtractionHintText() const;
 	FString HealthText() const;
 	FString WeaponText() const { return WeaponStatus; }
+	FString StanceText() const { return StanceStatus; }
+	FString ReloadResolutionText() const;
+	static FString FormatStance(uint8 Stance, bool bPredicted);
+	static FString WeaponActionText(FName Result);
+	static FString ProviderReadinessText(const AProximaGameState* State);
 };
 
 UCLASS()
@@ -39,6 +57,7 @@ class PROXIMA_API AProximaRaidHUD : public AHUD
 
 public:
 	AProximaRaidHUD();
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void DrawHUD() override;
@@ -53,21 +72,37 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Proxima|UI|Loot")
 	bool GetLootSnapshot(TArray<FProximaLootViewItem>& OutItems) const;
 
+	UFUNCTION(BlueprintPure, Category = "Proxima|UI|Loot")
+	bool GetLootRecoveryUpdates(TArray<FProximaLootRecoveryUpdate>& OutUpdates) const;
+
 	void ToggleLootView();
 	void CloseLootView();
 	bool IsLootViewOpen() const { return bLootViewOpen; }
 	void MoveLootSelection(int32 Direction);
+	void MoveLootRecoveryPage(int32 Direction);
 	void RequestSelectedLootTake();
 
 private:
+	friend class UProximaGraphicsSettingsMenu;
 	friend class FProximaRaidHUDThreatTest;
 	friend class FProximaRaidHUDInteractionTest;
 	friend class FProximaRaidHUDWeaponTest;
 	friend class FProximaGraphicsMenuInputTest;
+	friend class FProximaPrimaryMenuNavigationTest;
+	friend class FProximaFrontendModeInputTest;
 
 	UPROPERTY(VisibleAnywhere, Category = "Proxima|Settings")
 	TObjectPtr<UProximaGraphicsSettingsMenu> GraphicsSettingsMenu;
 
+	UPROPERTY(VisibleAnywhere, Category = "Proxima|UI")
+	TObjectPtr<UProximaFrontendIconRegistry> FrontendIconRegistry;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputComponent> PrimaryMenuInput;
+	TWeakObjectPtr<APlayerController> PrimaryMenuInputOwner;
+	FProximaFrontendViewModel Frontend;
+	FProximaFrontendLayout FrontendLayout;
+	bool bFrontendPreviousMouseCursor = false;
 	TWeakObjectPtr<UProximaThreatWarningComponent> BoundThreatWarning;
 	bool bThreatWarningActive = false;
 	TWeakObjectPtr<UProximaInteractionComponent> BoundInteraction;
@@ -80,6 +115,17 @@ private:
 	bool bLootViewOpen = false;
 	FGuid SelectedLootItemId;
 	FGuid PendingLootOperationId;
+	FGuid PendingLootItemId;
+	TWeakObjectPtr<AProximaLootSource> PendingLootSource;
+	bool bLootTakeRetryable = false;
+	bool bLootRetrySnapshotReady = false;
+	bool bLootOperationConflict = false;
+	int32 LootRecoveryOffset = 0;
+	bool bMissionProviderOverlayOpen = false;
+	TWeakObjectPtr<AProximaCivilianActor> MissionProviderActor;
+	TWeakObjectPtr<APawn> MissionProviderPawn;
+	FGuid MissionProviderSessionId;
+	FString ExpectedMissionProviderId;
 
 	UProximaThreatWarningComponent* GetLocalThreatWarning() const;
 	void RefreshThreatWarningBinding();
@@ -91,7 +137,53 @@ private:
 	void RefreshWeaponBinding();
 	void ClearWeaponBinding();
 	bool DispatchLootTake(int32 ItemIndex, FGuid OperationId);
+	bool RetryPendingLootTake();
 	void DrawLootView(UCanvas& InCanvas);
+	void DrawPrimaryMenu();
+	void RefreshPrimaryMenuInput();
+	void RemovePrimaryMenuInput();
+	void MovePrimaryMenu(int32 Direction);
+	void AcceptPrimaryMenuSelection();
+	void BackPrimaryMenu();
+	void OpenGraphicsSettingsFromMenu();
+	void ToggleGraphicsSettingsFromMenu();
+	void RequestSelectedLocalRaidMap();
+	void RequestFrontendRaidMaps();
+	void RequestFrontendData();
+	void RequestFrontendCatalog();
+	void RequestFrontendSecurityStatus();
+	void SaveFrontendLoadout();
+	void AcceptFrontendMission();
+	void AdjustFrontendSlot(int32 Direction);
+	void AssignFrontendStashItem(int32 ItemIndex);
+	void HandleFrontendDataResponse(const FProximaGameApiResponse& Response, bool bProfile, bool bPreserveEditsOnFailure = false);
+	void OpenMissionProviderOverlay(AProximaCivilianActor* Provider);
+	void CloseMissionProviderOverlay();
+	bool IsMissionProviderOverlayValid() const;
+	void ClearFrontendData();
+	void PrimaryMenuLeft();
+	void PrimaryMenuRight();
+	void PrimaryMenuClearSlot();
+	void PrimaryMenuRefresh();
+	void PrimaryMenuPointerClick();
+	void HandleFrontendTravelFailure(UWorld* FailedWorld, ETravelFailure::Type FailureType, const FString& Error);
+	void HandleFrontendNetworkFailure(UWorld* FailedWorld, UNetDriver* FailedDriver,
+		ENetworkFailure::Type FailureType, const FString& Error);
+	void RequestExitWhileWaiting();
+	bool IsFrontendAdmissionPending() const;
+	bool HasUnresolvedLocalRaidTravel() const;
+	bool IsGraphicsSettingsOpen() const;
+
+	void PrimaryMenuUp();
+	void PrimaryMenuDown();
+	void PrimaryMenuAccept();
+	void PrimaryMenuBack();
+	void PrimaryMenuSettings();
+
+protected:
+	bool IsMissionProviderOverlayOpen() const { return bMissionProviderOverlayOpen; }
+	virtual bool IsPrimaryMenuContext() const { return bMissionProviderOverlayOpen; }
+	virtual UTexture* GetFrontendPreviewTexture(const FString& AccountId) const { return nullptr; }
 
 	UFUNCTION()
 	void HandleThreatWarningChanged(bool bActive);
@@ -104,6 +196,12 @@ private:
 
 	UFUNCTION()
 	void HandleLootTakeResult(FGuid OperationId, bool bAccepted, FName Reason);
+
+	UFUNCTION()
+	void HandleLootTakeProgress(FGuid OperationId, FName Reason);
+
+	UFUNCTION()
+	void HandleLootRecoveryUpdate(FGuid OperationId, FGuid ItemId, EProximaLootRecoveryStatus Status, FName Reason);
 
 	UFUNCTION()
 	void HandleWeaponActionResolved(FGuid RequestId, FName Result);

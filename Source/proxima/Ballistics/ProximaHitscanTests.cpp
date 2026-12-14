@@ -2,6 +2,7 @@
 
 #include "Ballistics/ProximaHitscanComponent.h"
 #include "Combat/ProximaHealthComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
@@ -9,6 +10,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/AutomationTest.h"
+#include "Player/ProximaCharacter.h"
 #include "Tests/ProximaAutomationWorld.h"
 #include "UObject/UnrealType.h"
 #include <limits>
@@ -65,6 +67,34 @@ namespace
             return Actor;
         }
     };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaWeaponShotOriginTest, "Proxima.Ballistics.Hitscan.AuthoritativeViewOrigin",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaWeaponShotOriginTest::RunTest(const FString& Parameters)
+{
+    FHitscanTestWorld TestWorld;
+    if (!TestWorld.Initialize()) return false;
+    AProximaCharacter* Player = TestWorld.World->SpawnActor<AProximaCharacter>();
+    AActor* NonPlayer = TestWorld.World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("Player exists"), Player) ||
+        !TestNotNull(TEXT("Non-player exists"), NonPlayer)) return false;
+    UProximaWeaponComponent* GuardWeapon = TestWorld.Add<UProximaWeaponComponent>(NonPlayer);
+    if (!TestNotNull(TEXT("Player weapon exists"), Player->GetWeaponComponent()) ||
+        !TestNotNull(TEXT("Non-player weapon exists"), GuardWeapon)) return false;
+    FVector ViewOrigin, ShotOrigin;
+    TestTrue(TEXT("Player view origin resolves"), Player->ResolveTrustedViewOrigin(ViewOrigin));
+    TestTrue(TEXT("Player shot origin resolves"), Player->GetWeaponComponent()->ResolveAuthoritativeShotOrigin(ShotOrigin));
+    TestTrue(TEXT("Player shot uses the exact trusted view origin"), ShotOrigin.Equals(ViewOrigin, 0.0));
+    TestTrue(TEXT("Non-player shot origin resolves"), GuardWeapon->ResolveAuthoritativeShotOrigin(ShotOrigin));
+    TestTrue(TEXT("Non-player shot remains at actor center"), ShotOrigin.Equals(NonPlayer->GetActorLocation(), 0.0));
+    Player->GetCapsuleComponent()->UnregisterComponent();
+    ShotOrigin = FVector(17, 18, 19);
+    TestFalse(TEXT("Invalid player view origin never falls back to actor center"),
+        Player->GetWeaponComponent()->ResolveAuthoritativeShotOrigin(ShotOrigin));
+    TestTrue(TEXT("Failed resolution leaves the shot origin unchanged"), ShotOrigin.Equals(FVector(17, 18, 19), 0.0));
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaHitscanTest, "Proxima.Ballistics.Hitscan.AuthorityAndDeduplication",
@@ -166,6 +196,11 @@ bool FProximaHitscanTest::RunTest(const FString& Parameters)
     Hitscan->OnAcceptedShot(Shot);
     TestTrue(TEXT("Wrong raid binding is rejected"), LastResult == EProximaHitscanResult::Rejected);
     Shot.RaidInstanceId = RaidId;
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.Origin = Attacker->GetActorLocation() + FVector(0, 0, 1);
+    Hitscan->OnAcceptedShot(Shot);
+    TestTrue(TEXT("A forged shot origin is rejected"), LastResult == EProximaHitscanResult::Rejected);
+    Shot.Origin = Attacker->GetActorLocation();
     Shot.ShotId = FGuid::NewGuid();
     Shot.BallisticPolicy = EProximaBallisticPolicy::ServerProjectile;
     Hitscan->OnAcceptedShot(Shot);

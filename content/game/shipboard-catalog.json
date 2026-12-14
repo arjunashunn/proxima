@@ -1,0 +1,518 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.shipboard.first_playable",
+  "catalog_version": "1.0.0",
+  "description": "Original first-playable supply and dispatch content for three enclosed generation-ship work areas.",
+  "stash_capacity_slots": 20,
+  "selected_weapon_slot_id": "weapon_primary",
+  "items": [
+    {
+      "definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "display_name": "Pressure Rivet Carbine",
+      "description": "A repair-yard fastening tool rebuilt as a short-range, single-shot security weapon.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+        "capacity": 6,
+        "initial_ammo": 6,
+        "fire_interval": 0.8,
+        "reload_duration": 1.8,
+        "range": 2200,
+        "damage": 18,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "shipboard.ammo.captive_bolt_round",
+      "display_name": "Captive Bolt Round",
+      "description": "A tethered steel fastener cartridge for the pressure rivet carbine.",
+      "category": "ammunition",
+      "max_stack_quantity": 60,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.equipment.handlamp",
+      "display_name": "Inspection Handlamp",
+      "description": "A sealed, wrist-loop lamp used for dim maintenance spaces.",
+      "category": "utility",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "utility",
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.medical.seal_patch",
+      "display_name": "Pressure Seal Patch",
+      "description": "A single-use adhesive patch for a small suit or glove seal tear.",
+      "category": "medical",
+      "max_stack_quantity": 5,
+      "equipment_slot_id": "medical",
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.salvage.filter_cartridge",
+      "display_name": "Particulate Filter Cartridge",
+      "description": "A reusable housing with a replaceable filter for reclamation air loops.",
+      "category": "salvage",
+      "max_stack_quantity": 8,
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.salvage.cable_spool",
+      "display_name": "Insulated Service Cable",
+      "description": "A compact spool of heat-resistant cable salvaged from shipboard service runs.",
+      "category": "salvage",
+      "max_stack_quantity": 10,
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.mission.maintenance_manifest",
+      "display_name": "Maintenance Work Manifest",
+      "description": "A pressure-control work order left at the bay parcel station.",
+      "category": "mission_record",
+      "max_stack_quantity": 1,
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.mission.transit_manifest",
+      "display_name": "Transit Route Manifest",
+      "description": "A signed route sheet recovered from the concourse dispatch locker.",
+      "category": "mission_record",
+      "max_stack_quantity": 1,
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.mission.reclamation_record",
+      "display_name": "Reclamation Batch Record",
+      "description": "A batch ledger identifying usable parts in the reclamation plant.",
+      "category": "mission_record",
+      "max_stack_quantity": 1,
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.salvage.ceramic_rivet_cache",
+      "display_name": "Ceramic Rivet Cache",
+      "description": "A pouch of nonconductive fasteners from a sealed maintenance parcel.",
+      "category": "salvage",
+      "max_stack_quantity": 30,
+      "weapon": null
+    },
+    {
+      "definition_id": "shipboard.salvage.recovered_lithium_cell",
+      "display_name": "Recovered Lithium Cell",
+      "description": "A tested low-voltage cell removed from the reclamation plant's service rack.",
+      "category": "salvage",
+      "max_stack_quantity": 4,
+      "weapon": null
+    }
+  ],
+  "equipment_slots": [
+    {
+      "slot_id": "weapon_primary",
+      "display_name": "Primary",
+      "allowed_definition_ids": ["shipboard.weapon.pressure_rivet_carbine"]
+    },
+    {
+      "slot_id": "ammo_reserve",
+      "display_name": "Ammunition",
+      "allowed_definition_ids": ["shipboard.ammo.captive_bolt_round"]
+    },
+    {
+      "slot_id": "utility",
+      "display_name": "Utility",
+      "allowed_definition_ids": ["shipboard.equipment.handlamp"]
+    },
+    {
+      "slot_id": "medical",
+      "display_name": "Medical",
+      "allowed_definition_ids": ["shipboard.medical.seal_patch"]
+    }
+  ],
+  "starter_grant": {
+    "grant_id": "shipboard.onboarding.issue_01",
+    "items": [
+      {
+        "slot_id": "weapon_primary",
+        "definition_id": "shipboard.weapon.pressure_rivet_carbine",
+        "quantity": 1
+      },
+      {
+        "slot_id": "ammo_reserve",
+        "definition_id": "shipboard.ammo.captive_bolt_round",
+        "quantity": 18
+      },
+      {
+        "slot_id": "utility",
+        "definition_id": "shipboard.equipment.handlamp",
+        "quantity": 1
+      },
+      {
+        "slot_id": "medical",
+        "definition_id": "shipboard.medical.seal_patch",
+        "quantity": 2
+      }
+    ]
+  },
+  "loot_policy": {
+    "npc_corpse_drop_policy": "exact_equipment_on_death",
+    "interaction": {
+      "max_range_cm": 250,
+      "request_burst_capacity": 6,
+      "requests_per_second": 3
+    }
+  },
+  "loot_sources": [
+    {
+      "loot_id": "shipboard.loot.maintenance_primary_parcel",
+      "map_id": "ship_maintenance_bay",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.mission.maintenance_manifest", "quantity": 1},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 2},
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 1}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.maintenance_optional_salvage",
+      "map_id": "ship_maintenance_bay",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 4},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 1}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.transit_primary_manifest",
+      "map_id": "ship_transit_concourse",
+      "marker_id": "PrimaryManifest",
+      "items": [
+        {"definition_id": "shipboard.mission.transit_manifest", "quantity": 1},
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 2}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.transit_optional_parcel",
+      "map_id": "ship_transit_concourse",
+      "marker_id": "OptionalParcel",
+      "items": [
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 1},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 1}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.reclamation_primary_recovery",
+      "map_id": "ship_reclamation_plant",
+      "marker_id": "PrimaryRecovery",
+      "items": [
+        {"definition_id": "shipboard.mission.reclamation_record", "quantity": 1},
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 1}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.reclamation_optional_recovery",
+      "map_id": "ship_reclamation_plant",
+      "marker_id": "OptionalRecovery",
+      "items": [
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 2},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 2}
+      ]
+    }
+  ],
+  "encounters": [
+    {
+      "encounter_id": "shipboard.encounter.maintenance_watch",
+      "map_id": "ship_maintenance_bay",
+      "npc_entity_seed": "shipboard.npc.maintenance_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": false,
+      "presentation": {
+        "character_mesh_asset": null,
+        "animation_class": null,
+        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 1}
+      ],
+      "behavior": {
+        "sight_range_cm": 2400,
+        "attack_range_cm": 1500,
+        "sense_interval_seconds": 0.25,
+        "attack_interval_seconds": 1.1,
+        "retry_interval_seconds": 1.4,
+        "warning_interval_seconds": 1.25,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 90,
+        "max_accepted_damage": 90,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 180,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.5,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.transit_watch",
+      "map_id": "ship_transit_concourse",
+      "npc_entity_seed": "shipboard.npc.transit_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": false,
+      "presentation": {
+        "character_mesh_asset": null,
+        "animation_class": null,
+        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1}
+      ],
+      "behavior": {
+        "sight_range_cm": 2800,
+        "attack_range_cm": 1700,
+        "sense_interval_seconds": 0.2,
+        "attack_interval_seconds": 1.0,
+        "retry_interval_seconds": 1.25,
+        "warning_interval_seconds": 1.1,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 100,
+        "max_accepted_damage": 100,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 210,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.25,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.reclamation_watch",
+      "map_id": "ship_reclamation_plant",
+      "npc_entity_seed": "shipboard.npc.reclamation_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": false,
+      "presentation": {
+        "character_mesh_asset": null,
+        "animation_class": null,
+        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 1}
+      ],
+      "behavior": {
+        "sight_range_cm": 2200,
+        "attack_range_cm": 1350,
+        "sense_interval_seconds": 0.3,
+        "attack_interval_seconds": 1.2,
+        "retry_interval_seconds": 1.5,
+        "warning_interval_seconds": 1.4,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 85,
+        "max_accepted_damage": 85,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 160,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.75,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    }
+  ],
+  "npc_providers": [
+    {
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "provider_id": "proxima.shipboard-operations",
+      "display_name": "Iven Daro",
+      "role": "Maintenance dispatch coordinator",
+      "area_id": "ship_maintenance_bay",
+      "post_anchor_marker": "CivilianPostAnchor",
+      "actor_post_marker": "CivilianPost",
+      "waypoint_markers": ["CivilianRoute01", "CivilianRoute02", "CivilianRoute03", "CivilianRoute04"],
+      "spawn_enabled": false,
+      "presentation": {
+        "character_mesh_asset": null,
+        "animation_class": null,
+        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+      },
+      "actor": {
+        "initial_health": 85,
+        "max_accepted_damage": 85,
+        "collision_radius_cm": 34,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "routine": {
+        "speed_cm_per_second": 140,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.5,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "mission_ids": [
+        "shipboard-maintenance-bay-return",
+        "shipboard-transit-concourse-return",
+        "shipboard-reclamation-plant-return"
+      ]
+    }
+  ],
+  "extractions": [
+    {
+      "map_id": "ship_maintenance_bay",
+      "marker_id": "ApronReturn",
+      "endpoint_id": "ship_maintenance_bay.apron_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_maintenance_bay",
+      "marker_id": "ServiceReturn",
+      "endpoint_id": "ship_maintenance_bay.service_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_transit_concourse",
+      "marker_id": "ConcourseReturn",
+      "endpoint_id": "ship_transit_concourse.concourse_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_transit_concourse",
+      "marker_id": "ServiceReturn",
+      "endpoint_id": "ship_transit_concourse.service_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_reclamation_plant",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_reclamation_plant.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_reclamation_plant",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_reclamation_plant.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    }
+  ],
+  "provider_id": "proxima.shipboard-operations",
+  "project": {
+    "project_id": "shipboard-safe-return",
+    "version": 1,
+    "prerequisite_project_ids": [],
+    "required_goal_groups": [
+      ["mission-maintenance-bay-return"],
+      ["mission-transit-concourse-return"],
+      ["mission-reclamation-plant-return"]
+    ]
+  },
+  "missions": [
+    {
+      "mission_id": "shipboard-maintenance-bay-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-maintenance-bay-return",
+      "objective_id": "maintenance-bay-extraction",
+      "area_id": "ship_maintenance_bay",
+      "map_id": "ship_maintenance_bay",
+      "map_package": "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid",
+      "title": "Maintenance Bay — Safe Return",
+      "objective": "Complete a successful extraction from the Maintenance Bay.",
+      "event_type": "shipboard.extraction.maintenance_bay"
+    },
+    {
+      "mission_id": "shipboard-transit-concourse-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-transit-concourse-return",
+      "objective_id": "transit-concourse-extraction",
+      "area_id": "ship_transit_concourse",
+      "map_id": "ship_transit_concourse",
+      "map_package": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
+      "title": "Transit Concourse — Safe Return",
+      "objective": "Complete a successful extraction from the Transit Concourse.",
+      "event_type": "shipboard.extraction.transit_concourse"
+    },
+    {
+      "mission_id": "shipboard-reclamation-plant-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-reclamation-plant-return",
+      "objective_id": "reclamation-plant-extraction",
+      "area_id": "ship_reclamation_plant",
+      "map_id": "ship_reclamation_plant",
+      "map_package": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid",
+      "title": "Reclamation Plant — Safe Return",
+      "objective": "Complete a successful extraction from the Reclamation Plant.",
+      "event_type": "shipboard.extraction.reclamation_plant"
+    }
+  ],
+  "goals": [
+    {
+      "goal_id": "mission-maintenance-bay-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "maintenance-bay-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.maintenance_bay"
+    },
+    {
+      "goal_id": "mission-transit-concourse-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "transit-concourse-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.transit_concourse"
+    },
+    {
+      "goal_id": "mission-reclamation-plant-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "reclamation-plant-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.reclamation_plant"
+    }
+  ]
+}

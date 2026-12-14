@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "status": "rejected-draft-not-for-game",
+  "files": {
+    "crew.bin": "032d596b7e1170336549bcd931b4dd71eded1db527a88b0daaa5cd4821b7810b",
+    "crew_fabric_base.png": "2e4119410acaa1b198ac5dee9c0c8f163b04c74e2e6402eda968f0c01a026318",
+    "crew_fabric_mr.png": "9ee0dd169f65e15b8ec7c364912243d2863a6123be5ed531f06e0ed2983f277f",
+    "crew_fabric_normal.png": "59fc14db01d6a50d7fef71011ebe13e9e8447e073890e71d213515074f3faab1",
+    "crew_civilian.gltf": "97ced43e4b86925503fd8d05687f5b98f9a61a4dc71ebece329b8e8769f3f5fa",
+    "crew_security.gltf": "814ae490337063facd9b82cf9be35a897a3a3ef68d84cd9bb477f98d89ec87a2",
+    "crew_player.gltf": "b35f6e049a89e066f4c4660f932d7bae1e8ea97f2b6e4009cec8f871d2fe79ac"
+  }
+}

@@ -2,7 +2,9 @@
 
 #include "UI/ProximaGraphicsSettingsMenu.h"
 
+#include "AI/ProximaCivilianActor.h"
 #include "Components/InputComponent.h"
+#include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/EngineBaseTypes.h"
@@ -14,8 +16,11 @@
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Player/ProximaCharacter.h"
+#include "Player/ProximaCharacterMovement.h"
 #include "Tests/ProximaAutomationWorld.h"
+#include "UI/ProximaFrontEndHUD.h"
 #include "UI/ProximaRaidHUD.h"
+#include "UObject/UnrealType.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGraphicsMenuStateTest,
 	"Proxima.UI.GraphicsSettings.EditAndConflict", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -122,6 +127,24 @@ bool FProximaGraphicsMenuInputTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	UInputComponent* MenuInput = Menu->MenuInput;
+	Menu->OpenFromMenu();
+	TestTrue(TEXT("Primary menu can open the real graphics settings view"), Menu->IsOpen());
+	TestTrue(TEXT("Opened settings block lower-priority gameplay input"), MenuInput->bBlockInput);
+	Menu->CloseFromMenu();
+	TestFalse(TEXT("Primary menu can return from settings"), Menu->IsOpen());
+	TestFalse(TEXT("Closing settings restores lower-priority input"), MenuInput->bBlockInput);
+	Menu->OpenFromMenu();
+	FProximaPlayerGraphicsSettings EditableSettings;
+	Menu->State.Reset(EditableSettings);
+	Menu->bAvailable = true;
+	Menu->State.Adjust(1);
+	TestFalse(TEXT("First close asks before discarding settings"), Menu->RequestCloseFromMenu());
+	TestTrue(TEXT("Settings remain open and retain their input block on confirmation"), Menu->bOpen && MenuInput->bBlockInput);
+	Menu->Down();
+	TestTrue(TEXT("Navigation clears the canceled discard warning"), Menu->Feedback.IsEmpty());
+	TestFalse(TEXT("Navigation cancels an outstanding discard confirmation"), Menu->RequestCloseFromMenu());
+	TestTrue(TEXT("Second close explicitly discards pending settings"), Menu->RequestCloseFromMenu());
+	TestFalse(TEXT("Confirmed settings close releases gameplay input"), MenuInput->bBlockInput);
 	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
 	AProximaLootSource* Source = World->SpawnActor<AProximaLootSource>();
 	if (!TestNotNull(TEXT("Character exists"), Character) || !TestNotNull(TEXT("Loot source exists"), Source))
@@ -130,6 +153,20 @@ bool FProximaGraphicsMenuInputTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Controller->Possess(Character);
+	UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(Character->GetCharacterMovement());
+	if (TestNotNull(TEXT("Character movement exists"), Movement))
+	{
+		Movement->RequestRun(true);
+		Menu->Toggle();
+		TestEqual(TEXT("Opening graphics cancels held run intent"), Movement->GetDesiredIntent(),
+			UProximaCharacterMovement::EncodeIntent(0, false));
+		Menu->Close();
+		Movement->RequestRun(true);
+		Menu->ToggleLoot();
+		TestEqual(TEXT("Opening loot cancels held run intent"), Movement->GetDesiredIntent(),
+			UProximaCharacterMovement::EncodeIntent(0, false));
+		Menu->ToggleLoot();
+	}
 	UProximaInteractionComponent* Interaction = Character->GetInteractionComponent();
 	if (!TestNotNull(TEXT("Interaction exists"), Interaction))
 	{
@@ -245,6 +282,10 @@ bool FProximaGraphicsMenuInputTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Gamepad east closes loot"), HUD->IsLootViewOpen());
 	TestFalse(TEXT("Closing loot restores gameplay input"), MenuInput->bBlockInput);
 	Key(EKeys::Gamepad_FaceButton_Right, IE_Released);
+	Menu->ToggleLoot();
+	TestTrue(TEXT("Reopened loot blocks gameplay"), HUD->IsLootViewOpen() && MenuInput->bBlockInput);
+	HUD->CloseLootView();
+	TestFalse(TEXT("Directly closing loot releases gameplay input"), MenuInput->bBlockInput);
 	Key(EKeys::Gamepad_Special_Right, IE_Pressed);
 	Process();
 	TestTrue(TEXT("Settings can be reopened after loot"), Menu->bOpen);
@@ -258,6 +299,351 @@ bool FProximaGraphicsMenuInputTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Showing the HUD restores menu input"), Controller->IsInputComponentInStack(MenuInput));
 	HUD->Destroy();
 	TestFalse(TEXT("HUD teardown removes menu input"), Controller->IsInputComponentInStack(MenuInput));
+	Controller->Player = nullptr;
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaFrontendModeInputTest,
+	"Proxima.UI.FrontendModeInput", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaFrontendModeInputTest::RunTest(const FString& Parameters)
+{
+	if (!FApp::CanEverRender() || !GEngine)
+	{
+		AddWarning(TEXT("Frontend input transitions require a rendering-capable session."));
+		return true;
+	}
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaFrontendModeInput"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+	if (!TestNotNull(TEXT("World exists"), World))
+	{
+		return false;
+	}
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	AProximaFrontEndHUD* HUD = World->SpawnActor<AProximaFrontEndHUD>();
+	AProximaGameState* State = World->SpawnActor<AProximaGameState>();
+	if (!TestNotNull(TEXT("Controller exists"), Controller) || !TestNotNull(TEXT("HUD exists"), HUD) ||
+		!TestNotNull(TEXT("Game state exists"), State))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
+	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
+	HUD->PlayerOwner = Controller;
+	World->SetGameState(State);
+	Controller->bShowMouseCursor = false;
+	State->FrontendMode = EProximaFrontendMode::Title;
+	TestFalse(TEXT("Title is not a terminal result"), FProximaFrontendTerminalView::FromState(State).bVisible);
+	HUD->RefreshPrimaryMenuInput();
+	UInputComponent* Input = HUD->PrimaryMenuInput;
+	if (!TestNotNull(TEXT("Title installs menu input"), Input))
+	{
+		Controller->Player = nullptr;
+		World->DestroyWorld(false);
+		return false;
+	}
+	TestTrue(TEXT("Title input blocks gameplay"), Controller->IsInputComponentInStack(Input) && Input->bBlockInput);
+	TestTrue(TEXT("Title input makes the pointer visible"), Controller->bShowMouseCursor);
+	UProximaGraphicsSettingsMenu* SettingsMenu = HUD->FindComponentByClass<UProximaGraphicsSettingsMenu>();
+	if (TestNotNull(TEXT("Title has graphics settings"), SettingsMenu))
+	{
+		SettingsMenu->RefreshInput();
+		HUD->OpenGraphicsSettingsFromMenu();
+		HUD->RefreshPrimaryMenuInput();
+		TestFalse(TEXT("Primary input yields while settings are open"), Input->bBlockInput);
+		SettingsMenu->Toggle();
+		TestTrue(TEXT("Settings toggle immediately restores title input blocking"), Input->bBlockInput);
+	}
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::CharacterLoadout;
+	HUD->Frontend.bFrontendDataAvailable = true;
+	HUD->Frontend.bFrontendProfileEdited = true;
+	HUD->Frontend.bFrontendRequestPending = true;
+	HUD->Frontend.PrimaryMenuFeedback = TEXT("Saving loadout; waiting for service confirmation.");
+	HUD->AcceptPrimaryMenuSelection();
+	HUD->MovePrimaryMenu(1);
+	TestEqual(TEXT("Repeated input cannot erase pending save feedback"), HUD->Frontend.PrimaryMenuFeedback,
+		FString(TEXT("Saving loadout; waiting for service confirmation.")));
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("Leaving a pending save explains that it may still complete"),
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("may complete")) && HUD->Frontend.bFrontendRequestPending);
+	HUD->MovePrimaryMenu(1);
+	HUD->AcceptPrimaryMenuSelection();
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("Ignored pending input preserves the leave confirmation"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Main);
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::MissionProviders;
+	HUD->Frontend.bFrontendRequestPending = true;
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("A pending mission request warns before leaving without edits"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
+		HUD->Frontend.bFrontendRequestPending && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("may complete")));
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("Leaving pending service request invalidates its local view"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Main && !HUD->Frontend.bFrontendRequestPending);
+	TestTrue(TEXT("Leaving a pending request retains reconciliation guidance"),
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("may still complete")) && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("Refresh")));
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::RaidSelection;
+	HUD->Frontend.PrimaryMenuFeedback = TEXT("Raid catalog unavailable.");
+	HUD->MovePrimaryMenu(1);
+	TestEqual(TEXT("Navigation cannot erase an unavailable raid catalog message"),
+		HUD->Frontend.PrimaryMenuFeedback, FString(TEXT("Raid catalog unavailable.")));
+	HUD->Frontend.bFrontendRaidMapsAvailable = true;
+	FProximaFrontendRaidMapChoice FirstRaid;
+	FirstRaid.MapId = FName(TEXT("ship_maintenance_bay"));
+	FProximaFrontendRaidMapChoice SecondRaid;
+	SecondRaid.MapId = FName(TEXT("ship_transit_concourse"));
+	HUD->Frontend.FrontendRaidMaps.Maps = { FirstRaid, SecondRaid };
+	HUD->MovePrimaryMenu(1);
+	TestEqual(TEXT("Raid navigation selects only an authenticated list index"), HUD->Frontend.PrimaryMenuState.SelectedOption, 1);
+	HUD->Frontend.FrontendRaidMaps.Maps[1].MapId = FName(TEXT("engine_default_planet"));
+	HUD->RequestSelectedLocalRaidMap();
+	TestTrue(TEXT("Unknown selected map is rejected before travel"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection &&
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("native map allowlist")));
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("Leaving raid selection clears its authenticated choices"),
+		!HUD->Frontend.bFrontendRaidMapsAvailable && HUD->Frontend.FrontendRaidMaps.Maps.IsEmpty());
+	HUD->Frontend.ClearData();
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::CharacterLoadout;
+	HUD->Frontend.bFrontendDataAvailable = true;
+	FProximaFrontendItem FocusItem;
+	FocusItem.InstanceId = TEXT("1234567890abcdef1234567890abcdef");
+	FocusItem.DefinitionId = TEXT("item");
+	FocusItem.Quantity = 1;
+	HUD->Frontend.FrontendProfile.Stash.Add(FocusItem);
+	FProximaFrontendSupportedSlot FocusSlot;
+	FocusSlot.SlotId = TEXT("slot");
+	FocusSlot.AllowedDefinitionIds.Add(TEXT("item"));
+	HUD->Frontend.FrontendProfile.SupportedSlots.Add(FocusSlot);
+	HUD->PrimaryMenuRight();
+	TestTrue(TEXT("Directional stash focus does not equip"), HUD->Frontend.SelectedStashItem == 0 &&
+		HUD->Frontend.FrontendProfile.Slots.IsEmpty());
+	HUD->PrimaryMenuAccept();
+	TestTrue(TEXT("Confirm assigns the focused stash item"), HUD->Frontend.FrontendProfile.Slots.Num() == 1 &&
+		HUD->Frontend.bFrontendProfileEdited);
+	HUD->PrimaryMenuClearSlot();
+	TestTrue(TEXT("Clear action restores the confirmed empty slot"), HUD->Frontend.FrontendProfile.Slots.IsEmpty() &&
+		!HUD->Frontend.bFrontendProfileEdited);
+	HUD->Frontend.ClearData();
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::MissionProviders;
+	HUD->Frontend.bFrontendDataAvailable = true;
+	FProximaFrontendMission Mission;
+	Mission.Objectives = { TEXT("One"), TEXT("Two"), TEXT("Three"), TEXT("Four") };
+	HUD->Frontend.FrontendMissions.Missions.Add(Mission);
+	HUD->PrimaryMenuRight();
+	HUD->PrimaryMenuRight();
+	TestEqual(TEXT("Controller objective scrolling stops at the last full page"), HUD->Frontend.FrontendObjectiveOffset, 1);
+	HUD->PrimaryMenuLeft();
+	TestEqual(TEXT("Controller objective scrolling returns to the first page"), HUD->Frontend.FrontendObjectiveOffset, 0);
+	HUD->Frontend.ClearData();
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::Main;
+	State->FrontendMode = EProximaFrontendMode::AdmissionPending;
+	HUD->RefreshPrimaryMenuInput();
+	TestTrue(TEXT("Admission pending retains blocking menu input"), HUD->PrimaryMenuInput == Input && Input->bBlockInput);
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("Admission wait can request explicit exit without claiming cancellation"),
+		HUD->Frontend.bWaitingExitConfirmation && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("cannot be cancelled")));
+	State->FrontendMode = EProximaFrontendMode::Rejected;
+	State->FrontendFailureReason = TEXT("admission denied");
+	const FProximaFrontendTerminalView Rejected = FProximaFrontendTerminalView::FromState(State);
+	TestTrue(TEXT("Rejection shows the server reason"), Rejected.bVisible && Rejected.bRejected &&
+		Rejected.Status.Contains(TEXT("admission denied")));
+	HUD->RefreshPrimaryMenuInput();
+	TestTrue(TEXT("Rejection retains actionable menu input"), HUD->PrimaryMenuInput == Input && Input->bBlockInput);
+	TestFalse(TEXT("Admission exit confirmation is cleared when admission resolves"), HUD->Frontend.bWaitingExitConfirmation);
+	TestFalse(TEXT("Resolved admission does not retain waiting-only exit guidance"),
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("cannot be cancelled")));
+	State->FrontendMode = EProximaFrontendMode::Raid;
+	HUD->RefreshPrimaryMenuInput();
+	HUD->Frontend.bFrontendRequestPending = true;
+	HUD->Frontend.bFrontendRaidMapsAvailable = true;
+	const uint64 StaleMapGeneration = HUD->Frontend.FrontendRequestGeneration;
+	HUD->RefreshPrimaryMenuInput();
+	TestTrue(TEXT("Raid mode clears pending menu data even after menu input was already removed"),
+		!HUD->Frontend.bFrontendRequestPending && !HUD->Frontend.bFrontendRaidMapsAvailable &&
+		!HUD->Frontend.IsCurrentRequest(StaleMapGeneration, true));
+	State->RaidInstanceId.Value = TEXT("raid-a");
+	State->RaidPhase = EProximaRaidPhase::Active;
+	State->ProviderReadiness.RaidInstanceId = TEXT("raid-b");
+	State->ProviderReadiness.Status = EProximaProviderReadiness::Available;
+	State->ProviderReadiness.ProviderId = TEXT("provider");
+	TestTrue(TEXT("A stale raid cannot show provider readiness"),
+		FProximaRaidHUDStatus::ProviderReadinessText(State).Contains(TEXT("unknown")));
+	State->ProviderReadiness.RaidInstanceId = TEXT("raid-a");
+	TestTrue(TEXT("Current raid provider presence does not claim interaction access"),
+		FProximaRaidHUDStatus::ProviderReadinessText(State).Contains(TEXT("access checked")));
+	State->ProviderReadiness.Status = EProximaProviderReadiness::Unavailable;
+	State->ProviderReadiness.Reason = TEXT("ProviderDisabled");
+	TestTrue(TEXT("Disabled provider is shown without inventing asset failure"),
+		FProximaRaidHUDStatus::ProviderReadinessText(State).Contains(TEXT("disabled")));
+	TestFalse(TEXT("Raid removes title input from controller"), Controller->IsInputComponentInStack(Input));
+	TestNull(TEXT("Raid clears title input"), HUD->PrimaryMenuInput.Get());
+	TestFalse(TEXT("Raid restores the previous pointer visibility"), Controller->bShowMouseCursor);
+	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
+	AProximaCivilianActor* Provider = World->SpawnActor<AProximaCivilianActor>();
+	FStrProperty* ProviderId = FindFProperty<FStrProperty>(AProximaCivilianActor::StaticClass(), TEXT("ReplicatedMissionProviderId"));
+	if (TestNotNull(TEXT("Provider interaction character exists"), Character) &&
+		TestNotNull(TEXT("Provider exists"), Provider) && TestNotNull(TEXT("Replicated provider identity exists"), ProviderId))
+	{
+		Controller->Possess(Character);
+		HUD->RefreshInteractionBinding();
+		Character->GetInteractionComponent()->SetInteractionTarget(Provider);
+		ProviderId->SetPropertyValue_InContainer(Provider, TEXT("provider"));
+		HUD->HandleInteractionResult(Provider, EProximaInteractionResult::OutOfRange);
+		TestFalse(TEXT("Rejected provider interaction does not open a view"), HUD->bMissionProviderOverlayOpen);
+		UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(Character->GetCharacterMovement());
+		if (Movement) { Movement->RequestRun(true); }
+		HUD->HandleInteractionResult(Provider, EProximaInteractionResult::Success);
+		TestTrue(TEXT("Confirmed provider interaction opens the matching mission view"),
+			HUD->bMissionProviderOverlayOpen && HUD->ExpectedMissionProviderId == TEXT("provider") &&
+			HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
+			IsValid(HUD->PrimaryMenuInput) && HUD->PrimaryMenuInput->bBlockInput);
+		if (Movement)
+		{
+			TestEqual(TEXT("Opening provider overlay cancels held run intent"), Movement->GetDesiredIntent(),
+				UProximaCharacterMovement::EncodeIntent(0, false));
+		}
+		FProximaGameApiResponse ProviderResponse;
+		ProviderResponse.bSucceeded = true;
+		ProviderResponse.Body = MakeShared<FJsonObject>();
+		ProviderResponse.Body->SetBoolField(TEXT("ok"), true);
+		ProviderResponse.Body->SetStringField(TEXT("account_id"), TEXT("account"));
+		ProviderResponse.Body->SetStringField(TEXT("provider_id"), TEXT("other"));
+		ProviderResponse.Body->SetArrayField(TEXT("missions"), TArray<TSharedPtr<FJsonValue>>());
+		HUD->HandleFrontendDataResponse(ProviderResponse, false);
+		TestTrue(TEXT("Mismatched provider response fails closed"),
+			!HUD->Frontend.bFrontendDataAvailable && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("did not match")));
+		ProviderResponse.Body->SetStringField(TEXT("provider_id"), TEXT("provider"));
+		HUD->HandleFrontendDataResponse(ProviderResponse, false);
+		TestTrue(TEXT("Matching authenticated provider view is shown"), HUD->Frontend.bFrontendDataAvailable);
+		HUD->BackPrimaryMenu();
+		TestFalse(TEXT("Back closes the provider view and releases its input"),
+			HUD->bMissionProviderOverlayOpen || IsValid(HUD->PrimaryMenuInput));
+		HUD->HandleInteractionResult(Provider, EProximaInteractionResult::Success);
+		const FGuid OldSession = HUD->MissionProviderSessionId;
+		Controller->UnPossess();
+		Character->GetInteractionComponent()->SetInteractionTarget(nullptr);
+		Controller->Possess(Character);
+		Character->GetInteractionComponent()->SetInteractionTarget(Provider);
+		TestTrue(TEXT("Repossessing rotates the interaction session"),
+			OldSession.IsValid() && Character->GetInteractionComponent()->GetLocalInteractionSessionId() != OldSession);
+		HUD->HandleFrontendDataResponse(ProviderResponse, false);
+		TestFalse(TEXT("A response from a rotated interaction session closes the view"), HUD->bMissionProviderOverlayOpen);
+		HUD->HandleInteractionResult(Provider, EProximaInteractionResult::Success);
+		ProviderId->SetPropertyValue_InContainer(Provider, TEXT(""));
+		HUD->RefreshPrimaryMenuInput();
+		TestFalse(TEXT("Provider identity loss closes its view"), HUD->bMissionProviderOverlayOpen);
+		TestTrue(TEXT("Provider loss remains visible"), HUD->LastInteractionFeedback.Contains(TEXT("unavailable")));
+		ProviderId->SetPropertyValue_InContainer(Provider, TEXT("provider"));
+		HUD->HandleInteractionResult(Provider, EProximaInteractionResult::Success);
+		HUD->bShowHUD = false;
+		HUD->RefreshPrimaryMenuInput();
+		TestFalse(TEXT("Losing HUD visibility closes the provider overlay and releases input"),
+			HUD->bMissionProviderOverlayOpen || IsValid(HUD->PrimaryMenuInput));
+		HUD->bShowHUD = true;
+	}
+	UProximaGraphicsSettingsMenu* GraphicsMenu = HUD->GraphicsSettingsMenu;
+	GraphicsMenu->RefreshInput();
+	if (TestNotNull(TEXT("Raid overlay input exists"), GraphicsMenu->MenuInput.Get()))
+	{
+		GraphicsMenu->ToggleLoot();
+		TestTrue(TEXT("Raid loot opens and blocks gameplay"), HUD->bLootViewOpen && GraphicsMenu->MenuInput->bBlockInput);
+	}
+	Controller->bShowMouseCursor = true;
+	State->FrontendMode = EProximaFrontendMode::Results;
+	State->FrontendStatusMessage = TEXT("settlement committed");
+	const FProximaFrontendTerminalView Results = FProximaFrontendTerminalView::FromState(State);
+	TestTrue(TEXT("Results show the authoritative status"), Results.bVisible && !Results.bRejected &&
+		Results.Status.Contains(TEXT("settlement committed")));
+	TestTrue(TEXT("Missing result does not invent an outcome"), Results.Outcome.Contains(TEXT("unavailable")));
+	TestTrue(TEXT("Results do not invent item receipts"), Results.ItemDetails.Contains(TEXT("unavailable")));
+	State->RaidInstanceId.Value = TEXT("raid-a");
+	FProximaRaidResult LocalResult;
+	LocalResult.RaidInstanceId.Value = TEXT("raid-a");
+	LocalResult.Outcome = EProximaRaidOutcome::Extracted;
+	TestTrue(TEXT("A result without participant identity is not displayed"),
+		FProximaFrontendTerminalView::FromState(State, &LocalResult).Outcome.Contains(TEXT("unavailable")));
+	LocalResult.ParticipantId.Value = TEXT("participant");
+	LocalResult.RaidInstanceId.Value = TEXT("raid-b");
+	TestTrue(TEXT("A result from another raid is not displayed"),
+		FProximaFrontendTerminalView::FromState(State, &LocalResult).Outcome.Contains(TEXT("unavailable")));
+	LocalResult.RaidInstanceId.Value = TEXT("raid-a");
+	TestTrue(TEXT("Incomplete finalized results are not displayed"),
+		FProximaFrontendTerminalView::FromState(State, &LocalResult).Outcome.Contains(TEXT("unavailable")));
+	LocalResult.FinalizedSequence = 1;
+	LocalResult.IdempotencyKey.Value = TEXT("result-key");
+	TestEqual(TEXT("An owner result from the current raid displays its outcome"),
+		FProximaFrontendTerminalView::FromState(State, &LocalResult).Outcome, FString(TEXT("Outcome: extracted")));
+	LocalResult.Outcome = static_cast<EProximaRaidOutcome>(255);
+	TestTrue(TEXT("Unknown outcomes remain unavailable"),
+		FProximaFrontendTerminalView::FromState(State, &LocalResult).Outcome.Contains(TEXT("unavailable")));
+	HUD->RefreshPrimaryMenuInput();
+	TestFalse(TEXT("Results close an open raid loot view"), HUD->bLootViewOpen);
+	if (GraphicsMenu->MenuInput)
+	{
+		TestFalse(TEXT("Results release the stale raid loot input block"), GraphicsMenu->MenuInput->bBlockInput);
+	}
+	TestTrue(TEXT("Results restores menu input for return"), IsValid(HUD->PrimaryMenuInput) &&
+		Controller->IsInputComponentInStack(HUD->PrimaryMenuInput));
+	State->FrontendMode = EProximaFrontendMode::Title;
+	HUD->RefreshPrimaryMenuInput();
+	TestTrue(TEXT("Returning to title retains menu input"), IsValid(HUD->PrimaryMenuInput) &&
+		Controller->IsInputComponentInStack(HUD->PrimaryMenuInput));
+	State->FrontendMode = EProximaFrontendMode::Raid;
+	HUD->RefreshPrimaryMenuInput();
+	TestTrue(TEXT("An already-visible pointer remains visible after menu focus ends"), Controller->bShowMouseCursor);
+	State->FrontendMode = EProximaFrontendMode::Title;
+	HUD->RefreshPrimaryMenuInput();
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::Loading;
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("Loading back offers exit without pretending to cancel travel"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading &&
+		HUD->Frontend.bWaitingExitConfirmation && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("may still complete")));
+	HUD->MovePrimaryMenu(1);
+	TestTrue(TEXT("Ignored movement preserves loading feedback"), HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("may still complete")));
+	HUD->HandleFrontendTravelFailure(nullptr, ETravelFailure::LoadMapFailure, TEXT("unrelated"));
+	TestTrue(TEXT("Unrelated world failure does not alter travel"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading);
+	const FString BeforeNetworkFailure = HUD->Frontend.PrimaryMenuFeedback;
+	HUD->HandleFrontendNetworkFailure(World, nullptr, ENetworkFailure::ConnectionLost, TEXT("unrelated network"));
+	TestEqual(TEXT("An unrelated network failure does not replace waiting feedback"),
+		HUD->Frontend.PrimaryMenuFeedback, BeforeNetworkFailure);
+	HUD->HandleFrontendTravelFailure(World, ETravelFailure::LoadMapFailure, TEXT("map failed"));
+	TestTrue(TEXT("Uncorrelated travel failure does not unlock another request"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading && HUD->Frontend.bFrontendTravelFailureObserved);
+	TestTrue(TEXT("Travel error reports the detail and unconfirmed outcome"),
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("map failed")) && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("unconfirmed")));
+	TestFalse(TEXT("Travel failure clears the pending exit confirmation"), HUD->Frontend.bWaitingExitConfirmation);
+	HUD->Frontend.FinishRaidTravelDispatch(false);
+	TestTrue(TEXT("A synchronous failure event cannot be overwritten by dispatch rejection"),
+		HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading &&
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("map failed")));
+	State->FrontendMode = EProximaFrontendMode::Results;
+	HUD->Frontend.PrimaryMenuState.Page = EProximaPrimaryMenuPage::RaidSelection;
+	HUD->Frontend.bFrontendReturnTravelPending = true;
+	HUD->Frontend.bFrontendTravelFailureObserved = false;
+	HUD->BackPrimaryMenu();
+	TestTrue(TEXT("Return wait offers exit without claiming travel cancelled"),
+		HUD->Frontend.bFrontendReturnTravelPending && HUD->Frontend.bWaitingExitConfirmation &&
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("cannot be cancelled")));
+	HUD->HandleFrontendTravelFailure(World, ETravelFailure::LoadMapFailure, TEXT("return failed"));
+	TestTrue(TEXT("Return error remains pending and unconfirmed"),
+		HUD->Frontend.bFrontendReturnTravelPending && HUD->Frontend.bFrontendTravelFailureObserved &&
+		!HUD->Frontend.bWaitingExitConfirmation && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("return failed")) &&
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("unconfirmed")));
+	HUD->Frontend.FinishReturnTravelDispatch(false);
+	TestTrue(TEXT("A synchronous return failure remains unresolved after dispatch rejection"),
+		HUD->Frontend.bFrontendReturnTravelPending && HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("return failed")));
+	HUD->Frontend.bFrontendReturnTravelPending = false;
+	HUD->HandleFrontendTravelFailure(World, ETravelFailure::LoadMapFailure, TEXT("stale"));
+	TestFalse(TEXT("A failure without a pending travel cannot replace the last response"),
+		HUD->Frontend.PrimaryMenuFeedback.Contains(TEXT("stale")));
+	HUD->Destroy();
 	Controller->Player = nullptr;
 	World->DestroyWorld(false);
 	return true;

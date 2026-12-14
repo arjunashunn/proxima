@@ -14,9 +14,37 @@ void AProximaGameState::SetAuthoritativeRaidState(const FProximaRaidId& NewRaidI
 		return;
 	}
 
+	if (RaidInstanceId.Value != NewRaidInstanceId.Value || NewPhase != EProximaRaidPhase::Active)
+	{
+		ProviderReadiness = FProximaProviderReadiness();
+	}
 	RaidInstanceId = NewRaidInstanceId;
 	RaidPhase = NewPhase;
 	RaidSequence = NewSequence;
+	ForceNetUpdate();
+}
+
+void AProximaGameState::SetAuthoritativeProviderReadiness(const FProximaProviderReadiness& Value)
+{
+	if (!HasAuthority()) return;
+	ProviderReadiness = Value;
+	ProviderReadiness.Reason = Value.Reason.Left(256);
+	ForceNetUpdate();
+}
+
+void AProximaGameState::SetAuthoritativeFrontendMode(
+	const EProximaFrontendMode NewMode,
+	const FString& FailureReason,
+	const FString& StatusMessage)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	FrontendMode = NewMode;
+	FrontendFailureReason = FailureReason.Left(256);
+	FrontendStatusMessage = StatusMessage.Left(256);
 	ForceNetUpdate();
 }
 
@@ -45,4 +73,8 @@ void AProximaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AProximaGameState, RaidInstanceId);
 	DOREPLIFETIME(AProximaGameState, RaidPhase);
 	DOREPLIFETIME(AProximaGameState, RaidSequence);
+	DOREPLIFETIME(AProximaGameState, FrontendMode);
+	DOREPLIFETIME(AProximaGameState, FrontendFailureReason);
+	DOREPLIFETIME(AProximaGameState, FrontendStatusMessage);
+	DOREPLIFETIME(AProximaGameState, ProviderReadiness);
 }

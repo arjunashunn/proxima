@@ -52,6 +52,7 @@ bool UProximaHitscanComponent::CanResolveWeaponShot(const UProximaWeaponComponen
     const UWorld* World = GetWorld();
     return bConfigured && IsRegistered() && IsActive() && IsValid(GetOwner()) && GetOwner()->HasAuthority() &&
         World && World->GetNetMode() != NM_Client && IsValid(ExpectedWeapon) && ExpectedWeapon->IsRegistered() &&
+        ExpectedWeapon->HasDurableAmmoAuthority() &&
         Weapon.Get() == ExpectedWeapon && ExpectedWeapon->GetOwner() == GetOwner() &&
         ExpectedRaidId.IsValid() && RaidId == ExpectedRaidId &&
         ExpectedWeaponId.IsValid() && WeaponId == ExpectedWeaponId &&
@@ -83,6 +84,11 @@ void UProximaHitscanComponent::OnAcceptedShot(const FProximaAcceptedShot& Shot)
     {
         return;
     }
+    if (!BoundWeapon->HasDurableAmmoAuthority())
+    {
+        OnHitscanResolved.Broadcast(Shot.ShotId, EProximaHitscanResult::Rejected);
+        return;
+    }
 
     if (Shot.ShotId.IsValid() && ProcessedShots.Contains(Shot.ShotId))
     {
@@ -97,12 +103,14 @@ void UProximaHitscanComponent::OnAcceptedShot(const FProximaAcceptedShot& Shot)
 
     // Reserve before executing any external validator or health delegate, including on rejection.
     ProcessedShots.Add(Shot.ShotId);
+    FVector CurrentOrigin;
     if (!Shot.RequestId.IsValid() || Shot.RaidInstanceId != RaidId || Shot.WeaponInstanceId != WeaponId ||
         Shot.DefinitionId != DefinitionId || Shot.Attacker != Owner ||
         Shot.BallisticPolicy != EProximaBallisticPolicy::ServerTrace || Shot.ServerSequence <= LastSequence ||
         !FMath::IsFinite(Shot.ServerTimeSeconds) || Shot.ServerTimeSeconds < 0.0 ||
         Shot.ServerTimeSeconds > World->GetTimeSeconds() ||
-        Shot.Origin.ContainsNaN() || !Shot.Origin.Equals(Owner->GetActorLocation(), 0.0) ||
+        Shot.Origin.ContainsNaN() || !BoundWeapon->ResolveAuthoritativeShotOrigin(CurrentOrigin) ||
+        !Shot.Origin.Equals(CurrentOrigin, 0.0) ||
         Shot.AimDirection.ContainsNaN() || !Shot.AimDirection.IsUnit() ||
         !ShotValidator.IsBound() || !TargetValidator.IsBound())
     {
@@ -116,7 +124,8 @@ void UProximaHitscanComponent::OnAcceptedShot(const FProximaAcceptedShot& Shot)
     if (!IsValid(AttackerHealth) || AttackerHealth->IsEliminated() || AttackerHealth->GetHealth() <= 0.0f ||
         End.ContainsNaN() || !ShotValidator.Execute(Shot) || !IsValid(this) || !bConfigured ||
         !IsValid(Owner) || !IsValid(BoundWeapon) || BoundWeapon->GetOwner() != Owner ||
-        !Shot.Origin.Equals(Owner->GetActorLocation(), 0.0) || !TargetValidator.IsBound() || !IsValid(AttackerHealth) ||
+        !BoundWeapon->ResolveAuthoritativeShotOrigin(CurrentOrigin) || !Shot.Origin.Equals(CurrentOrigin, 0.0) ||
+        !TargetValidator.IsBound() || !IsValid(AttackerHealth) ||
         AttackerHealth->IsEliminated() || AttackerHealth->GetHealth() <= 0.0f)
     {
         OnHitscanResolved.Broadcast(Shot.ShotId, EProximaHitscanResult::Rejected);
@@ -142,7 +151,8 @@ void UProximaHitscanComponent::OnAcceptedShot(const FProximaAcceptedShot& Shot)
     const FTransform TargetTransform = Target->GetActorTransform();
     if (!TargetValidator.Execute(Shot, Target) || !IsValid(this) || !bConfigured ||
         !IsValid(Owner) || !IsValid(BoundWeapon) || BoundWeapon->GetOwner() != Owner || !IsValid(Target) ||
-        !Shot.Origin.Equals(Owner->GetActorLocation(), 0.0) || !TargetTransform.Equals(Target->GetActorTransform()) ||
+        !BoundWeapon->ResolveAuthoritativeShotOrigin(CurrentOrigin) || !Shot.Origin.Equals(CurrentOrigin, 0.0) ||
+        !TargetTransform.Equals(Target->GetActorTransform()) ||
         !IsValid(AttackerHealth) || AttackerHealth->IsEliminated() || AttackerHealth->GetHealth() <= 0.0f ||
         !IsValid(TargetHealth) || TargetHealth->GetOwner() != Target ||
         TargetHealth->IsEliminated() || TargetHealth->GetHealth() <= 0.0f)
@@ -151,6 +161,10 @@ void UProximaHitscanComponent::OnAcceptedShot(const FProximaAcceptedShot& Shot)
         return;
     }
 
-    const bool bApplied = TargetHealth->ApplyDamageTransaction(Shot.ShotId, Owner, Damage);
+    FProximaDamageContext DamageContext;
+    DamageContext.WeaponInstanceId = Shot.WeaponInstanceId;
+    DamageContext.WeaponDefinitionId = Shot.DefinitionId;
+    DamageContext.FinalDamageSource = TEXT("BallisticHitscan");
+    const bool bApplied = TargetHealth->ApplyDamageTransaction(Shot.ShotId, Owner, Damage, DamageContext);
     OnHitscanResolved.Broadcast(Shot.ShotId, bApplied ? EProximaHitscanResult::DamageApplied : EProximaHitscanResult::DamageRejected);
 }

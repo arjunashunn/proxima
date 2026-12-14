@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "policy_id": "proxima.shipboard.player_health",
+  "policy_version": "1.0.0",
+  "catalog_id": "proxima.shipboard.first_playable",
+  "catalog_version": "1.0.0",
+  "scope": "local_development",
+  "initial_health": 100,
+  "max_health": 100,
+  "max_accepted_damage": 100,
+  "initialization": "new_raid_participant_only",
+  "persistence": "raid_memory_only"
+}

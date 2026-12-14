@@ -2,9 +2,12 @@
 
 #include "CoreMinimal.h"
 
+class AActor;
+
 namespace ProximaGuardDecision
 {
     constexpr int32 MaxSupportedCandidates = 64;
+    constexpr int32 MaxRememberedCivilianAlerts = 256;
 
     inline bool IsConfigurationValid(float SightRange, float AttackRange, float SenseInterval,
         float AttackInterval, float RetryInterval, float WarningInterval, int32 MaxCandidates)
@@ -27,6 +30,33 @@ namespace ProximaGuardDecision
     inline bool ComesBefore(int32 LeftId, const FString& LeftPath, int32 RightId, const FString& RightPath)
     {
         return LeftId < RightId || (LeftId == RightId && LeftPath.Compare(RightPath, ESearchCase::CaseSensitive) < 0);
+    }
+
+    inline bool CandidateComesBefore(bool bLeftAlerted, int32 LeftId, const FString& LeftPath,
+        bool bRightAlerted, int32 RightId, const FString& RightPath)
+    {
+        return bLeftAlerted != bRightAlerted ? bLeftAlerted :
+            ComesBefore(LeftId, LeftPath, RightId, RightPath);
+    }
+
+    inline bool IsAlertPriority(const AActor* Candidate, const AActor* Alerted, double Now, double Until)
+    {
+        return Candidate && Candidate == Alerted && Now < Until;
+    }
+
+    inline double WarningDelay(float NormalDelay, bool bAlerted)
+    {
+        return NormalDelay * (bAlerted ? 0.5 : 1.0);
+    }
+
+    inline bool TryRememberCivilianAlert(TSet<FGuid>& Events, const FGuid& EventId)
+    {
+        if (!EventId.IsValid() || Events.Contains(EventId) || Events.Num() >= MaxRememberedCivilianAlerts)
+        {
+            return false;
+        }
+        Events.Add(EventId);
+        return true;
     }
 
     inline bool CanRequestAttack(double Now, double WarningUntil, double NextAttemptTime,

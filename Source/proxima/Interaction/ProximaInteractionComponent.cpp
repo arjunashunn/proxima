@@ -1,7 +1,9 @@
 #include "Interaction/ProximaInteractionComponent.h"
 
+#include "Interaction/ProximaDoor.h"
 #include "Interaction/ProximaInteractable.h"
 #include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
 #include "CollisionQueryParams.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -13,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Loot/ProximaLootSource.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/ProximaCharacter.h"
 #include "Raid/ProximaGameMode.h"
 #include "Templates/UnrealTemplate.h"
 #include "UnrealClient.h"
@@ -54,6 +57,8 @@ void UProximaInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tic
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	SynchronizeAuthoritySession();
 	ValidateLootBrowseSnapshotsOnServer();
+	NotifyUnavailableDeferredSourcesOnServer();
+	UpdateRecoverySessionReadiness();
 	RefreshLocalInteractionTarget();
 }
 
@@ -83,6 +88,10 @@ void UProximaInteractionComponent::InvalidateAuthoritySession()
 	}
 	SessionLootSnapshotIds.Reset();
 	SessionSearchedSources.Reset();
+	DeferredLootTakes.Reset();
+	QueuedLootRecoveryUpdates.Reset();
+	bRecoveryClientReady = false;
+	LastRecoveryConfirmationTime = -1.0;
 	if (APlayerController* Controller = SessionController.Get())
 	{
 		Controller->OnPossessedPawnChanged.RemoveDynamic(this, &UProximaInteractionComponent::OnSessionControllerPawnChanged);
@@ -157,9 +166,16 @@ void UProximaInteractionComponent::SynchronizeAuthoritySession()
 	Controller->OnPossessedPawnChanged.AddUniqueDynamic(this, &UProximaInteractionComponent::OnSessionControllerPawnChanged);
 	InteractionSessionId = FGuid::NewGuid();
 	InteractionSessionId.D = ++IssuedSessionSerial;
+	bRecoveryClientReady = bIsLocal && (GetNetMode() == NM_Standalone || IsValid(Controller->GetLocalPlayer()));
 	LastInteractionRequestId = 0;
 	LastLootRequestId = 0;
 	ResetLocalSessionState();
+	if (bRecoveryClientReady)
+	{
+		ConfirmedRecoverySession = InteractionSessionId;
+		RecoveryReadyController = Controller;
+		RecoveryReadyLocalPlayer = Controller->GetLocalPlayer();
+	}
 	Pawn->ForceNetUpdate();
 }
 
@@ -239,20 +255,24 @@ void UProximaInteractionComponent::ClearInteractionTarget()
 	AutomaticTarget.Reset();
 	bHasExplicitTarget = false;
 	PendingLootSearchRequestId = 0;
-	PendingInteractionRequestId = 0;
-	PendingInteractionTarget.Reset();
 }
 
 void UProximaInteractionComponent::ClearInteractionForOwnershipLoss()
 {
 	ClearInteractionTarget();
+	PendingInteractions.Reset();
 	PendingLootTakes.Reset();
+	CurrentLootRecoveryUpdates.Reset();
+	ConfirmedRecoverySession.Invalidate();
+	RecoveryReadyController.Reset();
+	RecoveryReadyLocalPlayer.Reset();
+	NextRecoveryReadySend = 0.0;
 }
 
 void UProximaInteractionComponent::ClearCurrentLootSnapshot(AProximaLootSource* ExpectedTarget, const FGuid& ExpectedSnapshotId)
 {
 	AProximaLootSource* PreviousTarget = CurrentLootSnapshotTarget.Get();
-	if (!PreviousTarget || (ExpectedTarget && PreviousTarget != ExpectedTarget) ||
+	if (!CurrentLootSnapshotId.IsValid() || (ExpectedTarget && PreviousTarget != ExpectedTarget) ||
 		(ExpectedSnapshotId.IsValid() && CurrentLootSnapshotId != ExpectedSnapshotId))
 	{
 		return;
@@ -298,6 +318,10 @@ bool UProximaInteractionComponent::HasLocalViewportFocus() const
 
 void UProximaInteractionComponent::RefreshLocalInteractionTarget()
 {
+	if (CurrentLootSnapshotId.IsValid() && !CurrentLootSnapshotTarget.IsValid())
+	{
+		ClearCurrentLootSnapshot();
+	}
 	if (!HasLocalViewportFocus())
 	{
 		if (CurrentLootSnapshotTarget.IsValid() || PendingLootSearchRequestId != 0)
@@ -347,7 +371,15 @@ AActor* UProximaInteractionComponent::FindCurrentAutomaticTarget() const
 	{
 		return nullptr;
 	}
-	return FindSuggestedTarget(Camera->GetComponentLocation(), Camera->GetForwardVector());
+	FVector Origin = Camera->GetComponentLocation();
+	if (const AProximaCharacter* Character = Cast<AProximaCharacter>(GetOwner()))
+	{
+		if (!Character->ResolveTrustedViewOrigin(Origin))
+		{
+			return nullptr;
+		}
+	}
+	return FindSuggestedTarget(Origin, Camera->GetForwardVector());
 }
 
 AActor* UProximaInteractionComponent::FindSuggestedTarget(const FVector& Start, const FVector& Direction) const
@@ -400,6 +432,54 @@ void UProximaInteractionComponent::RequestLootSearchForTarget(AProximaLootSource
 void UProximaInteractionComponent::RequestLootTake(FGuid ItemId, FGuid OperationId)
 {
 	SynchronizeAuthoritySession();
+	for (TPair<uint32, FPendingLootTake>& Pair : PendingLootTakes)
+	{
+		if (OperationId.IsValid() && Pair.Value.OperationId == OperationId)
+		{
+			FPendingLootTake& Pending = Pair.Value;
+			const APawn* RetryPawn = Cast<APawn>(GetOwner());
+			APlayerController* RetryController = RetryPawn ? Cast<APlayerController>(RetryPawn->GetController()) : nullptr;
+			AProximaLootSource* RetrySource = CurrentLootSnapshotTarget.Get();
+			if (!Pending.bRetryable)
+			{
+				OnLootTakeProgress.Broadcast(OperationId, FName(TEXT("RequestPending")));
+				return;
+			}
+			if (!IsValid(RetrySource) || RetrySource != Pending.Source.Get() || ItemId != Pending.ItemId ||
+				!CurrentLootSnapshotId.IsValid() || CurrentLootSnapshotId == Pending.LastAttemptSnapshotId ||
+				!CurrentLootSnapshotItems.ContainsByPredicate([&ItemId](const FProximaLootViewItem& Item) { return Item.ItemId == ItemId; }) ||
+				!InteractionSessionId.IsValid() || NextLootRequestId == 0 || !IsValid(RetryController) ||
+				!RetryController->IsLocalController() || RetryController->GetPawn() != RetryPawn ||
+				Pending.Controller.Get() != RetryController || Pending.LocalPlayer.IsStale() ||
+				Pending.LocalPlayer.Get() != RetryController->GetLocalPlayer())
+			{
+				OnLootTakeProgress.Broadcast(OperationId, FName(TEXT("RetryRequiresFreshSnapshot")));
+				return;
+			}
+			const uint32 OriginalRequestId = Pair.Key;
+			const uint32 RetryRequestId = NextLootRequestId++;
+			Pending.bRetryable = false;
+			Pending.LastAttemptSnapshotId = CurrentLootSnapshotId;
+			ServerRetryLootTake(RetrySource, ItemId, CurrentLootSnapshotId, OperationId, InteractionSessionId,
+				OriginalRequestId, RetryRequestId);
+			return;
+		}
+	}
+	if (IsRecoveryClientSessionBound(InteractionSessionId))
+	{
+		if (const FProximaLootRecoveryUpdate* Existing = CurrentLootRecoveryUpdates.Find(OperationId))
+		{
+			if (Existing->ItemId != ItemId)
+			{
+				OnLootTakeProgress.Broadcast(OperationId, FName(TEXT("OperationItemConflict")));
+			}
+			else
+			{
+				OnLootRecoveryUpdate.Broadcast(Existing->OperationId, Existing->ItemId, Existing->Status, Existing->Reason);
+			}
+			return;
+		}
+	}
 	AProximaLootSource* Target = CurrentLootSnapshotTarget.Get();
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
@@ -413,14 +493,18 @@ void UProximaInteractionComponent::RequestLootTake(FGuid ItemId, FGuid Operation
 		return;
 	}
 	const uint32 RequestId = NextLootRequestId++;
-	TrackLootTakeRequest(RequestId, OperationId, Controller);
+	TrackLootTakeRequest(RequestId, OperationId, Controller, ItemId, Target);
 	ServerRequestLootTake(Target, ItemId, CurrentLootSnapshotId, OperationId, InteractionSessionId, RequestId);
 }
 
-void UProximaInteractionComponent::TrackLootTakeRequest(uint32 RequestId, const FGuid& OperationId, APlayerController* Controller)
+void UProximaInteractionComponent::TrackLootTakeRequest(uint32 RequestId, const FGuid& OperationId,
+	APlayerController* Controller, const FGuid& ItemId, AProximaLootSource* Source)
 {
 	FPendingLootTake& Pending = PendingLootTakes.Add(RequestId);
 	Pending.OperationId = OperationId;
+	Pending.ItemId = ItemId;
+	Pending.LastAttemptSnapshotId = CurrentLootSnapshotId;
+	Pending.Source = Source;
 	Pending.Controller = Controller;
 	Pending.LocalPlayer = Controller->GetLocalPlayer();
 }
@@ -573,10 +657,74 @@ void UProximaInteractionComponent::ServerRequestLootTake_Implementation(AProxima
 	FName Reason(TEXT("Unavailable"));
 	APawn* Pawn = Cast<APawn>(GetOwner());
 	TGuardValue<FGuid> GuardSession(ActiveLootTransactionSession, SessionId);
-	const bool bAccepted = CanProcessLootRequest(Pawn, SessionId, RequestId) &&
+	const bool bCanTake = CanProcessLootRequest(Pawn, SessionId, RequestId) &&
 		SessionSearchedSources.Contains(TWeakObjectPtr<AProximaLootSource>(Target)) && IsTargetReachableOnServer(Target) &&
-		SessionLootSnapshotIds.FindRef(TWeakObjectPtr<AProximaLootSource>(Target)) == SnapshotId &&
-		Target->TakeOnServer(Pawn, this, ItemId, SnapshotId, OperationId, Reason);
+		SessionLootSnapshotIds.FindRef(TWeakObjectPtr<AProximaLootSource>(Target)) == SnapshotId;
+	if (!bCanTake || DeferredLootTakes.Num() >= 64)
+	{
+		ValidateLootBrowseSnapshotsOnServer();
+		if (IsCurrentAuthoritySession(SessionId))
+		{
+			ClientLootTakeResult(SessionId, RequestId, OperationId, false, Reason);
+		}
+		return;
+	}
+	for (const TPair<uint32, FDeferredLootTake>& Pair : DeferredLootTakes)
+	{
+		if (Pair.Value.OperationId == OperationId)
+		{
+			ClientLootTakeResult(SessionId, RequestId, OperationId, false, FName(TEXT("DuplicateOperation")));
+			return;
+		}
+	}
+	if (QueuedLootRecoveryUpdates.Contains(OperationId))
+	{
+		ClientLootTakeResult(SessionId, RequestId, OperationId, false, FName(TEXT("OperationAlreadyRecovering")));
+		return;
+	}
+	FDeferredLootTake& Deferred = DeferredLootTakes.Add(RequestId);
+	Deferred.OperationId = OperationId;
+	Deferred.ItemId = ItemId;
+	Deferred.SessionId = SessionId;
+	Deferred.LastAttemptSnapshotId = SnapshotId;
+	Deferred.Source = Target;
+	const TWeakObjectPtr<UProximaInteractionComponent> WeakInteraction(this);
+	FProximaLootTakeCompletion Completion = FProximaLootTakeCompletion::CreateLambda(
+		[WeakInteraction, SessionId, RequestId, OperationId](FGuid CompletedOperation,
+			EProximaInventoryDurableTransferStatus Status, FName CompletionReason)
+		{
+			if (CompletedOperation != OperationId)
+			{
+				return;
+			}
+			if (UProximaInteractionComponent* Interaction = WeakInteraction.Get())
+			{
+				if (Status == EProximaInventoryDurableTransferStatus::RetryableFailure)
+				{
+					Interaction->ProgressDeferredLootTakeOnServer(SessionId, RequestId, OperationId, CompletionReason);
+				}
+				else
+				{
+					Interaction->ResolveDeferredLootTakeOnServer(SessionId, RequestId, OperationId,
+						Status == EProximaInventoryDurableTransferStatus::Committed, CompletionReason);
+				}
+			}
+		});
+	const bool bAccepted = Target->TakeOnServer(Pawn, this, ItemId, SnapshotId, OperationId, Reason, MoveTemp(Completion));
+	if (!DeferredLootTakes.Contains(RequestId))
+	{
+		return;
+	}
+	if (!bAccepted && Reason == FName(TEXT("DurableCommitPending")))
+	{
+		if (IsCurrentAuthoritySession(SessionId) && DeferredLootTakes.Contains(RequestId) &&
+			!DeferredLootTakes.FindChecked(RequestId).bRetryable)
+		{
+			ClientLootTakeProgress(SessionId, RequestId, OperationId, Reason);
+		}
+		return;
+	}
+	DeferredLootTakes.Remove(RequestId);
 	if (!bAccepted)
 	{
 		ValidateLootBrowseSnapshotsOnServer();
@@ -586,6 +734,100 @@ void UProximaInteractionComponent::ServerRequestLootTake_Implementation(AProxima
 		return;
 	}
 	ClientLootTakeResult(SessionId, RequestId, OperationId, bAccepted, Reason);
+}
+
+void UProximaInteractionComponent::ServerRetryLootTake_Implementation(AProximaLootSource* Target, FGuid ItemId,
+	FGuid SnapshotId, FGuid OperationId, FGuid SessionId, uint32 OriginalRequestId, uint32 RetryRequestId)
+{
+	if (!IsCurrentAuthoritySession(SessionId))
+	{
+		return;
+	}
+	APawn* Pawn = Cast<APawn>(GetOwner());
+	TGuardValue<FGuid> GuardSession(ActiveLootTransactionSession, SessionId);
+	const bool bRequestAllowed = CanProcessLootRequest(Pawn, SessionId, RetryRequestId);
+	FDeferredLootTake* Deferred = DeferredLootTakes.Find(OriginalRequestId);
+	if (!Deferred || Deferred->SessionId != SessionId || Deferred->OperationId != OperationId ||
+		Deferred->ItemId != ItemId || Deferred->Source.Get() != Target)
+	{
+		return;
+	}
+	if (!Deferred->bRetryable)
+	{
+		ClientLootTakeProgress(SessionId, OriginalRequestId, OperationId, FName(TEXT("RequestPending")));
+		return;
+	}
+	if (!bRequestAllowed || !SnapshotId.IsValid() || SnapshotId == Deferred->LastAttemptSnapshotId ||
+		!SessionSearchedSources.Contains(TWeakObjectPtr<AProximaLootSource>(Target)) ||
+		SessionLootSnapshotIds.FindRef(TWeakObjectPtr<AProximaLootSource>(Target)) != SnapshotId ||
+		!IsTargetReachableOnServer(Target))
+	{
+		ProgressDeferredLootTakeOnServer(SessionId, OriginalRequestId, OperationId, FName(TEXT("RetryRequiresFreshSnapshot")));
+		return;
+	}
+	Deferred->bRetryable = false;
+	Deferred->LastAttemptSnapshotId = SnapshotId;
+	FName Reason(TEXT("Unavailable"));
+	const bool bAccepted = Target->TakeOnServer(Pawn, this, ItemId, SnapshotId, OperationId, Reason);
+	Deferred = DeferredLootTakes.Find(OriginalRequestId);
+	if (!Deferred || !IsCurrentAuthoritySession(SessionId))
+	{
+		return;
+	}
+	if (bAccepted)
+	{
+		ResolveDeferredLootTakeOnServer(SessionId, OriginalRequestId, OperationId, true, Reason);
+	}
+	else if (Reason != FName(TEXT("DurableCommitPending")))
+	{
+		ValidateLootBrowseSnapshotsOnServer();
+		ProgressDeferredLootTakeOnServer(SessionId, OriginalRequestId, OperationId,
+			Reason.IsNone() ? FName(TEXT("RetryUnavailable")) : Reason);
+	}
+	else if (!Deferred->bRetryable)
+	{
+		ClientLootTakeProgress(SessionId, OriginalRequestId, OperationId, Reason);
+	}
+}
+
+void UProximaInteractionComponent::ProgressDeferredLootTakeOnServer(FGuid SessionId, uint32 RequestId,
+	FGuid OperationId, FName Reason)
+{
+	if (!IsCurrentAuthoritySession(SessionId))
+	{
+		return;
+	}
+	FDeferredLootTake* Deferred = DeferredLootTakes.Find(RequestId);
+	if (!Deferred || Deferred->SessionId != SessionId || Deferred->OperationId != OperationId)
+	{
+		return;
+	}
+	Deferred->bRetryable = true;
+	ClientLootTakeProgress(SessionId, RequestId, OperationId,
+		Reason.IsNone() ? FName(TEXT("DurableCommitRetryable")) : Reason);
+}
+
+void UProximaInteractionComponent::ResolveDeferredLootTakeOnServer(FGuid SessionId, uint32 RequestId,
+	FGuid OperationId, bool bAccepted, FName Reason)
+{
+	if (!IsCurrentAuthoritySession(SessionId))
+	{
+		return;
+	}
+	const FDeferredLootTake* Deferred = DeferredLootTakes.Find(RequestId);
+	if (!Deferred || Deferred->SessionId != SessionId || Deferred->OperationId != OperationId)
+	{
+		return;
+	}
+	DeferredLootTakes.Remove(RequestId);
+	if (!bAccepted)
+	{
+		ValidateLootBrowseSnapshotsOnServer();
+	}
+	if (IsCurrentAuthoritySession(SessionId))
+	{
+		ClientLootTakeResult(SessionId, RequestId, OperationId, bAccepted, Reason);
+	}
 }
 
 void UProximaInteractionComponent::ClientLootSearchResult_Implementation(AProximaLootSource* Target, FGuid SessionId,
@@ -649,6 +891,310 @@ void UProximaInteractionComponent::ClientLootTakeResult_Implementation(FGuid Ses
 	}
 	PendingLootTakes.Remove(RequestId);
 	OnLootTakeResult.Broadcast(OperationId, bAccepted, Reason);
+}
+
+void UProximaInteractionComponent::ClientLootTakeProgress_Implementation(FGuid SessionId, uint32 RequestId, FGuid OperationId, FName Reason)
+{
+	if (!SessionId.IsValid() || SessionId != InteractionSessionId || RequestId == 0)
+	{
+		return;
+	}
+	FPendingLootTake* Pending = PendingLootTakes.Find(RequestId);
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	const APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	if (!Pending || Pending->OperationId != OperationId || !IsValid(Controller) || !Controller->IsLocalController() ||
+		Controller->GetPawn() != Pawn || Pending->Controller.Get() != Controller || Pending->LocalPlayer.IsStale() ||
+		Pending->LocalPlayer.Get() != Controller->GetLocalPlayer())
+	{
+		return;
+	}
+	Pending->bRetryable = Reason != FName(TEXT("DurableCommitPending")) && Reason != FName(TEXT("RequestPending")) &&
+		Reason != FName(TEXT("SourceUnavailable"));
+	OnLootTakeProgress.Broadcast(OperationId, Reason);
+}
+
+FGuid UProximaInteractionComponent::GetLootRecoverySessionIdOnServer() const
+{
+	return IsInGameThread() && GetOwner() && GetOwner()->HasAuthority() && IsAuthoritySessionBound()
+		? InteractionSessionId : FGuid();
+}
+
+FGuid UProximaInteractionComponent::GetLocalInteractionSessionId() const
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	const APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	if (!IsInGameThread() || !InteractionSessionId.IsValid() || !IsValid(Pawn) || !IsValid(Controller) ||
+		!Controller->IsLocalController() || Controller->GetPawn() != Pawn ||
+		(GetNetMode() != NM_Standalone && !IsValid(Controller->GetLocalPlayer())) ||
+		(Pawn->HasAuthority() && !IsAuthoritySessionBound()))
+	{
+		return FGuid();
+	}
+	return InteractionSessionId;
+}
+
+bool UProximaInteractionComponent::QueueLootRecoveryUpdateOnServer(FGuid OperationId, FGuid ItemId,
+	EProximaLootRecoveryStatus Status, FName Reason)
+{
+	if (!IsInGameThread())
+	{
+		return false;
+	}
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	const AProximaGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+	if (!IsValid(Pawn) || !Pawn->HasAuthority() || !IsValid(GameMode) || !GameMode->IsActiveParticipant(Pawn) ||
+		!OperationId.IsValid() || !ItemId.IsValid() ||
+		static_cast<uint8>(Status) > static_cast<uint8>(EProximaLootRecoveryStatus::Conflict) ||
+		!IsCurrentAuthoritySession(InteractionSessionId))
+	{
+		return false;
+	}
+	for (const TPair<uint32, FDeferredLootTake>& Pair : DeferredLootTakes)
+	{
+		if (Pair.Value.OperationId == OperationId && Pair.Value.ItemId.IsValid() && Pair.Value.ItemId != ItemId)
+		{
+			return false;
+		}
+	}
+	FQueuedLootRecoveryUpdate* Existing = QueuedLootRecoveryUpdates.Find(OperationId);
+	if (Existing)
+	{
+		if (Existing->Update.ItemId != ItemId)
+		{
+			return false;
+		}
+		const bool bTerminal = Existing->Update.Status == EProximaLootRecoveryStatus::Committed ||
+			Existing->Update.Status == EProximaLootRecoveryStatus::Rejected;
+		if (bTerminal && (Existing->Update.Status != Status || Existing->Update.Reason != Reason))
+		{
+			return false;
+		}
+		if (Existing->Update.Status == Status && Existing->Update.Reason == Reason)
+		{
+			FlushLootRecoveryUpdatesOnServer();
+			return true;
+		}
+	}
+	else if (QueuedLootRecoveryUpdates.Num() >= 256)
+	{
+		return false;
+	}
+	FQueuedLootRecoveryUpdate& Queued = QueuedLootRecoveryUpdates.FindOrAdd(OperationId);
+	Queued.Update.OperationId = OperationId;
+	Queued.Update.ItemId = ItemId;
+	Queued.Update.Status = Status;
+	Queued.Update.Reason = Reason;
+	Queued.bNeedsDelivery = true;
+	if (Status == EProximaLootRecoveryStatus::Committed || Status == EProximaLootRecoveryStatus::Rejected)
+	{
+		for (auto It = DeferredLootTakes.CreateIterator(); It; ++It)
+		{
+			if (It.Value().OperationId == OperationId)
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
+	FlushLootRecoveryUpdatesOnServer();
+	return true;
+}
+
+void UProximaInteractionComponent::GetCurrentLootRecoveryUpdates(TArray<FProximaLootRecoveryUpdate>& OutUpdates) const
+{
+	OutUpdates.Reset();
+	if (IsRecoveryClientSessionBound(InteractionSessionId))
+	{
+		CurrentLootRecoveryUpdates.GenerateValueArray(OutUpdates);
+	}
+}
+
+void UProximaInteractionComponent::UpdateRecoverySessionReadiness()
+{
+	APawn* Pawn = Cast<APawn>(GetOwner());
+	if (!IsValid(Pawn))
+	{
+		return;
+	}
+	if (Pawn->HasAuthority())
+	{
+		APlayerController* LocalController = SessionController.Get();
+		if (!bRecoveryClientReady && bLocalSession && IsAuthoritySessionBound() && IsValid(LocalController) &&
+			(GetNetMode() == NM_Standalone || IsValid(LocalController->GetLocalPlayer())))
+		{
+			bRecoveryClientReady = true;
+			ConfirmedRecoverySession = InteractionSessionId;
+			RecoveryReadyController = LocalController;
+			RecoveryReadyLocalPlayer = LocalController->GetLocalPlayer();
+		}
+		FlushLootRecoveryUpdatesOnServer();
+		return;
+	}
+	APlayerController* Controller = Cast<APlayerController>(Pawn->GetController());
+	const UWorld* World = GetWorld();
+	if (!IsValid(Controller) || !Controller->IsLocalController() || Controller->GetPawn() != Pawn ||
+		!InteractionSessionId.IsValid() || ConfirmedRecoverySession == InteractionSessionId || !World ||
+		(GetNetMode() != NM_Standalone && !IsValid(Controller->GetLocalPlayer())))
+	{
+		return;
+	}
+	if (RecoveryReadyController.IsStale() ||
+		(RecoveryReadyController.IsValid() && (RecoveryReadyController.Get() != Controller ||
+			RecoveryReadyLocalPlayer.IsStale() || RecoveryReadyLocalPlayer.Get() != Controller->GetLocalPlayer())))
+	{
+		return;
+	}
+	RecoveryReadyController = Controller;
+	RecoveryReadyLocalPlayer = Controller->GetLocalPlayer();
+	const double Now = World->GetRealTimeSeconds();
+	if (FMath::IsFinite(Now) && Now >= NextRecoveryReadySend)
+	{
+		NextRecoveryReadySend = Now + 1.0;
+		ServerAcknowledgeRecoverySession(InteractionSessionId);
+	}
+}
+
+void UProximaInteractionComponent::ServerAcknowledgeRecoverySession_Implementation(FGuid SessionId)
+{
+	if (!IsCurrentAuthoritySession(SessionId) || !GetWorld())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (!FMath::IsFinite(Now) || (LastRecoveryConfirmationTime >= 0.0 && Now - LastRecoveryConfirmationTime < 1.0))
+	{
+		return;
+	}
+	LastRecoveryConfirmationTime = Now;
+	bRecoveryClientReady = true;
+	for (TPair<FGuid, FQueuedLootRecoveryUpdate>& Pair : QueuedLootRecoveryUpdates)
+	{
+		Pair.Value.bNeedsDelivery = true;
+	}
+	ClientConfirmRecoverySession(SessionId);
+	FlushLootRecoveryUpdatesOnServer();
+}
+
+void UProximaInteractionComponent::ClientConfirmRecoverySession_Implementation(FGuid SessionId)
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	const APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	if (SessionId.IsValid() && SessionId == InteractionSessionId && IsValid(Controller) &&
+		Controller->IsLocalController() && Controller->GetPawn() == Pawn &&
+		(GetNetMode() == NM_Standalone || IsValid(Controller->GetLocalPlayer())) &&
+		RecoveryReadyController.Get() == Controller && !RecoveryReadyLocalPlayer.IsStale() &&
+		RecoveryReadyLocalPlayer.Get() == Controller->GetLocalPlayer())
+	{
+		ConfirmedRecoverySession = SessionId;
+	}
+}
+
+bool UProximaInteractionComponent::IsRecoveryClientSessionBound(FGuid SessionId) const
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	const APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	return SessionId.IsValid() && SessionId == InteractionSessionId && ConfirmedRecoverySession == SessionId &&
+		IsValid(Controller) && Controller->IsLocalController() && Controller->GetPawn() == Pawn &&
+		(GetNetMode() == NM_Standalone || IsValid(Controller->GetLocalPlayer())) &&
+		RecoveryReadyController.Get() == Controller && !RecoveryReadyLocalPlayer.IsStale() &&
+		RecoveryReadyLocalPlayer.Get() == Controller->GetLocalPlayer();
+}
+
+void UProximaInteractionComponent::FlushLootRecoveryUpdatesOnServer()
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	const AProximaGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+	if (!IsValid(Pawn) || !Pawn->HasAuthority() || !bRecoveryClientReady || !IsAuthoritySessionBound() ||
+		!IsValid(GameMode) || !GameMode->IsActiveParticipant(Pawn))
+	{
+		return;
+	}
+	TArray<FGuid> OperationIds;
+	QueuedLootRecoveryUpdates.GetKeys(OperationIds);
+	for (const FGuid& OperationId : OperationIds)
+	{
+		FQueuedLootRecoveryUpdate* Queued = QueuedLootRecoveryUpdates.Find(OperationId);
+		if (!Queued || !Queued->bNeedsDelivery || !IsAuthoritySessionBound())
+		{
+			continue;
+		}
+		const FGuid SessionId = InteractionSessionId;
+		const FProximaLootRecoveryUpdate Update = Queued->Update;
+		Queued->bNeedsDelivery = false;
+		ClientLootRecoveryUpdate(SessionId, Update.OperationId, Update.ItemId, Update.Status, Update.Reason);
+	}
+}
+
+void UProximaInteractionComponent::ClientLootRecoveryUpdate_Implementation(FGuid SessionId, FGuid OperationId,
+	FGuid ItemId, EProximaLootRecoveryStatus Status, FName Reason)
+{
+	if (!IsRecoveryClientSessionBound(SessionId) || !OperationId.IsValid() || !ItemId.IsValid() ||
+		static_cast<uint8>(Status) > static_cast<uint8>(EProximaLootRecoveryStatus::Conflict))
+	{
+		return;
+	}
+	for (const TPair<uint32, FPendingLootTake>& Pair : PendingLootTakes)
+	{
+		if (Pair.Value.OperationId == OperationId && Pair.Value.ItemId.IsValid() && Pair.Value.ItemId != ItemId)
+		{
+			return;
+		}
+	}
+	FProximaLootRecoveryUpdate* Existing = CurrentLootRecoveryUpdates.Find(OperationId);
+	if (Existing)
+	{
+		if (Existing->ItemId != ItemId)
+		{
+			return;
+		}
+		const bool bTerminal = Existing->Status == EProximaLootRecoveryStatus::Committed ||
+			Existing->Status == EProximaLootRecoveryStatus::Rejected;
+		if (bTerminal || (Existing->Status == Status && Existing->Reason == Reason))
+		{
+			return;
+		}
+	}
+	else if (CurrentLootRecoveryUpdates.Num() >= 256)
+	{
+		return;
+	}
+	FProximaLootRecoveryUpdate& Update = CurrentLootRecoveryUpdates.FindOrAdd(OperationId);
+	Update.OperationId = OperationId;
+	Update.ItemId = ItemId;
+	Update.Status = Status;
+	Update.Reason = Reason;
+	if (Status == EProximaLootRecoveryStatus::Committed || Status == EProximaLootRecoveryStatus::Rejected)
+	{
+		for (auto It = PendingLootTakes.CreateIterator(); It; ++It)
+		{
+			if (It.Value().OperationId == OperationId)
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
+	OnLootRecoveryUpdate.Broadcast(OperationId, ItemId, Status, Reason);
+}
+
+void UProximaInteractionComponent::NotifyUnavailableDeferredSourcesOnServer()
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	TArray<uint32> RequestIds;
+	DeferredLootTakes.GetKeys(RequestIds);
+	for (const uint32 RequestId : RequestIds)
+	{
+		FDeferredLootTake* Deferred = DeferredLootTakes.Find(RequestId);
+		if (!Deferred || Deferred->bSourceLossReported || Deferred->Source.IsValid() ||
+			Deferred->SessionId != InteractionSessionId || !IsAuthoritySessionBound())
+		{
+			continue;
+		}
+		Deferred->bSourceLossReported = true;
+		Deferred->bRetryable = false;
+		ClientLootTakeProgress(Deferred->SessionId, RequestId, Deferred->OperationId, FName(TEXT("SourceUnavailable")));
+	}
 }
 
 void UProximaInteractionComponent::InvalidateLootBrowseSnapshot(AProximaLootSource* Target)
@@ -735,8 +1281,6 @@ void UProximaInteractionComponent::DispatchInteractionForTarget(bool bAutomaticO
 	AActor* Target = ResolveTarget(bAutomaticOnly);
 	if (!IsValid(Target))
 	{
-		PendingInteractionRequestId = 0;
-		PendingInteractionTarget.Reset();
 		OnInteractionResult.Broadcast(nullptr, EProximaInteractionResult::InvalidTarget);
 		return;
 	}
@@ -748,16 +1292,23 @@ void UProximaInteractionComponent::DispatchInteractionForTarget(bool bAutomaticO
 	}
 	if (!InteractionSessionId.IsValid() || NextRequestId == 0)
 	{
-		PendingInteractionRequestId = 0;
-		PendingInteractionTarget.Reset();
 		OnInteractionResult.Broadcast(Target, InteractionSessionId.IsValid()
 			? EProximaInteractionResult::DuplicateRequest : EProximaInteractionResult::Unauthorized);
 		return;
 	}
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	if (!IsValid(Controller) || !Controller->IsLocalController() || Controller->GetPawn() != Pawn ||
+		PendingInteractions.Num() >= 64)
+	{
+		OnInteractionResult.Broadcast(Target, EProximaInteractionResult::Unavailable);
+		return;
+	}
 	const uint32 RequestId = NextRequestId++;
-	PendingInteractionRequestId = RequestId;
-	PendingInteractionTarget = Target;
-	bPendingInteractionAutomatic = bAutomaticOnly;
+	FPendingInteraction& Pending = PendingInteractions.Add(RequestId);
+	Pending.Target = Target;
+	Pending.Controller = Controller;
+	Pending.LocalPlayer = Controller->GetLocalPlayer();
 	ServerRequestInteraction(Target, InteractionSessionId, RequestId);
 }
 
@@ -861,31 +1412,53 @@ void UProximaInteractionComponent::ServerRequestInteraction_Implementation(AActo
 		return;
 	}
 
+	AProximaDoor* Door = Cast<AProximaDoor>(Target);
+	if (IsValid(Door))
+	{
+		Door->ResetInteractionAttemptOnServer();
+	}
 	if (!IProximaInteractable::Execute_Interact(Target, OwningPawn))
 	{
-		ClientInteractionResult(Target, SessionId, RequestId, EProximaInteractionResult::Unavailable);
+		ClientInteractionResult(Target, SessionId, RequestId, GetFailedInteractionResult(Target));
 		return;
 	}
 
 	ClientInteractionResult(Target, SessionId, RequestId, EProximaInteractionResult::Success);
 }
 
+EProximaInteractionResult UProximaInteractionComponent::GetFailedInteractionResult(AActor* Target)
+{
+	const AProximaDoor* Door = Cast<AProximaDoor>(Target);
+	return IsValid(Door) && Door->WasLastInteractionObstructedOnServer()
+		? EProximaInteractionResult::Obstructed : EProximaInteractionResult::Unavailable;
+}
+
 void UProximaInteractionComponent::ClientInteractionResult_Implementation(AActor* Target, FGuid SessionId, uint32 RequestId, EProximaInteractionResult Result)
 {
-	if (!SessionId.IsValid() || SessionId != InteractionSessionId || RequestId == 0 || PendingInteractionRequestId != RequestId)
+	if (!SessionId.IsValid() || SessionId != InteractionSessionId || RequestId == 0)
 	{
 		return;
 	}
-	RefreshLocalInteractionTarget();
-	if (PendingInteractionRequestId != RequestId || !PendingInteractionTarget.IsValid() ||
-		PendingInteractionTarget.Get() != Target || ResolveTarget(bPendingInteractionAutomatic) != Target)
+	const FPendingInteraction* Pending = PendingInteractions.Find(RequestId);
+	if (!Pending)
 	{
-		PendingInteractionRequestId = 0;
-		PendingInteractionTarget.Reset();
 		return;
 	}
-	PendingInteractionRequestId = 0;
-	PendingInteractionTarget.Reset();
+	if (!Pending->Target.IsValid())
+	{
+		PendingInteractions.Remove(RequestId);
+		return;
+	}
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	const APlayerController* Controller = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
+	if (Pending->Target.Get() != Target ||
+		!IsValid(Controller) || !Controller->IsLocalController() || Controller->GetPawn() != Pawn ||
+		Pending->Controller.Get() != Controller || Pending->LocalPlayer.IsStale() ||
+		Pending->LocalPlayer.Get() != Controller->GetLocalPlayer())
+	{
+		return;
+	}
+	PendingInteractions.Remove(RequestId);
 	OnInteractionResult.Broadcast(Target, Result);
 }
 
@@ -916,7 +1489,32 @@ bool UProximaInteractionComponent::IsServerObservedTargetReachable(AActor* Targe
 		return false;
 	}
 
-	return FVector::Dist(OwningPawn->GetActorLocation(), Target->GetActorLocation()) <= MaxInteractionRange;
+	FVector TargetPoint;
+	return GetServerInteractionPoint(Target, TargetPoint) &&
+		FVector::Dist(OwningPawn->GetActorLocation(), TargetPoint) <= MaxInteractionRange;
+}
+
+bool UProximaInteractionComponent::GetServerInteractionPoint(AActor* Target, FVector& OutPoint) const
+{
+	const APawn* OwningPawn = Cast<APawn>(GetOwner());
+	if (!IsValid(OwningPawn) || !IsValid(Target))
+	{
+		return false;
+	}
+	const AProximaDoor* Door = Cast<AProximaDoor>(Target);
+	if (!Door)
+	{
+		OutPoint = Target->GetActorLocation();
+		return !OutPoint.ContainsNaN();
+	}
+	const UBoxComponent* Leaf = Door->GetLeafCollision();
+	if (!IsValid(Leaf) || !Leaf->IsRegistered() || !Leaf->IsQueryCollisionEnabled() ||
+		Leaf->GetCollisionResponseToChannel(InteractionTraceChannel) != ECR_Block)
+	{
+		return false;
+	}
+	const float Distance = Leaf->GetClosestPointOnCollision(OwningPawn->GetActorLocation(), OutPoint);
+	return FMath::IsFinite(Distance) && Distance >= 0.0f && !OutPoint.ContainsNaN();
 }
 
 bool UProximaInteractionComponent::HasLineOfSight(AActor* Target) const
@@ -929,8 +1527,19 @@ bool UProximaInteractionComponent::HasLineOfSight(AActor* Target) const
 
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ProximaInteractionLineOfSight), true, OwningPawn);
 	FHitResult Hit;
-	const FVector Start = OwningPawn->GetActorLocation();
-	const FVector End = Target->GetActorLocation();
+	FVector Start = OwningPawn->GetActorLocation();
+	if (const AProximaCharacter* Character = Cast<AProximaCharacter>(OwningPawn))
+	{
+		if (!Character->ResolveTrustedViewOrigin(Start))
+		{
+			return false;
+		}
+	}
+	FVector End;
+	if (!GetServerInteractionPoint(Target, End))
+	{
+		return false;
+	}
 
 	const bool bHit = OwningPawn->GetWorld()->LineTraceSingleByChannel(Hit, Start, End, InteractionTraceChannel, QueryParams);
 	if (!bHit)

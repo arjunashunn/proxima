@@ -2,10 +2,18 @@
 
 #include "Inventory/ProximaInventoryComponent.h"
 
+#include "Engine/GameInstance.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
+#include "Player/ProximaCharacter.h"
+#include "Raid/ProximaExtractionZone.h"
+#include "Raid/ProximaGameMode.h"
+#include "Raid/ProximaGameState.h"
 #include "Tests/ProximaAutomationWorld.h"
 
 namespace
@@ -14,7 +22,7 @@ namespace
     {
         UWorld* World = nullptr;
 
-        bool Initialize()
+        bool Initialize(bool bWithRaid = false)
         {
             World = ProximaAutomation::CreateTestWorld(TEXT("ProximaInventoryTransferTestWorld"), UWorld::InitializationValues()
                 .AllowAudioPlayback(false)
@@ -27,6 +35,14 @@ namespace
             if (!World)
             {
                 return false;
+            }
+            if (bWithRaid)
+            {
+                UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+                if (!GameInstance) return false;
+                World->SetGameInstance(GameInstance);
+                World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
+                if (!World->SetGameMode(FURL())) return false;
             }
             World->InitializeActorsForPlay(FURL());
             World->BeginPlay();
@@ -438,6 +454,9 @@ bool FProximaInventoryContentRevisionTest::RunTest(const FString& Parameters)
     int32 Reserved = 0;
     const FGuid AmmoOperation = FGuid::NewGuid();
     TestTrue(TEXT("Ammo reserves"), Inventory->ReserveAmmo(TEXT("test.item"), 1, AmmoOperation, Reserved));
+    int32 MismatchedReservation = 0;
+    TestFalse(TEXT("Ammo reservation operation cannot be reused for a different requested quantity"),
+        Inventory->ReserveAmmo(TEXT("test.item"), 2, AmmoOperation, MismatchedReservation));
     const uint64 BeforeCommit = Destination->GetContentRevision();
     TestTrue(TEXT("Ammo commits"), Inventory->CommitAmmoReservation(AmmoOperation, Committed));
     TestTrue(TEXT("Ammo commit bumps a container revision"),
@@ -448,6 +467,73 @@ bool FProximaInventoryContentRevisionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryDurableAmmoGuardTest,
+    "Proxima.Inventory.Ammo.AuthenticatedLocalCommitDenied",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryDurableAmmoGuardTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize the inventory test world."));
+        return false;
+    }
+
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant)
+    {
+        AddError(TEXT("Could not spawn participant."));
+        return false;
+    }
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Container = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    const FGuid RaidId = FGuid::NewGuid();
+    TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(RaidId));
+    TestTrue(TEXT("Container initializes"), Container->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Container registers"), Inventory->RegisterContainer(Container));
+    FProximaInventoryItem Item;
+    Item.InstanceId = FGuid::NewGuid();
+    Item.DefinitionId = TEXT("test.ammo");
+    Item.Quantity = 3;
+    Item.RaidInstanceId = RaidId;
+    TestTrue(TEXT("Container accepts ammo"), Container->AddItem(Item));
+    const FGuid OperationId = FGuid::NewGuid();
+    int32 Quantity = 0;
+    TestTrue(TEXT("Local reservation can precede identity binding"), Inventory->ReserveAmmo(Item.DefinitionId, 2, OperationId, Quantity));
+    FProximaParticipantId ParticipantId;
+    ParticipantId.Value = TEXT("participant");
+    TestTrue(TEXT("Identity binds while reservation is pending"), Inventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    const uint64 Revision = Container->GetContentRevision();
+    Quantity = -1;
+    TestFalse(TEXT("Authenticated inventory refuses local-only commit"), Inventory->CommitAmmoReservation(OperationId, Quantity));
+    TestEqual(TEXT("Refusal returns no committed rounds"), Quantity, 0);
+    TestEqual(TEXT("Refusal leaves the stack unchanged"), Container->GetItems()[0].Quantity, 3);
+    TestEqual(TEXT("Refusal leaves the revision unchanged"), Container->GetContentRevision(), Revision);
+    TestTrue(TEXT("Rejected local reservation remains releasable"), Inventory->ReleaseAmmoReservation(OperationId));
+
+    AActor* Other = TestWorld.World->SpawnActor<AActor>();
+    if (!Other)
+    {
+        AddError(TEXT("Could not spawn second participant."));
+        return false;
+    }
+    UProximaInventoryComponent* OtherInventory = TestWorld.AddComponent<UProximaInventoryComponent>(Other);
+    UProximaInventoryContainerComponent* OtherContainer = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Other);
+    TestTrue(TEXT("Other inventory initializes"), OtherInventory->InitializeInventory(RaidId));
+    TestTrue(TEXT("Other container initializes"), OtherContainer->InitializeContainer(FGuid::NewGuid(), RaidId, Other));
+    TestTrue(TEXT("Other container registers"), OtherInventory->RegisterContainer(OtherContainer));
+    Item.InstanceId = FGuid::NewGuid();
+    TestTrue(TEXT("Other container accepts ammo"), OtherContainer->AddItem(Item));
+    const FGuid OtherOperation = FGuid::NewGuid();
+    TestTrue(TEXT("Legacy reservation succeeds"), OtherInventory->ReserveAmmo(Item.DefinitionId, 1, OtherOperation, Quantity));
+    TestTrue(TEXT("Legacy local commit succeeds before identity binding"), OtherInventory->CommitAmmoReservation(OtherOperation, Quantity));
+    TestFalse(TEXT("Locally consumed ammo cannot be attached to durable custody"),
+        OtherInventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    return true;
+}
+
 struct FProximaInventoryTestAccess
 {
     static void SetRevision(UProximaInventoryContainerComponent* Container, const uint64 Revision)
@@ -455,7 +541,825 @@ struct FProximaInventoryTestAccess
         Container->ContentRevision = Revision;
         Container->LastPublishedRevision = Revision;
     }
+
+    static bool MarkLootClaimOnly(UProximaInventoryContainerComponent* Container)
+    {
+        return Container && Container->MarkLootClaimOnly();
+    }
+
+    static bool BeginLootClaim(UProximaInventoryContainerComponent* Container, AActor* Participant)
+    {
+        return Container && Container->BeginLootClaim(Participant);
+    }
+
+    static bool HasPendingOperation(const UProximaInventoryComponent* Inventory, const FGuid& OperationId)
+    {
+        return Inventory && Inventory->PendingDurableTransfers.Contains(OperationId);
+    }
+
+    static bool IsPendingInFlight(const UProximaInventoryComponent* Inventory, const FGuid& OperationId)
+    {
+        const UProximaInventoryComponent::FPendingDurableTransfer* Pending =
+            Inventory ? Inventory->PendingDurableTransfers.Find(OperationId) : nullptr;
+        return Pending && Pending->bInFlight;
+    }
+
+    static bool HasAcceptedOperation(const UProximaInventoryComponent* Inventory, const FGuid& OperationId)
+    {
+        const UProximaInventoryComponent::FTransferRecord* Record =
+            Inventory ? Inventory->TransferOperations.Find(OperationId) : nullptr;
+        return Record && Record->bAccepted;
+    }
+
+    static void SetPendingLoot(UProximaInventoryComponent* Inventory, const FGuid& OperationId, bool bPending)
+    {
+        if (bPending)
+        {
+            Inventory->PendingDurableTransfers.Add(OperationId, UProximaInventoryComponent::FPendingDurableTransfer());
+        }
+        else
+        {
+            Inventory->PendingDurableTransfers.Remove(OperationId);
+        }
+    }
 };
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryStaleLootCompletionTest,
+    "Proxima.Inventory.DurableLoot.StaleCompletion",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryStaleLootCompletionTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize()) return false;
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    AActor* SourceActor = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant || !SourceActor) return false;
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Destination = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Source = TestWorld.AddComponent<UProximaInventoryContainerComponent>(SourceActor);
+    const FGuid Raid = FGuid::NewGuid();
+    TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(Raid));
+    FProximaParticipantId ParticipantId;
+    ParticipantId.Value = TEXT("participant");
+    TestTrue(TEXT("Participant binds"), Inventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    TestTrue(TEXT("Destination initializes"), Destination->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestTrue(TEXT("Destination becomes primary"), Inventory->AssignPrimaryDestination(Destination));
+    TestTrue(TEXT("Source is claim-only"), FProximaInventoryTestAccess::MarkLootClaimOnly(Source));
+    TestTrue(TEXT("Source initializes"), Source->InitializeContainer(FGuid::NewGuid(), Raid, SourceActor));
+    TestTrue(TEXT("Source opens for participant"), FProximaInventoryTestAccess::BeginLootClaim(Source, Participant));
+    TestTrue(TEXT("Source registers"), Inventory->RegisterContainer(Source));
+    FProximaInventoryItem Item;
+    Item.InstanceId = FGuid::NewGuid();
+    Item.DefinitionId = TEXT("test.loot");
+    Item.Quantity = 1;
+    Item.RaidInstanceId = Raid;
+    Item.ProvenanceSource = TEXT("WorldLoot");
+    TestTrue(TEXT("Source takes item"), Source->AddItem(Item));
+    const FProximaInventoryTransferValidator Allow =
+        FProximaInventoryTransferValidator::CreateLambda(
+            [](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*,
+                const FProximaInventoryItem&) { return true; });
+    Inventory->SetTransferValidator(Allow);
+    TArray<FProximaInventoryDurableTransferCompletion> Callbacks;
+    TestTrue(TEXT("Provider binds"), Inventory->SetDurableTransferCommitterOnServer(
+        FProximaInventoryDurableTransferCommitter::CreateLambda(
+            [&Callbacks](const FProximaInventoryDurableTransferRequest&, FProximaInventoryDurableTransferCompletion Callback)
+            {
+                Callbacks.Add(MoveTemp(Callback));
+                return Callbacks.Num() != 2;
+            })));
+    int32 RetryableCallbacks = 0;
+    const FProximaInventoryDurableTransferCompletionHandler Handler =
+        FProximaInventoryDurableTransferCompletionHandler::CreateLambda(
+            [&RetryableCallbacks](EProximaInventoryDurableTransferStatus Status,
+                const FProximaInventoryDurableTransferReceipt&, FName)
+            {
+                if (Status == EProximaInventoryDurableTransferStatus::RetryableFailure) ++RetryableCallbacks;
+            });
+    const FGuid Operation = FGuid::NewGuid();
+    const FGuid Custody = FGuid::NewGuid();
+    const FGuid SourceId = Source->GetContainerId();
+    const FGuid DestinationId = Destination->GetContainerId();
+    FName Reason;
+    int64 StateVersion = 0;
+    auto StartAttempt = [&]()
+    {
+        return Inventory->RequestDurableTransferOnServer(SourceId, DestinationId, Item.InstanceId, Operation, 1,
+            Custody, 1, Allow, Allow, Handler, Reason, StateVersion);
+    };
+    TestEqual(TEXT("First attempt queues"), StartAttempt(), EProximaInventoryDurableTransferRequestResult::Queued);
+    if (Callbacks.Num() != 1) return false;
+    Callbacks[0].Execute(EProximaInventoryDurableTransferStatus::RetryableFailure, FProximaInventoryDurableTransferReceipt());
+    TestEqual(TEXT("Retryable result is reported once"), RetryableCallbacks, 1);
+    TestEqual(TEXT("Provider refusal retains original operation"), StartAttempt(), EProximaInventoryDurableTransferRequestResult::Queued);
+    TestEqual(TEXT("Refusal is reported as retryable"), RetryableCallbacks, 2);
+    TestTrue(TEXT("Refusal keeps pending operation"), FProximaInventoryTestAccess::HasPendingOperation(Inventory, Operation));
+    TestEqual(TEXT("Third attempt queues"), StartAttempt(), EProximaInventoryDurableTransferRequestResult::Queued);
+    if (Callbacks.Num() != 3) return false;
+    Callbacks[0].Execute(EProximaInventoryDurableTransferStatus::Rejected, FProximaInventoryDurableTransferReceipt());
+    Callbacks[1].Execute(EProximaInventoryDurableTransferStatus::Committed, FProximaInventoryDurableTransferReceipt());
+    TestEqual(TEXT("Stale callbacks cannot complete or disturb current attempt"), RetryableCallbacks, 2);
+    TestTrue(TEXT("Newer attempt remains in flight"), FProximaInventoryTestAccess::IsPendingInFlight(Inventory, Operation));
+    Callbacks[2].Execute(EProximaInventoryDurableTransferStatus::Rejected, FProximaInventoryDurableTransferReceipt());
+    TestEqual(TEXT("Unproven rejection remains retryable"), RetryableCallbacks, 3);
+    Callbacks[2].Execute(EProximaInventoryDurableTransferStatus::Committed, FProximaInventoryDurableTransferReceipt());
+    TestEqual(TEXT("Duplicate callback after completion is ignored"), RetryableCallbacks, 3);
+    TestTrue(TEXT("Original operation remains pending"), FProximaInventoryTestAccess::HasPendingOperation(Inventory, Operation));
+    TestTrue(TEXT("Source can disappear while recovery is pending"), SourceActor->Destroy());
+    Inventory->NotifyLootSourceUnavailableOnServer(Operation, Item.InstanceId);
+    TArray<FProximaInventoryItem> Preimage;
+    TestFalse(TEXT("Uncertain loot blocks a new submitted inventory fence"),
+        Inventory->BeginInventoryMutationFenceOnServer(FGuid::NewGuid(), Preimage, Reason));
+    TestTrue(TEXT("No receipt grants an item"), Destination->GetItems().IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryFenceDuringReceiptTest,
+    "Proxima.Inventory.DurableFence.ReceiptVerifierReentrancy",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryFenceDuringReceiptTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize()) return false;
+    AActor* Claimant = TestWorld.World->SpawnActor<AActor>();
+    AActor* DestinationOwner = TestWorld.World->SpawnActor<AActor>();
+    AActor* LootOwner = TestWorld.World->SpawnActor<AActor>();
+    if (!Claimant || !DestinationOwner || !LootOwner) return false;
+    UProximaInventoryComponent* ClaimantInventory = TestWorld.AddComponent<UProximaInventoryComponent>(Claimant);
+    UProximaInventoryComponent* DestinationInventory = TestWorld.AddComponent<UProximaInventoryComponent>(DestinationOwner);
+    UProximaInventoryContainerComponent* Destination = TestWorld.AddComponent<UProximaInventoryContainerComponent>(DestinationOwner);
+    UProximaInventoryContainerComponent* Source = TestWorld.AddComponent<UProximaInventoryContainerComponent>(LootOwner);
+    const FGuid Raid = FGuid::NewGuid();
+    TestTrue(TEXT("Claimant inventory initializes"), ClaimantInventory->InitializeInventory(Raid));
+    TestTrue(TEXT("Destination inventory initializes"), DestinationInventory->InitializeInventory(Raid));
+    FProximaParticipantId ClaimantId;
+    ClaimantId.Value = TEXT("claimant");
+    FProximaParticipantId OwnerId;
+    OwnerId.Value = TEXT("destination-owner");
+    TestTrue(TEXT("Claimant identity binds"), ClaimantInventory->SetAuthenticatedParticipantIdOnServer(ClaimantId));
+    TestTrue(TEXT("Destination identity binds"), DestinationInventory->SetAuthenticatedParticipantIdOnServer(OwnerId));
+    TestTrue(TEXT("Destination initializes"), Destination->InitializeContainer(FGuid::NewGuid(), Raid, DestinationOwner));
+    Destination->bAllowParticipantAccess = true;
+    TestTrue(TEXT("Destination is owned primary"), DestinationInventory->AssignPrimaryDestination(Destination));
+    TestTrue(TEXT("Source is claim-only"), FProximaInventoryTestAccess::MarkLootClaimOnly(Source));
+    TestTrue(TEXT("Source initializes"), Source->InitializeContainer(FGuid::NewGuid(), Raid, LootOwner));
+    TestTrue(TEXT("Source opens for claimant"), FProximaInventoryTestAccess::BeginLootClaim(Source, Claimant));
+    TestTrue(TEXT("Claimant registers source"), ClaimantInventory->RegisterContainer(Source));
+    TestTrue(TEXT("Claimant registers accessible destination"), ClaimantInventory->RegisterContainer(Destination));
+    FProximaInventoryItem Item;
+    Item.InstanceId = FGuid::NewGuid();
+    Item.DefinitionId = TEXT("test.loot");
+    Item.Quantity = 1;
+    Item.RaidInstanceId = Raid;
+    Item.ProvenanceSource = TEXT("WorldLoot");
+    TestTrue(TEXT("Source takes item"), Source->AddItem(Item));
+    const FProximaInventoryTransferValidator Allow =
+        FProximaInventoryTransferValidator::CreateLambda(
+            [](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*,
+                const FProximaInventoryItem&) { return true; });
+    ClaimantInventory->SetTransferValidator(Allow);
+    const FGuid FenceOperation = FGuid::NewGuid();
+    bool bFenceAcquired = false;
+    const FProximaInventoryDurableTransferReceiptVerifier Verifier =
+        FProximaInventoryDurableTransferReceiptVerifier::CreateLambda(
+            [&](const FProximaInventoryDurableTransferRequest& Request, FProximaInventoryDurableTransferReceipt& Receipt)
+            {
+                if (!bFenceAcquired)
+                {
+                    TArray<FProximaInventoryItem> Preimage;
+                    FName Reason;
+                    bFenceAcquired = DestinationInventory->BeginInventoryMutationFenceOnServer(FenceOperation, Preimage, Reason);
+                }
+                Receipt.OperationId = Request.OperationId;
+                Receipt.LootCustodyId = Request.LootCustodyId;
+                Receipt.CommittedCustodyRevision = Request.ExpectedCustodyRevision + 1;
+                Receipt.SourceContainerId = Request.SourceContainerId;
+                Receipt.DestinationContainerId = Request.DestinationContainerId;
+                Receipt.Item = Request.Item;
+                return EProximaInventoryDurableTransferStatus::Committed;
+            });
+    const FGuid TransferOperation = FGuid::NewGuid();
+    const FGuid Custody = FGuid::NewGuid();
+    FName Reason;
+    int64 StateVersion = 0;
+    const FGuid EarlyFence = FGuid::NewGuid();
+    TArray<FProximaInventoryItem> EarlyPreimage;
+    TestTrue(TEXT("Destination owner can fence first"),
+        DestinationInventory->BeginInventoryMutationFenceOnServer(EarlyFence, EarlyPreimage, Reason));
+    TestFalse(TEXT("Transfer against an already-fenced destination fails without a terminal record"),
+        ClaimantInventory->TransferItemOnServer(Source->GetContainerId(), Destination->GetContainerId(),
+            Item.InstanceId, TransferOperation, 1, Reason, StateVersion, Allow, Verifier, Custody, 1));
+    TestEqual(TEXT("Existing fence reports retryable reason"), Reason, FName(TEXT("InventoryMutationFenced")));
+    TestFalse(TEXT("Existing fence prevents service verifier invocation"), bFenceAcquired);
+    TestTrue(TEXT("Early unsubmitted fence can be cancelled"),
+        DestinationInventory->CancelUnsubmittedInventoryMutationFenceOnServer(EarlyFence));
+    TestFalse(TEXT("Committed receipt cannot mutate a newly fenced destination"),
+        ClaimantInventory->TransferItemOnServer(Source->GetContainerId(), Destination->GetContainerId(),
+            Item.InstanceId, TransferOperation, 1, Reason, StateVersion, Allow, Verifier, Custody, 1));
+    TestTrue(TEXT("Verifier actually acquired the competing fence"), bFenceAcquired);
+    TestEqual(TEXT("Fence conflict is a state-change retry"), Reason, FName(TEXT("TransferStateChanged")));
+    TestEqual(TEXT("Source item remains present"), Source->GetItems().Num(), 1);
+    TestTrue(TEXT("Destination remains empty"), Destination->GetItems().IsEmpty());
+    TestTrue(TEXT("Unsubmitted competing fence can be cancelled"),
+        DestinationInventory->CancelUnsubmittedInventoryMutationFenceOnServer(FenceOperation));
+    TestTrue(TEXT("Exact committed operation remains retryable after the fence clears"),
+        ClaimantInventory->TransferItemOnServer(Source->GetContainerId(), Destination->GetContainerId(),
+            Item.InstanceId, TransferOperation, 1, Reason, StateVersion, Allow, Verifier, Custody, 1));
+    TestTrue(TEXT("Retry moves the item exactly once"), Source->GetItems().IsEmpty() && Destination->GetItems().Num() == 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryCarriedSnapshotTest,
+    "Proxima.Inventory.Extraction.AllCarriedItems",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryCarriedSnapshotTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize the inventory test world."));
+        return false;
+    }
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    AActor* LootActor = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant || !LootActor)
+    {
+        AddError(TEXT("Could not spawn snapshot actors."));
+        return false;
+    }
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Pack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Pouch = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Loot = TestWorld.AddComponent<UProximaInventoryContainerComponent>(LootActor);
+    const FGuid RaidId = FGuid::NewGuid();
+    TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(RaidId));
+    TestTrue(TEXT("Pack initializes"), Pack->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Pouch initializes"), Pouch->InitializeContainer(FGuid::NewGuid(), RaidId, Participant));
+    TestTrue(TEXT("Loot is claim-only"), FProximaInventoryTestAccess::MarkLootClaimOnly(Loot));
+    TestTrue(TEXT("Loot initializes"), Loot->InitializeContainer(FGuid::NewGuid(), RaidId, LootActor));
+    TestTrue(TEXT("Pack becomes primary"), Inventory->AssignPrimaryDestination(Pack));
+    TestTrue(TEXT("Pouch registers"), Inventory->RegisterContainer(Pouch));
+    TestTrue(TEXT("Loot registers"), Inventory->RegisterContainer(Loot));
+    FProximaInventoryItem Ammo;
+    Ammo.InstanceId = FGuid::NewGuid();
+    Ammo.DefinitionId = TEXT("test.ammo");
+    Ammo.Quantity = 3;
+    Ammo.RaidInstanceId = RaidId;
+    Ammo.ProvenanceSource = TEXT("Account");
+    TestTrue(TEXT("Pack takes ammo"), Pack->AddItem(Ammo));
+    FProximaInventoryItem OtherAmmo = Ammo;
+    OtherAmmo.InstanceId = FGuid::NewGuid();
+    OtherAmmo.Quantity = 1;
+    TestTrue(TEXT("Pouch takes ammo"), Pouch->AddItem(OtherAmmo));
+    FProximaInventoryItem LootItem = Ammo;
+    LootItem.InstanceId = FGuid::NewGuid();
+    TestTrue(TEXT("Loot takes ammo"), Loot->AddItem(LootItem));
+
+    TArray<FProximaInventoryItem> Items{LootItem};
+    FName Reason;
+    TestFalse(TEXT("Unbound participant cannot gather custody"), Inventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestTrue(TEXT("Failure clears output"), Items.IsEmpty());
+    FProximaParticipantId ParticipantId;
+    ParticipantId.Value = TEXT("participant");
+    TestTrue(TEXT("Participant binds"), Inventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    TestTrue(TEXT("Both carried containers are gathered"), Inventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestEqual(TEXT("Loot-only item is excluded"), Items.Num(), 2);
+    TestTrue(TEXT("Retained stack quantities remain exact"), Items.ContainsByPredicate([&](const FProximaInventoryItem& Item)
+        { return Item.InstanceId == Ammo.InstanceId && Item.Quantity == Ammo.Quantity; }) &&
+        Items.ContainsByPredicate([&](const FProximaInventoryItem& Item)
+        { return Item.InstanceId == OtherAmmo.InstanceId && Item.Quantity == OtherAmmo.Quantity; }));
+    int32 Reserved = 0;
+    const FGuid Operation = FGuid::NewGuid();
+    TestTrue(TEXT("Ammo can be reserved"), Inventory->ReserveAmmo(Ammo.DefinitionId, 1, Operation, Reserved));
+    TestFalse(TEXT("An open reservation blocks settlement snapshot"), Inventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestTrue(TEXT("Busy failure clears output"), Items.IsEmpty());
+    TestTrue(TEXT("Reservation releases"), Inventory->ReleaseAmmoReservation(Operation));
+    FProximaInventoryTestAccess::SetPendingLoot(Inventory, Operation, true);
+    TestFalse(TEXT("An unresolved loot claim blocks settlement snapshot"),
+        Inventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestTrue(TEXT("Pending loot failure clears output"), Items.IsEmpty());
+    FProximaInventoryTestAccess::SetPendingLoot(Inventory, Operation, false);
+    Loot->DestroyComponent();
+    TestTrue(TEXT("A destroyed registered loot source is excluded"), Inventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestEqual(TEXT("Both carried items remain"), Items.Num(), 2);
+    TestTrue(TEXT("Another carried container can contain a duplicate instance"), Pouch->AddItem(Ammo));
+    TestFalse(TEXT("Cross-container duplicate fails closed"), Inventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestTrue(TEXT("Duplicate failure clears output"), Items.IsEmpty());
+    Pouch->DestroyComponent();
+    TestFalse(TEXT("Destroyed carried container cannot be silently omitted"), Inventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestTrue(TEXT("Invalid container failure clears output"), Items.IsEmpty());
+
+    UProximaInventoryComponent* OtherInventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Foreign = TestWorld.AddComponent<UProximaInventoryContainerComponent>(LootActor);
+    TestTrue(TEXT("Other inventory initializes"), OtherInventory->InitializeInventory(RaidId));
+    TestTrue(TEXT("Other inventory binds participant"), OtherInventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    TestTrue(TEXT("Other inventory assigns pack"), OtherInventory->AssignPrimaryDestination(Pack));
+    TestTrue(TEXT("Foreign container initializes"), Foreign->InitializeContainer(FGuid::NewGuid(), RaidId, LootActor));
+    Foreign->bAllowParticipantAccess = true;
+    TestTrue(TEXT("Accessible foreign container registers"), OtherInventory->RegisterContainer(Foreign));
+    TestFalse(TEXT("Accessible foreign storage is not carried custody"),
+        OtherInventory->GatherAllCarriedItemsOnServer(Items, Reason));
+    TestTrue(TEXT("Foreign storage failure clears output"), Items.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryMutationFenceTest,
+    "Proxima.Inventory.DurableFence.LocalIsolation",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryMutationFenceTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize())
+    {
+        AddError(TEXT("Could not initialize the inventory test world."));
+        return false;
+    }
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    AActor* ExternalActor = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant || !ExternalActor) return false;
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Pack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Pouch = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* NewContainer = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* ExternalContainer = TestWorld.AddComponent<UProximaInventoryContainerComponent>(ExternalActor);
+    const FGuid Raid = FGuid::NewGuid();
+    TestTrue(TEXT("Inventory initializes"), Inventory->InitializeInventory(Raid));
+    FProximaParticipantId ParticipantId;
+    ParticipantId.Value = TEXT("participant");
+    TestTrue(TEXT("Identity binds"), Inventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    TestTrue(TEXT("Pack initializes"), Pack->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestTrue(TEXT("Pouch initializes"), Pouch->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestTrue(TEXT("Pack becomes primary"), Inventory->AssignPrimaryDestination(Pack));
+    TestTrue(TEXT("Pouch registers"), Inventory->RegisterContainer(Pouch));
+    FProximaInventoryItem Ammo;
+    Ammo.InstanceId = FGuid::NewGuid();
+    Ammo.DefinitionId = TEXT("test.ammo");
+    Ammo.Quantity = 3;
+    Ammo.RaidInstanceId = Raid;
+    Ammo.ProvenanceSource = TEXT("Account");
+    TestTrue(TEXT("Pack contains ammo"), Pack->AddItem(Ammo));
+
+    TArray<FProximaInventoryItem> Preimage;
+    FName Reason;
+    const FGuid FirstOperation = FGuid::NewGuid();
+    FGuid InspectedOperation = FGuid::NewGuid();
+    bool bSubmitted = true;
+    bool bIntact = true;
+    TestFalse(TEXT("No fence has no diagnostic state"),
+        Inventory->InspectInventoryMutationFenceOnServer(InspectedOperation, bSubmitted, bIntact));
+    TestTrue(TEXT("No-fence inspection clears outputs"), !InspectedOperation.IsValid() && !bSubmitted && !bIntact);
+    TestTrue(TEXT("Externally hosted owned container initializes before fencing"),
+        ExternalContainer->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestFalse(TEXT("Unregistered participant-owned storage prevents an incomplete fence"),
+        Inventory->BeginInventoryMutationFenceOnServer(FirstOperation, Preimage, Reason));
+    ExternalContainer->DestroyComponent();
+    ExternalContainer = TestWorld.AddComponent<UProximaInventoryContainerComponent>(ExternalActor);
+    TestTrue(TEXT("Fence captures preimage"), Inventory->BeginInventoryMutationFenceOnServer(FirstOperation, Preimage, Reason));
+    TestTrue(TEXT("Actor-level gate sees prepared fence"),
+        UProximaInventoryComponent::IsActorInventoryMutationFencedOnServer(Participant));
+    TestTrue(TEXT("Prepared fence can be inspected"),
+        Inventory->InspectInventoryMutationFenceOnServer(InspectedOperation, bSubmitted, bIntact));
+    TestTrue(TEXT("Prepared inspection preserves identity and preimage"),
+        InspectedOperation == FirstOperation && !bSubmitted && bIntact);
+    TestEqual(TEXT("Fence captures the exact stack"), Preimage.Num(), 1);
+    FProximaInventoryItem Additional = Ammo;
+    Additional.InstanceId = FGuid::NewGuid();
+    TestFalse(TEXT("Direct container writes are fenced"), Pack->AddItem(Additional));
+    TestFalse(TEXT("Externally hosted participant container initialization is fenced"),
+        ExternalContainer->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestFalse(TEXT("New participant containers cannot initialize"),
+        NewContainer->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestFalse(TEXT("Container registration is fenced"), Inventory->RegisterContainer(Pouch));
+    TestFalse(TEXT("Destination reassignment is fenced"), Inventory->AssignPrimaryDestination(Pouch));
+    int32 Quantity = -1;
+    TestFalse(TEXT("Ammo reservation is fenced"), Inventory->ReserveAmmo(Ammo.DefinitionId, 1, FGuid::NewGuid(), Quantity));
+    int64 StateVersion = 0;
+    TestFalse(TEXT("Inventory transfer is fenced"), Inventory->TransferItemOnServer(
+        Pack->GetContainerId(), Pouch->GetContainerId(), Ammo.InstanceId, FGuid::NewGuid(), 1, Reason, StateVersion));
+    TestEqual(TEXT("Fence rejection is explicitly retryable"), Reason, FName(TEXT("InventoryMutationFenced")));
+    TestFalse(TEXT("Different operation cannot replace fence"),
+        Inventory->BeginInventoryMutationFenceOnServer(FGuid::NewGuid(), Preimage, Reason));
+    TestTrue(TEXT("Same operation can rediscover exact preimage"),
+        Inventory->BeginInventoryMutationFenceOnServer(FirstOperation, Preimage, Reason));
+    if (Preimage.Num() == 1) TestEqual(TEXT("Replay retains original quantity"), Preimage[0].Quantity, 3);
+    else AddError(TEXT("Fence replay did not return one item."));
+    TestFalse(TEXT("Different operation cannot cancel"), Inventory->CancelUnsubmittedInventoryMutationFenceOnServer(FGuid::NewGuid()));
+    TestTrue(TEXT("Unsubmitted intact fence can be cancelled"), Inventory->CancelUnsubmittedInventoryMutationFenceOnServer(FirstOperation));
+    TestFalse(TEXT("Actor-level gate clears only after safe cancellation"),
+        UProximaInventoryComponent::IsActorInventoryMutationFencedOnServer(Participant));
+    TestFalse(TEXT("A late submission cannot revive a cancelled operation"),
+        Inventory->MarkInventoryMutationFenceSubmittedOnServer(FirstOperation));
+    TestFalse(TEXT("Cancelled operation cannot be reused"),
+        Inventory->BeginInventoryMutationFenceOnServer(FirstOperation, Preimage, Reason));
+    TestTrue(TEXT("Mutation resumes after safe local cancellation"), Pack->AddItem(Additional));
+
+    const FGuid SubmittedOperation = FGuid::NewGuid();
+    TestTrue(TEXT("New operation acquires fence"), Inventory->BeginInventoryMutationFenceOnServer(SubmittedOperation, Preimage, Reason));
+    const TArray<uint8> RequestBytes{0x7b, 0x7d};
+    const TArray<uint8> ChangedBytes{0x7b, 0x20, 0x7d};
+    TArray<uint8> CopiedBytes;
+    TestFalse(TEXT("Unbound operation cannot be submitted"),
+        Inventory->MarkInventoryMutationFenceSubmittedOnServer(SubmittedOperation));
+    TestFalse(TEXT("Empty request cannot bind"), Inventory->BindInventoryMutationFenceRequestOnServer(SubmittedOperation, {}));
+    TestFalse(TEXT("Wrong operation cannot bind"), Inventory->BindInventoryMutationFenceRequestOnServer(FirstOperation, RequestBytes));
+    TestTrue(TEXT("Exact request binds"), Inventory->BindInventoryMutationFenceRequestOnServer(SubmittedOperation, RequestBytes));
+    TestTrue(TEXT("Exact request binding replays"), Inventory->BindInventoryMutationFenceRequestOnServer(SubmittedOperation, RequestBytes));
+    TestFalse(TEXT("Same operation cannot bind changed bytes"),
+        Inventory->BindInventoryMutationFenceRequestOnServer(SubmittedOperation, ChangedBytes));
+    TestTrue(TEXT("Submitted transition succeeds"), Inventory->MarkInventoryMutationFenceSubmittedOnServer(SubmittedOperation));
+    TestTrue(TEXT("Submitted transition is idempotent"), Inventory->MarkInventoryMutationFenceSubmittedOnServer(SubmittedOperation));
+    TestFalse(TEXT("Submitted request cannot be changed"),
+        Inventory->BindInventoryMutationFenceRequestOnServer(SubmittedOperation, ChangedBytes));
+    TestTrue(TEXT("Submitted request bytes can be retried exactly"),
+        Inventory->CopyInventoryMutationFenceRequestOnServer(SubmittedOperation, CopiedBytes));
+    TestTrue(TEXT("Copied request preserves exact bytes"), CopiedBytes == RequestBytes);
+    TestFalse(TEXT("Stale operation cannot copy another request"),
+        Inventory->CopyInventoryMutationFenceRequestOnServer(FirstOperation, CopiedBytes));
+    TestTrue(TEXT("Mismatched copy clears output"), CopiedBytes.IsEmpty());
+    TestFalse(TEXT("A stale operation cannot mark the current fence submitted"),
+        Inventory->MarkInventoryMutationFenceSubmittedOnServer(FirstOperation));
+    TestTrue(TEXT("Submitted fence can be inspected"),
+        Inventory->InspectInventoryMutationFenceOnServer(InspectedOperation, bSubmitted, bIntact));
+    TestTrue(TEXT("Submitted inspection reports original operation"), InspectedOperation == SubmittedOperation && bSubmitted && bIntact);
+    TestTrue(TEXT("Submitted operation may reread only its original preimage"),
+        Inventory->BeginInventoryMutationFenceOnServer(SubmittedOperation, Preimage, Reason));
+    TestEqual(TEXT("Submitted replay keeps both original stacks"), Preimage.Num(), 2);
+    TestFalse(TEXT("Submitted fence cannot be cancelled on uncertainty"),
+        Inventory->CancelUnsubmittedInventoryMutationFenceOnServer(SubmittedOperation));
+    FProximaInventoryItem Third = Ammo;
+    Third.InstanceId = FGuid::NewGuid();
+    TestFalse(TEXT("Submitted fence continues to block mutation"), Pack->AddItem(Third));
+    Inventory->DestroyComponent();
+    TestTrue(TEXT("Actor-level gate sees orphaned submitted fence"),
+        UProximaInventoryComponent::IsActorInventoryMutationFencedOnServer(Participant));
+    TestTrue(TEXT("Invalid actor fails closed"),
+        UProximaInventoryComponent::IsActorInventoryMutationFencedOnServer(nullptr));
+    UProximaInventoryComponent* Replacement = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    TestFalse(TEXT("Actor guard survives inventory component destruction"), Replacement->InitializeInventory(Raid));
+    TestTrue(TEXT("Replacement can inspect orphaned live guard"),
+        Replacement->InspectInventoryMutationFenceOnServer(InspectedOperation, bSubmitted, bIntact));
+    TestTrue(TEXT("Orphan inspection cannot claim preimage validity"),
+        InspectedOperation == SubmittedOperation && bSubmitted && !bIntact);
+    TestTrue(TEXT("Live orphan guard retains exact request as a recovery hint"),
+        Replacement->CopyInventoryMutationFenceRequestOnServer(SubmittedOperation, CopiedBytes));
+    TestTrue(TEXT("Orphan recovery hint retains the original bytes"), CopiedBytes == RequestBytes);
+    TestFalse(TEXT("Replacement cannot release the orphaned fence"),
+        Replacement->CancelUnsubmittedInventoryMutationFenceOnServer(SubmittedOperation));
+    TestFalse(TEXT("Known container remains fenced after inventory destruction"), Pack->AddItem(Third));
+    TestFalse(TEXT("New containers remain blocked after inventory destruction"),
+        NewContainer->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    UProximaInventoryFenceGuardComponent* Guard = Participant->FindComponentByClass<UProximaInventoryFenceGuardComponent>();
+    if (!Guard)
+    {
+        AddError(TEXT("Could not find actor fence guard."));
+        return false;
+    }
+    Guard->DestroyComponent();
+    Pack->DestroyComponent();
+    Pouch->DestroyComponent();
+    TestTrue(TEXT("Actor record retains submitted fence after all captured components are destroyed"),
+        UProximaInventoryComponent::IsActorInventoryMutationFencedOnServer(Participant));
+    TestFalse(TEXT("Replacement inventory still cannot initialize"), Replacement->InitializeInventory(Raid));
+    TestFalse(TEXT("New container remains blocked after component teardown"),
+        NewContainer->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestTrue(TEXT("Actor record still exposes original operation for recovery"),
+        Replacement->InspectInventoryMutationFenceOnServer(InspectedOperation, bSubmitted, bIntact));
+    TestTrue(TEXT("Actor record does not claim an intact preimage"),
+        InspectedOperation == SubmittedOperation && bSubmitted && !bIntact);
+    TestTrue(TEXT("Actor record retains exact bound request"),
+        Replacement->CopyInventoryMutationFenceRequestOnServer(SubmittedOperation, CopiedBytes) && CopiedBytes == RequestBytes);
+
+    AActor* Other = TestWorld.World->SpawnActor<AActor>();
+    if (!Other) return false;
+    UProximaInventoryComponent* OtherInventory = TestWorld.AddComponent<UProximaInventoryComponent>(Other);
+    UProximaInventoryContainerComponent* OtherPack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Other);
+    TestTrue(TEXT("Other inventory initializes"), OtherInventory->InitializeInventory(Raid));
+    TestTrue(TEXT("Other participant binds"), OtherInventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    TestTrue(TEXT("Other pack initializes"), OtherPack->InitializeContainer(FGuid::NewGuid(), Raid, Other));
+    TestTrue(TEXT("Other pack becomes primary"), OtherInventory->AssignPrimaryDestination(OtherPack));
+    TestTrue(TEXT("Other pack accepts ammo"), OtherPack->AddItem(Ammo));
+    const FGuid OtherOperation = FGuid::NewGuid();
+    TestTrue(TEXT("Other fence captures preimage"), OtherInventory->BeginInventoryMutationFenceOnServer(OtherOperation, Preimage, Reason));
+    TestTrue(TEXT("Other request binds"), OtherInventory->BindInventoryMutationFenceRequestOnServer(OtherOperation, RequestBytes));
+    FProximaInventoryTestAccess::SetRevision(OtherPack, OtherPack->GetContentRevision() + 1);
+    TestTrue(TEXT("Invalidated fence still reports its original operation"),
+        OtherInventory->InspectInventoryMutationFenceOnServer(InspectedOperation, bSubmitted, bIntact));
+    TestTrue(TEXT("Invalidated preimage is not reported valid"),
+        InspectedOperation == OtherOperation && !bSubmitted && !bIntact);
+    TestFalse(TEXT("Changed preimage cannot be submitted"), OtherInventory->MarkInventoryMutationFenceSubmittedOnServer(OtherOperation));
+    TestFalse(TEXT("Changed preimage cannot be unlocked"), OtherInventory->CancelUnsubmittedInventoryMutationFenceOnServer(OtherOperation));
+    TestFalse(TEXT("Changed preimage remains fenced"), OtherPack->AddItem(Third));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryCommittedLootSourceLossTest,
+    "Proxima.Inventory.DurableLoot.SourceLossRecovery",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryCommittedLootSourceLossTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize(true))
+    {
+        AddError(TEXT("Could not initialize the inventory test world."));
+        return false;
+    }
+
+    AProximaGameMode* GameMode = TestWorld.World->GetAuthGameMode<AProximaGameMode>();
+    AProximaGameState* GameState = TestWorld.World->GetGameState<AProximaGameState>();
+    AProximaCharacter* Participant = TestWorld.World->SpawnActor<AProximaCharacter>();
+    APlayerController* Controller = TestWorld.World->SpawnActor<APlayerController>();
+    AProximaExtractionZone* Zone = TestWorld.World->SpawnActorDeferred<AProximaExtractionZone>(
+        AProximaExtractionZone::StaticClass(), FTransform::Identity, nullptr, nullptr,
+        ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    AActor* LootActor = TestWorld.World->SpawnActor<AActor>();
+    if (!GameMode || !GameState || !Participant || !Controller || !Zone || !LootActor)
+    {
+        AddError(TEXT("Could not spawn inventory test actors."));
+        return false;
+    }
+
+    Controller->InitPlayerState();
+    Controller->Possess(Participant);
+    Zone->EndpointId.Value = TEXT("inventory-test-exit");
+    Zone->ZoneRadius = 300.0f;
+    Zone->HoldDurationSeconds = 10.0f;
+    Zone->FinishSpawning(FTransform::Identity);
+    Zone->SetAvailable(true);
+    GameMode->LootInteractionRangeCm = 250.0f;
+    GameMode->LootRequestBurstCapacity = 6.0f;
+    GameMode->LootRequestsPerSecond = 3.0f;
+    FProximaParticipantId ParticipantId;
+    ParticipantId.Value = TEXT("inventory-recovery-participant");
+    const FProximaRaidParticipantAdmissionPolicy Admission =
+        FProximaRaidParticipantAdmissionPolicy::CreateLambda(
+            [](const FProximaRaidId&, const FProximaParticipantId&) { return true; });
+    const FProximaWeaponEligibilityCheck Weapon =
+        FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; });
+    const FProximaHitscanShotValidator Shot =
+        FProximaHitscanShotValidator::CreateLambda([](const FProximaAcceptedShot&) { return true; });
+    const FProximaExtractionEligibilityCheck Extraction =
+        FProximaExtractionEligibilityCheck::CreateLambda(
+            [](const APawn*, const AProximaExtractionZone*) { return true; });
+    if (!TestTrue(TEXT("Authenticated participant bootstraps"),
+        GameMode->BootstrapAuthenticatedParticipant(Participant, ParticipantId, FGuid::NewGuid(),
+            Admission, Weapon, Shot, Extraction)) ||
+        !TestTrue(TEXT("Raid activates"), GameMode->ActivateRaid()))
+    {
+        return false;
+    }
+
+    UProximaInventoryComponent* Inventory = Participant->GetInventoryComponent();
+    UProximaInventoryContainerComponent* Source = TestWorld.AddComponent<UProximaInventoryContainerComponent>(LootActor);
+    UProximaInventoryContainerComponent* Destination = Participant->GetRaidInventoryDestination();
+    FGuid RaidId;
+    if (!Inventory || !Destination || !GameState->RaidInstanceId.TryToGuid(RaidId)) return false;
+    const FGuid SourceId = FGuid::NewGuid();
+    const FGuid DestinationId = Destination->GetContainerId();
+    const FGuid CustodyId = FGuid::NewGuid();
+    const FGuid OperationId = FGuid::NewGuid();
+    const FGuid ItemId = FGuid::NewGuid();
+    TestTrue(TEXT("Loot source is marked claim-only before initialization"),
+        FProximaInventoryTestAccess::MarkLootClaimOnly(Source));
+    TestTrue(TEXT("Loot source initializes"), Source->InitializeContainer(SourceId, RaidId, LootActor));
+
+    FProximaInventoryItem Item;
+    Item.InstanceId = ItemId;
+    Item.DefinitionId = TEXT("test.loot");
+    Item.Quantity = 1;
+    Item.RaidInstanceId = RaidId;
+    Item.ProvenanceSource = TEXT("WorldLoot");
+    TestTrue(TEXT("Loot source stores the item"), Source->AddItem(Item));
+    TestTrue(TEXT("Loot source opens for this participant"),
+        FProximaInventoryTestAccess::BeginLootClaim(Source, Participant));
+    TestTrue(TEXT("Source registers"), Inventory->RegisterContainer(Source));
+    TestTrue(TEXT("Destination is assigned"), Inventory->AssignPrimaryDestination(Destination));
+    Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateLambda(
+        [](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*,
+            const FProximaInventoryItem&) { return true; }));
+
+    FProximaInventoryDurableTransferRequest SubmittedRequest;
+    FProximaInventoryDurableTransferCompletion DeferredCompletion;
+    TestTrue(TEXT("Durable provider binds"), Inventory->SetDurableTransferCommitterOnServer(
+        FProximaInventoryDurableTransferCommitter::CreateLambda(
+            [&SubmittedRequest, &DeferredCompletion](
+                const FProximaInventoryDurableTransferRequest& Request,
+                FProximaInventoryDurableTransferCompletion Completion)
+            {
+                SubmittedRequest = Request;
+                DeferredCompletion = MoveTemp(Completion);
+                return true;
+            })));
+
+    EProximaInventoryDurableTransferStatus CompletionStatus = EProximaInventoryDurableTransferStatus::Rejected;
+    int32 AppliedNotifications = 0;
+    int32 RecoveryHints = 0;
+    Inventory->OnLootRecoveryNeeded().AddLambda([&RecoveryHints, OperationId, ItemId](FGuid Operation, FGuid Item)
+    {
+        if (Operation == OperationId && Item == ItemId)
+        {
+            ++RecoveryHints;
+        }
+    });
+    int32 ItemsAtAppliedNotification = 0;
+    FGuid AppliedOperationId;
+    FGuid AppliedDestinationId;
+    Inventory->OnDurableLootTransferApplied().AddLambda(
+        [&AppliedNotifications, &ItemsAtAppliedNotification, &AppliedOperationId, &AppliedDestinationId, Destination](
+            const FProximaInventoryDurableTransferRequest& Request,
+            const FProximaInventoryDurableTransferReceipt& AppliedReceipt)
+        {
+            ++AppliedNotifications;
+            ItemsAtAppliedNotification = Destination->GetItems().Num();
+            AppliedOperationId = Request.OperationId;
+            AppliedDestinationId = AppliedReceipt.DestinationContainerId;
+        });
+    FProximaInventoryDurableTransferCompletionHandler CompletionHandler =
+        FProximaInventoryDurableTransferCompletionHandler::CreateLambda(
+            [&CompletionStatus](EProximaInventoryDurableTransferStatus Status,
+                const FProximaInventoryDurableTransferReceipt&, FName)
+            {
+                CompletionStatus = Status;
+            });
+    const FProximaInventoryTransferValidator Validator = FProximaInventoryTransferValidator::CreateLambda(
+        [](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*,
+            const FProximaInventoryItem&) { return true; });
+    FName RequestReason;
+    int64 StateVersion = 0;
+    const EProximaInventoryDurableTransferRequestResult RequestResult = Inventory->RequestDurableTransferOnServer(
+        SourceId, DestinationId, ItemId, OperationId, 1, CustodyId, 7,
+        Validator, Validator, CompletionHandler, RequestReason, StateVersion);
+    TestEqual(TEXT("Claim is pending before durable service response"), RequestResult,
+        EProximaInventoryDurableTransferRequestResult::Queued);
+    TestTrue(TEXT("Service request contains exact server-bound item"), SubmittedRequest.Item.InstanceId == ItemId);
+    TArray<TPair<FGuid, FGuid>> PendingOperations;
+    Inventory->GetPendingLootRecoveryOperationsOnServer(PendingOperations);
+    TestTrue(TEXT("Server can rediscover the exact pending operation after a missed hint"),
+        PendingOperations.Num() == 1 && PendingOperations[0].Key == OperationId && PendingOperations[0].Value == ItemId);
+    Inventory->NotifyLootSourceUnavailableOnServer(OperationId, FGuid::NewGuid());
+    TestEqual(TEXT("An unrelated item cannot trigger recovery"), RecoveryHints, 0);
+    Inventory->NotifyLootSourceUnavailableOnServer(OperationId, ItemId);
+    TestEqual(TEXT("Source-loss hint is scoped to the pending operation and item"), RecoveryHints, 1);
+    TestTrue(TEXT("Source actor is destroyed before service completion"), LootActor->Destroy());
+
+    FProximaInventoryDurableTransferReceipt Receipt;
+    Receipt.OperationId = OperationId;
+    Receipt.LootCustodyId = CustodyId;
+    Receipt.SourceContainerId = SourceId;
+    Receipt.DestinationContainerId = DestinationId;
+    Receipt.CommittedCustodyRevision = 8;
+    Receipt.Item = SubmittedRequest.Item;
+
+    FProximaInventoryDurableTransferReceipt InvalidReceipt = Receipt;
+    InvalidReceipt.Item.TransferHistory.Reset();
+    DeferredCompletion.Execute(EProximaInventoryDurableTransferStatus::Committed, Receipt);
+    TestEqual(TEXT("Committed receipt after source loss requires current snapshot recovery"), CompletionStatus,
+        EProximaInventoryDurableTransferStatus::RetryableFailure);
+    TestTrue(TEXT("Historical receipt does not mutate destination"), Destination->GetItems().IsEmpty());
+    TestEqual(TEXT("Historical receipt emits no post-apply notification"), AppliedNotifications, 0);
+    TestEqual(TEXT("Unapplied committed response requests recovery"), RecoveryHints, 2);
+    TestTrue(TEXT("Source loss keeps the operation pending"),
+        FProximaInventoryTestAccess::HasPendingOperation(Inventory, OperationId));
+    DeferredCompletion.Execute(EProximaInventoryDurableTransferStatus::Committed, InvalidReceipt);
+    TestEqual(TEXT("A duplicate completion cannot produce a second recovery hint"), RecoveryHints, 2);
+
+    FGuid CapturedDestination;
+    uint64 CapturedRevision = 0;
+    TestTrue(TEXT("Recovery captures the owned destination and revision"),
+        Inventory->CaptureLootRecoveryDestinationOnServer(CapturedDestination, CapturedRevision));
+    TestTrue(TEXT("Recovery keeps the original destination"), CapturedDestination == DestinationId);
+    FProximaInventoryItem OtherItem = Item;
+    OtherItem.InstanceId = FGuid::NewGuid();
+    OtherItem.DefinitionId = TEXT("test.ammo");
+    OtherItem.Quantity = 10;
+    TestTrue(TEXT("Concurrent inventory change occurs"), Destination->AddItem(OtherItem));
+    FName RecoveryReason;
+    TArray<FProximaInventoryItem> Snapshot{OtherItem, Receipt.Item};
+    TestFalse(TEXT("A stale captured revision cannot overwrite concurrent changes"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, Snapshot, CapturedRevision, RecoveryReason));
+    TestEqual(TEXT("Stale recovery leaves local contents unchanged"), Destination->GetItems().Num(), 1);
+    TestTrue(TEXT("Recovery can capture the updated revision"),
+        Inventory->CaptureLootRecoveryDestinationOnServer(CapturedDestination, CapturedRevision));
+    TArray<FProximaInventoryItem> StaleAmmoSnapshot = Snapshot;
+    StaleAmmoSnapshot[0].Quantity += 1;
+    TestFalse(TEXT("A stale service ammo quantity cannot overwrite local inventory"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, StaleAmmoSnapshot, CapturedRevision, RecoveryReason));
+    StaleAmmoSnapshot[0].Quantity = OtherItem.Quantity - 1;
+    TestFalse(TEXT("A lower service ammo quantity cannot silently discard locally retained rounds"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, StaleAmmoSnapshot, CapturedRevision, RecoveryReason));
+    TestFalse(TEXT("An exhausted service stack cannot silently remove locally retained ammo"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, {Receipt.Item}, CapturedRevision, RecoveryReason));
+    FProximaInventoryItem ExhaustedLocally = OtherItem;
+    ExhaustedLocally.InstanceId = FGuid::NewGuid();
+    TArray<FProximaInventoryItem> SnapshotWithExtraAmmo = Snapshot;
+    SnapshotWithExtraAmmo.Add(ExhaustedLocally);
+    TestFalse(TEXT("Service ammo absent locally cannot be restored by loot recovery"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, SnapshotWithExtraAmmo, CapturedRevision, RecoveryReason));
+    TArray<FProximaInventoryItem> AlteredAmmoProvenance = Snapshot;
+    AlteredAmmoProvenance[0].TransferHistory.Add(FGuid::NewGuid());
+    TestFalse(TEXT("A retained ammo stack with altered transfer provenance cannot be reconciled"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, AlteredAmmoProvenance, CapturedRevision, RecoveryReason));
+    TestEqual(TEXT("Rejected ammo snapshots leave the local stack unchanged"),
+        Destination->GetItems()[0].Quantity, OtherItem.Quantity);
+    TestFalse(TEXT("A current snapshot missing the claimed item cannot grant the historical receipt"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, {OtherItem}, CapturedRevision, RecoveryReason));
+    TestFalse(TEXT("A mismatched receipt cannot be applied through recovery"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, InvalidReceipt, Snapshot, CapturedRevision, RecoveryReason));
+    FProximaInventoryDurableTransferRequest ForeignRequest = SubmittedRequest;
+    ForeignRequest.ParticipantId.Value = TEXT("another-participant");
+    TestFalse(TEXT("A different participant cannot use this pending operation"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            ForeignRequest, Receipt, Snapshot, CapturedRevision, RecoveryReason));
+    FProximaInventoryDurableTransferRequest DifferentDestination = SubmittedRequest;
+    DifferentDestination.DestinationContainerId = FGuid::NewGuid();
+    TestFalse(TEXT("A different destination cannot be substituted during recovery"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            DifferentDestination, Receipt, Snapshot, CapturedRevision, RecoveryReason));
+    TArray<FProximaInventoryItem> DuplicateSnapshot = Snapshot;
+    DuplicateSnapshot.Add(Receipt.Item);
+    TestFalse(TEXT("Duplicate item IDs in a snapshot cannot be applied"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, DuplicateSnapshot, CapturedRevision, RecoveryReason));
+    TestEqual(TEXT("Rejected recovery never emits a post-apply notification"), AppliedNotifications, 0);
+    TestTrue(TEXT("Exact current snapshot reconciles after the source disappears"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, Snapshot, CapturedRevision, RecoveryReason));
+    TestEqual(TEXT("Verified durable receipt completes"), CompletionStatus,
+        EProximaInventoryDurableTransferStatus::Committed);
+    TestEqual(TEXT("Source-independent recovery retains existing items and applies one loot item"), Destination->GetItems().Num(), 2);
+    TestTrue(TEXT("Applied item retains the committed operation identity"),
+        Destination->GetItems().ContainsByPredicate([&](const FProximaInventoryItem& Applied)
+        {
+            return Applied.InstanceId == ItemId && Applied.TransferHistory.Contains(OperationId);
+        }));
+    TestTrue(TEXT("Post-apply notification carries the exact pending operation"), AppliedOperationId == OperationId);
+    TestTrue(TEXT("Post-apply notification preserves destination binding"), AppliedDestinationId == DestinationId);
+    TestEqual(TEXT("Notification fires only after item is present"), ItemsAtAppliedNotification, 2);
+    TestEqual(TEXT("Exactly one post-apply notification is emitted"), AppliedNotifications, 1);
+    TestTrue(TEXT("Operation is durably reconciled in local transfer state"),
+        FProximaInventoryTestAccess::HasAcceptedOperation(Inventory, OperationId));
+    TestFalse(TEXT("Completed operation is no longer pending"),
+        FProximaInventoryTestAccess::HasPendingOperation(Inventory, OperationId));
+    Inventory->GetPendingLootRecoveryOperationsOnServer(PendingOperations);
+    TestTrue(TEXT("Completed operation is no longer rediscovered as pending"), PendingOperations.IsEmpty());
+    TestFalse(TEXT("Snapshot replay after completion cannot grant again"),
+        Inventory->ReconcileLootFromCurrentSnapshotOnServer(
+            SubmittedRequest, Receipt, Snapshot, CapturedRevision, RecoveryReason));
+
+    DeferredCompletion.Execute(EProximaInventoryDurableTransferStatus::Committed, Receipt);
+    TestEqual(TEXT("Duplicate service response cannot duplicate the item"), Destination->GetItems().Num(), 2);
+    TestEqual(TEXT("Duplicate response does not repeat post-apply notification"), AppliedNotifications, 1);
+
+    AActor* NextLootActor = TestWorld.World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("Second loot source exists"), NextLootActor)) return false;
+    UProximaInventoryContainerComponent* NextSource =
+        TestWorld.AddComponent<UProximaInventoryContainerComponent>(NextLootActor);
+    const FGuid NextSourceId = FGuid::NewGuid();
+    const FGuid NextOperationId = FGuid::NewGuid();
+    FProximaInventoryItem NextItem = Item;
+    NextItem.InstanceId = FGuid::NewGuid();
+    TestTrue(TEXT("Second source is claim-only"), FProximaInventoryTestAccess::MarkLootClaimOnly(NextSource));
+    TestTrue(TEXT("Second source initializes"), NextSource->InitializeContainer(NextSourceId, RaidId, NextLootActor));
+    TestTrue(TEXT("Second source stores the item"), NextSource->AddItem(NextItem));
+    TestTrue(TEXT("Second source opens for participant"), FProximaInventoryTestAccess::BeginLootClaim(NextSource, Participant));
+    TestTrue(TEXT("Second source registers"), Inventory->RegisterContainer(NextSource));
+    TestEqual(TEXT("Second claim queues"), Inventory->RequestDurableTransferOnServer(
+        NextSourceId, DestinationId, NextItem.InstanceId, NextOperationId, 2, CustodyId, 9,
+        Validator, Validator, CompletionHandler, RequestReason, StateVersion),
+        EProximaInventoryDurableTransferRequestResult::Queued);
+    FProximaInventoryDurableTransferReceipt NextReceipt;
+    NextReceipt.OperationId = NextOperationId;
+    NextReceipt.LootCustodyId = CustodyId;
+    NextReceipt.SourceContainerId = NextSourceId;
+    NextReceipt.DestinationContainerId = DestinationId;
+    NextReceipt.CommittedCustodyRevision = 10;
+    NextReceipt.Item = SubmittedRequest.Item;
+    DeferredCompletion.Execute(EProximaInventoryDurableTransferStatus::Committed, NextReceipt);
+    TestEqual(TEXT("Direct committed receipt applies once"), Destination->GetItems().Num(), 3);
+    TestTrue(TEXT("Direct commit removes the original source item"), NextSource->GetItems().IsEmpty());
+    TestEqual(TEXT("Direct commit emits one more post-apply notification"), AppliedNotifications, 2);
+    DeferredCompletion.Execute(EProximaInventoryDurableTransferStatus::Committed, NextReceipt);
+    TestEqual(TEXT("Repeated direct callback is harmless"), Destination->GetItems().Num(), 3);
+    TestEqual(TEXT("Repeated direct callback does not re-emit"), AppliedNotifications, 2);
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FProximaInventoryContentHardeningTest,

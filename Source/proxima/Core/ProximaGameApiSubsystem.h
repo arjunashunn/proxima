@@ -1,0 +1,232 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Combat/ProximaCombatEvent.h"
+#include "Core/ProximaTypes.h"
+#include "Engine/EngineBaseTypes.h"
+#include "Inventory/ProximaInventoryComponent.h"
+#include "Raid/ProximaRaidResult.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "ProximaGameApiSubsystem.generated.h"
+
+struct FProximaLootClaimRecoveryBatch;
+
+struct FProximaLootRecoveryNotice
+{
+	FGuid OperationId;
+	FGuid ItemId;
+	FGuid RaidInstanceId;
+	FProximaParticipantId ParticipantId;
+	FName Status;
+	FName Reason;
+};
+
+struct FProximaLootReconciliationAck
+{
+	FString RaidId;
+	FGuid RaidInstanceId;
+	FProximaParticipantId ParticipantId;
+	FGuid ItemId;
+};
+
+class FJsonObject;
+class UWorld;
+
+struct PROXIMA_API FProximaGameApiResponse
+{
+	bool bSucceeded = false;
+	int32 HttpStatus = 0;
+	FName ErrorCode = NAME_None;
+	FString ErrorMessage;
+	bool bRetryable = false;
+	bool bResumedAdmission = false;
+	FString CorrelationId;
+	TSharedPtr<FJsonObject> Body;
+};
+
+struct PROXIMA_API FProximaGameApiLoadoutSlot
+{
+	FName SlotId = NAME_None;
+	FGuid InstanceId;
+};
+
+DECLARE_DELEGATE_OneParam(FProximaGameApiCompletion, const FProximaGameApiResponse&);
+
+UCLASS()
+class PROXIMA_API UProximaGameApiSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	bool IsLocalListenServerMode() const;
+	bool IsDedicatedServerMode() const;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	void SetLocalRaidTravelContext(FName MapId);
+	void ClearLocalRaidTravelContext();
+	bool IsLocalRaidTravelContext(FName ExpectedMapId = NAME_None) const;
+	bool GetLocalRaidAdmissionIdempotencyKey(FName MapId, FString& OutIdempotencyKey) const;
+	bool GetOrCreateMissionAcceptIdempotencyKey(
+		const FString& AccountId,
+		const FString& MissionId,
+		FString& OutIdempotencyKey,
+		FString& OutFailureReason);
+	bool ClearMissionAcceptIdempotencyKey(
+		const FString& AccountId,
+		const FString& MissionId,
+		const FString& IdempotencyKey);
+
+	bool GetProfileLoadout(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetGameplayCatalog(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool SaveProfileLoadout(
+		const FString& ExpectedAccountId,
+		int64 ExpectedRevision,
+		const FString& ExpectedCatalogVersion,
+		const TArray<FProximaGameApiLoadoutSlot>& Slots,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool GetMissionProviderViews(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetProfileSecurityIncidents(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool AcceptMission(
+		const FString& MissionId,
+		const FString& ExpectedAccountId,
+		const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool RequestRaidAdmission(
+		const FString& RaidId,
+		const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool RequestNpcDeath(
+		const FString& RaidId,
+		const FProximaNpcDeathEvent& Event,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool GetNpcDeathOutboxEvents(const FString& RaidId, const FGuid& RaidInstanceId,
+		TArray<FGuid>& OutEventIds, FString& OutFailureReason) const;
+	bool RetryNpcDeathOutbox(const FString& RaidId, const FGuid& RaidInstanceId, const FGuid& EventId,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool IsNpcDeathRequestInFlight(const FGuid& EventId) const { return InFlightNpcDeaths.Contains(EventId); }
+	bool GetNpcDeathOutboxReceipt(const FString& RaidId, const FGuid& RaidInstanceId, const FGuid& EventId,
+		TSharedPtr<FJsonObject>& OutReceipt, FString& OutFailureReason) const;
+	bool GetNpcDeathCurrentCustody(const FString& RaidId, const FGuid& RaidInstanceId, const FGuid& EventId,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool OpenWorldLootSource(const FString& RaidId, const FString& LootId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool RecoverLootClaimsAndGetInventory(const FString& RaidId, const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool MarkLootClaimReconciledOnServer(const FGuid& OperationId, const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId, const FGuid& ItemId, FString& OutFailureReason);
+	bool GetCommittedLootClaimOnServer(const FGuid& OperationId, const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId, const FGuid& ItemId,
+		FProximaInventoryDurableTransferRequest& OutRequest,
+		FProximaInventoryDurableTransferReceipt& OutReceipt) const;
+	bool ReconcileLootClaimJournalAfterInventoryRestore(const FString& RaidId, const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId, FString& OutFailureReason);
+	void RetryLootReconciliationAcknowledgments();
+	const TArray<FProximaLootRecoveryNotice>& GetPendingLootRecoveryNotices() const { return PendingLootRecoveryNotices; }
+	bool ClaimLootCustodyItem(
+		const FString& RaidId,
+		const FString& CustodyId,
+		const FProximaParticipantId& ParticipantId,
+		const FGuid& OperationId,
+		uint64 ExpectedRevision,
+		const FGuid& SourceContainerId,
+		const FGuid& DestinationContainerId,
+		const FProximaInventoryItem& Item,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool PrepareRaidLoss(const FString& RaidId, FProximaRaidResult& InOutResult, FString& OutFailureReason);
+	bool SubmitRaidLoss(const FString& RaidId, const FProximaRaidResult& Result,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool SubmitRaidExtraction(
+		const FString& RaidId,
+		const FProximaRaidResult& Result,
+		const TArray<FProximaInventoryItem>& Items,
+		const TMap<FGuid, TSharedPtr<FJsonObject>>& ProvenanceOverrides,
+		const TSharedPtr<FJsonObject>& Attestation,
+		UProximaInventoryComponent* FencedInventory,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool GetExtractionJournalOperations(const FString& RaidId, TArray<FGuid>& OutOperations, FString& OutFailureReason) const;
+	bool RetryJournaledExtraction(const FString& RaidId, const FGuid& Operation, UProximaInventoryComponent* FencedInventory,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool QueryJournaledExtractionStatus(const FString& RaidId, const FGuid& Operation,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+private:
+	friend class FProximaNpcClaimTransportTest;
+	friend class FProximaLootClaimJournalTest;
+	friend class FProximaNpcDeathOutboxTest;
+	friend class FProximaTravelFailureScopeTest;
+	friend class FProximaExtractionJournalTest;
+	bool PrepareExtractionJournal(const FString& RaidId, const FGuid& Operation,
+		const TArray<uint8>& RequestBytes, FString& OutFailureReason);
+	bool LoadExtractionJournal(const FString& RaidId, const FGuid& Operation,
+		TArray<uint8>& OutBytes, FString& OutFailureReason) const;
+	static bool IsValidExtractionStatus(const TSharedPtr<FJsonObject>& Body, const TArray<FString>& ExpectedItems);
+	bool PrepareNpcDeathOutbox(const FString& RaidId, const TSharedPtr<FJsonObject>& Request,
+		FString& OutFailureReason);
+	bool LoadNpcDeathOutbox(const FString& RaidId, const FGuid& RaidInstanceId, const FGuid& EventId,
+		TSharedPtr<FJsonObject>& OutJournal, FString& OutFailureReason) const;
+	static bool IsValidNpcDeathOutboxRequest(const TSharedPtr<FJsonObject>& Request,
+		const FGuid& RaidInstanceId, const FGuid& EventId);
+	static bool IsValidNpcDeathOutboxReceipt(const TSharedPtr<FJsonObject>& Request,
+		const TSharedPtr<FJsonObject>& Receipt);
+	static bool IsValidNpcCurrentCustody(const TSharedPtr<FJsonObject>& Body, const TSharedPtr<FJsonObject>& Receipt,
+		const FString& RaidId, const FGuid& RaidInstanceId, const FGuid& EventId);
+	bool PrepareLootClaimJournal(const FString& RaidId, const FString& CustodyRoute, const FString& CustodyId,
+		const TSharedPtr<FJsonObject>& Request, FString& OutPath, FString& OutFailure);
+	bool StoreLootClaimReceipt(const FString& Path, const TSharedPtr<FJsonObject>& Receipt);
+	bool RecordLootClaimConflict(const FString& Path, FName Reason);
+	bool ImportLootOperationEnvelope(const TSharedPtr<FJsonObject>& Body, const FString& RaidId,
+		const FGuid& RaidInstanceId, const FProximaParticipantId& ParticipantId,
+		const FGuid& ExpectedOperation, FString& OutFailure);
+	void BeginLootClaimRecovery(const TSharedRef<FProximaLootClaimRecoveryBatch>& Batch);
+	void RecoverNextLootClaim(const TSharedRef<FProximaLootClaimRecoveryBatch>& Batch);
+	TArray<FProximaLootRecoveryNotice> PendingLootRecoveryNotices;
+	TMap<FGuid, FProximaLootReconciliationAck> PendingLootReconciliationAcks;
+	TSet<FGuid> InFlightLootReconciliationAcks;
+
+	static bool IsCommittedNpcClaimReceipt(const TSharedPtr<FJsonObject>& Receipt,
+		const FString& CustodyId, const FGuid& OperationId, uint64 ExpectedRevision,
+		const FGuid& SourceContainerId, const FGuid& DestinationContainerId,
+		const FProximaInventoryItem& Item);
+	enum class ECredentialScope : uint8
+	{
+		Player,
+		Server
+	};
+
+	bool QueueRequest(
+		const FString& Method,
+		const FString& Path,
+		const TSharedPtr<FJsonObject>& RequestBody,
+		ECredentialScope CredentialScope,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool QueueBytesRequest(const FString& Method, const FString& Path, const TArray<uint8>* RequestBytes,
+		ECredentialScope CredentialScope, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool ResolveServiceConfiguration(
+		ECredentialScope CredentialScope,
+		FString& OutBaseUrl,
+		FString& OutBearerToken,
+		FString& OutFailureReason) const;
+	static bool IsValidServiceId(const FString& Value);
+	bool LoadMissionAcceptIdempotencyKeys();
+	bool PersistMissionAcceptIdempotencyKeys() const;
+	FString GetLocalStateDirectory() const;
+	void HandleTravelFailure(UWorld* FailedWorld, ETravelFailure::Type FailureType, const FString& Error);
+	void ReplayPendingRaidLosses();
+	FString GetRaidLossJournalPath(const FString& RaidId, const FProximaRaidResult& Result) const;
+
+	FName LocalRaidTravelMapId = NAME_None;
+	FString LocalRaidAdmissionIdempotencyKey;
+	TMap<FString, TMap<FString, FString>> MissionAcceptIdempotencyKeysByAccount;
+	bool bMissionAcceptanceJournalHealthy = true;
+	FDelegateHandle TravelFailureHandle;
+	FDelegateHandle RaidLossRetryTicker;
+	TSet<FString> InFlightRaidLosses;
+	TSet<FGuid> InFlightNpcDeaths;
+};

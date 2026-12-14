@@ -1,0 +1,304 @@
+{
+  "status": "rejected_target_unapproved_experiment",
+  "source_archive_sha256": "84543297a24fe9900449675837b5b7758c5208d0f56b699d10a3eb362a46530a",
+  "height_scale": 0.9649686234421033,
+  "source_to_target": {
+    "hips": "Hips",
+    "spine": "Spine",
+    "chest": "Spine1",
+    "neck": "Neck",
+    "head": "Head",
+    "thigh_l": "LeftUpLeg",
+    "shin_l": "LeftLeg",
+    "foot_l": "LeftFoot",
+    "thigh_r": "RightUpLeg",
+    "shin_r": "RightLeg",
+    "foot_r": "RightFoot",
+    "upperarm_l": "LeftArm",
+    "forearm_l": "LeftForeArm",
+    "hand_l": "LeftHand",
+    "upperarm_r": "RightArm",
+    "forearm_r": "RightForeArm",
+    "hand_r": "RightHand"
+  },
+  "source_yaw_degrees": 180,
+  "warning": "Joint proxies, not contact, skinned floor, loop quality or gameplay verification.",
+  "clips": {
+    "crouch_transition": {
+      "source": "Female1_A07_Crouch.bvh",
+      "before": {
+        "frame_count": 153,
+        "seam_max_joint_degrees": 143.01297526052255,
+        "seam_hips_distance_m": 0.5823971629922471,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.11007648171131035,
+            "maximum_y_m": 0.165576351079889,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 80,
+            "max_near_floor_joint_speed_m_per_s": 0.2705889704580628
+          },
+          "foot_r": {
+            "minimum_y_m": 0.1030180215607634,
+            "maximum_y_m": 0.16599136246858304,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 79,
+            "max_near_floor_joint_speed_m_per_s": 0.3952564286716181
+          }
+        }
+      },
+      "after": {
+        "frame_count": 153,
+        "seam_max_joint_degrees": 143.01297526052255,
+        "seam_hips_distance_m": 0.5823971629922471,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.11007648171131035,
+            "maximum_y_m": 0.165576351079889,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 80,
+            "max_near_floor_joint_speed_m_per_s": 0.2705889704580628
+          },
+          "foot_r": {
+            "minimum_y_m": 0.1030180215607634,
+            "maximum_y_m": 0.16599136246858304,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 79,
+            "max_near_floor_joint_speed_m_per_s": 0.3952564286716181
+          }
+        }
+      },
+      "seam_blend_frames": 0
+    },
+    "crouch_to_lying": {
+      "source": "Female1_A08_CrouchToLie.bvh",
+      "before": {
+        "frame_count": 194,
+        "seam_max_joint_degrees": 139.96250718394776,
+        "seam_hips_distance_m": 0.24048658542837065,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.13755408258102927,
+            "maximum_y_m": 0.33426141506783424,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 4,
+            "max_near_floor_joint_speed_m_per_s": 2.6696754238706295
+          },
+          "foot_r": {
+            "minimum_y_m": 0.11227005592948397,
+            "maximum_y_m": 0.34763708964869233,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 23,
+            "max_near_floor_joint_speed_m_per_s": 2.0405144213061384
+          }
+        }
+      },
+      "after": {
+        "frame_count": 194,
+        "seam_max_joint_degrees": 139.96250718394776,
+        "seam_hips_distance_m": 0.24048658542837065,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.13755408258102927,
+            "maximum_y_m": 0.33426141506783424,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 4,
+            "max_near_floor_joint_speed_m_per_s": 2.6696754238706295
+          },
+          "foot_r": {
+            "minimum_y_m": 0.11227005592948397,
+            "maximum_y_m": 0.34763708964869233,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 23,
+            "max_near_floor_joint_speed_m_per_s": 2.0405144213061384
+          }
+        }
+      },
+      "seam_blend_frames": 0
+    },
+    "lying_transition": {
+      "source": "Female1_A09_LieT2.bvh",
+      "before": {
+        "frame_count": 237,
+        "seam_max_joint_degrees": 118.86890764889118,
+        "seam_hips_distance_m": 0.004572021337868687,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.18096596586607172,
+            "maximum_y_m": 0.2541369418978401,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          },
+          "foot_r": {
+            "minimum_y_m": 0.19680730916202516,
+            "maximum_y_m": 0.25354851973144527,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          }
+        }
+      },
+      "after": {
+        "frame_count": 237,
+        "seam_max_joint_degrees": 118.86890764889118,
+        "seam_hips_distance_m": 0.004572021337868687,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.18096596586607172,
+            "maximum_y_m": 0.2541369418978401,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          },
+          "foot_r": {
+            "minimum_y_m": 0.19680730916202516,
+            "maximum_y_m": 0.25354851973144527,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          }
+        }
+      },
+      "seam_blend_frames": 0
+    },
+    "lying_to_crouch": {
+      "source": "Female1_A10_LieToCrouch.bvh",
+      "before": {
+        "frame_count": 132,
+        "seam_max_joint_degrees": 138.6437713362684,
+        "seam_hips_distance_m": 0.37043119019833115,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.1522271276689905,
+            "maximum_y_m": 0.2793818739481213,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          },
+          "foot_r": {
+            "minimum_y_m": 0.1457222979114471,
+            "maximum_y_m": 0.2734347021259416,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 39,
+            "max_near_floor_joint_speed_m_per_s": 0.08109620754847358
+          }
+        }
+      },
+      "after": {
+        "frame_count": 132,
+        "seam_max_joint_degrees": 138.6437713362684,
+        "seam_hips_distance_m": 0.37043119019833115,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.1522271276689905,
+            "maximum_y_m": 0.2793818739481213,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          },
+          "foot_r": {
+            "minimum_y_m": 0.1457222979114471,
+            "maximum_y_m": 0.2734347021259416,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 39,
+            "max_near_floor_joint_speed_m_per_s": 0.08109620754847358
+          }
+        }
+      },
+      "seam_blend_frames": 0
+    },
+    "crawl_forward_loop": {
+      "source": "Female1_A11_CrawlForward.bvh",
+      "before": {
+        "frame_count": 601,
+        "seam_max_joint_degrees": 84.61018825930394,
+        "seam_hips_distance_m": 0.020979382842254757,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.12599542702096278,
+            "maximum_y_m": 0.2878429837217187,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 44,
+            "max_near_floor_joint_speed_m_per_s": 0.9771763854860273
+          },
+          "foot_r": {
+            "minimum_y_m": 0.12483992551334097,
+            "maximum_y_m": 0.30240744713863243,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 71,
+            "max_near_floor_joint_speed_m_per_s": 0.5181656471791913
+          }
+        }
+      },
+      "after": {
+        "frame_count": 601,
+        "seam_max_joint_degrees": 1.7075472925031877e-06,
+        "seam_hips_distance_m": 0.0,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.12599542702096278,
+            "maximum_y_m": 0.2878429837217187,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 44,
+            "max_near_floor_joint_speed_m_per_s": 0.9771763854860273
+          },
+          "foot_r": {
+            "minimum_y_m": 0.12483992551334097,
+            "maximum_y_m": 0.30240744713863243,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 71,
+            "max_near_floor_joint_speed_m_per_s": 0.5181656471791913
+          }
+        }
+      },
+      "seam_blend_frames": 30
+    },
+    "crawl_backward_loop": {
+      "source": "Female1_A12_CrawlBackwards.bvh",
+      "before": {
+        "frame_count": 663,
+        "seam_max_joint_degrees": 100.96748146017309,
+        "seam_hips_distance_m": 0.019842649803839985,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.23462609057345976,
+            "maximum_y_m": 0.4484533058076515,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          },
+          "foot_r": {
+            "minimum_y_m": 0.20042410389286322,
+            "maximum_y_m": 0.3823132200503372,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          }
+        }
+      },
+      "after": {
+        "frame_count": 663,
+        "seam_max_joint_degrees": 1.7075472925031877e-06,
+        "seam_hips_distance_m": 0.0,
+        "foot_joint_proxies": {
+          "foot_l": {
+            "minimum_y_m": 0.23462609057345976,
+            "maximum_y_m": 0.4484533058076515,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          },
+          "foot_r": {
+            "minimum_y_m": 0.20042410389286322,
+            "maximum_y_m": 0.3823132200503372,
+            "near_floor_threshold_m": 0.15,
+            "near_floor_frame_pairs": 0,
+            "max_near_floor_joint_speed_m_per_s": null
+          }
+        }
+      },
+      "seam_blend_frames": 30
+    }
+  }
+}

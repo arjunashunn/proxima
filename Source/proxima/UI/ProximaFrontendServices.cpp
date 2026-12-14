@@ -1,0 +1,424 @@
+#include "UI/ProximaRaidHUD.h"
+
+#include "Core/ProximaGameApiSubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Engine/GameInstance.h"
+
+void AProximaRaidHUD::ClearFrontendData()
+{
+	FrontendLayout.Reset();
+	Frontend.ClearData();
+}
+
+void AProximaRaidHUD::RequestFrontendRaidMaps()
+{
+	FrontendLayout.Reset();
+	if (Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::RaidSelection || Frontend.bFrontendRequestPending)
+	{
+		return;
+	}
+	ClearFrontendData();
+	Frontend.PrimaryMenuState.SelectedOption = 0;
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api)
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Game service unavailable; Enter retries the raid catalog.");
+		return;
+	}
+	Frontend.BeginRequest(TEXT("Checking your authenticated profile before loading ship destinations."));
+	const uint64 Generation = Frontend.FrontendRequestGeneration;
+	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
+	FString Failure;
+	const bool bQueued = Api->GetProfileLoadout(FProximaGameApiCompletion::CreateLambda(
+		[WeakHud, Generation](const FProximaGameApiResponse& ProfileResponse)
+		{
+			AProximaRaidHUD* HUD = WeakHud.Get();
+			if (!HUD || !HUD->Frontend.IsCurrentRequest(Generation, HUD->IsPrimaryMenuContext()) ||
+				HUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::RaidSelection)
+			{
+				return;
+			}
+			FProximaFrontendProfile Profile;
+			if (!ProfileResponse.bSucceeded || !Profile.Read(ProfileResponse.Body))
+			{
+				HUD->Frontend.bFrontendRequestPending = false;
+				HUD->Frontend.PrimaryMenuFeedback = ProfileResponse.bSucceeded
+					? TEXT("Authenticated profile is invalid; raid destinations unavailable. Enter retries.")
+					: FString::Printf(TEXT("Profile unavailable: %s. Enter retries."),
+						ProfileResponse.ErrorMessage.IsEmpty() ? TEXT("service request failed") : *ProfileResponse.ErrorMessage.Left(160));
+				return;
+			}
+			FProximaFrontendProfile Binding;
+			Binding.AccountId = Profile.AccountId;
+			Binding.CatalogId = Profile.CatalogId;
+			Binding.CatalogVersion = Profile.CatalogVersion;
+			UGameInstance* CurrentGameInstance = HUD->GetGameInstance();
+			UProximaGameApiSubsystem* CurrentApi = CurrentGameInstance
+				? CurrentGameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+			if (!CurrentApi)
+			{
+				HUD->Frontend.HandleDispatchFailure(false, Generation, TEXT("Game service unavailable; Enter retries the raid catalog."));
+				return;
+			}
+			HUD->Frontend.BeginRequest(TEXT("Profile received; requesting the authenticated raid catalog."));
+			const uint64 MapGeneration = HUD->Frontend.FrontendRequestGeneration;
+			FString MapFailure;
+			const bool bMapsQueued = CurrentApi->GetRaidMapChoices(FProximaGameApiCompletion::CreateLambda(
+				[WeakHud, MapGeneration, Binding](const FProximaGameApiResponse& MapResponse)
+				{
+					AProximaRaidHUD* CurrentHUD = WeakHud.Get();
+					if (!CurrentHUD || !CurrentHUD->Frontend.IsCurrentRequest(MapGeneration, CurrentHUD->IsPrimaryMenuContext()) ||
+						CurrentHUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::RaidSelection)
+					{
+						return;
+					}
+					CurrentHUD->Frontend.bFrontendRequestPending = false;
+					FProximaFrontendRaidMapChoices Choices;
+					if (!MapResponse.bSucceeded || !Choices.Read(MapResponse.Body, Binding))
+					{
+						CurrentHUD->Frontend.PrimaryMenuFeedback = MapResponse.bSucceeded
+							? TEXT("Raid catalog identity or map list is invalid; Enter retries.")
+							: FString::Printf(TEXT("Raid catalog unavailable: %s. Enter retries."),
+								MapResponse.ErrorMessage.IsEmpty() ? TEXT("service request failed") : *MapResponse.ErrorMessage.Left(160));
+						return;
+					}
+					CurrentHUD->Frontend.FrontendRaidMaps = MoveTemp(Choices);
+					CurrentHUD->Frontend.bFrontendRaidMapsAvailable = true;
+					CurrentHUD->Frontend.PrimaryMenuState.SelectedOption = 0;
+					CurrentHUD->Frontend.PrimaryMenuFeedback =
+						TEXT("Authenticated catalog loaded. Admission and map availability are checked separately.");
+				}), MapFailure);
+			HUD->Frontend.HandleDispatchFailure(bMapsQueued, MapGeneration,
+				FString::Printf(TEXT("%s Enter retries the raid catalog."), *MapFailure.Left(160)));
+		}), Failure);
+	Frontend.HandleDispatchFailure(bQueued, Generation,
+		FString::Printf(TEXT("%s Enter retries the raid catalog."), *Failure.Left(160)));
+}
+
+void AProximaRaidHUD::RequestFrontendData()
+{
+	FrontendLayout.Reset();
+	if (bMissionProviderOverlayOpen && !IsMissionProviderOverlayValid())
+	{
+		CloseMissionProviderOverlay();
+		LastInteractionFeedback = TEXT("Mission provider unavailable; the view was closed.");
+		return;
+	}
+	if (Frontend.bFrontendRequestPending)
+	{
+		return;
+	}
+	const bool bProfile = Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout;
+	if (!bProfile && Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::MissionProviders)
+	{
+		return;
+	}
+	if (!Frontend.DiscardConfirmation.Confirm(EProximaDiscardAction::Refresh, bProfile && Frontend.bFrontendProfileEdited))
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Refreshing discards unsaved loadout edits. Refresh again to confirm.");
+		return;
+	}
+	ClearFrontendData();
+	Frontend.PrimaryMenuState.SelectedOption = 0;
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api)
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Game service subsystem unavailable; Enter retries.");
+		return;
+	}
+
+	Frontend.BeginRequest(TEXT("Request sent; waiting for game service."));
+	const uint64 Generation = Frontend.FrontendRequestGeneration;
+	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
+	FProximaGameApiCompletion Completion = FProximaGameApiCompletion::CreateLambda(
+		[WeakHud, Generation, bProfile](const FProximaGameApiResponse& Response)
+		{
+			AProximaRaidHUD* HUD = WeakHud.Get();
+			if (HUD && HUD->Frontend.IsCurrentRequest(Generation, HUD->IsPrimaryMenuContext()))
+			{
+				HUD->HandleFrontendDataResponse(Response, bProfile);
+			}
+		});
+	FString Failure;
+	const bool bQueued = bProfile
+		? Api->GetProfileLoadout(MoveTemp(Completion), Failure)
+		: Api->GetMissionProviderViews(MoveTemp(Completion), Failure);
+	Frontend.HandleDispatchFailure(bQueued, Generation, FString::Printf(TEXT("%s Enter retries."), *Failure.Left(180)));
+}
+
+void AProximaRaidHUD::HandleFrontendDataResponse(
+	const FProximaGameApiResponse& Response, bool bProfile, bool bPreserveEditsOnFailure)
+{
+	FrontendLayout.Reset();
+	if (!bProfile && bMissionProviderOverlayOpen)
+	{
+		if (!IsMissionProviderOverlayValid())
+		{
+			CloseMissionProviderOverlay();
+			LastInteractionFeedback = TEXT("Mission provider unavailable; the response was not shown.");
+			return;
+		}
+		FProximaFrontendMissions ProviderView;
+		if (Response.bSucceeded && (!ProviderView.Read(Response.Body) || !ProviderView.MatchesProvider(ExpectedMissionProviderId)))
+		{
+			FProximaGameApiResponse Rejected = Response;
+			Rejected.bSucceeded = false;
+			Rejected.bRetryable = true;
+			Rejected.ErrorMessage = TEXT("Authenticated mission provider response did not match this provider.");
+			Frontend.ApplyDataResponse(Rejected, false);
+			return;
+		}
+	}
+	Frontend.ApplyDataResponse(Response, bProfile, bPreserveEditsOnFailure);
+	if (bProfile && Response.bSucceeded && Frontend.bFrontendDataAvailable)
+	{
+		RequestFrontendCatalog();
+	}
+	if (!bProfile && Response.bSucceeded && Frontend.bFrontendDataAvailable)
+	{
+		RequestFrontendSecurityStatus();
+	}
+}
+
+void AProximaRaidHUD::RequestFrontendSecurityStatus()
+{
+	Frontend.SecurityStatus.Probation = EProximaFrontendProbation::Unknown;
+	if (Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::MissionProviders ||
+		!Frontend.bFrontendDataAvailable || Frontend.FrontendMissions.AccountId.TrimStartAndEnd().IsEmpty() ||
+		(bMissionProviderOverlayOpen && !IsMissionProviderOverlayValid()))
+	{
+		return;
+	}
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api) { return; }
+	const FString AccountId = Frontend.FrontendMissions.AccountId;
+	const uint64 Generation = Frontend.FrontendRequestGeneration;
+	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
+	Frontend.SecurityStatus.Probation = EProximaFrontendProbation::Loading;
+	FString Failure;
+	const bool bQueued = Api->GetProfileSecurityIncidents(
+		FProximaGameApiCompletion::CreateLambda([WeakHud, AccountId, Generation](const FProximaGameApiResponse& Response)
+		{
+			AProximaRaidHUD* HUD = WeakHud.Get();
+			if (!HUD || (HUD->bMissionProviderOverlayOpen && !HUD->IsMissionProviderOverlayValid()))
+			{
+				return;
+			}
+			if (HUD->Frontend.ApplySecurityResponse(Response, Generation, AccountId, HUD->IsPrimaryMenuContext()))
+			{
+				HUD->FrontendLayout.Reset();
+			}
+		}), Failure);
+	if (!bQueued && Frontend.FrontendRequestGeneration == Generation &&
+		Frontend.SecurityStatus.Probation == EProximaFrontendProbation::Loading)
+	{
+		Frontend.SecurityStatus.Probation = EProximaFrontendProbation::Unknown;
+	}
+}
+
+void AProximaRaidHUD::RequestFrontendCatalog()
+{
+	const FProximaFrontendProfile& Profile = Frontend.FrontendProfile;
+	Frontend.CatalogStatus = TEXT("Item names unavailable; showing IDs.");
+	if (!Frontend.bFrontendDataAvailable || Profile.AccountId.IsEmpty() ||
+		Profile.CatalogId.IsEmpty() || Profile.CatalogVersion.IsEmpty())
+	{
+		return;
+	}
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api)
+	{
+		return;
+	}
+	const FString AccountId = Profile.AccountId;
+	const FString CatalogId = Profile.CatalogId;
+	const FString Version = Profile.CatalogVersion;
+	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
+	Frontend.CatalogStatus = TEXT("Loading item names...");
+	FString Failure;
+	const bool bQueued = Api->GetGameplayCatalog(
+		FProximaGameApiCompletion::CreateLambda([WeakHud, AccountId, CatalogId, Version](const FProximaGameApiResponse& Response)
+		{
+			AProximaRaidHUD* HUD = WeakHud.Get();
+			if (!HUD || !HUD->IsPrimaryMenuContext() || !HUD->Frontend.bFrontendDataAvailable ||
+				HUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::CharacterLoadout ||
+				HUD->Frontend.FrontendProfile.AccountId != AccountId ||
+				HUD->Frontend.FrontendProfile.CatalogId != CatalogId ||
+				HUD->Frontend.FrontendProfile.CatalogVersion != Version)
+			{
+				return;
+			}
+			FProximaFrontendCatalog Catalog;
+			const bool bApplied = Response.bSucceeded && Catalog.Read(Response.Body) &&
+				HUD->Frontend.FrontendProfile.ApplyCatalog(Catalog);
+			HUD->Frontend.CatalogStatus = (bApplied || !HUD->Frontend.FrontendProfile.ItemDisplayNames.IsEmpty()) &&
+				HUD->Frontend.FrontendProfile.HasAllItemDisplayNames()
+				? FString() : TEXT("Some item names unavailable; showing IDs.");
+			HUD->FrontendLayout.Reset();
+		}), Failure);
+	if (!bQueued && Frontend.CatalogStatus == TEXT("Loading item names...") &&
+		Frontend.FrontendProfile.AccountId == AccountId && Frontend.FrontendProfile.CatalogId == CatalogId &&
+		Frontend.FrontendProfile.CatalogVersion == Version)
+	{
+		Frontend.CatalogStatus = TEXT("Item names unavailable; showing IDs.");
+	}
+}
+
+void AProximaRaidHUD::AcceptFrontendMission()
+{
+	if (bMissionProviderOverlayOpen &&
+		(!IsMissionProviderOverlayValid() || !Frontend.FrontendMissions.MatchesProvider(ExpectedMissionProviderId)))
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Mission provider identity unavailable or changed. Refresh or close this view.");
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::MissionProviders ||
+		Frontend.bFrontendRequestPending || !Frontend.bFrontendDataAvailable || !Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
+	{
+		return;
+	}
+	if (Frontend.bMissionAcceptanceNeedsRefresh)
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Refresh the provider view before another acceptance request.");
+		return;
+	}
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	const FString AccountId = Frontend.FrontendMissions.AccountId;
+	const FString MissionId = Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].MissionId;
+	if (!Api || AccountId.IsEmpty())
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Mission acceptance unavailable: authenticated provider identity or service is missing.");
+		return;
+	}
+	FString RequestKey;
+	FString Failure;
+	if (!Api->GetOrCreateMissionAcceptIdempotencyKey(AccountId, MissionId, RequestKey, Failure))
+	{
+		Frontend.PrimaryMenuFeedback = FString::Printf(TEXT("%s Mission acceptance was not sent."), *Failure.Left(160));
+		return;
+	}
+	Frontend.BeginRequest(TEXT("Requesting mission acceptance; awaiting confirmation."));
+	Frontend.bMissionViewStale = true;
+	Frontend.SecurityStatus.Probation = EProximaFrontendProbation::Unknown;
+	const uint64 Generation = Frontend.FrontendRequestGeneration;
+	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
+	const bool bQueued = Api->AcceptMission(MissionId, AccountId, RequestKey,
+		FProximaGameApiCompletion::CreateLambda([WeakHud, Generation, AccountId, MissionId, RequestKey](const FProximaGameApiResponse& Response)
+		{
+			AProximaRaidHUD* HUD = WeakHud.Get();
+			if (!HUD || !HUD->Frontend.IsCurrentRequest(Generation, HUD->IsPrimaryMenuContext()))
+			{
+				return;
+			}
+			if (HUD->bMissionProviderOverlayOpen && !HUD->IsMissionProviderOverlayValid())
+			{
+				HUD->CloseMissionProviderOverlay();
+				HUD->LastInteractionFeedback = TEXT("Mission provider session changed. Submitted requests may still complete.");
+				return;
+			}
+			HUD->FrontendLayout.Reset();
+			HUD->Frontend.bFrontendRequestPending = false;
+			FProximaMissionReceipt Receipt;
+			if (!Response.bSucceeded || !Receipt.Read(Response.Body, AccountId, MissionId))
+			{
+				HUD->Frontend.bMissionAcceptanceNeedsRefresh =
+					Response.ErrorCode == FName(TEXT("ACCOUNT_IDENTITY_MISMATCH")) ||
+					Response.ErrorCode == FName(TEXT("ACCOUNT_OR_MISSION_MISMATCH"));
+				HUD->Frontend.PrimaryMenuFeedback = FProximaFrontendViewModel::MissionAcceptanceFailure(Response);
+				HUD->RequestFrontendSecurityStatus();
+				return;
+			}
+			UGameInstance* CurrentGameInstance = HUD->GetGameInstance();
+			UProximaGameApiSubsystem* CurrentApi = CurrentGameInstance
+				? CurrentGameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+			if (!CurrentApi || !CurrentApi->ClearMissionAcceptIdempotencyKey(AccountId, MissionId, RequestKey))
+			{
+				HUD->Frontend.PrimaryMenuFeedback = Receipt.Outcome == EProximaMissionReceiptOutcome::Accepted
+					? TEXT("Acceptance confirmed, but local retry key cleanup failed. Retry the same request to reconcile.")
+					: TEXT("Mission was not accepted; local retry key cleanup failed. Retry the same request to reconcile.");
+				HUD->RequestFrontendSecurityStatus();
+				return;
+			}
+			HUD->Frontend.bMissionAcceptanceNeedsRefresh = true;
+			HUD->Frontend.PrimaryMenuFeedback = FProximaFrontendViewModel::MissionReceiptText(Receipt);
+			HUD->RequestFrontendSecurityStatus();
+		}), Failure);
+	Frontend.HandleDispatchFailure(bQueued, Generation, FString::Printf(TEXT("%s Enter retries the same request."), *Failure.Left(160)));
+}
+
+void AProximaRaidHUD::AdjustFrontendSlot(int32 Direction)
+{
+	if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending())
+	{
+		Frontend.AdjustSlot(Direction);
+	}
+}
+
+void AProximaRaidHUD::AssignFrontendStashItem(int32 ItemIndex)
+{
+	Frontend.AssignStashItem(ItemIndex);
+}
+
+void AProximaRaidHUD::SaveFrontendLoadout()
+{
+	if (Frontend.bFrontendRequestPending)
+	{
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::CharacterLoadout ||
+		!Frontend.bFrontendDataAvailable || !Frontend.bFrontendProfileEdited)
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("No loadout changes to save.");
+		return;
+	}
+	TArray<FProximaGameApiLoadoutSlot> Slots;
+	FString Failure;
+	if (!Frontend.FrontendProfile.BuildSaveRequest(Slots, Failure))
+	{
+		Frontend.PrimaryMenuFeedback = Failure;
+		return;
+	}
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	const FString AccountId = Frontend.FrontendProfile.AccountId;
+	if (!Api || AccountId.IsEmpty())
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Authenticated profile service unavailable; changes not sent.");
+		return;
+	}
+	Frontend.BeginRequest(TEXT("Saving loadout; waiting for service confirmation."));
+	const FProximaFrontendProfile Submitted = Frontend.FrontendProfile;
+	const uint64 Generation = Frontend.FrontendRequestGeneration;
+	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
+	const bool bQueued = Api->SaveProfileLoadout(AccountId, Frontend.FrontendProfile.Revision,
+		Frontend.FrontendProfile.CatalogVersion, Slots,
+		FProximaGameApiCompletion::CreateLambda([WeakHud, Generation, Submitted](const FProximaGameApiResponse& Response)
+		{
+			AProximaRaidHUD* HUD = WeakHud.Get();
+			if (!HUD || !HUD->Frontend.IsCurrentRequest(Generation, HUD->IsPrimaryMenuContext()))
+			{
+				return;
+			}
+			HUD->FrontendLayout.Reset();
+			FProximaFrontendProfile Returned;
+			if (Response.bSucceeded && (!Returned.Read(Response.Body) || !Returned.ConfirmsSavedLoadout(Submitted)))
+			{
+				HUD->Frontend.bFrontendRequestPending = false;
+				HUD->Frontend.PrimaryMenuFeedback = TEXT("Save response could not confirm this loadout; refresh to reconcile.");
+				return;
+			}
+			HUD->HandleFrontendDataResponse(Response, true, true);
+			if (Response.bSucceeded && HUD->Frontend.bFrontendDataAvailable)
+			{
+				HUD->Frontend.PrimaryMenuFeedback = FString::Printf(TEXT("Loadout save confirmed at revision %lld."),
+					static_cast<long long>(HUD->Frontend.FrontendProfile.Revision));
+			}
+		}), Failure);
+	Frontend.HandleDispatchFailure(bQueued, Generation, FString::Printf(TEXT("%s Changes were not sent."), *Failure.Left(180)));
+}
+

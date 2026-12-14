@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Combat/ProximaCombatEvent.h"
 #include "ProximaHealthComponent.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FProximaHealthChanged, float, NewHealth);
@@ -31,10 +32,15 @@ struct PROXIMA_API FProximaDamageResult
     float ResultingHealth = 0.0f;
 
     UPROPERTY(BlueprintReadOnly)
+    FProximaDamageContext DamageContext;
+
+    UPROPERTY(BlueprintReadOnly)
     bool bEliminated = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FProximaDamageTransactionApplied, const FProximaDamageResult&, Result);
+DECLARE_DELEGATE_OneParam(FProximaLethalDamageCommit, const FProximaDamageResult&);
+DECLARE_DELEGATE_RetVal(bool, FProximaDamageEligibilityCheck);
 
 UCLASS(ClassGroup=(Combat), BlueprintType, Blueprintable, meta=(BlueprintSpawnableComponent))
 class PROXIMA_API UProximaHealthComponent : public UActorComponent
@@ -47,14 +53,28 @@ public:
     UFUNCTION(BlueprintCallable, Category="Combat|Health")
     bool InitializeHealth(float InitialHealth);
 
+    bool InitializeHealthFromPolicyOnServer(float InitialHealth, float MaximumHealth, float DamageLimit);
+    bool HasAuthoritativeHealthPolicy() const;
+    // Install once before initialization; invoked after the lethal result is committed and before observers.
+    bool BindLethalDamageCommitOnServer(FProximaLethalDamageCommit Handler);
+    bool HasLethalDamageCommitOnServer() const { return LethalDamageCommit.IsBound(); }
+    bool BindDamageEligibilityOnServer(FProximaDamageEligibilityCheck Handler);
+    bool HasDamageEligibilityOnServer() const { return bDamageEligibilityRequired && DamageEligibility.IsBound(); }
+
     // Called by the authoritative combat resolver only; client claims are never accepted here.
-    bool ApplyDamageTransaction(const FGuid& TransactionId, AActor* DamageSource, float Damage);
+    bool ApplyDamageTransaction(const FGuid& TransactionId, AActor* DamageSource, float Damage,
+        const FProximaDamageContext& DamageContext = FProximaDamageContext());
 
     UFUNCTION(BlueprintPure, Category="Combat|Health")
     float GetHealth() const { return Health; }
 
     UFUNCTION(BlueprintPure, Category="Combat|Health")
+    float GetMaxHealth() const { return MaxHealth; }
+
+    UFUNCTION(BlueprintPure, Category="Combat|Health")
     bool IsEliminated() const { return bEliminated; }
+
+    const FProximaDamageResult& GetLastAppliedDamageResult() const { return LastAppliedDamageResult; }
 
     UPROPERTY(BlueprintAssignable, Category="Combat|Health")
     FProximaHealthChanged OnHealthChanged;
@@ -68,6 +88,9 @@ public:
 protected:
     UPROPERTY(ReplicatedUsing=OnRep_Health, BlueprintReadOnly, Category="Combat|Health")
     float Health = 0.0f;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Combat|Health")
+    float MaxHealth = 0.0f;
 
     UPROPERTY(ReplicatedUsing=OnRep_Eliminated, BlueprintReadOnly, Category="Combat|Health")
     bool bEliminated = false;
@@ -89,10 +112,17 @@ private:
     {
         TWeakObjectPtr<AActor> Source;
         float Damage = 0.0f;
+        FProximaDamageContext DamageContext;
         bool bAccepted = false;
     };
 
     TMap<FGuid, FDamageTransactionRecord> DamageTransactions;
+    FProximaDamageResult LastAppliedDamageResult;
+    FProximaLethalDamageCommit LethalDamageCommit;
+    FProximaDamageEligibilityCheck DamageEligibility;
     bool bInitialized = false;
+    bool bHealthPolicyConfigured = false;
+    bool bHealthTransactionInProgress = false;
+    bool bDamageEligibilityRequired = false;
 };
 

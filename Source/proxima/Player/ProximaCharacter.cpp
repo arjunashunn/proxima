@@ -1,10 +1,13 @@
 #include "Player/ProximaCharacter.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Combat/ProximaHealthComponent.h"
-#include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
+#include "Components/SphereComponent.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputCoreTypes.h"
@@ -16,7 +19,10 @@
 #include "Engine/World.h"
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Inventory/ProximaInventoryComponent.h"
+#include "Loot/ProximaLootSource.h"
+#include "Net/UnrealNetwork.h"
 #include "Player/ProximaInputConfig.h"
+#include "Player/ProximaCharacterMovement.h"
 #include "Player/ProximaThreatWarningComponent.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameMode.h"
@@ -24,7 +30,8 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogProximaPlayer, Log, All);
 
-AProximaCharacter::AProximaCharacter()
+AProximaCharacter::AProximaCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UProximaCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = true;
@@ -35,6 +42,10 @@ AProximaCharacter::AProximaCharacter()
 	FirstPersonCamera->SetRelativeLocation(FVector::ZeroVector);
 	FirstPersonCamera->bUsePawnControlRotation = true;
 
+	StandingCapsuleRadius = GetCapsuleComponent()->GetUnscaledCapsuleRadius();
+	StandingCapsuleHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	StandingMeshRelativeLocation = GetMesh()->GetRelativeLocation();
+
 	InteractionComponent = CreateDefaultSubobject<UProximaInteractionComponent>(TEXT("InteractionComponent"));
 	HealthComponent = CreateDefaultSubobject<UProximaHealthComponent>(TEXT("HealthComponent"));
 	InventoryComponent = CreateDefaultSubobject<UProximaInventoryComponent>(TEXT("InventoryComponent"));
@@ -44,6 +55,14 @@ AProximaCharacter::AProximaCharacter()
 	ExtractionComponent = CreateDefaultSubobject<UProximaExtractionComponent>(TEXT("ExtractionComponent"));
 
 	GetCharacterMovement()->bOrientRotationToMovement = false;
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+}
+
+void AProximaCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AProximaCharacter, MovementStance, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(AProximaCharacter, MovementGait, COND_SkipOwner);
 }
 
 void AProximaCharacter::PossessedBy(AController* NewController)
@@ -73,20 +92,413 @@ void AProximaCharacter::Restart()
 	}
 }
 
+bool AProximaCharacter::ResolveTrustedViewOrigin(FVector& OutOrigin) const
+{
+	OutOrigin = FVector::ZeroVector;
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	return IsValid(Capsule) && ResolveViewOriginAt(Capsule->GetComponentLocation(), OutOrigin);
+}
+
+bool AProximaCharacter::ResolveViewOriginAt(const FVector& Center, FVector& OutOrigin) const
+{
+	OutOrigin = FVector::ZeroVector;
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const UWorld* World = GetWorld();
+	if (!IsValid(Capsule) || !Capsule->IsRegistered() || !World || !World->GetPhysicsScene() ||
+		static_cast<uint8>(MovementStance) > static_cast<uint8>(EProximaPlayerStance::Prone))
+	{
+		return false;
+	}
+	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	const float Radius = Capsule->GetScaledCapsuleRadius();
+	const float Scale = Capsule->GetShapeScale();
+	constexpr float Clearance = 5.0f;
+	if (Center.ContainsNaN() || !FMath::IsFinite(HalfHeight) || !FMath::IsFinite(Radius) ||
+		!FMath::IsFinite(Scale) || Scale <= 0.0f || Radius < Clearance || HalfHeight < Clearance)
+	{
+		return false;
+	}
+	const float HeightAboveFeet = MovementStance == EProximaPlayerStance::Standing ? 160.0f :
+		MovementStance == EProximaPlayerStance::Crouched ? 105.0f : 50.0f;
+	const float Offset = FMath::Clamp(HeightAboveFeet * Scale - HalfHeight, -HalfHeight + Clearance, HalfHeight - Clearance);
+	const FVector Desired = Center + FVector(0.0f, 0.0f, Offset);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ProximaTrustedViewClearance), false, this);
+	const FCollisionShape Shape = FCollisionShape::MakeSphere(Clearance);
+	FHitResult Hit;
+	FVector Candidate = Desired;
+	if (World->SweepSingleByChannel(Hit, Center, Desired, FQuat::Identity, ECC_Camera, Shape, Params))
+	{
+		if (Hit.bStartPenetrating || Hit.Location.ContainsNaN())
+		{
+			return false;
+		}
+		Candidate = Hit.Location;
+	}
+
+	int32 IgnoredLootSpheres = 0;
+	for (;;)
+	{
+		Hit = FHitResult();
+		if (!World->SweepSingleByChannel(Hit, Center, Candidate, FQuat::Identity, ECC_Visibility, Shape, Params))
+		{
+			OutOrigin = Candidate;
+			return !OutOrigin.ContainsNaN();
+		}
+		const AProximaLootSource* Loot = Cast<AProximaLootSource>(Hit.GetActor());
+		if (IsValid(Loot) && Hit.GetComponent() == Loot->GetLootInteractionCollision())
+		{
+			if (IgnoredLootSpheres++ >= 32)
+			{
+				return false;
+			}
+			Params.AddIgnoredComponent(Hit.GetComponent());
+			continue;
+		}
+		if (Hit.bStartPenetrating || Hit.Location.ContainsNaN())
+		{
+			return false;
+		}
+		OutOrigin = Hit.Location;
+		return true;
+	}
+}
+
+bool AProximaCharacter::HasSafeAuthoritativePlacement() const
+{
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	return IsValid(Capsule) && HasSafeAuthoritativePlacementAt(Capsule->GetComponentLocation(), Capsule->GetComponentQuat());
+}
+
+bool AProximaCharacter::HasSafeAuthoritativePlacementAt(const FVector& Position, const FQuat& Rotation) const
+{
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const UWorld* World = GetWorld();
+	if (!HasAuthority() || !World || World->GetNetMode() == NM_Client || !World->GetPhysicsScene() ||
+		!IsValid(Capsule) || !Capsule->IsRegistered() || !GetActorEnableCollision() ||
+		!Capsule->IsQueryCollisionEnabled() || Capsule->GetCollisionObjectType() != ECC_Pawn ||
+		Capsule->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block ||
+		Capsule->GetCollisionResponseToChannel(ECC_WorldDynamic) != ECR_Block)
+	{
+		return false;
+	}
+	const float Radius = Capsule->GetScaledCapsuleRadius();
+	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	if (Position.ContainsNaN() || Rotation.ContainsNaN() || !Rotation.IsNormalized() ||
+		!Rotation.GetUpVector().Equals(FVector::UpVector, KINDA_SMALL_NUMBER) || !FMath::IsFinite(Radius) ||
+		!FMath::IsFinite(HalfHeight) || Radius <= 0.0f || HalfHeight < Radius)
+	{
+		return false;
+	}
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(ProximaPlayerPlacement), false, this);
+	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
+	if (World->OverlapBlockingTestByChannel(Position, Rotation, Capsule->GetCollisionObjectType(),
+		FCollisionShape::MakeCapsule(Radius, HalfHeight), Params, Responses))
+	{
+		return false;
+	}
+	FVector ViewOrigin;
+	return ResolveViewOriginAt(Position, ViewOrigin);
+}
+
+void AProximaCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	FVector Origin;
+	const bool bResolved = ResolveTrustedViewOrigin(Origin);
+	OutResult.Location = bResolved ? Origin : GetActorLocation();
+	APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	APlayerCameraManager* CameraManager = IsValid(PlayerController) && PlayerController->IsLocalController()
+		? PlayerController->PlayerCameraManager : nullptr;
+	if (bResolved || !IsValid(CameraManager))
+	{
+		ClearObstructedViewFade();
+	}
+	else
+	{
+		if (ObstructedViewFadeManager.IsValid() && ObstructedViewFadeManager.Get() != CameraManager)
+		{
+			ClearObstructedViewFade();
+		}
+		ObstructedViewFadeManager = CameraManager;
+		CameraManager->SetManualCameraFade(1.0f, FLinearColor::Black, false);
+	}
+}
+
+void AProximaCharacter::ClearObstructedViewFade()
+{
+	if (APlayerCameraManager* CameraManager = ObstructedViewFadeManager.Get())
+	{
+		CameraManager->StopCameraFade();
+	}
+	ObstructedViewFadeManager.Reset();
+}
+
 bool AProximaCharacter::IsMoveInputIgnored() const
 {
 	return (HealthComponent && HealthComponent->IsEliminated()) || Super::IsMoveInputIgnored();
 }
 
+bool AProximaCharacter::SetMovementStanceOnServer(const EProximaPlayerStance NewStance)
+{
+	if (!HasAuthority() || (HealthComponent && HealthComponent->IsEliminated()) ||
+		static_cast<uint8>(NewStance) > static_cast<uint8>(EProximaPlayerStance::Prone) || !HasValidMovementSpeeds())
+	{
+		return false;
+	}
+	if (MovementStance == NewStance)
+	{
+		return true;
+	}
+	if (!CanFitCapsuleForStance(NewStance))
+	{
+		return false;
+	}
+
+	MovementStance = NewStance;
+	if (MovementStance != EProximaPlayerStance::Standing)
+	{
+		MovementGait = EProximaPlayerGait::Walk;
+	}
+	ApplyMovementStance(MovementStance, true);
+	ApplyMovementGait();
+	if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+	{
+		Movement->SyncTrustedAuthorityState();
+	}
+	ForceNetUpdate();
+	return true;
+}
+
+bool AProximaCharacter::SetMovementGaitOnServer(const EProximaPlayerGait NewGait)
+{
+	if (!HasAuthority() || (HealthComponent && HealthComponent->IsEliminated()) ||
+		static_cast<uint8>(NewGait) > static_cast<uint8>(EProximaPlayerGait::Run) || !HasValidMovementSpeeds() ||
+		(NewGait == EProximaPlayerGait::Run && MovementStance != EProximaPlayerStance::Standing))
+	{
+		return false;
+	}
+	if (MovementGait == NewGait)
+	{
+		return true;
+	}
+
+	MovementGait = NewGait;
+	ApplyMovementGait();
+	if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+	{
+		Movement->SyncTrustedAuthorityState();
+	}
+	ForceNetUpdate();
+	return true;
+}
+
+bool AProximaCharacter::IsValidMovementRequestOwner() const
+{
+	const AProximaGameMode* RaidGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+	return HasAuthority() && IsPlayerControlled() && GetController() && GetController()->GetPawn() == this &&
+		(!HealthComponent || !HealthComponent->IsEliminated()) && RaidGameMode && RaidGameMode->IsActiveParticipant(this);
+}
+
+bool AProximaCharacter::HasValidMovementSpeeds() const
+{
+	constexpr float MaximumAllowedSpeed = 1200.0f;
+	return FMath::IsFinite(WalkSpeed) && WalkSpeed > 0.0f && WalkSpeed <= MaximumAllowedSpeed &&
+		FMath::IsFinite(RunSpeed) && RunSpeed > 0.0f && RunSpeed <= MaximumAllowedSpeed &&
+		FMath::IsFinite(CrouchSpeed) && CrouchSpeed > 0.0f && CrouchSpeed <= MaximumAllowedSpeed &&
+		FMath::IsFinite(CrawlSpeed) && CrawlSpeed > 0.0f && CrawlSpeed <= MaximumAllowedSpeed;
+}
+
+bool AProximaCharacter::CanFitCapsuleForStance(const EProximaPlayerStance Stance) const
+{
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const UWorld* World = GetWorld();
+	if (!IsValid(Capsule) || !Capsule->IsRegistered() || !IsValid(World) || !World->GetPhysicsScene())
+	{
+		return false;
+	}
+	if (!FMath::IsFinite(StandingCapsuleRadius) || !FMath::IsFinite(StandingCapsuleHalfHeight) ||
+		StandingCapsuleRadius <= 0.0f || StandingCapsuleHalfHeight < StandingCapsuleRadius)
+	{
+		return false;
+	}
+
+	float Radius = StandingCapsuleRadius;
+	float HalfHeight = StandingCapsuleHalfHeight;
+	switch (Stance)
+	{
+	case EProximaPlayerStance::Standing:
+		break;
+	case EProximaPlayerStance::Crouched:
+		HalfHeight = FMath::Clamp(CrouchedCapsuleHalfHeight, Radius, StandingCapsuleHalfHeight);
+		break;
+	case EProximaPlayerStance::Prone:
+		Radius = FMath::Min(ProneCapsuleRadius, StandingCapsuleRadius);
+		HalfHeight = FMath::Clamp(ProneCapsuleHalfHeight, Radius, FMath::Max(CrouchedCapsuleHalfHeight, Radius));
+		break;
+	default:
+		return false;
+	}
+
+	if (!FMath::IsFinite(Radius) || !FMath::IsFinite(HalfHeight) || Radius <= 0.0f || HalfHeight < Radius)
+	{
+		return false;
+	}
+
+	const FVector ComponentScale = Capsule->GetComponentScale().GetAbs();
+	const float RadiusScale = FMath::Min(ComponentScale.X, ComponentScale.Y);
+	const float HalfHeightScale = ComponentScale.Z;
+	if (!FMath::IsFinite(RadiusScale) || !FMath::IsFinite(HalfHeightScale) ||
+		RadiusScale <= 0.0f || HalfHeightScale <= 0.0f)
+	{
+		return false;
+	}
+
+	const float CurrentHalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
+	const UCharacterMovementComponent* Movement = GetCharacterMovement();
+	const FVector GravityDirection = Movement ? Movement->GetGravityDirection().GetSafeNormal() : FVector(0.0f, 0.0f, -1.0f);
+	const FVector CapsuleUp = GravityDirection.IsNearlyZero() ? FVector::UpVector : -GravityDirection;
+	const FVector CandidateLocation = GetActorLocation() + CapsuleUp * ((HalfHeight - CurrentHalfHeight) * HalfHeightScale);
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ProximaStanceFit), false, this);
+	const FCollisionShape CandidateShape = FCollisionShape::MakeCapsule(Radius * RadiusScale, HalfHeight * HalfHeightScale);
+	return !World->OverlapBlockingTestByChannel(CandidateLocation, Capsule->GetComponentQuat(), ECC_Pawn, CandidateShape, QueryParams);
+}
+
+void AProximaCharacter::ApplyMovementStance(const EProximaPlayerStance Stance, const bool bPreserveFeet)
+{
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	USkeletalMeshComponent* CharacterMesh = GetMesh();
+	if (!IsValid(Capsule) || !IsValid(CharacterMesh))
+	{
+		return;
+	}
+
+	float Radius = StandingCapsuleRadius;
+	float HalfHeight = StandingCapsuleHalfHeight;
+	switch (Stance)
+	{
+	case EProximaPlayerStance::Crouched:
+		HalfHeight = FMath::Clamp(CrouchedCapsuleHalfHeight, Radius, StandingCapsuleHalfHeight);
+		break;
+	case EProximaPlayerStance::Prone:
+		Radius = FMath::Min(ProneCapsuleRadius, StandingCapsuleRadius);
+		HalfHeight = FMath::Clamp(ProneCapsuleHalfHeight, Radius, FMath::Max(CrouchedCapsuleHalfHeight, Radius));
+		break;
+	case EProximaPlayerStance::Standing:
+	default:
+		break;
+	}
+
+	const float PreviousHalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
+	if (bPreserveFeet && !FMath::IsNearlyEqual(PreviousHalfHeight, HalfHeight))
+	{
+		const float HalfHeightScale = FMath::Abs(Capsule->GetComponentScale().Z);
+		const UCharacterMovementComponent* Movement = GetCharacterMovement();
+		const FVector GravityDirection = Movement ? Movement->GetGravityDirection().GetSafeNormal() : FVector(0.0f, 0.0f, -1.0f);
+		const FVector CapsuleUp = GravityDirection.IsNearlyZero() ? FVector::UpVector : -GravityDirection;
+		const FVector NewLocation = GetActorLocation() + CapsuleUp * ((HalfHeight - PreviousHalfHeight) * HalfHeightScale);
+		SetActorLocation(NewLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	Capsule->SetCapsuleSize(Radius, HalfHeight, true);
+
+	FVector MeshLocation = StandingMeshRelativeLocation;
+	MeshLocation.Z += StandingCapsuleHalfHeight - HalfHeight;
+	CharacterMesh->SetRelativeLocation(MeshLocation);
+}
+
+void AProximaCharacter::ApplyMovementGait()
+{
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (!IsValid(Movement) || !HasValidMovementSpeeds())
+	{
+		return;
+	}
+
+	float NewSpeed = WalkSpeed;
+	switch (MovementStance)
+	{
+	case EProximaPlayerStance::Crouched:
+		NewSpeed = CrouchSpeed;
+		break;
+	case EProximaPlayerStance::Prone:
+		NewSpeed = CrawlSpeed;
+		break;
+	case EProximaPlayerStance::Standing:
+	default:
+		NewSpeed = MovementGait == EProximaPlayerGait::Run ? RunSpeed : WalkSpeed;
+		break;
+	}
+
+	if (FMath::IsFinite(NewSpeed) && NewSpeed > 0.0f)
+	{
+		Movement->MaxWalkSpeed = NewSpeed;
+	}
+}
+
+void AProximaCharacter::OnRep_MovementStance()
+{
+	ApplyMovementStance(MovementStance, false);
+	ApplyMovementGait();
+}
+
+void AProximaCharacter::OnRep_MovementGait()
+{
+	ApplyMovementGait();
+}
+
+bool AProximaCharacter::ApplyMovementIntent(const EProximaPlayerStance Stance, const EProximaPlayerGait Gait)
+{
+	if (static_cast<uint8>(Stance) > static_cast<uint8>(EProximaPlayerStance::Prone) ||
+		static_cast<uint8>(Gait) > static_cast<uint8>(EProximaPlayerGait::Run) ||
+		(Gait == EProximaPlayerGait::Run && Stance != EProximaPlayerStance::Standing) ||
+		!HasValidMovementSpeeds() || (HealthComponent && HealthComponent->IsEliminated()) ||
+		(Stance != MovementStance && !CanFitCapsuleForStance(Stance)))
+	{
+		return false;
+	}
+	if (HasAuthority())
+	{
+		return IsValidMovementRequestOwner() && SetMovementStanceOnServer(Stance) && SetMovementGaitOnServer(Gait);
+	}
+	if (GetLocalRole() != ROLE_AutonomousProxy || !IsLocallyControlled())
+	{
+		return false;
+	}
+	if (MovementStance != Stance)
+	{
+		MovementStance = Stance;
+		ApplyMovementStance(Stance, true);
+	}
+	MovementGait = Gait;
+	ApplyMovementGait();
+	return true;
+}
+
+void AProximaCharacter::ApplyMovementCorrection(const EProximaPlayerStance Stance, const EProximaPlayerGait Gait)
+{
+	if (GetLocalRole() == ROLE_AutonomousProxy && IsLocallyControlled())
+	{
+		MovementStance = Stance;
+		MovementGait = Gait;
+		ApplyMovementStance(Stance, false);
+		ApplyMovementGait();
+	}
+}
+
 void AProximaCharacter::UnPossessed()
 {
+	ClearObstructedViewFade();
 	RemoveNativeInputMappings();
+	if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+	{
+		Movement->ResetIntentForOwnershipLoss();
+	}
 	if (InteractionComponent)
 	{
 		InteractionComponent->ClearInteractionForOwnershipLoss();
 	}
 	if (HasAuthority())
 	{
+		SetMovementGaitOnServer(EProximaPlayerGait::Walk);
 		if (ThreatWarningComponent)
 		{
 			ThreatWarningComponent->ResetThreatSources();
@@ -101,6 +513,7 @@ void AProximaCharacter::UnPossessed()
 
 void AProximaCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	ClearObstructedViewFade();
 	RemoveNativeInputMappings();
 	if (InteractionComponent)
 	{
@@ -119,6 +532,14 @@ void AProximaCharacter::OnRep_Controller()
 	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
 	if (!PlayerController || PlayerController->GetPawn() != this || PlayerController->PlayerInput != NativePlayerInput.Get())
 	{
+		if (!PlayerController || !PlayerController->IsLocalController() || PlayerController->GetPawn() != this)
+		{
+			if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+			{
+				Movement->ResetIntentForOwnershipLoss();
+			}
+		}
+		ClearObstructedViewFade();
 		RemoveNativeInputMappings();
 		if (InteractionComponent)
 		{
@@ -142,6 +563,21 @@ void AProximaCharacter::OnRep_Controller()
 void AProximaCharacter::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
+	if (IsValid(GetCapsuleComponent()))
+	{
+		StandingCapsuleRadius = GetCapsuleComponent()->GetUnscaledCapsuleRadius();
+		StandingCapsuleHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	}
+	if (IsValid(GetMesh()))
+	{
+		StandingMeshRelativeLocation = GetMesh()->GetRelativeLocation();
+	}
+	ApplyMovementStance(MovementStance, false);
+	if (!HasValidMovementSpeeds())
+	{
+		UE_LOG(LogProximaPlayer, Error, TEXT("%s has invalid locomotion speed settings; movement requests will fail closed."), *GetName());
+	}
+	ApplyMovementGait();
 	if (HealthComponent)
 	{
 		HealthComponent->OnEliminated.AddUniqueDynamic(this, &AProximaCharacter::HandleEliminated);
@@ -327,10 +763,25 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 		PlayerInputComponent->BindAxis(NativeRightAxis, this, &AProximaCharacter::NativeMoveRight);
 		PlayerInputComponent->BindAxisKey(EKeys::MouseX, this, &AProximaCharacter::NativeLookYaw);
 		PlayerInputComponent->BindAxisKey(EKeys::MouseY, this, &AProximaCharacter::NativeLookPitch);
+		PlayerInputComponent->BindAxisKey(EKeys::Gamepad_RightX, this, &AProximaCharacter::NativeGamepadLookYaw);
+		PlayerInputComponent->BindAxisKey(EKeys::Gamepad_RightY, this, &AProximaCharacter::NativeGamepadLookPitch);
 		PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &AProximaCharacter::RequestInteraction);
 		PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AProximaCharacter::RequestFire);
 		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AProximaCharacter::RequestReload);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &AProximaCharacter::RequestInteraction);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_RightTrigger, IE_Pressed, this, &AProximaCharacter::RequestFire);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AProximaCharacter::RequestReload);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AProximaCharacter::RequestRun);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Released, this, &AProximaCharacter::RequestWalk);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &AProximaCharacter::RequestProneToggle);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &AProximaCharacter::RequestCrouchToggle);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &AProximaCharacter::RequestStand);
+		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AProximaCharacter::RequestRun);
+		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Released, this, &AProximaCharacter::RequestWalk);
+		PlayerInputComponent->BindKey(EKeys::LeftAlt, IE_Pressed, this, &AProximaCharacter::RequestWalk);
+		PlayerInputComponent->BindKey(EKeys::C, IE_Pressed, this, &AProximaCharacter::RequestCrouchToggle);
+		PlayerInputComponent->BindKey(EKeys::Z, IE_Pressed, this, &AProximaCharacter::RequestProneToggle);
+		PlayerInputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AProximaCharacter::RequestStand);
 		BoundPlayerInputComponent = PlayerInputComponent;
 		BoundInputConfig.Reset();
 		bBoundNativeInput = true;
@@ -411,6 +862,53 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	{
 		UE_LOG(LogProximaPlayer, Warning, TEXT("%s needs a boolean reload action."), *GetName());
 	}
+
+	if (InputConfig->RunAction && InputConfig->RunAction->ValueType == EInputActionValueType::Boolean)
+	{
+		EnhancedInput->BindAction(InputConfig->RunAction, ETriggerEvent::Started, this, &AProximaCharacter::RequestRun);
+		EnhancedInput->BindAction(InputConfig->RunAction, ETriggerEvent::Completed, this, &AProximaCharacter::RequestWalk);
+		EnhancedInput->BindAction(InputConfig->RunAction, ETriggerEvent::Canceled, this, &AProximaCharacter::RequestWalk);
+	}
+	else
+	{
+		UE_LOG(LogProximaPlayer, Warning, TEXT("%s needs a boolean run action."), *GetName());
+	}
+
+	if (InputConfig->WalkAction && InputConfig->WalkAction->ValueType == EInputActionValueType::Boolean)
+	{
+		EnhancedInput->BindAction(InputConfig->WalkAction, ETriggerEvent::Started, this, &AProximaCharacter::RequestWalk);
+	}
+	else
+	{
+		UE_LOG(LogProximaPlayer, Warning, TEXT("%s has no boolean walk action."), *GetName());
+	}
+
+	if (InputConfig->CrouchAction && InputConfig->CrouchAction->ValueType == EInputActionValueType::Boolean)
+	{
+		EnhancedInput->BindAction(InputConfig->CrouchAction, ETriggerEvent::Started, this, &AProximaCharacter::RequestCrouchToggle);
+	}
+	else
+	{
+		UE_LOG(LogProximaPlayer, Warning, TEXT("%s has no boolean crouch action."), *GetName());
+	}
+
+	if (InputConfig->ProneAction && InputConfig->ProneAction->ValueType == EInputActionValueType::Boolean)
+	{
+		EnhancedInput->BindAction(InputConfig->ProneAction, ETriggerEvent::Started, this, &AProximaCharacter::RequestProneToggle);
+	}
+	else
+	{
+		UE_LOG(LogProximaPlayer, Warning, TEXT("%s has no boolean prone action."), *GetName());
+	}
+
+	if (InputConfig->StandAction && InputConfig->StandAction->ValueType == EInputActionValueType::Boolean)
+	{
+		EnhancedInput->BindAction(InputConfig->StandAction, ETriggerEvent::Started, this, &AProximaCharacter::RequestStand);
+	}
+	else
+	{
+		UE_LOG(LogProximaPlayer, Warning, TEXT("%s has no boolean stand action."), *GetName());
+	}
 	BoundPlayerInputComponent = PlayerInputComponent;
 	BoundInputConfig = InputConfig;
 	bBoundNativeInput = false;
@@ -438,8 +936,10 @@ bool AProximaCharacter::InstallNativeInputMappings()
 	}
 	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::W, 1.0f));
 	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::S, -1.0f));
+	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::Gamepad_LeftY, 1.0f));
 	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::D, 1.0f));
 	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::A, -1.0f));
+	PlayerInput->AddAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::Gamepad_LeftX, 1.0f));
 	NativePlayerInput = PlayerInput;
 	return true;
 }
@@ -450,8 +950,10 @@ void AProximaCharacter::RemoveNativeInputMappings()
 	{
 		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::W, 1.0f));
 		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::S, -1.0f));
+		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeForwardAxis, EKeys::Gamepad_LeftY, 1.0f));
 		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::D, 1.0f));
 		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::A, -1.0f));
+		PlayerInput->RemoveAxisMapping(FInputAxisKeyMapping(NativeRightAxis, EKeys::Gamepad_LeftX, 1.0f));
 	}
 	NativePlayerInput.Reset();
 }
@@ -474,6 +976,22 @@ void AProximaCharacter::NativeLookYaw(float Value)
 void AProximaCharacter::NativeLookPitch(float Value)
 {
 	AddControllerPitchInput(-Value);
+}
+
+void AProximaCharacter::NativeGamepadLookYaw(float Value)
+{
+	if (GetWorld())
+	{
+		AddControllerYawInput(Value * 45.0f * GetWorld()->GetDeltaSeconds());
+	}
+}
+
+void AProximaCharacter::NativeGamepadLookPitch(float Value)
+{
+	if (GetWorld())
+	{
+		AddControllerPitchInput(-Value * 45.0f * GetWorld()->GetDeltaSeconds());
+	}
 }
 
 void AProximaCharacter::Move(const FInputActionValue& Value)
@@ -511,5 +1029,73 @@ void AProximaCharacter::RequestReload()
 	if (WeaponComponent)
 	{
 		WeaponComponent->RequestReload(FGuid::NewGuid());
+	}
+}
+
+void AProximaCharacter::RequestRun()
+{
+	if (!IsMoveInputIgnored() && IsLocallyControlled())
+	{
+		if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+		{
+			Movement->RequestRun(true);
+		}
+	}
+}
+
+void AProximaCharacter::RequestWalk()
+{
+	if (IsLocallyControlled())
+	{
+		if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+		{
+			Movement->RequestRun(false);
+		}
+	}
+}
+
+void AProximaCharacter::CancelHeldRunInput()
+{
+	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	if (IsValid(PlayerController) && PlayerController->IsLocalController() && PlayerController->GetPawn() == this)
+	{
+		RequestWalk();
+	}
+}
+
+void AProximaCharacter::RequestCrouchToggle()
+{
+	if (IsLocallyControlled() && !IsMoveInputIgnored())
+	{
+		if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+		{
+			const uint8 CurrentStance = Movement->GetDesiredIntent() & 3u;
+			Movement->RequestStance(static_cast<uint8>(CurrentStance == static_cast<uint8>(EProximaPlayerStance::Crouched)
+				? EProximaPlayerStance::Standing : EProximaPlayerStance::Crouched));
+		}
+	}
+}
+
+void AProximaCharacter::RequestProneToggle()
+{
+	if (IsLocallyControlled() && !IsMoveInputIgnored())
+	{
+		if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+		{
+			const uint8 CurrentStance = Movement->GetDesiredIntent() & 3u;
+			Movement->RequestStance(static_cast<uint8>(CurrentStance == static_cast<uint8>(EProximaPlayerStance::Prone)
+				? EProximaPlayerStance::Standing : EProximaPlayerStance::Prone));
+		}
+	}
+}
+
+void AProximaCharacter::RequestStand()
+{
+	if (IsLocallyControlled() && !IsMoveInputIgnored())
+	{
+		if (UProximaCharacterMovement* Movement = Cast<UProximaCharacterMovement>(GetCharacterMovement()))
+		{
+			Movement->RequestStance(static_cast<uint8>(EProximaPlayerStance::Standing));
+		}
 	}
 }

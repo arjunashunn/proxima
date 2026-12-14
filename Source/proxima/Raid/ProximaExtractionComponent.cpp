@@ -1,10 +1,13 @@
 #include "Raid/ProximaExtractionComponent.h"
 
+#include "Combat/ProximaHealthComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
+#include "Interaction/ProximaInteractionComponent.h"
+#include "Inventory/ProximaInventoryComponent.h"
 #include "Raid/ProximaExtractionZone.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
@@ -119,16 +122,36 @@ void UProximaExtractionComponent::ServerRequestCancelExtraction_Implementation()
 	}
 }
 
-void UProximaExtractionComponent::BeginExtractionOnServer(AProximaExtractionZone* Zone)
+bool UProximaExtractionComponent::CanInteractWithZoneOnServer(const AProximaExtractionZone* Zone) const
+{
+	if (!IsEligibleOnServer(Zone)) return false;
+	if (ExtractionState == EProximaExtractionState::Starting || ExtractionState == EProximaExtractionState::Holding)
+		return ActiveZone == Zone;
+	return ExtractionState == EProximaExtractionState::Inactive || ExtractionState == EProximaExtractionState::Cancelled;
+}
+
+bool UProximaExtractionComponent::InteractWithZoneOnServer(AProximaExtractionZone* Zone)
+{
+	if (!CanInteractWithZoneOnServer(Zone)) return false;
+	if (ExtractionState == EProximaExtractionState::Starting || ExtractionState == EProximaExtractionState::Holding)
+	{
+		CancelOnServer(TEXT("ParticipantCancelled"));
+		return ExtractionState == EProximaExtractionState::Cancelled;
+	}
+	return BeginExtractionOnServer(Zone);
+}
+
+bool UProximaExtractionComponent::BeginExtractionOnServer(AProximaExtractionZone* Zone)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority() || !IsValid(Zone) || Zone->GetWorld() != GetWorld() || !Zone->IsConfigured())
 	{
-		return;
+		return false;
 	}
 
-	if (ExtractionState == EProximaExtractionState::Complete || ExtractionState == EProximaExtractionState::Starting || ExtractionState == EProximaExtractionState::Holding)
+	if (ExtractionState == EProximaExtractionState::Complete || ExtractionState == EProximaExtractionState::Settling ||
+		ExtractionState == EProximaExtractionState::Starting || ExtractionState == EProximaExtractionState::Holding)
 	{
-		return;
+		return false;
 	}
 
 	if (ExtractionState == EProximaExtractionState::Cancelled)
@@ -139,8 +162,8 @@ void UProximaExtractionComponent::BeginExtractionOnServer(AProximaExtractionZone
 	ActiveZone = Zone;
 	ActiveHoldDurationSeconds = Zone->HoldDurationSeconds;
 	EndpointId = Zone->EndpointId;
-	AttemptId.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-	IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	AttemptId.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
+	IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
 	StartedAtServerTime = GetServerTime();
 	HoldStartedAtServerTime = 0.0f;
 	CompletedAtServerTime = 0.0f;
@@ -151,11 +174,14 @@ void UProximaExtractionComponent::BeginExtractionOnServer(AProximaExtractionZone
 		ExtractionState = EProximaExtractionState::Cancelled;
 		CancellationReason = TEXT("Ineligible");
 		++Sequence;
-		return;
+		GetOwner()->ForceNetUpdate();
+		return false;
 	}
 
 	ExtractionState = EProximaExtractionState::Starting;
 	++Sequence;
+	GetOwner()->ForceNetUpdate();
+	return true;
 }
 
 bool UProximaExtractionComponent::IsEligibleOnServer(const AProximaExtractionZone* Zone) const
@@ -172,8 +198,16 @@ bool UProximaExtractionComponent::IsEligibleOnServer(const AProximaExtractionZon
 		const APlayerController* PlayerController = OwnerPawn ? Cast<APlayerController>(OwnerPawn->GetController()) : nullptr;
 		const APlayerState* PlayerState = PlayerController ? PlayerController->GetPlayerState<APlayerState>() : nullptr;
 		const AProximaGameState* RaidGameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+		const AProximaGameMode* RaidGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
+		const UProximaHealthComponent* Health = OwnerPawn ? OwnerPawn->FindComponentByClass<UProximaHealthComponent>() : nullptr;
+		const UProximaInteractionComponent* Interaction = OwnerPawn ? OwnerPawn->FindComponentByClass<UProximaInteractionComponent>() : nullptr;
 		return bParticipantIdentityBound && BoundParticipantId.IsValid() && PlayerController && PlayerState &&
-			RaidGameState && RaidGameState->RaidPhase == EProximaRaidPhase::Active;
+			RaidGameState && RaidGameState->RaidPhase == EProximaRaidPhase::Active && RaidGameMode &&
+			RaidGameMode->IsActiveParticipant(OwnerPawn) && Health && Health->HasAuthoritativeHealthPolicy() &&
+			!Health->IsEliminated() &&
+			FMath::IsFinite(Health->GetHealth()) && Health->GetHealth() > 0.0f && Interaction &&
+			!UProximaInventoryComponent::IsActorInventoryMutationFencedOnServer(OwnerPawn) &&
+			Interaction->IsTargetReachableOnServer(const_cast<AProximaExtractionZone*>(Zone));
 	};
 
 	if (!HasNativeEligibility())
@@ -181,13 +215,9 @@ bool UProximaExtractionComponent::IsEligibleOnServer(const AProximaExtractionZon
 		return false;
 	}
 
-	if (!bRequiresInjectedExtractionPolicy)
-	{
-		return true;
-	}
-
 	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
-	return InjectedExtractionPolicy.IsBound() && InjectedExtractionPolicy.Execute(OwnerPawn, Zone) && HasNativeEligibility();
+	return bRequiresInjectedExtractionPolicy && InjectedExtractionPolicy.IsBound() &&
+		InjectedExtractionPolicy.Execute(OwnerPawn, Zone) && HasNativeEligibility();
 }
 
 void UProximaExtractionComponent::AdvanceOnServer()
@@ -217,14 +247,10 @@ void UProximaExtractionComponent::AdvanceOnServer()
 		AProximaGameMode* RaidGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr;
 		if (!RaidGameMode || !RaidGameMode->RecordExtractionOutcome(this))
 		{
-			CancelOnServer(TEXT("FinalizationRejected"));
+			CancelOnServer(CancellationReason.IsEmpty() ? TEXT("FinalizationRejected") : *CancellationReason);
 			return;
 		}
-
-		CompletedAtServerTime = Now;
-		ExtractionState = EProximaExtractionState::Complete;
-		++Sequence;
-		RaidGameMode->UpdateRaidCompletionState();
+		return;
 	}
 }
 
@@ -238,6 +264,7 @@ void UProximaExtractionComponent::CancelOnServer(const TCHAR* Reason)
 	ExtractionState = EProximaExtractionState::Cancelled;
 	CancellationReason = Reason;
 	++Sequence;
+	GetOwner()->ForceNetUpdate();
 }
 
 void UProximaExtractionComponent::ResetCancelledOnServer()

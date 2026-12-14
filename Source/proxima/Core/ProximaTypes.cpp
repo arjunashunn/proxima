@@ -5,7 +5,7 @@ bool FProximaRaidId::TryToGuid(FGuid& OutGuid) const
 	OutGuid.Invalidate();
 	FGuid Parsed;
 	if (!FGuid::ParseExact(Value, EGuidFormats::Digits, Parsed) || !Parsed.IsValid() ||
-		!Value.Equals(Parsed.ToString(EGuidFormats::Digits), ESearchCase::CaseSensitive))
+		!Value.Equals(Parsed.ToString(EGuidFormats::DigitsLower), ESearchCase::CaseSensitive))
 	{
 		return false;
 	}
@@ -22,6 +22,6 @@ bool FProximaRaidId::TryFromGuid(const FGuid& Guid, FProximaRaidId& OutRaidId)
 		return false;
 	}
 
-	OutRaidId.Value = Guid.ToString(EGuidFormats::Digits);
+	OutRaidId.Value = Guid.ToString(EGuidFormats::DigitsLower);
 	return true;
 }

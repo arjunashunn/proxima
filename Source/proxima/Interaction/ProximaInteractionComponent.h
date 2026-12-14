@@ -21,12 +21,40 @@ enum class EProximaInteractionResult : uint8
 	LineOfSightBlocked UMETA(DisplayName = "Line Of Sight Blocked"),
 	Unavailable UMETA(DisplayName = "Unavailable"),
 	Unauthorized UMETA(DisplayName = "Unauthorized"),
-	DuplicateRequest UMETA(DisplayName = "Duplicate Request")
+	DuplicateRequest UMETA(DisplayName = "Duplicate Request"),
+	Obstructed UMETA(DisplayName = "Obstructed")
+};
+
+UENUM(BlueprintType)
+enum class EProximaLootRecoveryStatus : uint8
+{
+	Pending,
+	Committed,
+	Rejected,
+	Conflict
+};
+
+USTRUCT(BlueprintType)
+struct FProximaLootRecoveryUpdate
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Interaction|Loot")
+	FGuid OperationId;
+	UPROPERTY(BlueprintReadOnly, Category = "Interaction|Loot")
+	FGuid ItemId;
+	UPROPERTY(BlueprintReadOnly, Category = "Interaction|Loot")
+	EProximaLootRecoveryStatus Status = EProximaLootRecoveryStatus::Pending;
+	UPROPERTY(BlueprintReadOnly, Category = "Interaction|Loot")
+	FName Reason;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FProximaInteractionResultDelegate, AActor*, Target, EProximaInteractionResult, Result);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FProximaLootSearchResultDelegate, AProximaLootSource*, Target, bool, bAccepted, bool, bCurrentAtServerResponse, const TArray<FProximaLootViewItem>&, Items);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FProximaLootTakeResultDelegate, FGuid, OperationId, bool, bAccepted, FName, Reason);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FProximaLootTakeProgressDelegate, FGuid, OperationId, FName, Reason);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FProximaLootRecoveryUpdateDelegate, FGuid, OperationId, FGuid, ItemId,
+	EProximaLootRecoveryStatus, Status, FName, Reason);
 DECLARE_DELEGATE_RetVal_OneParam(bool, FProximaLootRequestValidator, const APawn*);
 
 UCLASS(ClassGroup=(Interaction), meta=(BlueprintSpawnableComponent))
@@ -70,6 +98,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Interaction|Loot")
 	void RequestLootTake(FGuid ItemId, FGuid OperationId);
 
+	// Trusted raid reconciliation only: this API does not verify or apply a receipt.
+	bool QueueLootRecoveryUpdateOnServer(FGuid OperationId, FGuid ItemId, EProximaLootRecoveryStatus Status, FName Reason);
+	FGuid GetLootRecoverySessionIdOnServer() const;
+	// Local possession epoch only; never use this token as authorization.
+	FGuid GetLocalInteractionSessionId() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Interaction|Loot")
+	void GetCurrentLootRecoveryUpdates(TArray<FProximaLootRecoveryUpdate>& OutUpdates) const;
+
 	bool GetServerConfirmedLootSnapshot(AProximaLootSource*& OutTarget, TArray<FProximaLootViewItem>& OutItems) const;
 
 	bool IsTargetReachableOnServer(AActor* Target) const;
@@ -87,12 +124,21 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Interaction|Loot")
 	FProximaLootTakeResultDelegate OnLootTakeResult;
 
+	UPROPERTY(BlueprintAssignable, Category = "Interaction|Loot")
+	FProximaLootTakeProgressDelegate OnLootTakeProgress;
+
+	UPROPERTY(BlueprintAssignable, Category = "Interaction|Loot")
+	FProximaLootRecoveryUpdateDelegate OnLootRecoveryUpdate;
+
 protected:
 	friend class FProximaLootClaimTest;
 	friend class FProximaInteractionAcquisitionTest;
+	friend class FProximaDoorObstructionTest;
 	friend class FProximaInteractionReplayTest;
 	friend class FProximaInteractionOwnershipTest;
 	friend class FProximaInteractionTakeResultsTest;
+	friend class FProximaInteractionDeferredTakeTest;
+	friend class FProximaLootRecoveryNotificationTest;
 	friend class FProximaRaidTrustedBootstrapTest;
 	friend class FProximaRaidHUDInteractionTest;
 	friend class FProximaGraphicsMenuInputTest;
@@ -112,16 +158,48 @@ protected:
 	uint32 LastLootRequestId = 0;
 	uint32 PendingLootSearchRequestId = 0;
 	bool bPendingSearchAutomatic = false;
-	uint32 PendingInteractionRequestId = 0;
-	bool bPendingInteractionAutomatic = false;
-	TWeakObjectPtr<AActor> PendingInteractionTarget;
-	struct FPendingLootTake
+	struct FPendingInteraction
 	{
-		FGuid OperationId;
+		TWeakObjectPtr<AActor> Target;
 		TWeakObjectPtr<APlayerController> Controller;
 		TWeakObjectPtr<ULocalPlayer> LocalPlayer;
 	};
+	TMap<uint32, FPendingInteraction> PendingInteractions;
+	struct FPendingLootTake
+	{
+		FGuid OperationId;
+		FGuid ItemId;
+		FGuid LastAttemptSnapshotId;
+		TWeakObjectPtr<AProximaLootSource> Source;
+		TWeakObjectPtr<APlayerController> Controller;
+		TWeakObjectPtr<ULocalPlayer> LocalPlayer;
+		bool bRetryable = false;
+	};
 	TMap<uint32, FPendingLootTake> PendingLootTakes;
+	struct FDeferredLootTake
+	{
+		FGuid OperationId;
+		FGuid ItemId;
+		FGuid SessionId;
+		FGuid LastAttemptSnapshotId;
+		TWeakObjectPtr<AProximaLootSource> Source;
+		bool bRetryable = false;
+		bool bSourceLossReported = false;
+	};
+	TMap<uint32, FDeferredLootTake> DeferredLootTakes;
+	struct FQueuedLootRecoveryUpdate
+	{
+		FProximaLootRecoveryUpdate Update;
+		bool bNeedsDelivery = true;
+	};
+	TMap<FGuid, FQueuedLootRecoveryUpdate> QueuedLootRecoveryUpdates;
+	TMap<FGuid, FProximaLootRecoveryUpdate> CurrentLootRecoveryUpdates;
+	bool bRecoveryClientReady = false;
+	double LastRecoveryConfirmationTime = -1.0;
+	FGuid ConfirmedRecoverySession;
+	TWeakObjectPtr<APlayerController> RecoveryReadyController;
+	TWeakObjectPtr<ULocalPlayer> RecoveryReadyLocalPlayer;
+	double NextRecoveryReadySend = 0.0;
 	FGuid ActiveLootTransactionSession;
 	TSet<TWeakObjectPtr<AProximaLootSource>> SessionSearchedSources;
 	TMap<TWeakObjectPtr<AProximaLootSource>, FGuid> SessionLootSnapshotIds;
@@ -152,6 +230,10 @@ protected:
 	void ServerRequestLootTake_Implementation(AProximaLootSource* Target, FGuid ItemId, FGuid SnapshotId,
 		FGuid OperationId, FGuid SessionId, uint32 RequestId);
 
+	UFUNCTION(Server, Reliable)
+	void ServerRetryLootTake(AProximaLootSource* Target, FGuid ItemId, FGuid SnapshotId,
+		FGuid OperationId, FGuid SessionId, uint32 OriginalRequestId, uint32 RetryRequestId);
+
 	UFUNCTION(Client, Reliable)
 	void ClientLootSearchResult(AProximaLootSource* Target, FGuid SessionId, uint32 RequestId, bool bAccepted,
 		bool bCurrentAtServerResponse, FGuid SnapshotId, const TArray<FProximaLootViewItem>& Items);
@@ -165,6 +247,19 @@ protected:
 	UFUNCTION(Client, Reliable)
 	void ClientLootTakeResult(FGuid SessionId, uint32 RequestId, FGuid OperationId, bool bAccepted, FName Reason);
 
+	UFUNCTION(Client, Reliable)
+	void ClientLootTakeProgress(FGuid SessionId, uint32 RequestId, FGuid OperationId, FName Reason);
+
+	UFUNCTION(Server, Reliable)
+	void ServerAcknowledgeRecoverySession(FGuid SessionId);
+	UFUNCTION(Client, Reliable)
+	void ClientConfirmRecoverySession(FGuid SessionId);
+	UFUNCTION(Client, Reliable)
+	void ClientLootRecoveryUpdate(FGuid SessionId, FGuid OperationId, FGuid ItemId,
+		EProximaLootRecoveryStatus Status, FName Reason);
+
+	void ResolveDeferredLootTakeOnServer(FGuid SessionId, uint32 RequestId, FGuid OperationId, bool bAccepted, FName Reason);
+	void ProgressDeferredLootTakeOnServer(FGuid SessionId, uint32 RequestId, FGuid OperationId, FName Reason);
 	bool AcceptLootRequestId(uint32 RequestId);
 	bool AcceptInteractionRequestId(uint32 RequestId);
 	bool CanProcessLootRequest(APawn* Pawn, FGuid SessionId, uint32 RequestId);
@@ -189,12 +284,18 @@ protected:
 	AActor* ResolveTarget(bool bAutomaticOnly) const;
 	void SetAutomaticTarget(AActor* Target);
 	void RequestInteractionForTarget(bool bAutomaticOnly);
+	static EProximaInteractionResult GetFailedInteractionResult(AActor* Target);
 	void DispatchInteractionForTarget(bool bAutomaticOnly);
 	void RequestLootSearchForTarget(AProximaLootSource* Target, bool bAutomaticOnly);
-	void TrackLootTakeRequest(uint32 RequestId, const FGuid& OperationId, APlayerController* Controller);
+	void TrackLootTakeRequest(uint32 RequestId, const FGuid& OperationId, APlayerController* Controller,
+		const FGuid& ItemId = FGuid(), AProximaLootSource* Source = nullptr);
 	void ClearCurrentLootSnapshot(AProximaLootSource* ExpectedTarget = nullptr, const FGuid& ExpectedSnapshotId = FGuid());
 	void InvalidateLootBrowseSnapshot(AProximaLootSource* Target);
 	void ValidateLootBrowseSnapshotsOnServer();
+	void NotifyUnavailableDeferredSourcesOnServer();
+	void UpdateRecoverySessionReadiness();
+	void FlushLootRecoveryUpdatesOnServer();
+	bool IsRecoveryClientSessionBound(FGuid SessionId) const;
 
 	// Trusted native test adapters, not remotely callable.
 	void ServerRequestInteraction_Implementation(AActor* Target, uint32 RequestId);
@@ -203,6 +304,7 @@ protected:
 
 	bool IsServerObservedTargetReachable(AActor* Target) const;
 	bool HasLineOfSight(AActor* Target) const;
+	bool GetServerInteractionPoint(AActor* Target, FVector& OutPoint) const;
 	bool HasLocalViewportFocus() const;
 	void RefreshLocalInteractionTarget();
 	AActor* FindCurrentAutomaticTarget() const;

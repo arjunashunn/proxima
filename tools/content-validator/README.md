@@ -4,6 +4,7 @@ Engine-independent, zero-dependency (Node.js ESM) validator for content definiti
 
 ```
 node bin/validate.js <directory> [--json] [--strict]
+node bin/validate-shipboard-catalog.js <catalog.json>
 node --test
 ```
 
@@ -20,3 +21,11 @@ Each `.json` file holds one record or an array of records; directories are walke
 - **Test-only** records set `provenance.test_only: true` and use namespace `testfixture`; they may not be referenced by non-test records.
 
 Schemas contain structure only: no balance numbers, damage, drop rates, or counts. Fixtures live in `content/_fixtures/` and are test-only.
+
+`validate-shipboard-catalog.js` additionally validates the versioned shipboard
+catalog against layouts and checks the catalog-local icon manifest's item
+references, proposed keys/packages, source hashes, PNG dimensions/RGBA
+encoding, and transparent alpha coverage. It does not import, cook, or approve
+assets for runtime use. It also checks the separately versioned local security
+probation and player-health policies, including their exact versioned catalog
+bindings; this does not prove service enforcement or runtime behavior.

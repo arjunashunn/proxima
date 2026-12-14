@@ -1,0 +1,75 @@
+{
+  "status": "draft",
+  "size": [
+    512,
+    512
+  ],
+  "encoding": {
+    "BaseColor": "sRGB RGB",
+    "Roughness": "linear RGB (same value in R,G,B)",
+    "Normal": "linear RGB tangent normal; verify green-channel convention in Unreal",
+    "MetallicRoughness": "linear RGB: R=1, G=roughness, B=metallic (glTF 2.0)"
+  },
+  "materials": {
+    "Hull": {
+      "base": [
+        99,
+        108,
+        105
+      ],
+      "roughness": 0.66,
+      "metallic": 0,
+      "seed": 11
+    },
+    "Deck": {
+      "base": [
+        67,
+        75,
+        76
+      ],
+      "roughness": 0.74,
+      "metallic": 0,
+      "seed": 23
+    },
+    "Safety": {
+      "base": [
+        166,
+        105,
+        34
+      ],
+      "roughness": 0.58,
+      "metallic": 0,
+      "seed": 37
+    },
+    "Transit": {
+      "base": [
+        35,
+        91,
+        104
+      ],
+      "roughness": 0.61,
+      "metallic": 0,
+      "seed": 41
+    },
+    "Reclamation": {
+      "base": [
+        59,
+        100,
+        68
+      ],
+      "roughness": 0.67,
+      "metallic": 0,
+      "seed": 53
+    },
+    "Metal": {
+      "base": [
+        142,
+        145,
+        145
+      ],
+      "roughness": 0.4,
+      "metallic": 1,
+      "seed": 71
+    }
+  }
+}

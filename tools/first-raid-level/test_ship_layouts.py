@@ -1,0 +1,199 @@
+import copy
+import json
+import unittest
+from pathlib import Path
+
+import author_level
+from author_level import _validate_runtime_contracts
+from validate_ship_layouts import (
+    EXPECTED_MAPS,
+    CATALOG_PATH,
+    load_layouts,
+    runtime_contract_gaps,
+    validate_all,
+    validate_catalog_bindings,
+    validate_layout,
+)
+
+
+class ShipLayoutTests(unittest.TestCase):
+    def setUp(self):
+        self.layouts = load_layouts()
+
+    def test_three_distinct_ship_interiors_are_geometrically_navigable(self):
+        self.assertEqual(validate_all(self.layouts), [])
+
+    def test_area_ids_and_map_packages_are_the_agreed_stable_interfaces(self):
+        self.assertEqual(set(self.layouts), set(EXPECTED_MAPS))
+        for layout in self.layouts.values():
+            self.assertEqual(layout["map"], EXPECTED_MAPS[layout["area_id"]])
+
+    def test_extraction_bindings_cover_distinct_marker_ids(self):
+        for layout in self.layouts.values():
+            markers = {m["name"] for m in layout["markers"] if m["kind"] == "extraction"}
+            contracts = layout["runtime_contracts"]
+            ids = contracts["extraction_endpoint_ids"]
+            self.assertEqual(set(ids), markers)
+            self.assertEqual(len(set(ids.values())), len(markers))
+            self.assertTrue(all(isinstance(value, str) and value.strip() for value in ids.values()))
+            self.assertGreater(contracts["extraction_radius_cm"], 0)
+            self.assertGreater(contracts["extraction_hold_seconds"], 0)
+
+    def test_canonical_catalog_binds_every_layout(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        for layout in self.layouts.values():
+            self.assertEqual(validate_catalog_bindings(layout, catalog), [])
+
+    def test_catalog_binding_rejects_missing_or_duplicate_markers_and_tuning_drift(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        layout = self.layouts["ship_maintenance_bay"]
+        catalog["loot_sources"] = [
+            item for item in catalog["loot_sources"]
+            if item["marker_id"] != "PrimaryParcel"
+        ]
+        catalog["extractions"][0]["radius_cm"] += 1
+        catalog["extractions"].append(copy.deepcopy(catalog["extractions"][1]))
+        errors = validate_catalog_bindings(layout, catalog)
+        self.assertTrue(any("loot_sources must bind every loot marker" in e for e in errors))
+        self.assertTrue(any("extractions must bind every extraction marker" in e for e in errors))
+        self.assertTrue(any("extraction binding or tuning mismatch" in e for e in errors))
+
+    def test_catalog_binding_rejects_version_and_ordered_npc_route_drift(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["catalog_reference"]["catalog_version"] = "0.0.0"
+        catalog["encounters"][0]["waypoint_markers"] = ["NotPatrol"]
+        catalog["npc_providers"][0]["waypoint_markers"].reverse()
+        errors = validate_catalog_bindings(layout, catalog)
+        self.assertTrue(any("catalog reference" in e for e in errors))
+        self.assertTrue(any("guard route" in e for e in errors))
+        self.assertTrue(any("ordered civilian route" in e for e in errors))
+
+    def test_explicit_catalog_ids_must_match_marker_records(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["catalog_bindings"]["loot_sources"]["PrimaryParcel"] = "wrong.loot"
+        layout["catalog_bindings"]["guard_encounters"]["GuardPost"] = "wrong.guard"
+        layout["catalog_bindings"]["npc_providers"]["CivilianPostAnchor"] = "wrong.provider"
+        errors = validate_catalog_bindings(layout, catalog)
+        for binding in ("loot_sources", "guard_encounters", "npc_providers"):
+            self.assertTrue(any(binding + " catalog IDs must match" in e for e in errors))
+
+    def test_extraction_ids_are_unique_across_all_layouts_even_if_catalog_matches(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        layouts = copy.deepcopy(self.layouts)
+        first_id = layouts["ship_maintenance_bay"]["runtime_contracts"]["extraction_endpoint_ids"]["ApronReturn"]
+        layouts["ship_transit_concourse"]["runtime_contracts"]["extraction_endpoint_ids"]["ConcourseReturn"] = first_id
+        endpoint = next(item for item in catalog["extractions"]
+                        if item["map_id"] == "ship_transit_concourse" and item["marker_id"] == "ConcourseReturn")
+        endpoint["endpoint_id"] = first_id
+        self.assertTrue(any("globally unique" in e for e in validate_all(layouts, catalog)))
+
+    def test_each_layout_contains_open_doorways_separate_returns_loot_and_guard_route(self):
+        for layout in self.layouts.values():
+            with self.subTest(area=layout["area_id"]):
+                self.assertGreaterEqual(len(layout["doors"]), 3)
+                self.assertEqual(sum(m["kind"] == "extraction" for m in layout["markers"]), 2)
+                self.assertEqual(sum(m["kind"] == "loot" for m in layout["markers"]), 2)
+                self.assertEqual(sum(m["kind"] == "guard" for m in layout["markers"]), 1)
+                self.assertEqual(sum(m["kind"] == "patrol" for m in layout["markers"]), 1)
+                self.assertEqual(validate_layout(layout), [])
+
+    def test_solid_partition_that_severs_the_interior_route_is_rejected(self):
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["walls"].append({
+            "name": "InvalidFullPartition",
+            "center": [2200, 1500, 300],
+            "size": [50, 3000, 600],
+        })
+        self.assertTrue(any("unreachable from PlayerStart" in error for error in validate_layout(layout)))
+
+    def test_door_leaf_must_fit_an_actual_opening(self):
+        layout = copy.deepcopy(self.layouts["ship_transit_concourse"])
+        layout["doors"][0]["center"] = [1900, 1300, layout["doors"][0]["center"][2]]
+        self.assertTrue(any("overlaps wall" in error for error in validate_layout(layout)))
+
+    def test_incomplete_door_position_is_reported_without_crashing(self):
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["doors"][0]["center"] = []
+        self.assertTrue(any("center must" in error for error in validate_layout(layout)))
+
+    def test_isolated_unblocked_door_and_objective_markers_are_unreachable(self):
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["walls"].extend([
+            {"name": "EnclosureSouth", "center": [2800, 300, 300], "size": [650, 50, 600]},
+            {"name": "EnclosureNorth", "center": [2800, 1050, 300], "size": [650, 50, 600]},
+            {"name": "EnclosureWest", "center": [2475, 675, 300], "size": [50, 750, 600]},
+            {"name": "EnclosureEast", "center": [3125, 675, 300], "size": [50, 750, 600]},
+        ])
+        layout["doors"].append({
+            "name": "IsolatedDoor", "center": [2800, 675, 200],
+            "axis": "x", "clear_width_cm": 300, "clear_height_cm": 400,
+        })
+        layout["markers"].append({"name": "IsolatedLoot", "kind": "loot", "position": [2800, 750, 100]})
+        layout["markers"].append({"name": "IsolatedExit", "kind": "extraction", "position": [2800, 600, 100]})
+        errors = validate_layout(layout)
+        self.assertTrue(any("door opening is unreachable" in e and "IsolatedDoor" in e for e in errors))
+        for marker in ("IsolatedLoot", "IsolatedExit"):
+            self.assertTrue(any("marker is unreachable" in e and marker in e for e in errors))
+
+    def test_empty_bindings_are_reported_as_missing(self):
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["runtime_contracts"]["guard_configuration"] = {}
+        layout["runtime_contracts"]["extraction_endpoint_ids"] = []
+        layout["runtime_contracts"]["playable_startup_contract"] = "  "
+        layout["runtime_contracts"]["dynamic_navigation"] = False
+        gaps = runtime_contract_gaps(layout)
+        for name in ("guard_configuration", "extraction_endpoint_ids", "playable_startup_contract",
+                     "dynamic_navigation"):
+            self.assertIn(name, gaps)
+
+    def test_civilian_route_rejects_missing_waypoint_and_intersecting_segments(self):
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["civilian_route_proposal"]["waypoints"][0] = "UnknownWaypoint"
+        self.assertTrue(any("civilian route needs" in error for error in validate_layout(layout)))
+
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        waypoint = next(m for m in layout["markers"] if m["name"] == "CivilianRoute01")
+        waypoint["position"] = [3700, 2600, 100]
+        self.assertTrue(any("civilian route segment intersects" in error for error in validate_layout(layout)))
+
+    def test_civilian_actor_post_tag_must_not_collide_with_anchor_tag(self):
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["civilian_route_proposal"]["actor_post_marker"] = "CivilianPostAnchor"
+        self.assertTrue(any("post tag must be" in error for error in validate_layout(layout)))
+
+    def test_runtime_contract_gaps_are_reported_instead_of_filled_with_guesses(self):
+        for layout in self.layouts.values():
+            self.assertEqual(
+                runtime_contract_gaps(layout),
+                [
+                    "geometry_assets",
+                    "door_mesh_asset",
+                    "door_frame_asset",
+                    "door_swing_clearance",
+                    "loot_target",
+                    "loot_interaction_policy",
+                    "guard_configuration",
+                    "civilian_configuration",
+                    "environmental_object_bindings",
+                    "approved_loot_catalog",
+                    "npc_corpse_drop_policy",
+                    "corpse_custody_consequence_provider",
+                    "playable_startup_contract",
+                    "dynamic_navigation",
+                ],
+            )
+
+    def test_map_authoring_fails_before_editor_use_while_runtime_contracts_are_missing(self):
+        with self.assertRaisesRegex(RuntimeError, "unresolved gameplay-owned contracts"):
+            _validate_runtime_contracts(self.layouts, "ship_maintenance_bay")
+
+    def test_map_authoring_has_no_engine_cube_or_graybox_fallback(self):
+        source = Path(author_level.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("/Engine/BasicShapes/Cube.Cube", source)
+        self.assertIn("ASSET_ROOT = \"/Game/ShipLayouts/Assets/\"", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

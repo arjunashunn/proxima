@@ -1,5 +1,7 @@
 #include "AI/ProximaGuardComponent.h"
 
+#include "AI/ProximaCivilianActor.h"
+#include "AI/ProximaGuardActor.h"
 #include "AI/ProximaGuardDecision.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Engine/World.h"
@@ -7,6 +9,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Player/ProximaThreatWarningComponent.h"
+#include "Inventory/ProximaInventoryComponent.h"
+#include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
 #include "Weapons/ProximaWeaponComponent.h"
 
@@ -17,6 +21,7 @@ namespace
         TWeakObjectPtr<APawn> Pawn;
         int32 PlayerId;
         FString Path;
+        bool bAlerted;
     };
 
     bool IsLiving(const AActor* Actor)
@@ -58,11 +63,61 @@ bool UProximaGuardComponent::ConfigureBehavior(const FProximaGuardBehaviorConfig
     return true;
 }
 
+bool UProximaGuardComponent::AlertCivilianDeathOnServer(const FProximaNpcDeathEvent& Event)
+{
+    constexpr double AlertSeconds = 20.0;
+    AProximaGuardActor* Guard = Cast<AProximaGuardActor>(GetOwner());
+    UWorld* World = GetWorld();
+    AProximaGameMode* GameMode = World ? World->GetAuthGameMode<AProximaGameMode>() : nullptr;
+    const AProximaGameState* Raid = World ? World->GetGameState<AProximaGameState>() : nullptr;
+    const AProximaCivilianActor* Victim = Cast<AProximaCivilianActor>(Event.VictimActor.Get());
+    APawn* Culprit = Cast<APawn>(Event.InstigatorActor.Get());
+    const UProximaInventoryContainerComponent* Equipment = Guard ? Guard->GetNpcEquipmentContainer() : nullptr;
+    FGuid CurrentRaidId;
+    if (!IsValid(Guard) || !Guard->HasAuthority() || !Guard->IsGuardConfigured() || !IsActive() ||
+        !World || World->GetNetMode() == NM_Client || !GameMode || !Raid ||
+        Raid->RaidPhase != EProximaRaidPhase::Active ||
+        !Raid->RaidInstanceId.TryToGuid(CurrentRaidId) || CurrentRaidId != Event.RaidInstanceId ||
+        !Equipment || Equipment->GetRaidInstanceId() != CurrentRaidId ||
+        !Event.IsValid() || !Event.InstigatorPlayerId.IsValid() || !IsValid(Victim) ||
+        Victim->GetWorld() != World || !Victim->MatchesLethalEventOnServer(Event) ||
+        !IsValid(Culprit) || Culprit->GetWorld() != World || !GameMode->IsActiveParticipant(Culprit) ||
+        !IsLiving(Guard) || !IsLiving(Culprit) || !ParticipantValidator.IsBound() ||
+        !ParticipantValidator.Execute(Guard) || !ParticipantValidator.Execute(Culprit) ||
+        !ProximaGuardDecision::IsWithinRange(Guard->GetActorLocation(), Victim->GetActorLocation(), SightRange))
+    {
+        return false;
+    }
+    FProximaParticipantId VerifiedParticipant;
+    const FProximaNpcDeathInstigatorResolver Resolver = GameMode->MakeNpcDeathInstigatorResolverOnServer();
+    if (!Resolver.IsBound() || !Resolver.Execute(Culprit, VerifiedParticipant) ||
+        VerifiedParticipant.Value != Event.InstigatorPlayerId.Value)
+    {
+        return false;
+    }
+
+    if (!ProximaGuardDecision::TryRememberCivilianAlert(ProcessedCivilianAlerts, Event.EventId))
+    {
+        return false;
+    }
+    AlertedTarget = Culprit;
+    const double Now = World->GetTimeSeconds();
+    AlertUntil = Now + AlertSeconds;
+    NextSenseTime = Now;
+    if (ObservedTarget.Get() == Culprit)
+    {
+        WarningUntil = FMath::Min(WarningUntil, Now + ProximaGuardDecision::WarningDelay(WarningInterval, true));
+    }
+    return true;
+}
+
 void UProximaGuardComponent::Deactivate()
 {
     if (GetOwner() && GetOwner()->HasAuthority())
     {
         ClearObservedTarget();
+        AlertedTarget.Reset();
+        AlertUntil = 0.0;
         if (State != EProximaGuardState::Terminal)
         {
             State = EProximaGuardState::Inactive;
@@ -80,6 +135,8 @@ void UProximaGuardComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     }
     UnbindWeapon();
     ParticipantValidator.Unbind();
+    AlertedTarget.Reset();
+    ProcessedCivilianAlerts.Reset();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -103,9 +160,14 @@ void UProximaGuardComponent::TickComponent(float DeltaTime, ELevelTick TickType,
     }
 
     const AProximaGameState* Raid = World->GetGameState<AProximaGameState>();
+    const UProximaWeaponComponent* AvailableWeapon = Owner->FindComponentByClass<UProximaWeaponComponent>();
     if (!ProximaGuardDecision::IsConfigurationValid(SightRange, AttackRange, SenseInterval, AttackInterval, RetryInterval, WarningInterval, MaxCandidates) ||
         !Raid || !Raid->RaidInstanceId.IsValid() || Raid->RaidPhase != EProximaRaidPhase::Active ||
-        !IsLiving(Owner) || !ParticipantValidator.IsBound() || !ParticipantValidator.Execute(Owner))
+        !IsLiving(Owner) || !ParticipantValidator.IsBound() || !ParticipantValidator.Execute(Owner) ||
+        !IsValid(AvailableWeapon) || !AvailableWeapon->IsRegistered() ||
+        !AvailableWeapon->HasDurableAmmoAuthority() ||
+        (AvailableWeapon->GetWeaponState() != EProximaWeaponState::Ready &&
+            AvailableWeapon->GetWeaponState() != EProximaWeaponState::Reloading))
     {
         State = EProximaGuardState::Inactive;
         ClearObservedTarget();
@@ -166,10 +228,12 @@ void UProximaGuardComponent::SenseAndAct(double Now)
             continue;
         }
 
-        FCandidate Candidate{Pawn, PlayerState->GetPlayerId(), Pawn->GetPathName()};
+        FCandidate Candidate{Pawn, PlayerState->GetPlayerId(), Pawn->GetPathName(),
+            ProximaGuardDecision::IsAlertPriority(Pawn, AlertedTarget.Get(), Now, AlertUntil)};
         int32 Index = 0;
-        while (Index < Candidates.Num() && ProximaGuardDecision::ComesBefore(
-            Candidates[Index].PlayerId, Candidates[Index].Path, Candidate.PlayerId, Candidate.Path))
+        while (Index < Candidates.Num() && ProximaGuardDecision::CandidateComesBefore(
+            Candidates[Index].bAlerted, Candidates[Index].PlayerId, Candidates[Index].Path,
+            Candidate.bAlerted, Candidate.PlayerId, Candidate.Path))
         {
             ++Index;
         }
@@ -219,7 +283,8 @@ void UProximaGuardComponent::SenseAndAct(double Now)
         }
         ObservedTarget = VisibleTarget;
         ObservedWarning = Warning;
-        WarningUntil = Now + WarningInterval;
+        WarningUntil = Now + ProximaGuardDecision::WarningDelay(WarningInterval,
+            ProximaGuardDecision::IsAlertPriority(VisibleTarget, AlertedTarget.Get(), Now, AlertUntil));
         State = Now < RecoverUntil ? EProximaGuardState::Recover : EProximaGuardState::Engage;
         if (!Warning->AddThreatSource(this))
         {

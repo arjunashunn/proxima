@@ -1,0 +1,124 @@
+{
+  "status": "rejected_target_unapproved_experiment",
+  "subsamples_per_interval": 4,
+  "assumed_floor_y_m": 0,
+  "safety_margin_m": 0.002,
+  "max_lift_rate_m_per_s": 0.8,
+  "warning": "Bound applies only to the sampled skinned vertices and times, not continuous motion, physical foot contact, capsule clearance or visual approval.",
+  "clips": {
+    "crouch_transition": {
+      "samples": 609,
+      "minimum_mesh_y_before_m": -0.05955897425782203,
+      "minimum_mesh_y_after_m": 0.002,
+      "foot_minimum_y_before_m": [
+        0.005684753943699556,
+        -0.0048302024480266804
+      ],
+      "foot_minimum_y_after_m": [
+        0.005684753943699556,
+        0.002
+      ],
+      "foot_maximum_y_after_m": [
+        0.1183294848893357,
+        0.12477157665388217
+      ],
+      "max_root_lift_m": 0.06155897425782203,
+      "loop_seam_conditioned": false
+    },
+    "crouch_to_lying": {
+      "samples": 773,
+      "minimum_mesh_y_before_m": -0.18358759526348,
+      "minimum_mesh_y_after_m": 0.0020000000000000018,
+      "foot_minimum_y_before_m": [
+        0.03616571280845309,
+        0.00622052949471125
+      ],
+      "foot_minimum_y_after_m": [
+        0.11536230072490099,
+        0.11703380530075698
+      ],
+      "foot_maximum_y_after_m": [
+        0.32922125646131084,
+        0.39049685946502494
+      ],
+      "max_root_lift_m": 0.18558759526348,
+      "loop_seam_conditioned": false
+    },
+    "lying_transition": {
+      "samples": 945,
+      "minimum_mesh_y_before_m": -0.12155568668380556,
+      "minimum_mesh_y_after_m": 0.0020000000000000018,
+      "foot_minimum_y_before_m": [
+        0.06322905642305615,
+        0.07498397968371204
+      ],
+      "foot_minimum_y_after_m": [
+        0.12361256234007745,
+        0.1306842073105818
+      ],
+      "foot_maximum_y_after_m": [
+        0.21716905396058805,
+        0.20083584312305142
+      ],
+      "max_root_lift_m": 0.12355568668380557,
+      "loop_seam_conditioned": false
+    },
+    "lying_to_crouch": {
+      "samples": 525,
+      "minimum_mesh_y_before_m": -0.17247959876338645,
+      "minimum_mesh_y_after_m": 0.0020000000000000018,
+      "foot_minimum_y_before_m": [
+        0.04169153927393785,
+        0.025368153997040344
+      ],
+      "foot_minimum_y_after_m": [
+        0.07814439271901727,
+        0.08319894075352026
+      ],
+      "foot_maximum_y_after_m": [
+        0.278433036721421,
+        0.27165227621616816
+      ],
+      "max_root_lift_m": 0.17447959876338645,
+      "loop_seam_conditioned": false
+    },
+    "crawl_forward_loop": {
+      "samples": 2401,
+      "minimum_mesh_y_before_m": -0.1377541642623289,
+      "minimum_mesh_y_after_m": 0.002,
+      "foot_minimum_y_before_m": [
+        0.0307016642168908,
+        0.013939970581349923
+      ],
+      "foot_minimum_y_after_m": [
+        0.08455912574946711,
+        0.0883609434101473
+      ],
+      "foot_maximum_y_after_m": [
+        0.2868722003349299,
+        0.2967056291804866
+      ],
+      "max_root_lift_m": 0.1397541642623289,
+      "loop_seam_conditioned": true
+    },
+    "crawl_backward_loop": {
+      "samples": 2649,
+      "minimum_mesh_y_before_m": -0.13510188630454978,
+      "minimum_mesh_y_after_m": 0.002,
+      "foot_minimum_y_before_m": [
+        0.11898409268092987,
+        0.09029772335307192
+      ],
+      "foot_minimum_y_after_m": [
+        0.13696235917855185,
+        0.09656953754250304
+      ],
+      "foot_maximum_y_after_m": [
+        0.41665588666813363,
+        0.379601819240598
+      ],
+      "max_root_lift_m": 0.13710188630454978,
+      "loop_seam_conditioned": true
+    }
+  }
+}
