@@ -52,10 +52,11 @@ authored or validated.
 
 ## Build and generate the level
 
-Run these PowerShell commands from the project root after preparing the pinned
-engine as described in the project README. The integrated gameplay build and
-authoring script have not yet been verified. Do not run concurrent builds
-against the same engine checkout.
+Do not run these commands until the build restriction in
+`SWARM_REBOOT_HANDOFF.md` is lifted. Afterward, run them from the project root
+with the pinned engine prepared as described in the project README. The
+integrated gameplay build and authoring script have not yet been verified.
+Do not run concurrent builds against the same engine checkout.
 
 ```powershell
 $Engine = Join-Path (Get-Location) 'UnrealEngine'
@@ -65,8 +66,9 @@ $Script = Join-Path (Get-Location) 'tools\first-raid-level\author_level.py'
 if ($LASTEXITCODE -ne 0) { throw 'Editor target build failed; do not generate the map.' }
 & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$Project" "-ExecutePythonScript=$Script" -ScriptErrorsAreFatal -unattended -nop4 -nosplash -NullRHI -NoSound -stdout -FullStdOutLogOutput
 if ($LASTEXITCODE -ne 0) { throw 'Editor authoring failed; inspect the log and partial map.' }
+```
 
-## Build verification
+## Reflection probe
 
 The generic Engine reflection probe in `editor-sandbox\reflection-api-4`
 verified the relevant built-in sphere getters, channel/response enum names,
