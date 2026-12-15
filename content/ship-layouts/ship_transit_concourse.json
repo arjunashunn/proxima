@@ -75,30 +75,247 @@
   "clearance_cm": 63,
   "clearance_height_cm": 600,
   "runtime_contracts": {
-    "geometry_assets": null,
+    "geometry_assets": {
+      "status": "blocked",
+      "modules": {
+        "SM_Bulkhead_25x600": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_25x600.SM_Bulkhead_25x600",
+          "source_path": "content/ship-art/kit/SM_Bulkhead_25x600.obj",
+          "base_size_cm": [
+            50,
+            25,
+            600
+          ]
+        },
+        "SM_Bulkhead_300x600": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_300x600.SM_Bulkhead_300x600",
+          "source_path": "content/ship-art/kit/SM_Bulkhead_300x600.obj",
+          "base_size_cm": [
+            50,
+            300,
+            600
+          ]
+        },
+        "SM_Bulkhead_50x600": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_50x600.SM_Bulkhead_50x600",
+          "source_path": "content/ship-art/kit/SM_Bulkhead_50x600.obj",
+          "base_size_cm": [
+            50,
+            50,
+            600
+          ]
+        },
+        "SM_Cover_300": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_300.SM_Cover_300",
+          "source_path": "content/ship-art/kit/SM_Cover_300.obj",
+          "base_size_cm": [
+            50,
+            300,
+            200
+          ]
+        },
+        "SM_Cover_50": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_50.SM_Cover_50",
+          "source_path": "content/ship-art/kit/SM_Cover_50.obj",
+          "base_size_cm": [
+            50,
+            50,
+            200
+          ]
+        },
+        "SM_Deck_300": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300",
+          "source_path": "content/ship-art/kit/SM_Deck_300.obj",
+          "base_size_cm": [
+            300,
+            300,
+            100
+          ]
+        },
+        "SM_Deck_50": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_50.SM_Deck_50",
+          "source_path": "content/ship-art/kit/SM_Deck_50.obj",
+          "base_size_cm": [
+            50,
+            50,
+            100
+          ]
+        },
+        "SM_Deck_50x300": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_50x300.SM_Deck_50x300",
+          "source_path": "content/ship-art/kit/SM_Deck_50x300.obj",
+          "base_size_cm": [
+            50,
+            300,
+            100
+          ]
+        },
+        "SM_Overhead_300": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_300.SM_Overhead_300",
+          "source_path": "content/ship-art/kit/SM_Overhead_300.obj",
+          "base_size_cm": [
+            300,
+            300,
+            100
+          ]
+        },
+        "SM_Overhead_50": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_50.SM_Overhead_50",
+          "source_path": "content/ship-art/kit/SM_Overhead_50.obj",
+          "base_size_cm": [
+            50,
+            50,
+            100
+          ]
+        },
+        "SM_Overhead_50x300": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_50x300.SM_Overhead_50x300",
+          "source_path": "content/ship-art/kit/SM_Overhead_50x300.obj",
+          "base_size_cm": [
+            50,
+            300,
+            100
+          ]
+        }
+      },
+      "collision_owner": null,
+      "owner_approved": false
+    },
     "door_actor": {
       "class_path": "/Script/proxima.ProximaDoor",
       "owner_verified_interactable": true,
       "editor_properties": {}
     },
-    "door_mesh_asset": null,
-    "door_frame_asset": null,
-    "door_swing_clearance": null,
-    "loot_target": null,
-    "loot_interaction_policy": null,
+    "door_mesh_asset": {
+      "status": "blocked",
+      "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoor_300x400.SM_RaidDoor_300x400",
+      "source_path": "content/ship-art/doors/SM_ShipDoor_Leaf.obj",
+      "bounds_min_cm": [
+        -4,
+        0,
+        0
+      ],
+      "bounds_max_cm": [
+        4,
+        296,
+        396
+      ],
+      "owner_approved": false
+    },
+    "door_frame_asset": {
+      "status": "blocked",
+      "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400",
+      "source_path": "content/ship-art/doors/SM_ShipDoor_Frame.obj",
+      "bounds_min_cm": [
+        -12,
+        -16,
+        0
+      ],
+      "bounds_max_cm": [
+        12,
+        316,
+        416
+      ],
+      "owner_approved": false
+    },
+    "door_swing_clearance": {
+      "status": "blocked",
+      "collision_owner": null,
+      "verified": false
+    },
+    "loot_target": {
+      "status": "blocked",
+      "class_path": "/Script/proxima.ProximaLootSource",
+      "marker_bindings": {
+        "PrimaryManifest": "shipboard.loot.transit_primary_manifest",
+        "OptionalParcel": "shipboard.loot.transit_optional_parcel"
+      }
+    },
+    "loot_interaction_policy": {
+      "status": "blocked",
+      "catalog_path": "content/game/shipboard-catalog.json",
+      "max_range_cm": 250,
+      "request_burst_capacity": 6,
+      "requests_per_second": 3
+    },
     "extraction_endpoint_ids": {
       "ConcourseReturn": "ship_transit_concourse.concourse_return",
       "ServiceReturn": "ship_transit_concourse.service_return"
     },
     "extraction_radius_cm": 250,
     "extraction_hold_seconds": 8,
-    "guard_configuration": null,
-    "civilian_configuration": null,
-    "environmental_object_bindings": null,
-    "approved_loot_catalog": null,
-    "npc_corpse_drop_policy": null,
-    "corpse_custody_consequence_provider": null,
-    "playable_startup_contract": null,
-    "dynamic_navigation": null
+    "guard_configuration": {
+      "status": "blocked",
+      "class_path": "/Script/proxima.ProximaGuardActor",
+      "encounter_id": "shipboard.encounter.transit_watch",
+      "spawn_enabled": false,
+      "post_marker": "GuardPost",
+      "waypoint_markers": [
+        "GuardPatrolEast"
+      ]
+    },
+    "civilian_configuration": {
+      "status": "blocked",
+      "class_path": "/Script/proxima.ProximaCivilianActor",
+      "provider_ids": [],
+      "route_proposal": {
+        "status": "prototype_spatial_only",
+        "post_anchor": "CivilianPostAnchor",
+        "actor_post_marker": "CivilianPost",
+        "waypoints": [
+          "CivilianRoute01",
+          "CivilianRoute02",
+          "CivilianRoute03"
+        ]
+      }
+    },
+    "environmental_object_bindings": {
+      "status": "blocked",
+      "bindings": [],
+      "owner_approved": false
+    },
+    "approved_loot_catalog": {
+      "status": "blocked",
+      "catalog_path": "content/game/shipboard-catalog.json",
+      "catalog_id": "proxima.shipboard.first_playable",
+      "catalog_version": "1.0.0",
+      "marker_bindings": {
+        "PrimaryManifest": "shipboard.loot.transit_primary_manifest",
+        "OptionalParcel": "shipboard.loot.transit_optional_parcel"
+      }
+    },
+    "npc_corpse_drop_policy": {
+      "status": "blocked",
+      "policy": "exact_equipment_on_death"
+    },
+    "corpse_custody_consequence_provider": {
+      "status": "blocked",
+      "game_mode_class": "/Script/proxima.ProximaGameMode",
+      "death_handler": "MakeNpcDeathHandlerOnServer",
+      "corpse_initializer": "InitializeNpcCorpseLootOnServer"
+    },
+    "playable_startup_contract": {
+      "status": "blocked",
+      "map_package": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
+      "game_mode_class": "/Script/proxima.ProximaGameMode"
+    },
+    "dynamic_navigation": {
+      "status": "blocked",
+      "config_path": "Config/DefaultEngine.ini",
+      "runtime_generation": "Dynamic",
+      "nav_bounds": {
+        "center": [
+          3200,
+          1300,
+          150
+        ],
+        "extent": [
+          3200,
+          1300,
+          250
+        ]
+      },
+      "verified": false
+    }
   }
 }

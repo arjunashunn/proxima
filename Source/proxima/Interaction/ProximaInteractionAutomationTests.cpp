@@ -70,6 +70,10 @@ bool FProximaDoorInteractionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Leaf box blocks interaction visibility traces"), LeafCollision->GetCollisionResponseToChannel(ECC_Visibility), ECR_Block);
 	TestEqual(TEXT("Leaf collision uses query-only simple geometry"), LeafCollision->GetCollisionEnabled(), ECollisionEnabled::QueryOnly);
 	TestEqual(TEXT("Leaf mesh does not duplicate simple-box collision"), DoorMesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+	FString DoorBindingFailure;
+	TestFalse(TEXT("Unassigned door assets and dynamic navigation fail closed"),
+		Door->ValidateDoorRuntimeBindingsOnServer(DoorBindingFailure));
+	TestFalse(TEXT("Failed door binding validation explains the blocker"), DoorBindingFailure.IsEmpty());
 	TestTrue(TEXT("Leaf box participates in nav export"), LeafCollision->CanEverAffectNavigation());
 	TArray<UBoxComponent*> DoorBoxes;
 	Door->GetComponents<UBoxComponent>(DoorBoxes);
@@ -90,6 +94,7 @@ bool FProximaDoorInteractionTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(FString::Printf(TEXT("%s is root-attached"), *Name.ToString()), Found->GetAttachParent() == Door->GetRootComponent());
 		TestTrue(FString::Printf(TEXT("%s has the expected center"), *Name.ToString()), Found->GetRelativeLocation().Equals(Center));
+		TestTrue(FString::Printf(TEXT("%s is not rotated out of alignment"), *Name.ToString()), Found->GetRelativeRotation().IsNearlyZero(1.0f));
 		TestTrue(FString::Printf(TEXT("%s has the expected extent"), *Name.ToString()), Found->GetUnscaledBoxExtent().Equals(Extent));
 		TestEqual(FString::Printf(TEXT("%s blocks pawn"), *Name.ToString()), Found->GetCollisionResponseToChannel(ECC_Pawn), ECR_Block);
 		TestEqual(FString::Printf(TEXT("%s blocks visibility"), *Name.ToString()), Found->GetCollisionResponseToChannel(ECC_Visibility), ECR_Block);
@@ -104,6 +109,8 @@ bool FProximaDoorInteractionTest::RunTest(const FString& Parameters)
 		LeafCollision->GetRelativeLocation().Equals(FVector(0.0f, 148.0f, 198.0f)));
 	TestTrue(TEXT("Closed door marks its bounds non-navigable"), NavigationModifier->AreaClass == UNavArea_Null::StaticClass());
 	TestTrue(TEXT("Door begins in its authored closed rotation"), FMath::IsNearlyZero(Hinge->GetRelativeRotation().Yaw));
+	TestTrue(TEXT("Door hinge retains its authored origin pivot"),
+		Hinge->GetRelativeLocation().Equals(FVector::ZeroVector, 0.1f));
 	TestFalse(TEXT("Non-pawn actors cannot interact"), Door->CanInteract_Implementation(nullptr));
 	TestTrue(TEXT("A server pawn can interact with an unlocked door"), Door->CanInteract_Implementation(Character));
 	TestTrue(TEXT("Door interaction opens on the server"), IProximaInteractable::Execute_Interact(Door, Character));

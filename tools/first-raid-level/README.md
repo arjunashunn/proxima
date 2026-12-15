@@ -186,8 +186,12 @@ Run the read-only, all-area diagnostic without Unreal:
 ```
 
 Exit 1 is expected while any layout validation or authorer gate fails. The
-report enumerates missing contracts and the first authorer gate for each area,
-and observes the DLL hash, timestamp and selected ASCII symbol strings. These
+report enumerates blocked contracts, specific blockers, package-file presence
+observations and the first authorer gate for each area. Package-file presence is
+not proof of a loadable or approved asset. Draft validation rejects fabricated
+readiness and drift from source declarations and catalog records, but does not
+certify runtime integration. The report observes the DLL hash, timestamp and
+selected ASCII symbol strings. These
 strings do not prove class presence, absence, loadability or freshness; neither
 an exit code nor the report authorizes starting an Editor or generating maps.
 The existing project DLL is timestamped December 12, before the current door,
@@ -389,8 +393,8 @@ The generation workflow requires all of the following before an Editor session:
    does not invoke a build.
 2. An approved source-controlled door mesh asset with its pivot at the hinge.
    The exact source import targets are
-   `/Game/ShipArt/Doors/SM_ShipDoor_Leaf.SM_ShipDoor_Leaf` and
-   `/Game/ShipArt/Doors/SM_ShipDoor_Frame.SM_ShipDoor_Frame`, with source under
+   `/Game/ShipLayouts/Geometry/SM_RaidDoor_300x400.SM_RaidDoor_300x400` and
+   `/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400`, with source under
    `content/ship-art/doors`. The leaf is 296 × 8 × 396 cm at the hinge origin;
    the frame bounds are X[-12,12], Y[-16,316], Z[0,416]. The native actor
    supplies explicit leaf/frame collision boxes; frame box centers are
@@ -408,7 +412,7 @@ The generation workflow requires all of the following before an Editor session:
    mesh collision. This remains unverified in Unreal. No engine cube is used
    as a door or loot target.
 3. Content-owner-approved source-controlled deck, bulkhead, overhead, and
-   cover module meshes under `/Game/ShipLayouts/Assets/`. The JSON contract
+   cover module meshes under `/Game/ShipLayouts/Geometry/`. The JSON contract
    must declare a supported collision owner (see the opt-in box deck above), plus an approved
    entry for every required module keyed by mesh name in `modules`. Each entry
    specifies its exact package path, `base_size_cm`, `content/ship-art/kit/`
@@ -434,7 +438,7 @@ The generation workflow requires all of the following before an Editor session:
 6. AI/raid owners must supply the guard's stable NPC entity ID, actor config,
    real mesh/animation, and six server policies, approved loot/corpse-drop catalog, durable corpse-custody
    consequence provider, and a playable startup contract. The JSON tracks
-   these as unresolved fields and authoring fails closed while they are null.
+   these as source-backed blocked drafts; authoring fails closed while blocked.
 7. Navigation must use a verified dynamic/rebuilding navmesh so the door's
    closed/open `UNavModifierComponent` changes are reflected in authoritative
    paths. `Config/DefaultEngine.ini` now specifies `RuntimeGeneration=Dynamic`,
@@ -471,7 +475,7 @@ For the default geometry, source-level estimates require independent wall
 collision at local Y ≤ -7 cm on the hinge side and Y ≥ 300 cm at the far side.
 The floor is tangent to the leaf at Z=0 and could block in Chaos. These bounds,
 floor clearance, and the complete interaction require Unreal verification. The
-`door_swing_clearance` map contract must remain null until the selected deck
+`door_swing_clearance` map contract remains blocked until the selected deck
 and tiled-wall collision are verified; each collision mode requires its own
 distinct verification value.
 No civilian actor or configured routine exists. `CivilianPostAnchor` and
@@ -515,9 +519,9 @@ unverified in Unreal. Draft structural-kit OBJ sources now exist under
 `content/ship-art/kit`; the offline validator passes, but import, collision,
 visual review and approval remain outstanding. Eight wall lengths have 25 cm
 remainders; the art owner supplied a draft 25 cm bulkhead end piece. The art
-owner has agreed that structural meshes target `/Game/ShipLayouts/Assets/`,
-while props, signs, and luminaires target `/Game/ShipArt/Kit/`. Paths remain
-unpopulated. The generator now tiles these modules at unit scale; visual and
+owner has agreed that structural meshes target `/Game/ShipLayouts/Geometry/`,
+while props, signs, and luminaires target `/Game/ShipArt/Kit/`. Draft paths
+are destinations, not evidence of imported packages. The generator now tiles these modules at unit scale; visual and
 collision seams remain unverified in Unreal. Draft 250 cm-high cover modules
 match reclamation's two records, pending Unreal import and validation. Their
 existing boxes extend 25 cm below the deck, and this overlap is preserved

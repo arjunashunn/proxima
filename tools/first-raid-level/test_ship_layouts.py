@@ -5,6 +5,7 @@ from pathlib import Path
 
 import author_level
 from author_level import _validate_runtime_contracts
+from runtime_contracts import BLOCKERS, validate_drafts
 from validate_ship_layouts import (
     EXPECTED_MAPS,
     CATALOG_PATH,
@@ -214,10 +215,40 @@ class ShipLayoutTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unresolved gameplay-owned contracts"):
             _validate_runtime_contracts(self.layouts, "ship_maintenance_bay")
 
+    def test_partial_contracts_reject_fabricated_readiness_or_values(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        for area, original in self.layouts.items():
+            for name in BLOCKERS:
+                layout = copy.deepcopy(original)
+                layout["runtime_contracts"][name]["status"] = "verified"
+                with self.subTest(area=area, contract=name):
+                    self.assertTrue(any(name in error for error in validate_drafts(layout, catalog)))
+                    with self.assertRaisesRegex(RuntimeError, name):
+                        _validate_runtime_contracts({area: layout}, area)
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        layout["runtime_contracts"]["loot_interaction_policy"]["max_range_cm"] = True
+        self.assertTrue(any("loot_interaction_policy" in error for error in validate_all(
+            {**self.layouts, layout["area_id"]: layout}, catalog)))
+
+    def test_catalog_interaction_limits_cannot_be_bypassed_by_matching_draft(self):
+        catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        catalog["loot_policy"]["interaction"]["max_range_cm"] = 1001
+        layouts = copy.deepcopy(self.layouts)
+        for layout in layouts.values():
+            layout["runtime_contracts"]["loot_interaction_policy"]["max_range_cm"] = 1001
+        self.assertTrue(any("outside the native server limits" in e for e in validate_all(layouts, catalog)))
+
+    def test_asset_contract_rejects_wrong_module_or_destination(self):
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        mesh = next(iter(layout["runtime_contracts"]["geometry_assets"]["modules"].values()))
+        mesh["asset_path"] = "/Game/ShipLayouts/Assets/Fake.Fake"
+        self.assertTrue(any("geometry_assets draft" in e for e in validate_all(
+            {**self.layouts, layout["area_id"]: layout})))
+
     def test_map_authoring_has_no_engine_cube_or_graybox_fallback(self):
         source = Path(author_level.__file__).read_text(encoding="utf-8")
         self.assertNotIn("/Engine/BasicShapes/Cube.Cube", source)
-        self.assertIn("ASSET_ROOT = \"/Game/ShipLayouts/Assets/\"", source)
+        self.assertEqual(author_level.ASSET_ROOT, "/Game/ShipLayouts/Geometry/")
 
 
 if __name__ == "__main__":

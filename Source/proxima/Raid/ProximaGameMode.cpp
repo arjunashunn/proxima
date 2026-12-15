@@ -19,6 +19,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Inventory/ProximaInventoryComponent.h"
+#include "Interaction/ProximaDoor.h"
 #include "Loot/ProximaLootSource.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
@@ -158,6 +159,40 @@ void AProximaGameMode::BeginPlay()
 	const bool bApprovedRaidMap = GetWorld() && GetWorld()->GetOutermost() &&
 		UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(
 			GetWorld()->GetOutermost()->GetName(), CurrentMapId);
+	if (bApprovedRaidMap)
+	{
+		FString NativeBindingFailure;
+		if (!LoadRuntimeCatalog(NativeBindingFailure) ||
+			!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), CurrentMapId, NativeBindingFailure))
+		{
+			RaidGameState->SetAuthoritativeFrontendMode(
+				EProximaFrontendMode::Rejected,
+				NativeBindingFailure.IsEmpty() ? TEXT("Raid map runtime contract is unavailable.") : NativeBindingFailure);
+			return;
+		}
+
+		int32 DoorCount = 0;
+		for (TActorIterator<AProximaDoor> It(GetWorld()); It; ++It)
+		{
+			++DoorCount;
+			if (!It->ValidateDoorRuntimeBindingsOnServer(NativeBindingFailure))
+			{
+				RaidGameState->SetAuthoritativeFrontendMode(
+					EProximaFrontendMode::Rejected,
+					FString::Printf(TEXT("Raid door '%s' is not runtime-ready: %s"),
+						*It->GetName(), *NativeBindingFailure));
+				return;
+			}
+		}
+		if (DoorCount == 0)
+		{
+			RaidGameState->SetAuthoritativeFrontendMode(
+				EProximaFrontendMode::Rejected,
+				TEXT("Approved ship raid map has no native ProximaDoor bindings."));
+			return;
+		}
+		bNativeMapRuntimeBindingsValidated = true;
+	}
 	if (Api && Api->IsLocalRaidTravelContext(CurrentMapId) && bApprovedRaidMap)
 	{
 		RaidGameState->SetAuthoritativeFrontendMode(
@@ -242,6 +277,9 @@ bool AProximaGameMode::TransitionRaidPhase(EProximaRaidPhase NewPhase)
 	if (NewPhase == EProximaRaidPhase::Active &&
 		(bLocalRaidStartupTimedOut ||
 			(bLocalRaidStartupFlowStarted && !CanContinueLocalRaidStartup()) ||
+			(UProximaRaidMapCatalog::IsApprovedRaidMapPackage(
+				GetWorld() && GetWorld()->GetOutermost() ? GetWorld()->GetOutermost()->GetName() : FString()) &&
+				!bNativeMapRuntimeBindingsValidated) ||
 			!bServiceWeaponStateVerified || !HasEligibleParticipant()))
 	{
 		return false;
@@ -1034,6 +1072,14 @@ bool AProximaGameMode::BootstrapAuthenticatedParticipant(
 	UProximaInventoryComponent* Inventory = IsValid(Character) ? Character->GetInventoryComponent() : nullptr;
 	UProximaInventoryContainerComponent* Destination = IsValid(Character) ? Character->GetRaidInventoryDestination() : nullptr;
 	UProximaHealthComponent* Health = IsValid(Character) ? Character->GetHealthComponent() : nullptr;
+
+	FName CurrentMapId = NAME_None;
+	const bool bApprovedMap = World && World->GetOutermost() &&
+		UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(World->GetOutermost()->GetName(), CurrentMapId);
+	if (bApprovedMap && !bNativeMapRuntimeBindingsValidated)
+	{
+		return false;
+	}
 
 	if (!HasAuthority() || !World || World->GetAuthGameMode<AProximaGameMode>() != this ||
 		!HasConfiguredExtractionEndpoint(World) ||

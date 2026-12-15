@@ -10,14 +10,18 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "NavAreas/NavArea_Default.h"
 #include "NavAreas/NavArea_Null.h"
+#include "NavigationSystem.h"
 #include "NavModifierComponent.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "UObject/UnrealType.h"
 
 AProximaDoor::AProximaDoor()
 {
@@ -73,6 +77,14 @@ AProximaDoor::AProximaDoor()
 void AProximaDoor::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	if (IsValid(DoorFrameMesh))
+	{
+		DoorFrameMesh->SetStaticMesh(DoorFrameAsset);
+	}
+	if (IsValid(DoorMesh))
+	{
+		DoorMesh->SetStaticMesh(DoorMeshAsset);
+	}
 	if (IsValid(LeafCollision))
 	{
 		const auto IsFiniteVector = [](const FVector& Value)
@@ -98,6 +110,131 @@ void AProximaDoor::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplyDoorState();
+}
+
+bool AProximaDoor::ValidateDoorRuntimeBindingsOnServer(FString& OutFailure) const
+{
+	OutFailure = TEXT("Door has missing or invalid native components or no authoritative physics scene.");
+	if (!HasAuthority() || !GetWorld() || !GetWorld()->GetPhysicsScene() ||
+		!IsValid(DoorRoot) || !IsValid(Hinge) || !IsValid(DoorMesh) || !IsValid(DoorFrameMesh) ||
+		!IsValid(LeafCollision) || !IsValid(FrameLeftCollision) || !IsValid(FrameRightCollision) ||
+		!IsValid(FrameHeaderCollision) || !IsValid(NavigationModifier) ||
+		!GetActorScale3D().Equals(FVector::OneVector, KINDA_SMALL_NUMBER) ||
+		!Hinge->GetRelativeLocation().Equals(FVector::ZeroVector, 0.1f) ||
+		!Hinge->GetRelativeScale3D().Equals(FVector::OneVector, KINDA_SMALL_NUMBER) ||
+		!LeafCollision->GetRelativeScale3D().Equals(FVector::OneVector, KINDA_SMALL_NUMBER))
+	{
+		OutFailure = TEXT("Door requires valid native components, an authoritative physics scene, unit positive scale, and an origin hinge pivot.");
+		return false;
+	}
+	OutFailure = TEXT("DoorMeshAsset and DoorFrameAsset must be assigned to their native components and expected pivots.");
+	const FRotator ExpectedHingeRotation = ClosedRelativeRotation +
+		FRotator(0.0f, bIsOpen ? OpenYawDegrees : 0.0f, 0.0f);
+	if (!IsValid(DoorMeshAsset) || !IsValid(DoorFrameAsset) ||
+		DoorMesh->GetStaticMesh() != DoorMeshAsset || DoorFrameMesh->GetStaticMesh() != DoorFrameAsset ||
+		DoorMesh->GetAttachParent() != Hinge || DoorFrameMesh->GetAttachParent() != DoorRoot ||
+		LeafCollision->GetAttachParent() != Hinge ||
+		!DoorMesh->GetRelativeTransform().Equals(FTransform::Identity, 0.1f) ||
+		!DoorFrameMesh->GetRelativeTransform().Equals(FTransform::Identity, 0.1f) ||
+		!ClosedRelativeRotation.Equals(FRotator::ZeroRotator, 0.1f) ||
+		!FMath::IsFinite(OpenYawDegrees) || FMath::Abs(OpenYawDegrees) < 1.0f ||
+		FMath::Abs(OpenYawDegrees) > 180.0f ||
+		!Hinge->GetRelativeRotation().Equals(ExpectedHingeRotation, 0.1f))
+	{
+		return false;
+	}
+
+	const auto IsBounds = [](const UStaticMesh* Mesh, const FVector& ExpectedMin, const FVector& ExpectedMax)
+	{
+		if (!IsValid(Mesh)) return false;
+		const FBox Bounds = Mesh->GetBoundingBox();
+		return Bounds.IsValid && !Bounds.Min.ContainsNaN() && !Bounds.Max.ContainsNaN() &&
+			Bounds.Min.Equals(ExpectedMin, 1.0f) && Bounds.Max.Equals(ExpectedMax, 1.0f);
+	};
+	OutFailure = TEXT("Door mesh bounds do not match the approved leaf/frame opening contract.");
+	if (!IsBounds(DoorMeshAsset, FVector(-4.0f, 0.0f, 0.0f), FVector(4.0f, 296.0f, 396.0f)) ||
+		!IsBounds(DoorFrameAsset, FVector(-12.0f, -16.0f, 0.0f), FVector(12.0f, 316.0f, 416.0f)))
+	{
+		return false;
+	}
+
+	OutFailure = TEXT("Door meshes must leave collision to the native query boxes, which block pawn and visibility.");
+	if (DoorMesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision ||
+		DoorFrameMesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision ||
+		!LeafCollision->GetUnscaledBoxExtent().Equals(FVector(4.0f, 148.0f, 198.0f), 1.0f) ||
+		!LeafCollision->GetRelativeLocation().Equals(FVector(0.0f, 148.0f, 198.0f), 1.0f) ||
+		!LeafCollision->GetRelativeRotation().IsNearlyZero(1.0f) ||
+		!LeafCollision->IsQueryCollisionEnabled() ||
+		LeafCollision->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block ||
+		LeafCollision->GetCollisionResponseToChannel(ECC_Visibility) != ECR_Block)
+	{
+		return false;
+	}
+
+	const UBoxComponent* FrameBoxes[] = {FrameLeftCollision.Get(), FrameRightCollision.Get(), FrameHeaderCollision.Get()};
+	const FVector ExpectedFrameCenters[] =
+		{FVector(0.0f, -8.0f, 200.0f), FVector(0.0f, 308.0f, 200.0f), FVector(0.0f, 150.0f, 408.0f)};
+	const FVector ExpectedFrameExtents[] =
+		{FVector(12.0f, 8.0f, 200.0f), FVector(12.0f, 8.0f, 200.0f), FVector(12.0f, 166.0f, 8.0f)};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(FrameBoxes); ++Index)
+	{
+		const UBoxComponent* FrameBox = FrameBoxes[Index];
+		OutFailure = TEXT("Door leaf/frame collision must be query-enabled and block pawn and visibility.");
+		if (!IsValid(FrameBox) || !FrameBox->IsQueryCollisionEnabled() ||
+			FrameBox->GetAttachParent() != DoorRoot ||
+			!FrameBox->GetRelativeLocation().Equals(ExpectedFrameCenters[Index], 1.0f) ||
+			!FrameBox->GetRelativeRotation().IsNearlyZero(1.0f) ||
+			!FrameBox->GetUnscaledBoxExtent().Equals(ExpectedFrameExtents[Index], 1.0f) ||
+			FrameBox->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block ||
+			FrameBox->GetCollisionResponseToChannel(ECC_Visibility) != ECR_Block)
+		{
+			return false;
+		}
+	}
+
+	OutFailure = TEXT("Door full-swing collision clearance is obstructed or cannot be verified.");
+	if (CheckMotionClearanceOnServer(!bIsOpen) != EDoorClearance::Clear)
+	{
+		return false;
+	}
+
+	const FProperty* GenerationProperty = FindFProperty<FProperty>(
+		ARecastNavMesh::StaticClass(), TEXT("RuntimeGeneration"));
+	const FNumericProperty* NumericGeneration = CastField<FNumericProperty>(GenerationProperty);
+	const UEnum* GenerationEnum = nullptr;
+	if (const FEnumProperty* EnumGeneration = CastField<FEnumProperty>(GenerationProperty))
+	{
+		GenerationEnum = EnumGeneration->GetEnum();
+	}
+	else if (const FByteProperty* ByteGeneration = CastField<FByteProperty>(GenerationProperty))
+	{
+		GenerationEnum = ByteGeneration->Enum;
+	}
+	if (!NumericGeneration || !GenerationEnum)
+	{
+		OutFailure = TEXT("Recast navmesh RuntimeGeneration cannot be verified by the native door contract.");
+		return false;
+	}
+
+	bool bHasDynamicRecastNavMesh = false;
+	for (TActorIterator<ARecastNavMesh> It(GetWorld()); It; ++It)
+	{
+		const void* Value = GenerationProperty->ContainerPtrToValuePtr<void>(*It);
+		if (Value && GenerationEnum->GetNameStringByValue(
+			NumericGeneration->GetSignedIntPropertyValue(Value)) == TEXT("Dynamic"))
+		{
+			bHasDynamicRecastNavMesh = true;
+			break;
+		}
+	}
+	if (!bHasDynamicRecastNavMesh)
+	{
+		OutFailure = TEXT("At least one Recast navmesh must use RuntimeGeneration=Dynamic for door state changes.");
+		return false;
+	}
+
+	OutFailure.Reset();
+	return true;
 }
 
 FText AProximaDoor::GetInteractionPrompt_Implementation() const

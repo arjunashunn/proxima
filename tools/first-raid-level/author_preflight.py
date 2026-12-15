@@ -8,7 +8,8 @@ from pathlib import Path
 
 from author_level import ROOT, _validate_runtime_contracts
 from tile_ship_geometry import plan_layout
-from validate_ship_layouts import CATALOG_PATH, load_layouts, runtime_contract_gaps, validate_all
+from validate_ship_layouts import CATALOG_PATH, EXPECTED_MAPS, load_layouts, runtime_contract_gaps, validate_all
+from runtime_contracts import BLOCKERS, asset_observations
 
 
 MODULE = ROOT / "Binaries" / "Win64" / "UnrealEditor-proxima.dll"
@@ -61,6 +62,13 @@ def collect_report(layouts, validation_errors, module_path=MODULE, catalog=None)
     areas = {}
     for area, layout in sorted(layouts.items()):
         gaps = runtime_contract_gaps(layout)
+        blockers = {name: BLOCKERS[name] for name in gaps if name in BLOCKERS}
+        providers = [p for p in catalog.get("npc_providers", []) if p.get("area_id") == area]
+        if not providers and "civilian_configuration" in blockers:
+            blockers["civilian_configuration"] += " This area has no catalog civilian provider."
+        map_package = layout.get("map", "")
+        map_file_present = (map_package == EXPECTED_MAPS.get(area)
+                            and (ROOT / "Content" / (map_package[len("/Game/"):] + ".umap")).is_file())
         try:
             _validate_runtime_contracts(layouts, area)
         except RuntimeError as error:
@@ -74,7 +82,10 @@ def collect_report(layouts, validation_errors, module_path=MODULE, catalog=None)
             authorer_gate = f"Tile planning failed: {error}" + (
                 "; " + authorer_gate if authorer_gate else "")
         areas[area] = {"map": layout.get("map"), "tile_count": tile_count,
+                       "map_package_file_present": map_file_present,
                        "missing_contracts": gaps, "first_authorer_gate": authorer_gate,
+                       "contract_blockers": blockers,
+                       "asset_package_observations": asset_observations(layout),
                        "loot_pairs_beyond_twice_interaction_range": separated_loot_pairs(layout, interaction_range)}
     return {
         "scope": "offline diagnostic only; not permission or proof to run an Editor",

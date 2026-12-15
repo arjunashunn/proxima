@@ -24,6 +24,12 @@ class AuthorPreflightTests(unittest.TestCase):
             self.assertIn("door_swing_clearance", area["missing_contracts"])
             self.assertIn("playable_startup_contract", area["missing_contracts"])
             self.assertIn("unresolved gameplay-owned contracts", area["first_authorer_gate"])
+            self.assertEqual(set(area["contract_blockers"]), set(area["missing_contracts"]))
+            self.assertIsInstance(area["map_package_file_present"], bool)
+            if area_id != "ship_maintenance_bay":
+                self.assertIn("no catalog civilian provider", area["contract_blockers"]["civilian_configuration"])
+            self.assertTrue(all("asset_path" in value and isinstance(value["package_file_present"], bool)
+                                for value in area["asset_package_observations"].values()))
             self.assertEqual(len(area["loot_pairs_beyond_twice_interaction_range"]), 1)
             pair = area["loot_pairs_beyond_twice_interaction_range"][0]
             first, second, distance = expected_pairs[area_id]

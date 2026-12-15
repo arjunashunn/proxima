@@ -5,6 +5,7 @@ available. This script never builds code and refuses incomplete map contracts.
 """
 
 import math
+import json
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from validate_ship_layouts import (  # noqa: E402
     validate_all,
 )
 from tile_ship_geometry import MODULE_SIZES, plan_layout  # noqa: E402
+from runtime_contracts import CATALOG, GEOMETRY_ROOT, validate_drafts  # noqa: E402
 
 
 NATIVE_CLASSES = {
@@ -27,8 +29,7 @@ NATIVE_CLASSES = {
     "extraction": "/Script/proxima.ProximaExtractionZone",
     "interactable": "/Script/proxima.ProximaInteractable",
 }
-ASSET_ROOT = "/Game/ShipLayouts/Assets/"
-DOOR_ASSET_ROOT = "/Game/ShipArt/Doors/"
+ASSET_ROOT = GEOMETRY_ROOT
 BOX_DECK_OWNER = "static_mesh_components_with_box_deck"
 
 
@@ -48,6 +49,13 @@ def _validate_runtime_contracts(layouts, selected_area_id):
             raise RuntimeError("Unknown ship area ID: " + selected_area_id)
         selected = {selected_area_id: layouts[selected_area_id]}
     for area_id, layout in selected.items():
+        try:
+            catalog = json.loads((ROOT / CATALOG).read_text(encoding="utf-8"))
+            errors = validate_drafts(layout, catalog)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            raise RuntimeError(f"{area_id}: runtime contract validation failed: {error}") from error
+        if errors:
+            raise RuntimeError("; ".join(errors))
         gaps = runtime_contract_gaps(layout)
         if gaps:
             raise RuntimeError(
@@ -86,7 +94,7 @@ def _validate_runtime_contracts(layouts, selected_area_id):
         if (
             not isinstance(door_mesh, dict)
             or not isinstance(door_mesh.get("asset_path"), str)
-            or door_mesh["asset_path"] != DOOR_ASSET_ROOT + "SM_ShipDoor_Leaf.SM_ShipDoor_Leaf"
+            or door_mesh["asset_path"] != ASSET_ROOT + "SM_RaidDoor_300x400.SM_RaidDoor_300x400"
             or door_mesh.get("owner_approved") is not True
             or door_mesh.get("bounds_min_cm") != [-4, 0, 0]
             or door_mesh.get("bounds_max_cm") != [4, 296, 396]
@@ -96,7 +104,7 @@ def _validate_runtime_contracts(layouts, selected_area_id):
             raise RuntimeError(f"{area_id}: an approved 296x8x396cm hinge-pivot door leaf asset is required")
         if (
             not isinstance(door_frame, dict)
-            or door_frame.get("asset_path") != DOOR_ASSET_ROOT + "SM_ShipDoor_Frame.SM_ShipDoor_Frame"
+            or door_frame.get("asset_path") != ASSET_ROOT + "SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400"
             or door_frame.get("owner_approved") is not True
             or door_frame.get("bounds_min_cm") != [-12, -16, 0]
             or door_frame.get("bounds_max_cm") != [12, 316, 416]

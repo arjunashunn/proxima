@@ -1,19 +1,19 @@
 {
   "areas": {
     "ship_maintenance_bay": {
-      "layout_sha256": "af7ed004105685e2a5e2e7132d7635fab04fbff87eb6a4c5c97267dc55411064",
+      "layout_sha256": "4338c8494b85d29f62abff3e55ac643d69f61580fa65eac50faa9950acd1170a",
       "obj": "ship_maintenance_bay_blockout.obj",
       "obj_sha256": "deee2dff1280bb72855ca3a6b23cbef2d3c9bfcca037fe4a15db090ba76759f8",
       "tile_count": 456
     },
     "ship_reclamation_plant": {
-      "layout_sha256": "d1b4370efb26a5d0d231ed9732116200d309e8812d1771809ef9ffb5f06b4b11",
+      "layout_sha256": "36bdc12d05c856f5ee0869612092318ec5091da68eeea5509d4faf7f4cff0e2b",
       "obj": "ship_reclamation_plant_blockout.obj",
       "obj_sha256": "492894abdf573402e98dc7f548c53192ec687f688676df422a33739731d570ba",
       "tile_count": 692
     },
     "ship_transit_concourse": {
-      "layout_sha256": "63c18c2321168afa111472254b2dcf568beaec6cfd5989a1bce18d18481ed2d9",
+      "layout_sha256": "b7ec05d0b289ab882ba4abe44d138ebbbe64858321c722afc3d30b06327c180f",
       "obj": "ship_transit_concourse_blockout.obj",
       "obj_sha256": "5372a522a90892fe28b3db6e41f4b700748fc4ae2634223c76433f237258306e",
       "tile_count": 684

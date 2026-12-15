@@ -5,6 +5,8 @@ import math
 from collections import Counter, deque
 from pathlib import Path
 
+from runtime_contracts import validate_drafts
+
 
 ROOT = Path(__file__).resolve().parents[2]
 LAYOUTS_DIR = ROOT / "content" / "ship-layouts"
@@ -56,7 +58,8 @@ def runtime_contract_gaps(layout):
     def missing(value):
         return (value is None or value is False
                 or isinstance(value, str) and not value.strip()
-                or isinstance(value, (list, dict)) and not value)
+                or isinstance(value, (list, dict)) and not value
+                or isinstance(value, dict) and value.get("status") == "blocked")
     return [name for name in RUNTIME_CONTRACTS if missing(contracts.get(name))]
 
 
@@ -487,6 +490,12 @@ def validate_all(layouts=None, catalog=None):
         if not layout_errors:
             errors.extend(validate_door_closures(layout))
         errors.extend(validate_catalog_bindings(layout, catalog))
+        errors.extend(validate_drafts(layout, catalog))
+        expected_door = {"class_path": "/Script/proxima.ProximaDoor",
+                         "owner_verified_interactable": True, "editor_properties": {}}
+        if json.dumps(layout.get("runtime_contracts", {}).get("door_actor"), sort_keys=True) != json.dumps(
+                expected_door, sort_keys=True):
+            errors.append(f"{filename}: door actor contract must match its source-owned class")
         endpoints = layout.get("runtime_contracts", {}).get("extraction_endpoint_ids")
         if isinstance(endpoints, dict):
             for endpoint_id in endpoints.values():

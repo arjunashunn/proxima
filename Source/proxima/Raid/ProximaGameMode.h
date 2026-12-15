@@ -222,6 +222,7 @@ private:
 	bool bServiceAdmissionConfirmed = false;
 	bool bServiceAdmissionResumed = false;
 	bool bServiceWeaponStateVerified = false;
+	bool bNativeMapRuntimeBindingsValidated = false;
 	bool bLocalRaidStartupFlowStarted = false;
 	bool bLocalRaidStartupFinished = false;
 	bool bLocalRaidStartupTimedOut = false;

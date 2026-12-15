@@ -10,6 +10,7 @@ class UStaticMeshComponent;
 class UBoxComponent;
 class UNavModifierComponent;
 class APawn;
+class UStaticMesh;
 
 UCLASS(Blueprintable)
 class PROXIMA_API AProximaDoor : public AActor, public IProximaInteractable
@@ -39,6 +40,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Interaction|Door")
 	UBoxComponent* GetLeafCollision() const { return LeafCollision; }
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Interaction|Door")
+	bool ValidateDoorRuntimeBindingsOnServer(FString& OutFailure) const;
+
 	// Server-only state mutation. Normal players reach this through the validated interaction component.
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Interaction|Door")
 	bool SetDoorOpenOnServer(APawn* InteractingPawn, bool bOpen);
@@ -65,6 +69,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction|Door")
 	TObjectPtr<UStaticMeshComponent> DoorFrameMesh;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction|Door|Assets")
+	TObjectPtr<UStaticMesh> DoorFrameAsset;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction|Door")
 	TObjectPtr<UBoxComponent> FrameLeftCollision;
 
@@ -76,6 +83,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction|Door")
 	TObjectPtr<UStaticMeshComponent> DoorMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction|Door|Assets")
+	TObjectPtr<UStaticMesh> DoorMeshAsset;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction|Door")
 	TObjectPtr<UBoxComponent> LeafCollision;

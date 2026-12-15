@@ -550,7 +550,8 @@ class TileGeometryTests(unittest.TestCase):
             target = next(m for m in layout["markers"] if m["name"] == name)
             self.assertEqual(author_level._catalog_marker_tag(layout, target), tag)
 
-    def test_unapproved_or_incomplete_tiled_collision_contract_is_rejected(self):
+    @patch("author_level.validate_drafts", return_value=[])
+    def test_unapproved_or_incomplete_tiled_collision_contract_is_rejected(self, _draft_gate):
         layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
         contracts = layout["runtime_contracts"]
         for key in ("extraction_endpoint_ids", "extraction_radius_cm", "extraction_hold_seconds",
@@ -564,7 +565,7 @@ class TileGeometryTests(unittest.TestCase):
         contracts["loot_target"] = {"test": "test only"}
         names = {tile["module"] for tile in plan_layout(layout)}
         modules = {
-            name: {"asset_path": f"/Game/ShipLayouts/Assets/{name}.{name}",
+            name: {"asset_path": f"/Game/ShipLayouts/Geometry/{name}.{name}",
                    "source_path": f"content/ship-art/kit/{name}.obj",
                    "base_size_cm": list(MODULE_SIZES[name]), "owner_approved": True,
                    "collision_box_matches_bounds": True}
@@ -582,12 +583,12 @@ class TileGeometryTests(unittest.TestCase):
             author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
         modules[chosen]["base_size_cm"][0] -= 1
         contracts["door_mesh_asset"] = {
-            "asset_path": "/Game/ShipArt/Doors/SM_ShipDoor_Leaf.SM_ShipDoor_Leaf",
+            "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoor_300x400.SM_RaidDoor_300x400",
             "owner_approved": True, "bounds_min_cm": [-4, 0, 0], "bounds_max_cm": [4, 296, 396],
             "source_path": "content/ship-art/doors/SM_ShipDoor_Leaf.obj",
         }
         contracts["door_frame_asset"] = {
-            "asset_path": "/Game/ShipArt/Doors/SM_ShipDoor_Frame.SM_ShipDoor_Frame",
+            "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400",
             "owner_approved": True, "bounds_min_cm": [-12, -16, 0], "bounds_max_cm": [12, 316, 416],
             "source_path": "content/ship-art/doors/SM_ShipDoor_Frame.obj",
         }
