@@ -51,6 +51,10 @@ void AProximaRaidHUD::RequestFrontendRaidMaps()
 						ProfileResponse.ErrorMessage.IsEmpty() ? TEXT("service request failed") : *ProfileResponse.ErrorMessage.Left(160));
 				return;
 			}
+			HUD->Frontend.FrontendProfile = Profile;
+			HUD->Frontend.ConfirmedSlots = Profile.Slots;
+			HUD->Frontend.bFrontendDataAvailable = true;
+			HUD->Frontend.CatalogStatus = TEXT("Item names unavailable; showing IDs.");
 			FProximaFrontendProfile Binding;
 			Binding.AccountId = Profile.AccountId;
 			Binding.CatalogId = Profile.CatalogId;
@@ -93,6 +97,7 @@ void AProximaRaidHUD::RequestFrontendRaidMaps()
 				}), MapFailure);
 			HUD->Frontend.HandleDispatchFailure(bMapsQueued, MapGeneration,
 				FString::Printf(TEXT("%s Enter retries the raid catalog."), *MapFailure.Left(160)));
+			HUD->RequestFrontendCatalog();
 		}), Failure);
 	Frontend.HandleDispatchFailure(bQueued, Generation,
 		FString::Printf(TEXT("%s Enter retries the raid catalog."), *Failure.Left(160)));
@@ -230,6 +235,12 @@ void AProximaRaidHUD::RequestFrontendCatalog()
 	{
 		return;
 	}
+	const bool bLoadoutPage = Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout ||
+		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection;
+	if (!bLoadoutPage)
+	{
+		return;
+	}
 	UGameInstance* GameInstance = GetGameInstance();
 	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
 	if (!Api)
@@ -247,7 +258,8 @@ void AProximaRaidHUD::RequestFrontendCatalog()
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
 			if (!HUD || !HUD->IsPrimaryMenuContext() || !HUD->Frontend.bFrontendDataAvailable ||
-				HUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::CharacterLoadout ||
+				(HUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::CharacterLoadout &&
+					HUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::RaidSelection) ||
 				HUD->Frontend.FrontendProfile.AccountId != AccountId ||
 				HUD->Frontend.FrontendProfile.CatalogId != CatalogId ||
 				HUD->Frontend.FrontendProfile.CatalogVersion != Version)

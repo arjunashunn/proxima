@@ -353,12 +353,12 @@ contracts and print the effect of closing each doorway individually:
 
 Each closed aperture is represented by a conservative 50 cm-deep blocking
 rectangle across its authored 300 cm width; the existing capsule clearance is
-applied. Other doors stay open. The report identifies loot/extraction markers
-that become disconnected from `PlayerStart`. Current studies reveal isolated
-objectives and exits at specific reclamation-plant and transit-concourse doors.
-This is an offline topology study only: it does not prove a native door closes,
-that Unreal collision matches the rectangle, or that dynamic navigation and
-gameplay work.
+applied. Other doors stay open. Every loot/extraction marker must remain
+connected to `PlayerStart` for each individual door closure. Alternate
+passages were added around former reclamation-plant and transit-concourse
+bottlenecks. This is an offline topology study only: it does not prove a native
+door closes, that Unreal collision matches the rectangle, that multiple doors
+can close safely, or that dynamic navigation and gameplay work.
 
 ## Unreal map authoring workflow
 

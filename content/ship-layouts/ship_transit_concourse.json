@@ -30,9 +30,12 @@
     {"name": "WestDividerNorth", "center": [1900, 2250, 300], "size": [50, 700, 600]},
     {"name": "ServiceScreenWest", "center": [1487.5, 1950, 300], "size": [2975, 50, 600]},
     {"name": "ServiceScreenMiddle", "center": [3962.5, 1950, 300], "size": [1375, 50, 600]},
-    {"name": "ServiceScreenEast", "center": [5675, 1950, 300], "size": [1450, 50, 600]},
-    {"name": "CargoNookSouth", "center": [4400, 525, 300], "size": [50, 1050, 600]},
-    {"name": "CargoNookNorth", "center": [4400, 1975, 300], "size": [50, 1250, 600]},
+    {"name": "ServiceScreenEastLower", "center": [5200, 1950, 300], "size": [500, 50, 600]},
+    {"name": "ServiceScreenEastUpper", "center": [6075, 1950, 300], "size": [650, 50, 600]},
+    {"name": "CargoNookSouthLower", "center": [4400, 225, 300], "size": [50, 450, 600]},
+    {"name": "CargoNookSouthUpper", "center": [4400, 900, 300], "size": [50, 300, 600]},
+    {"name": "CargoNookNorthLower", "center": [4400, 1425, 300], "size": [50, 150, 600]},
+    {"name": "CargoNookNorthUpper", "center": [4400, 2200, 300], "size": [50, 800, 600]},
     {"name": "ConcourseCoverA", "center": [3000, 950, 100], "size": [300, 50, 200], "mesh_role": "cover"},
     {"name": "ConcourseCoverB", "center": [5100, 1450, 100], "size": [350, 50, 200], "mesh_role": "cover"}
   ],
@@ -40,7 +43,10 @@
     {"name": "WestTransferDoor", "center": [1900, 850, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
     {"name": "ServicePassageDoorWest", "center": [3125, 1950, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
     {"name": "ServicePassageDoorEast", "center": [4800, 1950, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
-    {"name": "CargoNookDoor", "center": [4400, 1200, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"}
+    {"name": "ServicePassageDoorEastAlternate", "center": [5600, 1950, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
+    {"name": "CargoNookDoor", "center": [4400, 1200, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
+    {"name": "CargoNookSouthDoor", "center": [4400, 600, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
+    {"name": "CargoNookNorthDoor", "center": [4400, 1650, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"}
   ],
   "markers": [
     {"name": "PlayerStart", "kind": "spawn", "position": [400, 1300, 100]},

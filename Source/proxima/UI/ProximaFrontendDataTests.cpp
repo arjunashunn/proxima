@@ -228,6 +228,24 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Service catalog version is retained exactly"), Data.CatalogVersion, FString(TEXT("ship-v1")));
 	TestEqual(TEXT("Service catalog identity is retained exactly"), Data.CatalogId, FString(TEXT("ship")));
 	TestTrue(TEXT("Authoritative stash capacity is retained"), Data.bHasStashCapacity && Data.StashCapacitySlots == 24);
+	const TArray<FString> IdOnlyStaging = Data.StagingSummaryLines();
+	TestTrue(TEXT("Staging shows item definition IDs rather than inventing labels"),
+		IdOnlyStaging.Contains(TEXT("Slot: ID: item")));
+	TestTrue(TEXT("Staging distinguishes an unassigned saved slot"),
+		IdOnlyStaging.Contains(TEXT("Empty: no item assigned in profile")));
+	TestTrue(TEXT("Staging reports profile stash count and capacity"),
+		IdOnlyStaging.Contains(TEXT("Stash: 1 instances / 24 slots")));
+	TestTrue(TEXT("Staging bounds slot rows and reports hidden slots"),
+		Data.StagingSummaryLines(1).Contains(TEXT("1 additional slot(s) not shown")));
+	FProximaFrontendProfile UnknownCapacity = Data;
+	UnknownCapacity.bHasStashCapacity = false;
+	TestTrue(TEXT("Staging preserves unavailable stash capacity"),
+		UnknownCapacity.StagingSummaryLines().Contains(TEXT("Stash: 1 instances; capacity unavailable")));
+	FProximaFrontendProfile MissingItemDetails = Data;
+	MissingItemDetails.Stash.Reset();
+	MissingItemDetails.LoadoutItems.Reset();
+	TestTrue(TEXT("Staging does not invent details for an assigned item"),
+		MissingItemDetails.StagingSummaryLines().Contains(TEXT("Slot: assigned item details unavailable")));
 	Profile->RemoveField(TEXT("catalog_version"));
 	FProximaFrontendProfile Unversioned;
 	TestTrue(TEXT("Older unversioned profiles can still be displayed"), Unversioned.Read(Profile));
@@ -245,6 +263,8 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 		TEXT("\"description\":\"A single-use adhesive patch for a small suit or glove seal tear.\"}]}"))));
 	TestTrue(TEXT("Matching catalog supplies presentation names"), Data.ApplyCatalog(Catalog));
 	TestEqual(TEXT("Catalog display name is shown"), Data.ItemDisplayName(TEXT("item")), FString(TEXT("Service Item")));
+	TestTrue(TEXT("Staging uses an authenticated catalog label when available"),
+		Data.StagingSummaryLines().Contains(TEXT("Slot: Service Item")));
 	TestTrue(TEXT("Matching authenticated catalog supplies the item category"),
 		Data.ItemCategories.Contains(TEXT("item")) && Data.ItemCategories[TEXT("item")] == TEXT("utility"));
 	TestEqual(TEXT("Authored description is retained without inventing a use effect"),

@@ -151,12 +151,13 @@ lore is established by these files.
 
 `blockout/` contains one generated Wavefront OBJ per area and a hash manifest.
 Each OBJ contains the layout's deck, overhead, walls and cover as separate
-named box tiles (456, 682 and 686, respectively). It is a reusable visual
-starting point for DCC level design, **not** a playable `.umap`, approved art,
-or an Unreal collision asset. Objects named `ShipOverhead` can be hidden for
-top-down work. Door apertures are empty; doors and all gameplay markers remain
-in the JSON rather than the OBJ. The placeholder geometry preserves existing
-box intersections and has no UVs, materials, physical collision or navigation.
+named box tiles (456 maintenance, 692 reclamation, 684 transit). It is a
+reusable visual starting point for DCC level design, **not** a playable
+`.umap`, approved art, or an Unreal collision asset. Objects named
+`ShipOverhead` can be hidden for top-down work. Door apertures are empty; doors
+and all gameplay markers remain in the JSON rather than the OBJ. The
+placeholder geometry preserves existing box intersections and has no UVs,
+materials, physical collision or navigation.
 
 The source coordinates are layout X/Y/Z in centimeters, Z up; no import-axis,
 handedness or unit conversion is applied. Verify orientation, scale and pivot
@@ -185,12 +186,13 @@ through open work areas, and screened approaches; do not assume any route is
 actually concealed or safe until sightlines, AI perception, collision, and
 navigation are tested in Unreal. The offline single-door closure study is
 available through `tools/first-raid-level/validate_ship_layouts.py`; it seals
-one 300 cm doorway at a time in the 2D grid and reports loot/extraction markers
-disconnected from `PlayerStart`. All other doors remain open. This is a
-topology diagnostic, not a model of the 8 cm door leaf, simultaneous closures,
-dynamic navmesh, collision, or enemy pressure. The reclamation plant and
-transit concourse currently have closures that isolate objectives or exits;
-the maintenance bay remains connected in the individual-door cases.
+one 300 cm doorway at a time in the 2D grid and requires every loot/extraction
+marker to remain connected to `PlayerStart`. The reclamation plant and transit
+concourse include alternate passages around the former single-opening
+bottlenecks. All other doors remain open in each case. This is a topology
+diagnostic, not a model of the 8 cm door leaf, simultaneous closures, dynamic
+navmesh, collision, or enemy pressure; it does not establish that any layout is
+playable.
 
 Plan space around workstations and public circulation for visible civilian
 routines and locally understandable ambient cues, but do not place or claim

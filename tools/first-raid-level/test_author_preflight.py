@@ -10,15 +10,25 @@ class AuthorPreflightTests(unittest.TestCase):
         layouts = load_layouts()
         report = collect_report(layouts, validate_all(layouts), LAYOUTS_DIR / "nonexistent.dll")
         self.assertEqual(report["layout_validation_errors"], [])
+        self.assertEqual(report["catalog_interaction_range_cm"], 250)
         self.assertFalse(report["project_module"]["present"])
         self.assertEqual(set(report["areas"]), set(layouts))
-        for area in report["areas"].values():
+        expected_pairs = {
+            "ship_maintenance_bay": ("PrimaryParcel", "OptionalSalvage", 1300.0),
+            "ship_transit_concourse": ("PrimaryManifest", "OptionalParcel", 1358.3077707206126),
+            "ship_reclamation_plant": ("PrimaryRecovery", "OptionalRecovery", 2126.02916254693),
+        }
+        for area_id, area in report["areas"].items():
             self.assertGreater(area["tile_count"], 0)
             self.assertIn("geometry_assets", area["missing_contracts"])
             self.assertIn("door_swing_clearance", area["missing_contracts"])
             self.assertIn("playable_startup_contract", area["missing_contracts"])
             self.assertIn("unresolved gameplay-owned contracts", area["first_authorer_gate"])
             self.assertEqual(len(area["loot_pairs_beyond_twice_interaction_range"]), 1)
+            pair = area["loot_pairs_beyond_twice_interaction_range"][0]
+            first, second, distance = expected_pairs[area_id]
+            self.assertEqual(pair["markers"], [first, second])
+            self.assertAlmostEqual(pair["distance_cm"], distance)
         self.assertIn("not permission", report["scope"])
 
     def test_loot_pair_test_only_identifies_mathematically_impossible_range(self):

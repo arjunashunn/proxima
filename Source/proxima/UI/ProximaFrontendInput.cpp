@@ -20,6 +20,7 @@
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaRaidMapCatalog.h"
 #include "UI/ProximaGraphicsSettingsMenu.h"
+#include "UI/ProximaLoadingScreenSubsystem.h"
 
 namespace
 {
@@ -34,6 +35,17 @@ namespace
 		if (Audio)
 		{
 			Audio->PostLocal(Event, FGuid::NewGuid().ToString(EGuidFormats::Digits));
+		}
+	}
+
+	void ArmLocalTravelScreen(UWorld* World, const FString& DestinationPackage)
+	{
+		UGameInstance* Instance = World ? World->GetGameInstance() : nullptr;
+		UProximaLoadingScreenSubsystem* Loading = Instance
+			? Instance->GetSubsystem<UProximaLoadingScreenSubsystem>() : nullptr;
+		if (Loading)
+		{
+			Loading->ArmLocalTravel(World, DestinationPackage);
 		}
 	}
 }
@@ -336,6 +348,11 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 		Frontend.bFrontendTravelFailureObserved = false;
 		Frontend.bWaitingExitConfirmation = false;
 		Frontend.PrimaryMenuFeedback = TEXT("Return requested; waiting for the title world.");
+		FProximaRaidMapOption StartupMap;
+		if (UProximaRaidMapCatalog::TryGetRaidMapOption(FName(TEXT("ship_maintenance_bay")), StartupMap))
+		{
+			ArmLocalTravelScreen(GetWorld(), StartupMap.LongPackageName);
+		}
 		Frontend.FinishReturnTravelDispatch(GameMode->RequestReturnToLocalFrontend());
 		return;
 	}
@@ -582,6 +599,7 @@ void AProximaRaidHUD::RequestSelectedLocalRaidMap()
 	Frontend.bFrontendTravelFailureObserved = false;
 	Frontend.bWaitingExitConfirmation = false;
 	Frontend.PrimaryMenuFeedback = TEXT("Travel requested; waiting for the ship map. This is not a load confirmation.");
+	ArmLocalTravelScreen(World, Option.LongPackageName);
 	Frontend.FinishRaidTravelDispatch(GameMode->RequestLocalRaidMapTravel(Option.MapId));
 }
 

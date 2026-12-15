@@ -73,6 +73,7 @@ struct FProximaFrontendProfile
 	FString ItemDisplayName(const FString& DefinitionId) const;
 	bool HasAllItemDisplayNames() const;
 	TArray<FString> EditableSlotIds() const;
+	TArray<FString> StagingSummaryLines(int32 MaxSlotLines = 4) const;
 	EProximaFrontendItemAvailability ItemAvailability(int32 SlotIndex, int32 ItemIndex) const;
 };
 

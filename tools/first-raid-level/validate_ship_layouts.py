@@ -179,7 +179,7 @@ def _segment_hits_wall(start, end, wall, padding):
     return True
 
 
-def _grid_access(layout, closed_door_names=()):
+def _grid_model(layout):
     floor = layout["floor"]
     center, size = floor["center"], floor["size"]
     step, clearance = layout["grid_cm"], layout["clearance_cm"]
@@ -187,40 +187,51 @@ def _grid_access(layout, closed_door_names=()):
     ymin, ymax = center[1] - size[1] / 2, center[1] + size[1] / 2
     nx, ny = int(size[0] / step), int(size[1] / step)
     walls = layout.get("walls", [])
-    closed_doors = [
-        door for door in layout.get("doors", [])
-        if door.get("name") in closed_door_names
-        and door.get("axis") in ("x", "y")
-        and len(door.get("center", [])) == 3
-        and isinstance(door.get("clear_width_cm"), (int, float))
-        and door["clear_width_cm"] > 0
-    ]
-
     def cell(pos):
         return int((pos[0] - xmin) // step), int((pos[1] - ymin) // step)
 
-    def blocked(x, y):
-        if any(abs(x - wall["center"][0]) < wall["size"][0] / 2 + clearance and
-               abs(y - wall["center"][1]) < wall["size"][1] / 2 + clearance for wall in walls):
-            return True
-        for door in closed_doors:
-            width = door["clear_width_cm"]
-            door_size = (50, width) if door["axis"] == "x" else (width, 50)
-            if (abs(x - door["center"][0]) < door_size[0] / 2 + clearance and
-                    abs(y - door["center"][1]) < door_size[1] / 2 + clearance):
-                return True
-        return False
+    available = set()
+    for grid_x in range(nx):
+        x = xmin + (grid_x + 0.5) * step
+        if not xmin + clearance <= x <= xmax - clearance:
+            continue
+        for grid_y in range(ny):
+            y = ymin + (grid_y + 0.5) * step
+            if (ymin + clearance <= y <= ymax - clearance and
+                    not any(abs(x - wall["center"][0]) < wall["size"][0] / 2 + clearance and
+                            abs(y - wall["center"][1]) < wall["size"][1] / 2 + clearance
+                            for wall in walls)):
+                available.add((grid_x, grid_y))
 
-    def traversable(grid_cell):
-        if not (0 <= grid_cell[0] < nx and 0 <= grid_cell[1] < ny):
-            return False
-        x, y = xmin + (grid_cell[0] + 0.5) * step, ymin + (grid_cell[1] + 0.5) * step
-        return (xmin + clearance <= x <= xmax - clearance and
-                ymin + clearance <= y <= ymax - clearance and not blocked(x, y))
+    door_cells = {}
+    for door in layout.get("doors", []):
+        name, axis, width = door.get("name"), door.get("axis"), door.get("clear_width_cm")
+        door_center = door.get("center", [])
+        if (not isinstance(name, str) or axis not in ("x", "y") or len(door_center) != 3
+                or not isinstance(width, (int, float)) or width <= 0):
+            continue
+        door_size = (50, width) if axis == "x" else (width, 50)
+        door_cells[name] = {
+            grid_cell for grid_cell in available
+            if (abs(xmin + (grid_cell[0] + 0.5) * step - door_center[0])
+                < door_size[0] / 2 + clearance
+                and abs(ymin + (grid_cell[1] + 0.5) * step - door_center[1])
+                < door_size[1] / 2 + clearance)
+        }
 
     start = next(marker["position"] for marker in layout["markers"] if marker["name"] == "PlayerStart")
-    start_cell = cell(start)
-    if not traversable(start_cell):
+    return cell, available, door_cells, cell(start)
+
+
+def _grid_access(layout, closed_door_names=(), model=None):
+    cell, available, door_cells, start_cell = model or _grid_model(layout)
+    closed = set().union(*(door_cells.get(name, set()) for name in closed_door_names))
+    available = available - closed
+
+    def traversable(grid_cell):
+        return grid_cell in available
+
+    if start_cell not in available:
         return cell, traversable, set()
     queue = deque([start_cell])
     reachable = {start_cell}
@@ -241,17 +252,29 @@ def analyze_door_closures(layout):
         if marker.get("kind") in ("loot", "extraction")
     ]
     report = {}
+    model = _grid_model(layout)
     for door in layout.get("doors", []):
         name = door.get("name")
         if not isinstance(name, str) or not name:
             continue
-        cell, _, reachable = _grid_access(layout, {name})
+        cell, _, reachable = _grid_access(layout, {name}, model=model)
         report[name] = [
             marker_name for marker_name in objectives
             if cell(next(marker["position"] for marker in layout["markers"]
                         if marker["name"] == marker_name)) not in reachable
         ]
     return report
+
+
+def validate_door_closures(layout):
+    """Require each individual door failure to preserve objective access."""
+    area_id = layout.get("area_id", "<unknown>")
+    return [
+        f"{area_id}: closing door {door_name} disconnects objective markers: "
+        + ", ".join(disconnected)
+        for door_name, disconnected in analyze_door_closures(layout).items()
+        if disconnected
+    ]
 
 
 def validate_layout(layout):
@@ -459,7 +482,10 @@ def validate_all(layouts=None, catalog=None):
         seen_maps.add(layout.get("map"))
         floor = layout.get("floor", {})
         footprints.add(tuple(floor.get("size", [])))
-        errors.extend(validate_layout(layout))
+        layout_errors = validate_layout(layout)
+        errors.extend(layout_errors)
+        if not layout_errors:
+            errors.extend(validate_door_closures(layout))
         errors.extend(validate_catalog_bindings(layout, catalog))
         endpoints = layout.get("runtime_contracts", {}).get("extraction_endpoint_ids")
         if isinstance(endpoints, dict):

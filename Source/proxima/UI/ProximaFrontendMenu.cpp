@@ -528,6 +528,44 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 				}
 			}
 		}
+		const float StageX = Width * 0.615f;
+		const float StageMaxWidth = Width * 0.29f;
+		float StageY = Height * 0.205f;
+		auto DrawStageLine = [this, Font, Scale, StageX, StageMaxWidth, Height, &StageY](
+			const FString& Text, const FLinearColor& Color)
+		{
+			if (StageY >= Height * 0.78f) { return; }
+			float TextWidth = 0.0f;
+			float TextHeight = 0.0f;
+			const float PreferredScale = Scale * 0.56f;
+			GetTextSize(Text, TextWidth, TextHeight, Font, PreferredScale);
+			const float FitScale = TextWidth > 0.0f
+				? FMath::Min(PreferredScale, StageMaxWidth / TextWidth)
+				: PreferredScale;
+			DrawText(Text.Left(192), Color, StageX, StageY, Font, FitScale);
+			StageY += Height * 0.036f;
+		};
+		DrawStageLine(TEXT("STAGING SNAPSHOT"), Accent);
+		if (Frontend.bFrontendDataAvailable)
+		{
+			DrawStageLine(TEXT("Authenticated saved profile"), Primary);
+			for (const FString& SummaryLine : Frontend.FrontendProfile.StagingSummaryLines())
+			{
+				DrawStageLine(SummaryLine, Muted);
+			}
+			if (!Frontend.CatalogStatus.IsEmpty())
+			{
+				DrawStageLine(Frontend.CatalogStatus, Muted);
+			}
+		}
+		else
+		{
+			DrawStageLine(Frontend.bFrontendRequestPending
+				? TEXT("Loading authenticated profile...")
+				: TEXT("Saved profile unavailable; no loadout is shown."), Muted);
+		}
+		DrawStageLine(TEXT("Profile snapshot only; local travel does not bind this loadout."), Accent);
+		DrawStageLine(TEXT("Online raid admission is unavailable."), Muted);
 		DrawLine(TEXT("Enter requests local host travel; F5 refreshes; Esc / East returns."), Primary);
 		break;
 	}

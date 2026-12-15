@@ -331,6 +331,63 @@ TArray<FString> FProximaFrontendProfile::EditableSlotIds() const
 	return Ids;
 }
 
+TArray<FString> FProximaFrontendProfile::StagingSummaryLines(int32 MaxSlotLines) const
+{
+	TArray<FString> Lines;
+	Lines.Add(FString::Printf(TEXT("Saved profile revision: %lld"), Revision));
+
+	const TArray<FString> SlotIds = EditableSlotIds();
+	if (SlotIds.IsEmpty())
+	{
+		Lines.Add(TEXT("No supported equipment slots returned."));
+	}
+	else
+	{
+		const int32 VisibleSlots = FMath::Min(SlotIds.Num(), FMath::Max(0, MaxSlotLines));
+		for (int32 Index = 0; Index < VisibleSlots; ++Index)
+		{
+			const FString& SlotId = SlotIds[Index];
+			const FProximaFrontendSupportedSlot* Supported = SupportedSlots.FindByPredicate(
+				[&SlotId](const FProximaFrontendSupportedSlot& Candidate) { return Candidate.SlotId == SlotId; });
+			const FString SlotName = Supported ? Supported->DisplayName : SlotId;
+			const FProximaFrontendSlot* Binding = Slots.FindByPredicate(
+				[&SlotId](const FProximaFrontendSlot& Candidate) { return Candidate.SlotId == SlotId; });
+			if (!Binding)
+			{
+				Lines.Add(FString::Printf(TEXT("%s: no item assigned in profile"), *SlotName));
+				continue;
+			}
+
+			const FProximaFrontendItem* Item = Stash.FindByPredicate(
+				[Binding](const FProximaFrontendItem& Candidate) { return Candidate.InstanceId == Binding->InstanceId; });
+			if (!Item)
+			{
+				Item = LoadoutItems.FindByPredicate(
+					[Binding](const FProximaFrontendItem& Candidate) { return Candidate.InstanceId == Binding->InstanceId; });
+			}
+			if (!Item)
+			{
+				Lines.Add(FString::Printf(TEXT("%s: assigned item details unavailable"), *SlotName));
+				continue;
+			}
+
+			const FString ItemName = ItemDisplayNames.Contains(Item->DefinitionId)
+				? ItemDisplayName(Item->DefinitionId)
+				: FString::Printf(TEXT("ID: %s"), *Item->DefinitionId);
+			Lines.Add(FString::Printf(TEXT("%s: %s"), *SlotName, *ItemName));
+		}
+		if (VisibleSlots < SlotIds.Num())
+		{
+			Lines.Add(FString::Printf(TEXT("%d additional slot(s) not shown"), SlotIds.Num() - VisibleSlots));
+		}
+	}
+
+	Lines.Add(bHasStashCapacity
+		? FString::Printf(TEXT("Stash: %d instances / %d slots"), Stash.Num(), StashCapacitySlots)
+		: FString::Printf(TEXT("Stash: %d instances; capacity unavailable"), Stash.Num()));
+	return Lines;
+}
+
 EProximaFrontendItemAvailability FProximaFrontendProfile::ItemAvailability(int32 SlotIndex, int32 ItemIndex) const
 {
 	const TArray<FString> Ids = EditableSlotIds();

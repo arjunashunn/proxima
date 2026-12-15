@@ -27,9 +27,27 @@ when the explicit `-ProximaLocalRaid` opt-in is present. That path is a
 standalone/listen-server development path, not online admission or a security
 boundary. A submitted request displays a waiting screen, not a claim that the
 destination has loaded. No `OpenLevel` fallback is used.
-The screen belongs to the current world and cannot render throughout blocking
-cross-map travel; a persistent loading screen is not implemented. No real
-progress or cancellation API is exposed. While travel, return, or admission is
+
+For these local launch and return requests, a game-instance UI subsystem arms
+an expected source world and native catalog package. On a matching UE
+`PreLoadMapWithContext`, it registers a one-shot MoviePlayer prepare callback.
+The Slate-only screen can render during the blocking map load and completes
+automatically when that load ends, including failure. It does not show progress,
+allow cancellation, or confirm admission, settlement, or a usable destination.
+The engine's next frontend state and existing failure feedback remain
+authoritative for subsequent presentation. A mismatched load clears the intent
+for that source world; a request whose outcome is unconfirmed retains its
+intent while that world survives. The prepare callback is removed after use,
+on map-load completion, or subsystem teardown.
+
+MoviePlayer is process-wide. The UI does not replace an already prepared or
+playing screen. Its loading screen is unavailable when MoviePlayer or threaded
+rendering is disabled, including editor/PIE, dedicated server, commandlet,
+null-RHI and single-core cases; another owner's screen or an engine playback
+mode may also prevent it from appearing. In those cases the existing
+world-bound waiting view is not persistent through blocking travel. Seamless
+travel, split-screen behavior, display scaling and localization have not been
+validated. There is no real progress or cancellation API. While travel, return, or admission is
 pending, Enter/South, Esc/East, or the exit button offers an explicitly
 confirmed exit from the game, not cancellation of the request. An accepted
 request may still complete. The native boolean dispatch result and an engine
@@ -179,6 +197,16 @@ Online admission remains unavailable until its authenticated authority path
 is implemented. Local map travel requires a trusted server composition to call
 `StartLocalRaidForParticipant`; the UI never supplies weapon identities or
 authority policies.
+Raid selection also retains the authenticated profile response as a staging
+snapshot and displays its saved loadout revision, supported-slot bindings,
+stash count and service catalog names when available. Missing names remain
+explicit item IDs; missing slot data or capacity remains unavailable rather
+than inferred. This is profile information only: local map travel does not bind
+the displayed loadout, and it does not establish raid admission, asset readiness,
+or mission-provider availability. The page labels online admission unavailable.
+The profile snapshot is refreshed when the raid-selection page is entered or
+refreshed; it is not a reservation or a promise that a later raid uses those
+items.
 The results view reads the owner-only finalized result on the locally possessed
 pawn when its participant and raid identity are valid and match the current
 raid. Missing, stale or unknown outcomes remain unavailable. Retained/lost-item
@@ -367,6 +395,10 @@ stale responses, take contention and inventory ownership using two clients.
 and `Proxima.Player.Input.NativeDefaults` include loot selection, invalidation,
 input-stack and native gamepad-interact cases; the input-stack test skips when
 rendering is unavailable. These additions have not yet been run in Unreal.
+`Proxima.UI.LoadingScreenIntent` covers source-world and destination matching,
+one-shot consumption and invalid inputs at source level. It does not test the
+MoviePlayer, Slate rendering, actual travel, failure handling or admission.
+The loading-screen implementation and test have not been built or run.
 Additional integration is
 needed for a player-scoped finalized-result/identity API and authoritative
 availability/eligibility UI; neither is implemented by this HUD.

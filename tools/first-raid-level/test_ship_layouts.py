@@ -24,21 +24,29 @@ class ShipLayoutTests(unittest.TestCase):
     def test_three_distinct_ship_interiors_are_geometrically_navigable(self):
         self.assertEqual(validate_all(self.layouts), [])
 
-    def test_single_door_closure_reports_isolated_loot_and_extractions(self):
-        maintenance = analyze_door_closures(self.layouts["ship_maintenance_bay"])
-        self.assertTrue(all(not disconnected for disconnected in maintenance.values()))
+    def test_each_single_door_closure_preserves_access_to_all_objectives_and_exits(self):
+        for area_id, layout in self.layouts.items():
+            with self.subTest(area=area_id):
+                closures = analyze_door_closures(layout)
+                self.assertGreaterEqual(len(closures), 3)
+                self.assertTrue(all(not disconnected for disconnected in closures.values()), closures)
 
-        reclamation = analyze_door_closures(self.layouts["ship_reclamation_plant"])
-        self.assertEqual(
-            set(reclamation["SouthCellDoor"]),
-            {"PrimaryRecovery", "OptionalRecovery", "SouthReturn", "NorthReturn"},
-        )
-
-        transit = analyze_door_closures(self.layouts["ship_transit_concourse"])
-        self.assertEqual(
-            set(transit["CargoNookDoor"]),
-            {"PrimaryManifest", "OptionalParcel", "ServiceReturn"},
-        )
+    def test_validator_rejects_a_single_door_closure_that_severs_objectives(self):
+        layouts = copy.deepcopy(self.layouts)
+        layout = layouts["ship_reclamation_plant"]
+        layout["walls"].append({
+            "name": "BlockedWestAlternate",
+            "center": [1050, 650, 300],
+            "size": [50, 300, 600],
+        })
+        layout["doors"] = [
+            door for door in layout["doors"] if door["name"] != "SouthCellWestLowerDoor"
+        ]
+        errors = validate_all(layouts)
+        self.assertTrue(any(
+            "closing door SouthCellDoor disconnects objective markers" in error
+            for error in errors
+        ))
 
     def test_area_ids_and_map_packages_are_the_agreed_stable_interfaces(self):
         self.assertEqual(set(self.layouts), set(EXPECTED_MAPS))
