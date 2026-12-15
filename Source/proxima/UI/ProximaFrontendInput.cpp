@@ -13,6 +13,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -432,7 +433,7 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 	case EProximaPrimaryMenuAction::Exit:
 		if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController())
 		{
-			UGameplayStatics::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
+			UKismetSystemLibrary::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
 		}
 		break;
 	default:
@@ -502,7 +503,7 @@ void AProximaRaidHUD::RequestExitWhileWaiting()
 		return;
 	}
 	Frontend.bWaitingExitConfirmation = false;
-	UGameplayStatics::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
+	UKismetSystemLibrary::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
 }
 
 void AProximaRaidHUD::OpenGraphicsSettingsFromMenu()

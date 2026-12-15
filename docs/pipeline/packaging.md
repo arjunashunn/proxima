@@ -20,11 +20,15 @@ It also requires each authored layout's `runtime_contracts` to contain approved
 door, loot-target, and extraction endpoint/tuning values; `null` contracts are
 not accepted as playable content. It also checks guard/startup contracts,
 approved loot and corpse custody configuration, and dynamic navigation.
+Contracts explicitly marked `status: blocked` also fail preflight; populated
+draft objects do not establish readiness.
 
 After UAT succeeds, packaging bundles the local game API source, allowlist, and
-the Node.js 26 runtime beside the cooked game. It preserves repository-relative
+the Node.js 26 runtime and its accompanying distribution license beside the cooked game.
+The Node executable selected on PATH must have its `LICENSE` file beside it.
+It preserves repository-relative
 imports for settlement, progression, matchmaking, and quest-progression modules,
-and includes mission definitions, approved layout contracts, the canonical
+and includes approved layout contracts, the canonical
 `content/game/shipboard-catalog.json`, and its zero-dependency validator/schema.
 Native code reads the same catalog from staged NonUFS `Content/game`; packaging
 and the launcher check that native/service copies have the same SHA-256 digest.

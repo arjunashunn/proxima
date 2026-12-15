@@ -195,7 +195,7 @@ void UProximaGameplayAudioSubsystem::Tick(float DeltaTime)
 	UWorld* World = GetWorld();
 	UGameInstance* Instance = World ? World->GetGameInstance() : nullptr;
 	ULocalPlayer* LocalPlayer = Instance ? Instance->GetFirstGamePlayer() : nullptr;
-	APlayerController* Controller = LocalPlayer ? LocalPlayer->GetPlayerController() : nullptr;
+	APlayerController* Controller = LocalPlayer ? LocalPlayer->GetPlayerController(World) : nullptr;
 	AProximaCharacter* Character = Controller && Controller->GetWorld() == World &&
 		Controller->IsLocalController() ? Cast<AProximaCharacter>(Controller->GetPawn()) : nullptr;
 	if (!World || World->GetNetMode() == NM_DedicatedServer || !Character)

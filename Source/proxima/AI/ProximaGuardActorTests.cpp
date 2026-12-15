@@ -6,6 +6,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/SkeletalMesh.h"
@@ -38,6 +39,7 @@ namespace
             {
                 return false;
             }
+            GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
             UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
             World->SetGameInstance(GameInstance);
             World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
@@ -52,6 +54,7 @@ namespace
             if (World)
             {
                 World->DestroyWorld(false);
+                GEngine->DestroyWorldContext(World);
             }
         }
     };

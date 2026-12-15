@@ -7,7 +7,7 @@
 #include "Serialization/JsonSerializer.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaSocialOriginTest, "Proxima.Social.OriginPolicy",
-	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
 
 bool FProximaSocialOriginTest::RunTest(const FString&)
 {
@@ -29,7 +29,7 @@ bool FProximaSocialOriginTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaSocialMutationTest, "Proxima.Social.MutationContract",
-	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
 
 bool FProximaSocialMutationTest::RunTest(const FString&)
 {
@@ -60,7 +60,7 @@ bool FProximaSocialMutationTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaSocialPrivacyTest, "Proxima.Social.ResponsePrivacy",
-	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
 
 bool FProximaSocialPrivacyTest::RunTest(const FString&)
 {

@@ -20,9 +20,9 @@ void FProximaSavedMove::Clear()
 	Intent = 0;
 }
 
-void FProximaSavedMove::SetMoveFor(ACharacter* Character, float DeltaTime, const FVector& NewAccel, FNetworkPredictionData_Client_Character& ClientData)
+void FProximaSavedMove::SetMoveFor(ACharacter* Character, float InDeltaTime, const FVector& NewAccel, FNetworkPredictionData_Client_Character& ClientData)
 {
-	Super::SetMoveFor(Character, DeltaTime, NewAccel, ClientData);
+	Super::SetMoveFor(Character, InDeltaTime, NewAccel, ClientData);
 	const UProximaCharacterMovement* Movement = Character ? Cast<UProximaCharacterMovement>(Character->GetCharacterMovement()) : nullptr;
 	Intent = Movement ? Movement->GetDesiredIntent() : 0;
 }

@@ -38,7 +38,7 @@ namespace
 		{
 			return false;
 		}
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : Left->Values)
+		for (const auto& Entry : Left->Values)
 		{
 			const TSharedPtr<FJsonValue>* Other = Right->Values.Find(Entry.Key);
 			if (!Other || !EqualValue(Entry.Value, *Other))

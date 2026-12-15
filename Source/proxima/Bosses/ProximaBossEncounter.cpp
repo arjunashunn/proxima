@@ -182,15 +182,15 @@ namespace
             }
             Ordered.Add(&Candidate);
         }
-        Ordered.Sort([](const FProximaBossTargetCandidate* Left,
-            const FProximaBossTargetCandidate* Right)
+        Ordered.Sort([](const FProximaBossTargetCandidate& Left,
+            const FProximaBossTargetCandidate& Right)
         {
-            if (!FMath::IsNearlyEqual(Left->DistanceCm, Right->DistanceCm))
+            if (!FMath::IsNearlyEqual(Left.DistanceCm, Right.DistanceCm))
             {
-                return Left->DistanceCm < Right->DistanceCm;
+                return Left.DistanceCm < Right.DistanceCm;
             }
-            const AActor* LeftActor = Left->Actor.Get();
-            const AActor* RightActor = Right->Actor.Get();
+            const AActor* LeftActor = Left.Actor.Get();
+            const AActor* RightActor = Right.Actor.Get();
             return LeftActor && RightActor
                 ? LeftActor->GetPathName().Compare(RightActor->GetPathName(), ESearchCase::CaseSensitive) < 0
                 : LeftActor != nullptr;

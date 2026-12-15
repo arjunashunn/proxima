@@ -68,7 +68,8 @@ namespace
         const FName DefinitionName(*Definition);
         const FString* Canonical = CanonicalItemIds.Find(DefinitionName);
         const int32* Limit = ItemLimits.Find(DefinitionName);
-        if (!Canonical || *Canonical != Definition || !Limit || *Limit < 1 || Quantity > static_cast<uint64>(*Limit))
+        if (!Canonical || !Canonical->Equals(Definition, ESearchCase::CaseSensitive) ||
+            !Limit || *Limit < 1 || Quantity > static_cast<uint64>(*Limit))
             return false;
         Out.DefinitionId = DefinitionName;
         Out.Quantity = static_cast<int32>(Quantity);

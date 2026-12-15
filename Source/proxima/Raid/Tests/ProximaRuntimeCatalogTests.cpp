@@ -96,7 +96,7 @@ bool FProximaPlayerHealthPolicyTest::RunTest(const FString& Parameters)
 	FString Json, Failure;
 	FProximaPlayerHealthPolicy Policy;
 	if (!TestTrue(TEXT("Authored health policy exists"), FFileHelper::LoadFileToString(Json,
-		*FPaths::Combine(FPaths::ProjectContentDir(), TEXT("game"), TEXT("player-health-policy.json")))) return false;
+		*FPaths::Combine(FPaths::ProjectContentDir(), TEXT("game"), TEXT("player-health-policy.json"))))) return false;
 	TestTrue(TEXT("Matching policy loads"), FProximaPlayerHealthPolicy::Parse(Json, Catalog, Version, Policy, Failure));
 	TestTrue(TEXT("Authored starting, maximum and damage limits are retained"),
 		Policy.InitialHealth == 100.0f && Policy.MaxHealth == 100.0f && Policy.MaxAcceptedDamage == 100.0f);

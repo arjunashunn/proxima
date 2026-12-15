@@ -77,8 +77,8 @@ bool AProximaGameMode::StartLocalRaidForParticipant(AProximaCharacter* Character
 		!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), MapId, OutFailureReason))
 	{
 		if (OutFailureReason.IsEmpty()) OutFailureReason = TEXT("Local raid composition is unavailable or already started.");
-		if (AProximaGameState* State = GetProximaGameState())
-			State->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
+		if (AProximaGameState* MutableState = GetProximaGameState())
+			MutableState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
 		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
 		return false;
 	}

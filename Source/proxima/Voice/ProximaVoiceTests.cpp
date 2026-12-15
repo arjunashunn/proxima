@@ -5,7 +5,7 @@
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaVoiceControlsTest, "Proxima.Voice.LocalControlsFailClosed",
-	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
 
 bool FProximaVoiceControlsTest::RunTest(const FString&)
 {

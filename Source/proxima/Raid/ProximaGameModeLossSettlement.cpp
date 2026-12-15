@@ -72,7 +72,7 @@ bool AProximaGameMode::FinalizeParticipantOutcomeById(
 			Participant->CancelOnServer(TEXT("AwaitingDurableLossSettlement"));
 			Participant->CancellationReason = TEXT("AwaitingDurableLossSettlement");
 			++Participant->Sequence;
-			if (AActor* Owner = Participant->GetOwner()) Owner->ForceNetUpdate();
+			if (AActor* ParticipantOwner = Participant->GetOwner()) ParticipantOwner->ForceNetUpdate();
 		}
 	}
 	InFlightParticipantLosses.Add(ParticipantId.Value);

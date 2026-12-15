@@ -1,6 +1,7 @@
 #include "Localization/ProximaLocalizationSubsystem.h"
 
 #include "Dom/JsonObject.h"
+#include "Internationalization/Culture.h"
 #include "Internationalization/Internationalization.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"

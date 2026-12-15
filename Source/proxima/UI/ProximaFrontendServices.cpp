@@ -414,9 +414,9 @@ void AProximaRaidHUD::AcceptFrontendMission()
 	{
 		Frontend.PendingMissionRetry.Reset();
 	}
-	Frontend.HandleDispatchFailure(bQueued, Generation, FString::Printf(
-		bRetry ? TEXT("%s Delete / West retries the original request.") : TEXT("%s Enter retries."),
-		*Failure.Left(160)));
+	Frontend.HandleDispatchFailure(bQueued, Generation, bRetry
+		? FString::Printf(TEXT("%s Delete / West retries the original request."), *Failure.Left(160))
+		: FString::Printf(TEXT("%s Enter retries."), *Failure.Left(160)));
 }
 
 void AProximaRaidHUD::AdjustFrontendSlot(int32 Direction)

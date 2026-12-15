@@ -3,7 +3,9 @@
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -19,6 +21,24 @@
 #include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaGameMode.h"
+
+namespace
+{
+	struct FScopedInteractionWorldContext
+	{
+		explicit FScopedInteractionWorldContext(UWorld* InWorld) : World(InWorld)
+		{
+			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+		}
+
+		~FScopedInteractionWorldContext()
+		{
+			GEngine->DestroyWorldContext(World);
+		}
+
+		UWorld* World;
+	};
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FProximaDoorInteractionTest,
@@ -39,11 +59,13 @@ bool FProximaDoorInteractionTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	FScopedInteractionWorldContext WorldContext(World);
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 
 	AProximaDoor* Door = World->SpawnActor<AProximaDoor>();
-	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
+	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>(
+		FVector(600.0f, 600.0f, 200.0f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("Door created"), Door) || !TestNotNull(TEXT("Character created"), Character))
 	{
 		World->DestroyWorld(false);
@@ -187,6 +209,7 @@ bool FProximaDoorObstructionTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	FScopedInteractionWorldContext WorldContext(World);
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	AProximaDoor* Door = World->SpawnActor<AProximaDoor>();
@@ -198,6 +221,11 @@ bool FProximaDoorObstructionTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	USceneComponent* InteractorRoot = NewObject<USceneComponent>(Interactor);
+	Interactor->SetRootComponent(InteractorRoot);
+	Interactor->AddInstanceComponent(InteractorRoot);
+	InteractorRoot->RegisterComponent();
+	Interactor->SetActorLocation(FVector(600.0f, 600.0f, 200.0f));
 	UNavModifierComponent* NavigationModifier = Door->FindComponentByClass<UNavModifierComponent>();
 	if (!TestNotNull(TEXT("Door navigation modifier exists"), NavigationModifier))
 	{
@@ -275,6 +303,7 @@ bool FProximaDoorWorldObstructionTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	FScopedInteractionWorldContext WorldContext(World);
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	AProximaDoor* Door = World->SpawnActor<AProximaDoor>();
@@ -284,6 +313,11 @@ bool FProximaDoorWorldObstructionTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	USceneComponent* InteractorRoot = NewObject<USceneComponent>(Interactor);
+	Interactor->SetRootComponent(InteractorRoot);
+	Interactor->AddInstanceComponent(InteractorRoot);
+	InteractorRoot->RegisterComponent();
+	Interactor->SetActorLocation(FVector(600.0f, 600.0f, 200.0f));
 
 	const auto MakeBlocker = [World](const FVector& Center, const bool bStatic, const ECollisionChannel ObjectType)
 	{
@@ -821,6 +855,7 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -847,7 +882,11 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 	FProximaParticipantId Participant;
 	Participant.Value = TEXT("loot-recovery-fixture");
 	TestTrue(TEXT("Participant bound"), Character->BindRaidParticipantIdentity(Participant));
-	TestTrue(TEXT("Raid activated"), GameMode->ActivateRaid());
+	if (!TestTrue(TEXT("Raid activated"), GameMode->ActivateRaid()))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
 	Interaction->bRecoveryClientReady = false;
 	Interaction->ConfirmedRecoverySession.Invalidate();
 	TestFalse(TEXT("Missing operation identity refused"),

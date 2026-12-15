@@ -4,7 +4,6 @@
 
 #include "Components/SphereComponent.h"
 #include "Engine/EngineBaseTypes.h"
-#include "Engine/URL.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"

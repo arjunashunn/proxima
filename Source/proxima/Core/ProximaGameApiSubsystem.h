@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Combat/ProximaCombatEvent.h"
+#include "Containers/Ticker.h"
 #include "Core/ProximaTypes.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Inventory/ProximaInventoryComponent.h"
@@ -78,6 +79,7 @@ public:
 
 	bool GetProfileLoadout(FProximaGameApiCompletion Completion, FString& OutFailureReason);
 	bool GetGameplayCatalog(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetRaidMapChoices(FProximaGameApiCompletion Completion, FString& OutFailureReason);
 	bool SaveProfileLoadout(
 		const FString& ExpectedAccountId,
 		int64 ExpectedRevision,
@@ -323,7 +325,7 @@ private:
 	TMap<FString, TMap<FString, FString>> MissionAcceptIdempotencyKeysByAccount;
 	bool bMissionAcceptanceJournalHealthy = true;
 	FDelegateHandle TravelFailureHandle;
-	FDelegateHandle RaidLossRetryTicker;
+	FTSTicker::FDelegateHandle RaidLossRetryTicker;
 	TSet<FString> InFlightRaidLosses;
 	TSet<FGuid> InFlightNpcDeaths;
 };

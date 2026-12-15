@@ -245,7 +245,7 @@ bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 	auto SetPresentationFixture = [StateProperty, AmmoProperty](UProximaWeaponComponent* Weapon, int32 LoadedAmmo)
 	{
 		StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
-			StateProperty->ContainerPtrToValuePtr<void>(Weapon), static_cast<uint8>(EProximaWeaponState::Ready));
+			StateProperty->ContainerPtrToValuePtr<void>(Weapon), static_cast<uint64>(EProximaWeaponState::Ready));
 		AmmoProperty->SetPropertyValue_InContainer(Weapon, LoadedAmmo);
 	};
 	SetPresentationFixture(FirstWeapon, 3);
@@ -280,11 +280,11 @@ bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText(),
 		FString(TEXT("Reload: local operation unresolved; no outcome confirmed.")));
 	StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
-		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint8>(EProximaWeaponState::Disabled));
+		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint64>(EProximaWeaponState::Disabled));
 	TestFalse(TEXT("Disabled weapon still shows its unresolved reload ID"),
 		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
 	StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
-		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint8>(EProximaWeaponState::Unconfigured));
+		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint64>(EProximaWeaponState::Unconfigured));
 	TestFalse(TEXT("Unconfigured weapon still shows its unresolved reload ID"),
 		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
 	SetPresentationFixture(FirstWeapon, 3);

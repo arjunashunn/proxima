@@ -382,22 +382,22 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Unavailable missions without a reason remain safely unavailable"), Missions.Read(ParseFrontendTestJson(
 		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
-		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":null,\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unavailable &&
 		Missions.Missions[0].UnavailableReason == TEXT("PROVIDER_UNAVAILABLE_REASON_UNSPECIFIED"));
 	TestTrue(TEXT("Available missions accept a null unavailable reason"), Missions.Read(ParseFrontendTestJson(
 		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
-		TEXT("\"status\":\"available\",\"available\":true,\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+		TEXT("\"status\":\"available\",\"available\":true,\"unavailable_reason\":null,\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Available &&
-		Missions.Missions[0].UnavailableReason.IsEmpty()));
+		Missions.Missions[0].UnavailableReason.IsEmpty());
 	TestTrue(TEXT("Probation-gated missions retain the authoritative reason"), Missions.Read(ParseFrontendTestJson(
 		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
 		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":\"SECURITY_PROBATION_ACTIVE\",")
-		TEXT("\"objectives\":[]}]}")) &&
+		TEXT("\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unavailable &&
 		Missions.Missions[0].UnavailableReason == TEXT("SECURITY_PROBATION_ACTIVE"));
@@ -405,7 +405,7 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 		Missions.Read(ParseFrontendTestJson(
 			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 			TEXT("{\"mission_id\":\"legacy\",\"provider_id\":\"provider\",\"title\":\"Legacy Survey\",")
-			TEXT("\"status\":\"available\",\"objectives\":[]}]}")) &&
+			TEXT("\"status\":\"available\",\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unknown &&
 		Missions.Missions[0].UnavailableReason == TEXT("AVAILABILITY_UNKNOWN"));
@@ -413,7 +413,7 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 		Missions.Read(ParseFrontendTestJson(
 			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 			TEXT("{\"mission_id\":\"legacy\",\"provider_id\":\"provider\",\"title\":\"Legacy Survey\",")
-			TEXT("\"status\":\"available\",\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+			TEXT("\"status\":\"available\",\"unavailable_reason\":null,\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unknown &&
 		Missions.Missions[0].UnavailableReason == TEXT("AVAILABILITY_UNKNOWN"));

@@ -17,7 +17,7 @@ namespace
 		if (RaidId.IsEmpty() || RaidId.Len() > 128) return false;
 		for (const TCHAR C : RaidId)
 			if (!((C >= TEXT('a') && C <= TEXT('z')) || (C >= TEXT('A') && C <= TEXT('Z')) ||
-				(C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_') || C == TEXT('-')) return false;
+				(C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_') || C == TEXT('-'))) return false;
 		return true;
 	}
 
