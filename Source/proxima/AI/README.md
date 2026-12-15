@@ -115,7 +115,9 @@ including real mesh and animation assets; route markers alone do not spawn or
 make a civilian visible. The server rejects a spawn whose sphere overlaps
 Pawn-, Visibility-, or Camera-blocking geometry. A live civilian sphere blocks
 Pawn and Visibility on authority and clients; a swept routine pauses and
-retries when a pawn blocks it. Death or routine failure disables collision.
+retries when a pawn blocks it, including a sweep that begins in pawn
+start-penetration. Non-pawn obstructions and invalid paths still stop the
+routine and disable collision.
 Player spawn, teleport and possession must separately avoid introducing
 overlaps after civilian setup: forced overlap makes trusted-view resolution
 fail closed. Client replication, spawn ordering, navigation and collision
@@ -123,6 +125,121 @@ profiles require engine and multiplayer validation. Provider proximity is
 checked at interaction initiation, not continuously or at service acceptance.
 
 ## Proposed encounter recovery boundary
+
+### Isolated local encounter registry
+
+`services/game-api/src/local-encounter-registry.js` is a standalone local
+SQLite adapter, not an HTTP endpoint or integrated game flow. It opens the
+existing player database and checks the active `local_session_lease` epoch
+and credential under `BEGIN IMMEDIATE` on every read and write, including
+after asynchronous manifest lookup. Initialization atomically persists the
+whole set and assigns 32-lowercase-hex IDs using HMAC-SHA256 with domain,
+raid, encounter key and equipment ordinal, truncated to 128 bits. The
+independently trusted source must durably retain the same random 256-bit
+issuance key and identical normalized manifest for that raid. The adapter
+stores only a key digest, not the key. It checks generated ID uniqueness in
+the registry and against existing local inventory and combat targets;
+future cross-system ID uniqueness still requires shared authority.
+Issuance-key/manifest replacement after database loss is **not** detectable
+without the independent authority.
+
+The injected `resolveEncounterManifest` receives `raid_instance_id`,
+`catalog_digest` (lowercase SHA-256), and `recovery_lease_epoch`. Its exact v1
+response is `{schema_version: 1, raid_instance_id, catalog_digest,
+manifest_id, issuance_key, encounters}`. The secret `issuance_key` is 64
+lowercase hexadecimal characters; `encounters` contains unique canonical
+`encounter_key`, `role` (`GUARD` or `CIVILIAN`), and `equipment` entries
+`{definition_id, quantity, weapon}`. Guards have exactly one quantity-one
+weapon; civilians have no equipment. The source must authenticate the
+admission, bind the complete set and catalog, and supply the same immutable
+manifest and key across process/volume loss. Merely returning matching fields
+is not proof of those guarantees.
+
+`initialize({raidInstanceId, catalogDigest, minimumRevision})` requires an
+admitted raid; its idempotent result and
+`getSnapshot({raidInstanceId, minimumRevision})` return v1 snapshot revision,
+lease epoch, identities, original equipment, and `ALIVE` or `DEATH_PENDING`.
+The caller **must** supply a separately durable, authenticated, up-to-date
+high-water revision. Zero is permitted only with external proof of a new,
+never-issued raid. A database rollback or loss of both registry and local
+lease cannot be detected from that database alone. A stale/zero minimum or a
+restored lease may admit stale state; this adapter is not a distributed lease
+or anti-rollback service. Returned `GUARD` maps to AI `Combatant`, `CIVILIAN`
+to `Civilian`; GUIDs map to the AI structs, but no parser or native consumer
+is wired.
+
+`recordCombatDeath({raidInstanceId, targetId, deathEventId,
+expectedRevision})` stages `DEATH_PENDING` only if a matching committed
+`local_combat_deaths` row has the same target, role, lethal result, and
+`death_event_id == effect_id`. It preserves that event ID, is idempotent for
+the same death, and advances the encounter revision transactionally. This
+only links the isolated combat outbox: the row does not contain a complete
+native death operation and is not a death-service receipt. There is no
+committed-death transition, corpse, consequence, health checkpoint, outbox
+acknowledgment, trusted baseline or validated-shot source here. The combat
+ledger and this registry use the same local database but are not wired into
+one health/death transaction; a crash between commits requires outbox replay.
+An offline cross-store test exercises a real ammo operation, combat ledger and
+registry together, but injects synthetic manifest, baseline and shot evidence.
+The resume/respawn and corpse gates must remain closed.
+
+The optional `createLocalEncounterSnapshotHandler` in
+`services/game-api/src/local-encounter-http.js` is an **unmounted**, read-only
+`GET /v1/encounters/{raid_instance_id}/snapshot` handler. It accepts only the
+actual loopback socket peer and the current registry-owner bearer; it compares
+the bearer hash in constant time and checks the database lease both before and
+after the independent asynchronous high-water lookup. The injected trusted
+`getRaidHighWater({raid_instance_id, lease_epoch})` must return exactly
+`{schema_version: 1, raid_instance_id, catalog_digest, manifest_id, revision,
+snapshot_digest, lease_epoch}` with a positive, externally durable current
+revision. `snapshot_digest` is SHA-256 of canonical JSON for the complete
+registry snapshot excluding `lease_epoch`, computed by
+`encounterSnapshotDigest`. The authority must atomically publish and retain
+that digest and revision on issuance and every lifecycle update; until the
+independent anchor matches exactly, reads fail closed. It does not accept a
+client-supplied minimum or serve fresh issuance. It rejects missing/mismatched
+anchors, stale snapshots and oversized responses, never returns the issuance
+key, and supplies no health or custody. No authenticated high-water
+implementation, atomic publication, or production server mount exists.
+Bearer authentication identifies the caller to the local handler; it does not
+by itself authenticate the endpoint to a native client. The response lease
+can become stale after the read: the consumer must authenticate the endpoint
+and fence again at the actual mutation, not treat a successful HTTP response
+as a lease.
+
+`DecodeLocalIdentitySnapshot` structurally decodes that v1 response into the
+native identity snapshot, requiring caller-supplied raid, catalog, manifest,
+current lease, trusted minimum revision, complete expected encounter roster,
+and canonical catalog item IDs and quantity limits. It rejects malformed IDs,
+foreign or incomplete records, cross-NPC/equipment ID collisions, unsupported
+lifecycles and invalid provenance. It does not authenticate the transport,
+verify an external high-water, prove the roster or restore health/death/custody.
+It has no native caller yet; neither the handler nor decoder changes startup.
+
+`ValidateIdentitySnapshotTransition` compares two structurally valid complete
+snapshots by encounter key. It rejects revision rollback or conflicting data
+at the same revision, replacement NPC/weapon/equipment identities or original
+equipment contents, lifecycle regression, changed death events and committed
+corpse/custody/consequence identities, and custody revision rollback. Record
+ordering is immaterial; a newer snapshot may skip intermediate lifecycles.
+This is an **unwired consistency check**, not authentication, persistence,
+freshness, replay, or permission to spawn. It cannot discover an unseen death
+or detect rollback when the supposed previous snapshot is itself stale.
+
+Integration needs an authenticated raid-authority service that durably and
+atomically issues the complete encounter set and original equipment before
+spawn, commits immutable event IDs and lifecycle transitions with the exact
+death operation, and returns catalog/raid-bound snapshots with monotonic
+revisions. It must provide a durable, authoritative high-water mark and
+lease/fencing token across server loss, and prove snapshot completeness and
+freshness against that mark. It must bind the death transaction and civilian
+consequence or current guard custody to the same authoritative history;
+custody revision alone is not the custody contents. Consumers must preserve
+the trusted previous snapshot or obtain it from that authority, validate both
+snapshots and all necessary operation, checkpoint and custody payloads, then
+atomically fence older servers before applying any recovery. No such service
+contract or integration is established here; the existing Raid resume gate
+remains in force.
 
 `ProximaNpcRecovery` contains **unwired structural helpers**, not a service
 client or permission to resume encounters. The proposed authenticated,

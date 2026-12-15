@@ -2,7 +2,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 
 const APPLICATION_ID = 1297040460;
-const VERSION = 1;
+const VERSION = 2;
+const SWEEP_CURSOR_TABLE = `CREATE TABLE marketplace_expiry_sweep_cursors (
+  authority_id TEXT PRIMARY KEY,
+  cursor_listing_id TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT`;
 const TABLES = [
   `CREATE TABLE marketplace_listings (
     listing_id TEXT PRIMARY KEY,
@@ -35,6 +40,7 @@ const TABLES = [
     record TEXT NOT NULL CHECK(json_valid(record) AND json_type(record) = 'object'),
     CHECK(json_extract(record, '$.sequence') IS sequence)
   ) STRICT`,
+  SWEEP_CURSOR_TABLE,
   `CREATE INDEX marketplace_listing_state ON marketplace_listings(state, listing_id)`,
   `CREATE TRIGGER marketplace_audit_no_update BEFORE UPDATE ON marketplace_audit BEGIN SELECT RAISE(ABORT, 'marketplace audit is append-only'); END`,
   `CREATE TRIGGER marketplace_audit_no_delete BEFORE DELETE ON marketplace_audit BEGIN SELECT RAISE(ABORT, 'marketplace audit is append-only'); END`,
@@ -42,6 +48,10 @@ const TABLES = [
 export const LOCAL_MARKETPLACE_SCHEMA = Object.freeze({ version: VERSION, statements: Object.freeze(TABLES) });
 
 const normalizeSql = (sql) => sql.replace(/\s+/g, ' ').trim().toLowerCase();
+const expectedObjects = (statements) => statements.map((sql) => {
+  const match = /^CREATE (TABLE|INDEX|TRIGGER) ([A-Za-z0-9_]+)/i.exec(sql);
+  return { type: match[1].toLowerCase(), name: match[2].toLowerCase(), sql: normalizeSql(sql) };
+}).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
 const encode = (value) => JSON.stringify(value);
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const sha256Canonical = (value) => digest(canonical(value));
@@ -131,22 +141,13 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
     const version = shared ? shared.version('marketplace') : one('PRAGMA user_version').user_version;
     const objects = all(`SELECT type, name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'
       ${shared ? "AND name LIKE 'marketplace_%'" : ''} ORDER BY type, name`);
-    const expected = TABLES.map((sql) => {
-      const match = /^CREATE (TABLE|INDEX|TRIGGER) ([A-Za-z0-9_]+)/i.exec(sql);
-      return { type: match[1].toLowerCase(), name: match[2].toLowerCase(), sql: normalizeSql(sql) };
-    }).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+    const expected = expectedObjects(TABLES);
     if (applicationId !== APPLICATION_ID || version !== VERSION || objects.length !== expected.length
       || objects.some((object, index) => object.type !== expected[index].type
         || object.name !== expected[index].name || normalizeSql(object.sql ?? '') !== expected[index].sql)) corrupt();
   }
 
-  function validate() {
-    checkSchema();
-    const integrity = all('PRAGMA integrity_check');
-    if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') corrupt();
-
-    const listings = new Map();
-    for (const row of all('SELECT listing_id, state, record FROM marketplace_listings ORDER BY listing_id')) {
+  function assertListing(row) {
       const listing = JSON.parse(row.record);
       if (!validId(row.listing_id) || listing.schema_version !== '1' || listing.listing_id !== row.listing_id
         || listing.state !== row.state || !Object.hasOwn(LISTING_TRANSITIONS, row.state)
@@ -165,19 +166,16 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
         || typeof listing.created_at !== 'string' || !Number.isFinite(Date.parse(listing.created_at))
         || new Date(listing.created_at).toISOString() !== listing.created_at
         || (listing.state === 'SOLD' && listing.quantity < 1)) corrupt();
-      listings.set(row.listing_id, listing);
-    }
-    const operationsById = new Map();
-    const operationsByKey = new Map();
-    for (const row of all('SELECT idempotency_key, operation_id, payload_digest, operation_type, status, record FROM marketplace_operations ORDER BY idempotency_key')) {
+      return listing;
+  }
+
+  function assertOperation(row, listing) {
       const operation = JSON.parse(row.record);
       assertRecord(operation);
       if (row.idempotency_key !== operation.idempotency_key || row.operation_id !== operation.operation_id
         || row.payload_digest !== operation.payload_digest || row.operation_type !== operation.operation_type
         || row.status !== operation.status
-        || row.operation_id !== `mkt_${digest(`${operation.operation_type}|${operation.idempotency_key}|${operation.payload_digest}`).slice(0, 40)}`
-        || !['LISTING_CREATE', 'LISTING_CANCEL', 'LISTING_EXPIRE', 'PURCHASE'].includes(row.operation_type)) corrupt();
-      const listing = listings.get(operation.listing_id);
+        || row.operation_id !== `mkt_${digest(`${operation.operation_type}|${operation.idempotency_key}|${operation.payload_digest}`).slice(0, 40)}`) corrupt();
       if (!listing) corrupt();
       if (operation.operation_type === 'LISTING_CREATE'
         && (operation.payload.asset?.definition_id !== listing.asset.definition_id
@@ -196,6 +194,28 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
         && (operation.payload.listing_id !== listing.listing_id
           || operation.payload.authority_id !== operation.authority_id
           || operation.payload.kind !== (operation.operation_type === 'LISTING_CANCEL' ? 'cancel' : 'expire'))) corrupt();
+      return operation;
+  }
+
+  function validate() {
+    checkSchema();
+    const integrity = all('PRAGMA integrity_check');
+    if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') corrupt();
+
+    const listings = new Map();
+    for (const row of all('SELECT listing_id, state, record FROM marketplace_listings ORDER BY listing_id')) {
+      listings.set(row.listing_id, assertListing(row));
+    }
+    for (const cursor of all('SELECT authority_id, cursor_listing_id, updated_at FROM marketplace_expiry_sweep_cursors')) {
+      if (!validId(cursor.authority_id) || !validId(cursor.cursor_listing_id)
+        || !listings.has(cursor.cursor_listing_id) || typeof cursor.updated_at !== 'string'
+        || !Number.isFinite(Date.parse(cursor.updated_at))
+        || new Date(cursor.updated_at).toISOString() !== cursor.updated_at) corrupt();
+    }
+    const operationsById = new Map();
+    const operationsByKey = new Map();
+    for (const row of all('SELECT idempotency_key, operation_id, payload_digest, operation_type, status, record FROM marketplace_operations ORDER BY idempotency_key')) {
+      const operation = assertOperation(row, listings.get(JSON.parse(row.record).listing_id));
       operationsById.set(row.operation_id, operation);
       operationsByKey.set(row.idempotency_key, operation);
     }
@@ -203,6 +223,7 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
     let previous = 'GENESIS';
     let sequence = 0;
     const auditedOperations = new Map();
+    const listingStates = new Map();
     for (const row of all('SELECT sequence, record FROM marketplace_audit ORDER BY sequence')) {
       const entry = JSON.parse(row.record);
       const { hash, ...body } = entry;
@@ -213,6 +234,56 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
         if (!operation || body.operation_type !== operation.operation_type
           || body.listing_id !== operation.listing_id || body.authority_id !== operation.authority_id
           || !Object.hasOwn(OPERATION_TRANSITIONS, body.status)) corrupt();
+        const prior = auditedOperations.get(body.operation_id);
+        const state = listingStates.get(body.listing_id);
+        const advance = (expected, next) => {
+          if (!state || state.state !== expected) corrupt();
+          state.state = next;
+          state.revision++;
+        };
+        if (operation.operation_type === 'LISTING_CREATE') {
+          if (!prior && body.status === 'PENDING_CUSTODY' && body.event === 'MARKETPLACE_LISTING_REQUESTED') {
+            if (state) corrupt();
+            listingStates.set(body.listing_id, { state: 'PENDING_CUSTODY', revision: 1, custodyId: null });
+          } else if (prior === 'PENDING_CUSTODY' && body.status === 'ACTIVE'
+            && body.event === 'MARKETPLACE_LISTING_ACTIVATED') {
+            if (!validId(operation.detail.custody_id)) corrupt();
+            advance('PENDING_CUSTODY', 'ACTIVE');
+            state.custodyId = operation.detail.custody_id;
+          } else corrupt();
+        } else if (operation.operation_type === 'PURCHASE') {
+          if (!prior && body.status === 'PENDING_SETTLEMENT' && body.event === 'MARKETPLACE_PURCHASE_REQUESTED') {
+            if (!state || operation.payload.state_revision !== state.revision) corrupt();
+            advance('ACTIVE', 'PURCHASE_PENDING');
+            state.pendingOperation = operation.operation_id;
+          } else if (!prior && body.status === 'REJECTED' && body.event === 'MARKETPLACE_PURCHASE_REJECTED') {
+            if (!state) corrupt();
+          } else if (prior === 'PENDING_SETTLEMENT'
+            && ['REJECTED', 'COMMITTED'].includes(body.status)
+            && body.event === `MARKETPLACE_PURCHASE_${body.status}`) {
+            if (!state || state.pendingOperation !== operation.operation_id) corrupt();
+            advance('PURCHASE_PENDING', body.status === 'REJECTED' ? 'ACTIVE' : 'SOLD');
+            delete state.pendingOperation;
+          } else corrupt();
+        } else {
+          const expiry = operation.operation_type === 'LISTING_EXPIRE';
+          const pending = expiry ? 'PENDING_EXPIRY' : 'PENDING_CANCELLATION';
+          const terminal = expiry ? 'EXPIRED' : 'CANCELLED';
+          const requested = `MARKETPLACE_LISTING_${expiry ? 'EXPIRE' : 'CANCEL'}_REQUESTED`;
+          if (!prior && body.status === pending && body.event === requested) {
+            const listing = listings.get(body.listing_id);
+            if (!state || operation.payload.state_revision !== state.revision
+              || (!expiry && operation.authority_id !== listing.seller_account_id)
+              || (expiry && (!listing.expires_at || Date.parse(operation.created_at) < Date.parse(listing.expires_at)))) corrupt();
+            advance('ACTIVE', pending);
+            state.pendingOperation = operation.operation_id;
+          } else if (prior === pending && body.status === terminal
+            && body.event === `MARKETPLACE_LISTING_${terminal}`) {
+            if (!state || state.pendingOperation !== operation.operation_id) corrupt();
+            advance(pending, terminal);
+            delete state.pendingOperation;
+          } else corrupt();
+        }
         auditedOperations.set(body.operation_id, body.status);
       }
       previous = hash;
@@ -221,6 +292,12 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
       || auditedOperations.size !== operationsById.size
       || [...operationsById.values()].some((operation) => auditedOperations.get(operation.operation_id) !== operation.status)) {
       corrupt();
+    }
+    if (listingStates.size !== listings.size) corrupt();
+    for (const [id, listing] of listings) {
+      const state = listingStates.get(id);
+      if (!state || state.state !== listing.state || state.revision !== listing.state_revision
+        || state.custodyId !== listing.custody_id) corrupt();
     }
   }
 
@@ -235,18 +312,47 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
       return fn(...args);
     });
     const appendAudit = (entry) => {
-      const last = one('SELECT record FROM marketplace_audit ORDER BY sequence DESC LIMIT 1');
+      const last = one('SELECT sequence, record FROM marketplace_audit ORDER BY sequence DESC LIMIT 1');
       const previous = last ? decode(last).hash : 'GENESIS';
       const body = { sequence: (last ? decode(last).sequence : 0) + 1, ...entry, previous_hash: previous };
       run('INSERT INTO marketplace_audit VALUES (?, ?)', body.sequence, encode({ ...body, hash: digest(encode(body)) }));
     };
+    const listingById = (id) => {
+      const row = one('SELECT listing_id, state, record FROM marketplace_listings WHERE listing_id = ?', id);
+      return decode(row);
+    };
+    const operationBy = (column, value) => {
+      const row = one(`SELECT idempotency_key, operation_id, payload_digest, operation_type, status, record
+        FROM marketplace_operations WHERE ${column} = ?`, value);
+      return decode(row);
+    };
     return {
-      getListing: read((id) => decode(one('SELECT record FROM marketplace_listings WHERE listing_id = ?', id))),
+      getListing: read(listingById),
       listListings: read(() => all('SELECT record FROM marketplace_listings ORDER BY listing_id').map(decode)),
-      getOperation: read((key) => decode(one('SELECT record FROM marketplace_operations WHERE idempotency_key = ?', key))),
-      getOperationById: read((id) => decode(one('SELECT record FROM marketplace_operations WHERE operation_id = ?', id))),
+      listListingsPage: read((afterListingId, limit, throughListingId = null) => all(
+        `SELECT listing_id, state, record FROM marketplace_listings
+         WHERE listing_id > ? AND listing_id <= ? ORDER BY listing_id LIMIT ?`,
+        afterListingId ?? '', throughListingId ?? '\uffff', limit,
+      ).map(decode)),
+      getExpirySweepCursor: read((authorityId) => {
+        const cursor = one('SELECT cursor_listing_id, updated_at FROM marketplace_expiry_sweep_cursors WHERE authority_id = ?', authorityId);
+        return cursor?.cursor_listing_id ?? null;
+      }),
+      setExpirySweepCursor: write((authorityId, cursorListingId, updatedAt) => {
+        if (!validId(authorityId) || !validId(cursorListingId)
+          || !one('SELECT 1 FROM marketplace_listings WHERE listing_id = ?', cursorListingId)
+          || typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))
+          || new Date(updatedAt).toISOString() !== updatedAt) corrupt();
+        run(`INSERT INTO marketplace_expiry_sweep_cursors
+          (authority_id, cursor_listing_id, updated_at) VALUES (?, ?, ?)
+          ON CONFLICT(authority_id) DO UPDATE SET
+            cursor_listing_id = excluded.cursor_listing_id, updated_at = excluded.updated_at`,
+        authorityId, cursorListingId, updatedAt);
+      }),
+      getOperation: read((key) => operationBy('idempotency_key', key)),
+      getOperationById: read((id) => operationBy('operation_id', id)),
       putListing: write((listing) => {
-        const existing = decode(one('SELECT record FROM marketplace_listings WHERE listing_id = ?', listing.listing_id));
+        const existing = listingById(listing.listing_id);
         if (existing) {
           const immutableBefore = {
             seller_account_id: existing.seller_account_id, asset: existing.asset, quantity: existing.quantity,
@@ -274,7 +380,7 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
       }),
       putOperation: write((operation) => {
         assertRecord(operation);
-        const existing = decode(one('SELECT record FROM marketplace_operations WHERE idempotency_key = ?', operation.idempotency_key));
+        const existing = operationBy('idempotency_key', operation.idempotency_key);
         if (existing) {
           if (existing.operation_id !== operation.operation_id || existing.payload_digest !== operation.payload_digest
             || existing.operation_type !== operation.operation_type || existing.authority_id !== operation.authority_id
@@ -340,10 +446,17 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
     try {
       const applicationId = one('PRAGMA application_id').application_id;
       const version = one('PRAGMA user_version').user_version;
-      const objects = all("SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'");
+      const objects = all("SELECT type, name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name");
       if (applicationId === 0 && version === 0 && objects.length === 0) {
         for (const statement of TABLES) db.exec(statement);
         db.exec(`PRAGMA application_id = ${APPLICATION_ID}; PRAGMA user_version = ${VERSION}`);
+      } else if (applicationId === APPLICATION_ID && version === 1) {
+        const existing = expectedObjects(TABLES.filter((statement) => statement !== SWEEP_CURSOR_TABLE));
+        if (objects.length !== existing.length || objects.some((object, index) =>
+          object.type !== existing[index].type || object.name !== existing[index].name
+            || normalizeSql(object.sql ?? '') !== existing[index].sql)) corrupt();
+        db.exec(SWEEP_CURSOR_TABLE);
+        db.exec(`PRAGMA user_version = ${VERSION}`);
       }
       validate();
       db.exec('COMMIT');
@@ -358,6 +471,31 @@ export function createLocalSqliteStore(filename, { busyTimeoutMs = 1000, shared 
 
   return {
     transaction(callback) { return transaction(callback, true); },
+    expiryTransaction(callback) {
+      return transaction((tx) => callback({
+        getListing: tx.getListing, getOperation: tx.getOperation,
+        putListing: tx.putListing, putOperation: tx.putOperation, appendAudit: tx.appendAudit,
+      }), true);
+    },
+    getExpiryListing(id) {
+      return transaction((tx) => tx.getListing(id), false);
+    },
+    readExpirySweepPage(authorityId, limit) {
+      if (!validId(authorityId) || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new TypeError('invalid expiry sweep page request');
+      }
+      return transaction((tx) => {
+        const cursorListingId = tx.getExpirySweepCursor(authorityId);
+        const listings = tx.listListingsPage(cursorListingId, limit);
+        if (cursorListingId && listings.length < limit) {
+          listings.push(...tx.listListingsPage(null, limit - listings.length, cursorListingId));
+        }
+        return { cursor_listing_id: cursorListingId, listings };
+      }, false);
+    },
+    advanceExpirySweepCursor(authorityId, cursorListingId, updatedAt) {
+      return transaction((tx) => tx.setExpirySweepCursor(authorityId, cursorListingId, updatedAt), true);
+    },
     read() {
       return transaction((tx) => {
         const listings = tx.listListings();

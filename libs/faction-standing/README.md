@@ -1,7 +1,7 @@
 # Proxima Faction Standing
 
 Engine-independent, deterministic standing rules as an ES module with no
-runtime dependencies. The package implements a narrow domain kernel based on
+third-party runtime dependencies. The package implements a narrow domain kernel based on
 `docs/design/FACTION_STANDING_FOUNDATION.md`; it does not approve any faction,
 content, standing scale, subject scope, or gameplay tuning.
 
@@ -37,22 +37,33 @@ node --test
 
 ## Authority and production boundary
 
-These are deterministic in-process domain functions, **not** an authoritative
-service, authentication system, or durable ledger. Callers must only supply
-facts already authenticated and validated by their owning source; this package
-cannot establish producer identity, prove evidence references, or verify raid
-settlement. A client must never invoke this kernel as authority or submit its
-own standing fact. Do not serialize these returned state objects as a
-production persistence strategy.
+`SqliteStandingAuthority` (import from `src/local-development/sqlite-authority.js`)
+is a **local-development** authority around the kernel; the kernel entry point
+does not import SQLite.
+Supply a database filename and a mandatory synchronous `verifyEvidence` function.
+The verifier receives an evidence handle and must authenticate the producer and
+resolve trusted `{ fact, rule, target, settlement }` inputs, including terminal
+raid settlement, from their real owning sources. It must throw or return no
+result for untrusted evidence. It must not merely echo player-supplied values.
+There is deliberately no built-in verifier, fake authentication, source adapter,
+or approved game content. `initialize` is a trusted administrative operation;
+do not expose it or `apply` directly to a client. Only trusted server code may
+choose initialization values and access requirements.
 
-The immutable return value models one subject/target transition in one process.
-It does not provide durable idempotency, crash recovery, concurrent-write
-serialization, per-subject/target sequencing across workers, transaction
-atomicity between deduplication and ledger/snapshot writes, or outbox/replay
-reconciliation. Those require a Persistence-approved store and transaction or
-recoverable state-machine contract. Multi-target effects are deliberately not
-implemented atomically; do not enable them until cross-target transaction or
-reconciliation semantics are approved.
+The authority stores each complete state (including receipts and ledger entries)
+in SQLite. An immediate write transaction atomically serializes initialization,
+idempotency checks, revisions, receipts and ledger updates across connections
+and processes. Reopening the same database preserves all of them. `read`,
+`snapshot`, and `evaluateAccess` expose committed local state; the access
+predicate is not a complete authorization decision. Call `close` when finished.
+The verifier runs before the transaction: the integration must ensure its
+resolved facts and rule versions are immutable and settlement decisions final.
+Database files and backups must be protected against untrusted modification.
+
+This local store is not a production persistence approval or a distributed
+service, transactional outbox, or cross-system transaction. Multi-target effects
+are deliberately not implemented atomically; do not enable them until
+cross-target transaction or reconciliation semantics are approved.
 
 Rules and access requirements are passed in by their caller and validated per
 operation. No production rule catalog, faction roster, source adapter,
@@ -68,6 +79,6 @@ contracts, outcome eligibility, initial standing, bounds, bands, access
 requirements, repair routes, performance budgets, privacy/retention, rule
 rollout, persistence/recovery, and cross-system authorization as unresolved.
 This package supplies no answers or fabricated production defaults for them.
-It has focused domain unit tests only; integration, multiplayer, performance,
+It has focused domain and local SQLite tests only; game integration, multiplayer, performance,
 static-analysis, security/exploit, load, telemetry, accessibility, content,
 and regression gates remain outstanding. It is not a beta-completion claim.

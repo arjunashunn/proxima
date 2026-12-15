@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.quest-rewards.provisional",
+  "catalog_version": "provisional-r1",
+  "currencies": [
+    {
+      "currency_id": "credits",
+      "max_balance_minor": 1000000
+    }
+  ],
+  "policies": [
+    {
+      "policy_id": "quest-mission-credit",
+      "revision": "provisional-r1",
+      "direction": "CREDIT",
+      "currency_id": "credits",
+      "max_amount_minor": 500,
+      "permission": "economy.issue",
+      "allowed_principal_kinds": [
+        "quest_reward_service"
+      ]
+    }
+  ],
+  "rewards": [
+    {
+      "reference": "shipboard.reward.maintenance-bay-return",
+      "revision": "provisional-r1",
+      "goal_ids": [
+        "mission-maintenance-bay-return"
+      ],
+      "kind": "currency",
+      "currency_id": "credits",
+      "policy_id": "quest-mission-credit",
+      "policy_revision": "provisional-r1",
+      "amount_minor": 125
+    },
+    {
+      "reference": "shipboard.reward.transit-concourse-return",
+      "revision": "provisional-r1",
+      "goal_ids": [
+        "mission-transit-concourse-return"
+      ],
+      "kind": "currency",
+      "currency_id": "credits",
+      "policy_id": "quest-mission-credit",
+      "policy_revision": "provisional-r1",
+      "amount_minor": 175
+    },
+    {
+      "reference": "shipboard.reward.reclamation-plant-return",
+      "revision": "provisional-r1",
+      "goal_ids": [
+        "mission-reclamation-plant-return"
+      ],
+      "kind": "currency",
+      "currency_id": "credits",
+      "policy_id": "quest-mission-credit",
+      "policy_revision": "provisional-r1",
+      "amount_minor": 200
+    },
+    {
+      "reference": "shipboard.reward.recovered-lithium-cell",
+      "revision": "provisional-r1",
+      "goal_ids": [
+        "mission-reclamation-plant-return"
+      ],
+      "kind": "inventory_item",
+      "definition_id": "shipboard.salvage.recovered_lithium_cell",
+      "quantity": 1
+    }
+  ]
+}

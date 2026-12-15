@@ -29,10 +29,13 @@ startup hook is required for these fields. A true return indicates the request
 was accepted and handed to UE's apply/save APIs, which do not report disk
 failure; it does not certify durability or effective hardware state. Resolution
 and fullscreen require platform-supported mode discovery and a timed
-confirm/revert UI and are deliberately not exposed here. Audio volume needs
-approved sound mixes/classes; sensitivity and remapping need an agreed contract
-covering both native and Enhanced Input paths. None is claimed implemented.
-There is no audio/input settings implementation or beta sign-off.
+confirm/revert UI and are deliberately not exposed here. The menu also exposes
+limited subsystem-owned audio gains, captions, text size, local field of view,
+and a partial language preview, described in
+`Source/proxima/Accessibility/README.md`. Audio and text controls cover only
+the documented surfaces; language changes the process-wide culture.
+Sensitivity and remapping need an agreed contract covering native and Enhanced
+Input paths. No beta sign-off is claimed.
 
 ## Raid HUD menu
 
@@ -41,9 +44,10 @@ client, press **F1** or the gamepad **Menu/Start** button. Use arrow keys or
 the D-pad to select and change values; Enter or the gamepad south button
 changes a selected value or activates Apply. Escape, the east button, F1 or
 Menu/Start closes and discards unapplied edits. The menu shows pending edits,
-unavailable/rejected requests and conflicts. Apply submits through the settings
-subsystem, then displays engine readback where available; the feedback does not
-promise a successful disk write or effective hardware change.
+unavailable/rejected requests and conflicts. Graphics, audio, text and language
+edits are staged until Apply. They use separate persistence APIs and a combined
+request is not atomic; see the accessibility README for failure handling. The
+feedback does not promise a successful disk write or effective hardware change.
 
 The frame-limit selector offers unlimited, 30, 60, 120, 144 and 240 FPS for
 convenience; these are UI choices, not engine-supported limits. An existing
@@ -73,13 +77,15 @@ block lower-priority gameplay input and do not pause the raid.
 The canvas menu uses high-contrast text, a textual selection marker and
 keyboard/D-pad operation rather than color alone. **It is not fully
 accessible**: Canvas has no semantic widget/focus tree for a screen reader,
-and this menu has no mouse/touch interaction or user-controlled text scaling.
+and this menu has no mouse/touch interaction. Menu text size can be previewed
+and saved at 100%, 125%, 150% or 200%; see
+`Source/proxima/Accessibility/README.md` for scope and limitations.
 The existing runtime module has no declared Slate/UMG dependency and shared
 build configuration was explicitly out of scope. Accessible widget semantics
 require an approved Slate/UMG integration, input/focus ownership and platform
-assistive-technology testing. Canvas text scales down to fit, which may be
-unreadable on small viewports; localized text and platform-specific controller
-glyphs also require validation. These are release blockers, not completed
+assistive-technology testing. Long unbroken strings can still scale down to fit;
+small viewports, localized text and platform-specific controller glyphs also
+require validation. These are release blockers, not completed
 accessibility support.
 
 ## Verification and integration still required

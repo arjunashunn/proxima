@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.shipboard.boss_roster",
+  "catalog_version": "0.1.0",
+  "content_status": "proposed",
+  "setting_scope": "generation_ship",
+  "max_candidates": 16,
+  "ability_profiles": [
+    {"ability_id": "shipboard.boss_profile.line_burst", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 400, "maximum_range_cm": 2400, "telegraph_seconds": 0.9, "recovery_seconds": 0.8, "cooldown_seconds": 2.4},
+    {"ability_id": "shipboard.boss_profile.advancing_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 500, "maximum_range_cm": 2000, "telegraph_seconds": 0.7, "recovery_seconds": 0.8, "cooldown_seconds": 2.2},
+    {"ability_id": "shipboard.boss_profile.overwatch_hold", "action_kind": "defensive_action", "target_policy": "none", "minimum_range_cm": 0, "maximum_range_cm": 0, "telegraph_seconds": 0.5, "recovery_seconds": 1.1, "cooldown_seconds": 4.0},
+    {"ability_id": "shipboard.boss_profile.delayed_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 300, "maximum_range_cm": 2200, "telegraph_seconds": 1.6, "recovery_seconds": 0.7, "cooldown_seconds": 2.8},
+    {"ability_id": "shipboard.boss_profile.short_reposition", "action_kind": "reposition", "target_policy": "optional", "minimum_range_cm": 0, "maximum_range_cm": 3000, "telegraph_seconds": 0.35, "recovery_seconds": 0.8, "cooldown_seconds": 3.2},
+    {"ability_id": "shipboard.boss_profile.close_pressure", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 0, "maximum_range_cm": 500, "telegraph_seconds": 0.6, "recovery_seconds": 0.9, "cooldown_seconds": 2.0},
+    {"ability_id": "shipboard.boss_profile.zone_warning", "action_kind": "area_attack", "target_policy": "required", "minimum_range_cm": 250, "maximum_range_cm": 1800, "telegraph_seconds": 1.5, "recovery_seconds": 1.1, "cooldown_seconds": 4.2},
+    {"ability_id": "shipboard.boss_profile.staggered_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 450, "maximum_range_cm": 2300, "telegraph_seconds": 0.8, "recovery_seconds": 1.0, "cooldown_seconds": 2.6},
+    {"ability_id": "shipboard.boss_profile.retreat_reset", "action_kind": "reposition", "target_policy": "optional", "minimum_range_cm": 0, "maximum_range_cm": 2600, "telegraph_seconds": 0.45, "recovery_seconds": 1.0, "cooldown_seconds": 4.0},
+    {"ability_id": "shipboard.boss_profile.precision_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 700, "maximum_range_cm": 2800, "telegraph_seconds": 1.2, "recovery_seconds": 0.8, "cooldown_seconds": 3.0},
+    {"ability_id": "shipboard.boss_profile.alternating_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 350, "maximum_range_cm": 2100, "telegraph_seconds": 0.7, "recovery_seconds": 0.9, "cooldown_seconds": 2.3},
+    {"ability_id": "shipboard.boss_profile.suppressive_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 600, "maximum_range_cm": 2400, "telegraph_seconds": 0.65, "recovery_seconds": 1.0, "cooldown_seconds": 2.7},
+    {"ability_id": "shipboard.boss_profile.counter_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 250, "maximum_range_cm": 1900, "telegraph_seconds": 0.95, "recovery_seconds": 0.75, "cooldown_seconds": 2.5},
+    {"ability_id": "shipboard.boss_profile.sweeping_fire", "action_kind": "area_attack", "target_policy": "required", "minimum_range_cm": 400, "maximum_range_cm": 2000, "telegraph_seconds": 1.2, "recovery_seconds": 1.0, "cooldown_seconds": 3.6},
+    {"ability_id": "shipboard.boss_profile.rapid_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 350, "maximum_range_cm": 1800, "telegraph_seconds": 0.4, "recovery_seconds": 1.1, "cooldown_seconds": 2.8},
+    {"ability_id": "shipboard.boss_profile.target_switch", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 450, "maximum_range_cm": 2200, "telegraph_seconds": 0.85, "recovery_seconds": 0.85, "cooldown_seconds": 2.6},
+    {"ability_id": "shipboard.boss_profile.cross_lane_sweep", "action_kind": "area_attack", "target_policy": "required", "minimum_range_cm": 500, "maximum_range_cm": 2100, "telegraph_seconds": 1.35, "recovery_seconds": 1.05, "cooldown_seconds": 3.8},
+    {"ability_id": "shipboard.boss_profile.covering_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 450, "maximum_range_cm": 2300, "telegraph_seconds": 0.9, "recovery_seconds": 0.9, "cooldown_seconds": 2.5},
+    {"ability_id": "shipboard.boss_profile.measured_advance", "action_kind": "reposition", "target_policy": "optional", "minimum_range_cm": 0, "maximum_range_cm": 3200, "telegraph_seconds": 0.5, "recovery_seconds": 0.85, "cooldown_seconds": 3.5},
+    {"ability_id": "shipboard.boss_profile.interruptible_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 300, "maximum_range_cm": 2000, "telegraph_seconds": 1.8, "recovery_seconds": 0.7, "cooldown_seconds": 3.1}
+  ],
+  "bosses": [
+    {
+      "boss_id": "shipboard.boss.pressure_watch_chief",
+      "revision": 1,
+      "role": "Security watch leader; tests readable target focus and disciplined lane control.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.line_burst", "shipboard.boss_profile.overwatch_hold"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.advancing_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.staggered_fire", "shipboard.boss_profile.close_pressure"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.cargo_lift_marshal",
+      "revision": 1,
+      "role": "Freight-lift marshal; alternates delayed commitment with a short-range pressure response.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.delayed_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.close_pressure"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.retreat_reset"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.coolant_loop_operator",
+      "revision": 1,
+      "role": "Coolant-loop operator; emphasizes warned area pressure followed by controlled disengagement.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.staggered_fire"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.suppressive_fire", "shipboard.boss_profile.retreat_reset"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.close_pressure"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.power_dispatch_lead",
+      "revision": 1,
+      "role": "Power-dispatch lead; favors deliberate sightline use and alternating attack cadence.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.precision_fire", "shipboard.boss_profile.overwatch_hold"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.rapid_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.water_recovery_foreman",
+      "revision": 1,
+      "role": "Water-recovery foreman; combines sustained pressure with a reactive close-range response.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.suppressive_fire", "shipboard.boss_profile.retreat_reset"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.counter_fire", "shipboard.boss_profile.measured_advance"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.staggered_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.fabrication_supervisor",
+      "revision": 1,
+      "role": "Fabrication-floor supervisor; pressures changing lanes and punishes predictable close approaches.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.covering_fire"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.cross_lane_sweep"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.transit_route_controller",
+      "revision": 1,
+      "role": "Transit-route controller; shifts attention between eligible visible targets while advancing.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.measured_advance"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.line_burst"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.advancing_fire", "shipboard.boss_profile.retreat_reset"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.materials_sorter",
+      "revision": 1,
+      "role": "Materials-sort lead; alternates warned area control with repositioning to a new angle.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.target_switch"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.staggered_fire", "shipboard.boss_profile.retreat_reset"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.archive_custodian",
+      "revision": 1,
+      "role": "Shipboard records-room custodian; exposes long windups and changes position rather than tracking unseen players.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.precision_fire", "shipboard.boss_profile.interruptible_fire"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.retreat_reset", "shipboard.boss_profile.covering_fire"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.delayed_fire", "shipboard.boss_profile.close_pressure"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.repair_bay_foreman",
+      "revision": 1,
+      "role": "Repair-bay foreman; holds a firing lane until pressured, then uses a measured advance.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.staggered_fire", "shipboard.boss_profile.overwatch_hold"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.covering_fire", "shipboard.boss_profile.measured_advance"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.close_pressure"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.cableway_dispatcher",
+      "revision": 1,
+      "role": "Cableway dispatcher; changes firing lanes and applies pressure after relocation.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.measured_advance"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.staggered_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.freight_handling_supervisor",
+      "revision": 1,
+      "role": "Freight-handling supervisor; commits slowly at distance and becomes dangerous only at readable close range.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.delayed_fire", "shipboard.boss_profile.zone_warning"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.retreat_reset"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.rapid_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.inspection_shift_lead",
+      "revision": 1,
+      "role": "Inspection-shift lead; uses measured precision and a fixed defensive beat.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.overwatch_hold", "shipboard.boss_profile.precision_fire"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.counter_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.thermal_regulation_technician",
+      "revision": 1,
+      "role": "Thermal-regulation technician; creates time to move through a warned zone and then changes position.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.retreat_reset"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.suppressive_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.advancing_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.tool_issue_supervisor",
+      "revision": 1,
+      "role": "Tool-issue supervisor; favors quick attacks but must recover before repeating them.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.counter_fire", "shipboard.boss_profile.measured_advance"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.close_pressure"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.pressure_boundary_steward",
+      "revision": 1,
+      "role": "Pressure-boundary steward; holds close approaches at distance before switching to a brief response.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.overwatch_hold"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.line_burst", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.counter_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.salvage_team_coordinator",
+      "revision": 1,
+      "role": "Salvage-team coordinator; advances toward visible pressure, then resets position if cornered.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.measured_advance", "shipboard.boss_profile.staggered_fire"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.advancing_fire", "shipboard.boss_profile.target_switch"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.retreat_reset", "shipboard.boss_profile.rapid_fire"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.habitat_maintenance_lead",
+      "revision": 1,
+      "role": "Habitat-maintenance lead; holds position and forces a deliberate route change.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.covering_fire", "shipboard.boss_profile.overwatch_hold"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.short_reposition"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.close_pressure"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.survey_equipment_controller",
+      "revision": 1,
+      "role": "Survey-equipment controller; uses interruptible windups and reassesses only visible targets.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.interruptible_fire", "shipboard.boss_profile.target_switch"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.precision_fire", "shipboard.boss_profile.retreat_reset"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.counter_fire", "shipboard.boss_profile.close_pressure"]}
+      ]
+    },
+    {
+      "boss_id": "shipboard.boss.emergency_response_coordinator",
+      "revision": 1,
+      "role": "Emergency-response coordinator; escalates cadence without bypassing telegraph or recovery windows.",
+      "phases": [
+        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.zone_warning"]},
+        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.measured_advance"]},
+        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.interruptible_fire"]}
+      ]
+    }
+  ]
+}

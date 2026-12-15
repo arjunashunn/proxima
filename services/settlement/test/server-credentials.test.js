@@ -154,6 +154,32 @@ test('coordinator without a lifecycle authority never issues or accepts a creden
   } finally { unconfigured.close(); }
 });
 
+test('process exit and lease rotation revoke live admission and deny old credential settlement', (t) => {
+  const f = prepared(t);
+  bindParticipant(f.first.store);
+  const issued = issue(f.first.store);
+  assert.equal(f.first.store.serverAuthenticator.authenticate(issued.credential)?.serverLeaseVersion, 1);
+
+  f.server.crash();
+  f.clock.advance(51);
+  assert.deepEqual(f.first.mm.tick().unhealthyServers, ['s1']);
+  assert.equal(f.first.mm.allocations.getAllocation(f.allocation.allocationId).state, 'RELEASED');
+  assert.ok(['UNAUTHENTICATED', 'BINDING_DENIED'].includes(
+    submitCore(f, f.first.store, issued.credential).code));
+
+  f.server.start();
+  const afterRotation = f.first.store.serverAuthenticator.authenticate(issued.credential);
+  assert.ok(afterRotation === null || afterRotation?.serverLeaseVersion === 1);
+  assert.ok(['UNAUTHENTICATED', 'BINDING_DENIED'].includes(
+    submitCore(f, f.first.store, issued.credential).code));
+  assert.equal(issue(f.first.store).code, 'ALLOCATION_NOT_ACTIVE');
+
+  assert.deepEqual(f.first.store.serverCredentials.revoke('test-lifecycle', { credentialId: issued.credentialId }),
+    { ok: true, replayed: false });
+  assert.equal(f.first.store.serverAuthenticator.authenticate(issued.credential), null);
+  assert.equal(submitCore(f, f.first.store, issued.credential).code, 'UNAUTHENTICATED');
+});
+
 test('expiry and live assignment loss deny settlement and issuance', (t) => {
   const f = prepared(t);
   bindParticipant(f.first.store);

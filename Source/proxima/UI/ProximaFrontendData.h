@@ -92,12 +92,21 @@ struct FProximaFrontendRaidMapChoices
 	bool Read(const TSharedPtr<FJsonObject>& Body, const FProximaFrontendProfile& Profile);
 };
 
+enum class EProximaMissionAvailability : uint8
+{
+	Unknown,
+	Available,
+	Unavailable
+};
+
 struct FProximaFrontendMission
 {
 	FString MissionId;
 	FString Title;
 	FString Status;
 	FString ProviderId;
+	EProximaMissionAvailability Availability = EProximaMissionAvailability::Unknown;
+	FString UnavailableReason;
 	TArray<FString> Objectives;
 };
 

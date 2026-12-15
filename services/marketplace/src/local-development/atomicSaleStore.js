@@ -56,16 +56,22 @@ function saleReceipt(operation, transaction) {
 }
 
 // Trusted in-process composition only. All service views use this one connection.
-export function createLocalAtomicSaleStore(filename, { legacyFiles, busyTimeoutMs = 10000 } = {}) {
+export function createLocalAtomicSaleStore(filename, { legacyFiles, busyTimeoutMs = 10000, custodyRelease } = {}) {
   filename = filenameOf(filename);
   if (!Number.isSafeInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 60000) {
     throw new TypeError('invalid SQLite busy timeout');
+  }
+  if (custodyRelease !== undefined && (typeof custodyRelease?.authority?.authenticate !== 'function'
+    || typeof custodyRelease?.authority?.authorize !== 'function'
+    || typeof custodyRelease?.clock?.now !== 'function')) {
+    throw new TypeError('explicit authenticated custody release dependencies are required');
   }
   const db = new DatabaseSync(filename, { allowExtension: false });
   let closed = false;
   let active = false;
   let writable = false;
   let inSale = false;
+  let inRelease = false;
   let saleIntent;
   let salePolicy;
   let rollbackOnly = false;
@@ -129,6 +135,17 @@ export function createLocalAtomicSaleStore(filename, { legacyFiles, busyTimeoutM
       if (listing.state === 'SOLD' && !deliveries.some((delivery) => delivery.listing_id === listing.listing_id)) {
         throw new Error('sold listing without atomic delivery');
       }
+      if (['CANCELLED', 'EXPIRED'].includes(listing.state)) {
+        const reservation = inventory.getMarketplaceCustodyByListing(listing.listing_id);
+        const release = reservation && inventory.getMarketplaceOperationById(reservation.release_operation_id);
+        const operation = release && market.getOperationById(release.operation_id);
+        if (!reservation || reservation.state !== 'RELEASED' || !release || release.status !== 'COMMITTED'
+          || release.operation_type !== 'MARKETPLACE_RELEASE' || release.listing_id !== listing.listing_id
+          || release.custody_id !== listing.custody_id || release.account_id !== listing.seller_account_id
+          || release.quantity !== listing.quantity || !operation || operation.listing_id !== listing.listing_id
+          || operation.operation_type !== (listing.state === 'EXPIRED' ? 'LISTING_EXPIRE' : 'LISTING_CANCEL')
+          || operation.status !== listing.state) throw new Error('terminal listing without matching custody release');
+      }
     }
     for (const row of db.prepare("SELECT record FROM marketplace_operations WHERE status = 'COMMITTED'").all()) {
       const operation = JSON.parse(row.record);
@@ -166,7 +183,7 @@ export function createLocalAtomicSaleStore(filename, { legacyFiles, busyTimeoutM
       }
       throw error;
     } finally {
-      active = false; writable = false; inSale = false; saleIntent = undefined; salePolicy = undefined; rollbackOnly = false;
+      active = false; writable = false; inSale = false; inRelease = false; saleIntent = undefined; salePolicy = undefined; rollbackOnly = false;
     }
   }
 
@@ -251,8 +268,75 @@ export function createLocalAtomicSaleStore(filename, { legacyFiles, busyTimeoutM
         for (const sql of schema.statements.filter((sql) => !sql.startsWith('CREATE TABLE '))) db.exec(sql);
       }
       db.exec(`PRAGMA application_id = ${APPLICATION_ID}; PRAGMA user_version = ${VERSION}`);
+    } else {
+      const versions = db.prepare('SELECT service, version FROM local_service_versions').all();
+      const marketVersion = versions.find((entry) => entry.service === 'marketplace')?.version;
+      if (marketVersion === 1 && schemas.marketplace.version === 2) {
+        if (db.prepare('PRAGMA application_id').get().application_id !== APPLICATION_ID
+          || db.prepare('PRAGMA user_version').get().user_version !== VERSION
+          || db.prepare('PRAGMA synchronous').get().synchronous !== 2
+          || versions.length !== 3
+          || versions.some((entry) => entry.service !== 'marketplace'
+            && schemas[entry.service]?.version !== entry.version)) {
+          throw new Error('invalid local shared sale store migration source');
+        }
+        const cursorTable = schemas.marketplace.statements.find((sql) =>
+          sql.startsWith('CREATE TABLE marketplace_expiry_sweep_cursors'));
+        const expected = new Map([['local_service_versions', META]]);
+        for (const schema of Object.values(schemas)) for (const sql of schema.statements) {
+          if (sql === cursorTable) continue;
+          expected.set(/^CREATE (?:TABLE|INDEX|TRIGGER) (\w+)/.exec(sql)[1], sql);
+        }
+        const objects = db.prepare("SELECT name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").all();
+        if (objects.length !== expected.size || objects.some((row) =>
+          normalize(row.sql ?? '') !== normalize(expected.get(row.name) ?? ''))) {
+          throw new Error('invalid local shared sale store migration source');
+        }
+        db.exec(cursorTable);
+        db.prepare("UPDATE local_service_versions SET version = 2 WHERE service = 'marketplace'").run();
+      }
     }
     stores = Object.fromEntries(Object.entries(factories).map(([name, factory]) => [name, factory(filename, { shared })]));
+    const inventoryTransaction = stores.inventory.transaction.bind(stores.inventory);
+    stores.inventory.transaction = (callback) => inventoryTransaction((tx) => synchronous(callback, {
+      ...tx,
+      putItem(item) {
+        const old = tx.getItem(item.instance_id);
+        if (!inRelease && old?.location?.kind === 'custody' && old.location.purpose === 'marketplace'
+          && !same(old.location, item.location)) throw new Error('shared custody release authority required');
+        return tx.putItem(item);
+      },
+      putMarketplaceCustody(reservation) {
+        if (!inRelease && reservation.state === 'RELEASED') throw new Error('shared custody release authority required');
+        return tx.putMarketplaceCustody(reservation);
+      },
+      putMarketplaceOperation(operation) {
+        if (!inRelease && operation.operation_type === 'MARKETPLACE_RELEASE') {
+          throw new Error('shared custody release authority required');
+        }
+        return tx.putMarketplaceOperation(operation);
+      },
+    }));
+    for (const method of ['transaction', 'expiryTransaction']) {
+      const marketTransaction = stores.marketplace[method].bind(stores.marketplace);
+      stores.marketplace[method] = (callback) => marketTransaction((tx) => synchronous(callback, {
+        ...tx,
+        putListing(listing) {
+          if (!inRelease && ['CANCELLED', 'EXPIRED'].includes(listing.state)) {
+            throw new Error('shared custody release authority required');
+          }
+          return tx.putListing(listing);
+        },
+        putOperation(operation) {
+          if (!inRelease && ['LISTING_CANCEL', 'LISTING_EXPIRE'].includes(operation.operation_type)
+            && ['CANCELLED', 'EXPIRED'].includes(operation.status)) {
+            throw new Error('shared custody release authority required');
+          }
+          return tx.putOperation(operation);
+        },
+      }));
+    }
+    if (custodyRelease) stores.marketplace.completeCustodyRelease = completeCustodyRelease;
     validate();
     db.exec('COMMIT');
     active = false;
@@ -262,6 +346,104 @@ export function createLocalAtomicSaleStore(filename, { legacyFiles, busyTimeoutM
     try { db.exec('ROLLBACK'); } catch {}
     try { db.close(); } catch {}
     throw error;
+  }
+
+  async function completeCustodyRelease(operationId) {
+    if (!validId(operationId)) throw new Error('INVALID_RELEASE_INTENT');
+    const authenticated = await custodyRelease.authority.authenticate(custodyRelease.credential);
+    if (!authenticated || authenticated.trusted !== true || !validId(authenticated.id)
+      || !validId(authenticated.kind)
+      || !(authenticated.kind === 'service' || authenticated.kind.endsWith('_service'))
+      || !Array.isArray(authenticated.permissions) || !authenticated.permissions.every(validId)
+      || !authenticated.permissions.includes('marketplace.release')) throw new Error('AUTHENTICATION_FAILED');
+    const principal = structuredClone(authenticated);
+    return transaction(() => {
+      const market = stores.marketplace.read();
+      const operation = market.getOperationById(operationId);
+      const listing = operation && market.getListing(operation.listing_id);
+      if (!operation || !listing || !['LISTING_CANCEL', 'LISTING_EXPIRE'].includes(operation.operation_type)) {
+        throw new Error('INVALID_RELEASE_INTENT');
+      }
+      const expiry = operation.operation_type === 'LISTING_EXPIRE';
+      const pending = expiry ? 'PENDING_EXPIRY' : 'PENDING_CANCELLATION';
+      const terminal = expiry ? 'EXPIRED' : 'CANCELLED';
+      const decision = synchronous(custodyRelease.authority.authorize.bind(custodyRelease.authority), {
+        principal, action: 'marketplace.release', operation: structuredClone(operation), listing: structuredClone(listing),
+      });
+      if (!decision || Reflect.ownKeys(decision).length !== 1 || decision.allowed !== true) throw new Error('AUTHORIZATION_FAILED');
+      if (operation.status === terminal && listing.state === terminal) return;
+      if (operation.status !== pending || listing.state !== pending
+        || listing.state_revision !== operation.payload.state_revision + 1
+        || (!expiry && operation.authority_id !== listing.seller_account_id)) throw new Error('RELEASE_NOT_PENDING');
+      const at = custodyRelease.clock.now();
+      if (typeof at !== 'string' || !Number.isFinite(Date.parse(at)) || new Date(at).toISOString() !== at) {
+        throw new Error('invalid release clock');
+      }
+      const request = {
+        operation_id: operation.operation_id, idempotency_key: `${operation.operation_id}:release`,
+        listing_id: listing.listing_id, custody_id: listing.custody_id,
+        seller_account_id: listing.seller_account_id, quantity: listing.quantity,
+      };
+      inRelease = true;
+      try {
+        stores.inventory.transaction((tx) => {
+          const reservation = tx.getMarketplaceCustodyByListing(listing.listing_id);
+          const item = tx.getItem(listing.asset.instance_id);
+          const prior = tx.getMarketplaceOperation(request.idempotency_key);
+          if (!reservation || !item || reservation.custody_id !== listing.custody_id
+            || reservation.owner_account_id !== listing.seller_account_id
+            || reservation.instance_id !== listing.asset.instance_id
+            || reservation.definition_id !== listing.asset.definition_id
+            || reservation.ownership_revision !== listing.asset.ownership_revision
+            || reservation.quantity !== listing.quantity || item.owner_account_id !== listing.seller_account_id
+            || item.definition_id !== listing.asset.definition_id || item.quantity !== listing.quantity) {
+            throw new Error('CUSTODY_MISMATCH');
+          }
+          if (prior) {
+            if (prior.status !== 'COMMITTED' || prior.operation_type !== 'MARKETPLACE_RELEASE'
+              || prior.operation_id !== operation.operation_id || prior.listing_id !== listing.listing_id
+              || prior.account_id !== listing.seller_account_id || prior.custody_id !== listing.custody_id
+              || prior.quantity !== listing.quantity || reservation.state !== 'RELEASED'
+              || reservation.release_operation_id !== operation.operation_id
+              || reservation.release_idempotency_key !== request.idempotency_key
+              || item.location.kind !== 'account') throw new Error('RELEASE_CONFLICT');
+            return;
+          }
+          if (reservation.state !== 'HELD' || item.location.kind !== 'custody'
+            || item.location.purpose !== 'marketplace' || item.location.custody_id !== listing.custody_id) {
+            throw new Error('CUSTODY_MISMATCH');
+          }
+          const released = { ...item, location: { kind: 'account' }, revision: item.revision + 1, updated_at: at };
+          const receipt = { status: 'COMMITTED', operation_id: request.operation_id,
+            listing_id: request.listing_id, custody_id: request.custody_id,
+            seller_account_id: request.seller_account_id, quantity: request.quantity };
+          const release = {
+            schema_version: '1', operation_id: request.operation_id, idempotency_key: request.idempotency_key,
+            payload_digest: sha256(canonicalize({ operation_type: 'MARKETPLACE_RELEASE', principal_id: principal.id, request })),
+            operation_type: 'MARKETPLACE_RELEASE', listing_id: listing.listing_id, account_id: listing.seller_account_id,
+            instance_id: reservation.instance_id, definition_id: reservation.definition_id,
+            ownership_revision: reservation.ownership_revision, custody_id: listing.custody_id,
+            quantity: listing.quantity, status: 'COMMITTED', code: null, item: released, receipt, created_at: at,
+          };
+          tx.putItem(released);
+          tx.putMarketplaceCustody({ ...reservation, state: 'RELEASED', release_operation_id: operation.operation_id,
+            release_idempotency_key: request.idempotency_key, updated_at: at });
+          tx.putMarketplaceOperation(release);
+          tx.appendAudit({ event: 'MARKETPLACE_CUSTODY_RELEASED', operation_id: release.operation_id,
+            idempotency_key: release.idempotency_key, payload_digest: release.payload_digest,
+            account_id: release.account_id, instance_id: release.instance_id, status: release.status,
+            code: null, revision: released.revision, at });
+        });
+        stores.marketplace.transaction((tx) => {
+          const completed = { ...operation, status: terminal, code: null, updated_at: at };
+          tx.putOperation(completed);
+          tx.putListing({ ...listing, state: terminal, state_revision: listing.state_revision + 1 });
+          tx.appendAudit({ at, event: `MARKETPLACE_LISTING_${terminal}`, operation_id: completed.operation_id,
+            operation_type: completed.operation_type, status: completed.status, listing_id: completed.listing_id,
+            authority_id: completed.authority_id, code: null });
+        });
+      } finally { inRelease = false; }
+    });
   }
 
   function createSettlementAdapter({ credential, authority, economy: economyConfig, economyCredential, transferPolicy, clock }) {

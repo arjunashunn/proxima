@@ -69,6 +69,8 @@ function entitlementIndex(states) {
         const key = `${state.subjectId}\u0000${state.scopeId}\u0000${entitlementId}`;
         if (index.has(key) || entitlement.entitlementId !== entitlementId
           || !nonempty(entitlement.reference) || !nonempty(entitlement.idempotencyKey)
+          || ((entitlement.goalId !== undefined || entitlement.completionId !== undefined)
+            && (entitlement.goalId !== goalId || entitlement.completionId !== goal.completionId))
           || !['Pending', 'Delivered'].includes(entitlement.status)
           || (entitlement.status === 'Pending' && entitlement.receiptRef !== null)
           || (entitlement.status === 'Delivered' && !nonempty(entitlement.receiptRef))) invalid();

@@ -8,6 +8,8 @@ void AProximaRaidHUD::ClearFrontendData()
 {
 	FrontendLayout.Reset();
 	Frontend.ClearData();
+	SocialView.Reset();
+	SocialViewOwner.Reset();
 }
 
 void AProximaRaidHUD::RequestFrontendRaidMaps()
@@ -270,6 +272,9 @@ void AProximaRaidHUD::RequestFrontendCatalog()
 
 void AProximaRaidHUD::AcceptFrontendMission()
 {
+	const bool bRetry = Frontend.bMissionRetryDispatch;
+	Frontend.bMissionRetryDispatch = false;
+	if (!bRetry) { Frontend.PendingMissionRetry.bConfirmRetry = false; }
 	if (bMissionProviderOverlayOpen &&
 		(!IsMissionProviderOverlayValid() || !Frontend.FrontendMissions.MatchesProvider(ExpectedMissionProviderId)))
 	{
@@ -277,32 +282,72 @@ void AProximaRaidHUD::AcceptFrontendMission()
 		return;
 	}
 	if (Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::MissionProviders ||
-		Frontend.bFrontendRequestPending || !Frontend.bFrontendDataAvailable || !Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
+		Frontend.bFrontendRequestPending || !Frontend.bFrontendDataAvailable)
 	{
 		return;
 	}
-	if (Frontend.bMissionAcceptanceNeedsRefresh)
+	if (bRetry && !Frontend.CanRetryMissionAcceptance())
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Refresh the original account and provider view before retrying this acceptance.");
+		return;
+	}
+	if (!bRetry && Frontend.PendingMissionRetry.IsPending())
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("A previous acceptance remains unresolved. Return to its account and provider to retry.");
+		return;
+	}
+	if (!bRetry && !Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
+	{
+		return;
+	}
+	if (!bRetry && Frontend.SecurityStatus.Probation == EProximaFrontendProbation::Active)
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Mission acceptance suspended by confirmed security probation. Extract in a later-started raid to recover.");
+		return;
+	}
+	if (!bRetry && Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].Availability != EProximaMissionAvailability::Available)
+	{
+		const FString& Reason = Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].UnavailableReason;
+		Frontend.PrimaryMenuFeedback = Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].Availability == EProximaMissionAvailability::Unknown
+			? TEXT("Mission acceptance unavailable: provider availability is unknown.")
+			: Reason == TEXT("SECURITY_PROBATION_ACTIVE")
+			? TEXT("Mission unavailable: security probation active. Extract in a later-started raid to recover.")
+			: FString::Printf(TEXT("Mission unavailable: %s"), *Reason.Left(128));
+		return;
+	}
+	if (!bRetry && Frontend.bMissionAcceptanceNeedsRefresh)
 	{
 		Frontend.PrimaryMenuFeedback = TEXT("Refresh the provider view before another acceptance request.");
 		return;
 	}
 	UGameInstance* GameInstance = GetGameInstance();
 	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
-	const FString AccountId = Frontend.FrontendMissions.AccountId;
-	const FString MissionId = Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].MissionId;
+	const FString AccountId = bRetry ? Frontend.PendingMissionRetry.AccountId : Frontend.FrontendMissions.AccountId;
+	const FString ProviderId = bRetry ? Frontend.PendingMissionRetry.ProviderId : Frontend.FrontendMissions.ProviderId;
+	const FString MissionId = bRetry ? Frontend.PendingMissionRetry.MissionId
+		: Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].MissionId;
 	if (!Api || AccountId.IsEmpty())
 	{
 		Frontend.PrimaryMenuFeedback = TEXT("Mission acceptance unavailable: authenticated provider identity or service is missing.");
 		return;
 	}
-	FString RequestKey;
+	FString RequestKey = bRetry ? Frontend.PendingMissionRetry.RequestKey : FString();
 	FString Failure;
-	if (!Api->GetOrCreateMissionAcceptIdempotencyKey(AccountId, MissionId, RequestKey, Failure))
+	if (!bRetry && !Api->GetOrCreateMissionAcceptIdempotencyKey(AccountId, MissionId, RequestKey, Failure))
 	{
 		Frontend.PrimaryMenuFeedback = FString::Printf(TEXT("%s Mission acceptance was not sent."), *Failure.Left(160));
 		return;
 	}
-	Frontend.BeginRequest(TEXT("Requesting mission acceptance; awaiting confirmation."));
+	if (!bRetry)
+	{
+		Frontend.PendingMissionRetry.AccountId = AccountId;
+		Frontend.PendingMissionRetry.ProviderId = ProviderId;
+		Frontend.PendingMissionRetry.MissionId = MissionId;
+		Frontend.PendingMissionRetry.RequestKey = RequestKey;
+	}
+	Frontend.PendingMissionRetry.bConfirmRetry = false;
+	Frontend.BeginRequest(bRetry ? TEXT("Retrying the original mission acceptance; it may still complete.")
+		: TEXT("Requesting mission acceptance; awaiting confirmation."));
 	Frontend.bMissionViewStale = true;
 	Frontend.SecurityStatus.Probation = EProximaFrontendProbation::Unknown;
 	const uint64 Generation = Frontend.FrontendRequestGeneration;
@@ -344,11 +389,22 @@ void AProximaRaidHUD::AcceptFrontendMission()
 				HUD->RequestFrontendSecurityStatus();
 				return;
 			}
+			if (HUD->Frontend.PendingMissionRetry.MatchesRequest(AccountId, MissionId, RequestKey))
+			{
+				HUD->Frontend.PendingMissionRetry.Reset();
+			}
 			HUD->Frontend.bMissionAcceptanceNeedsRefresh = true;
 			HUD->Frontend.PrimaryMenuFeedback = FProximaFrontendViewModel::MissionReceiptText(Receipt);
 			HUD->RequestFrontendSecurityStatus();
 		}), Failure);
-	Frontend.HandleDispatchFailure(bQueued, Generation, FString::Printf(TEXT("%s Enter retries the same request."), *Failure.Left(160)));
+	if (!bQueued && !bRetry && Frontend.IsCurrentRequest(Generation, IsPrimaryMenuContext()) &&
+		Frontend.PendingMissionRetry.MatchesRequest(AccountId, MissionId, RequestKey))
+	{
+		Frontend.PendingMissionRetry.Reset();
+	}
+	Frontend.HandleDispatchFailure(bQueued, Generation, FString::Printf(
+		bRetry ? TEXT("%s Delete / West retries the original request.") : TEXT("%s Enter retries."),
+		*Failure.Left(160)));
 }
 
 void AProximaRaidHUD::AdjustFrontendSlot(int32 Direction)

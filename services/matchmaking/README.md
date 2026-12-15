@@ -82,13 +82,80 @@ synchronously without transaction rollback. Both facades reject synchronous reen
 external callback effects or make identity, authentication, server processes or event consumers atomic
 with matchmaking. IDs consumed from an injected ID generator are not rolled back.
 
+## Configured HTTP boundary
+
+`createMatchmakingHttpServer({ matchmaking, authenticator, transport, tls })` adds an authenticated
+Node HTTP/HTTPS boundary around the existing queue and admission authority. It does not mint
+identity credentials or admission leases; `authenticator.authenticate(credential)` must be a
+trusted, synchronous deployment adapter that resolves an exact principal:
+
+- `game_player`: trusted account, character and session IDs, with `partyId: null` for the
+  current solo-only HTTP queue contract.
+- `dedicated_server`: trusted server ID and current lease version.
+
+The boundary derives player identity and server binding from the authenticated principal, never
+from request fields. It exposes solo ticket create/read/cancel/withdraw, plus server allocation
+acceptance, grant issuance, admission validation and confirmation. Admission and server calls
+retain matchmaking lease fencing and replay checks.
+
+Party queueing additionally requires a synchronous trusted `partyAuthority.resolveParty({partyId,
+principal})` port. The HTTP route accepts only the party ID, raid configuration and idempotency
+key; it never accepts a client roster. The authority must return the canonical ready roster and
+leader. Member/session/character data is rechecked against the authenticated principal and
+matchmaking identity port. Missing, unavailable, duplicate, non-ready or mismatched authority
+responses fail closed. The authority is not an identity provider or durable party store; social
+party implementations must supply their own fresh membership/revision source.
+
+`createSqlitePartyAuthority({ filename, identity, clock, ids, busyTimeoutMs })` provides the
+durable local-development party authority implementation. It persists party, member, invitation
+and idempotency state in a local SQLite file and uses `BEGIN IMMEDIATE` transactions. The
+`identity` port must synchronously resolve fresh session and participant evidence:
+`resolveSession(sessionId)` and `resolveParticipant({accountId,characterId,sessionId,partyId})`.
+It does not verify provider credentials or mint sessions; a trusted authenticator must supply
+the player principal, and a real Identity deployment must supply canonical session/revision data.
+
+The authority supports party creation, leader-only invitations, target-member accept/decline,
+member readiness revisions, authenticated leader transfer, and leave. Invitations are consent
+bindings: only the canonical authenticated target session may accept or decline. Party and
+member revisions are persisted and monotonic. Reused idempotency keys return committed receipts.
+Receipt replay requires fresh identity and the same session and request; legacy receipts lacking
+these bindings fail closed with `IDEMPOTENCY_CONFLICT`. A leader-transfer retry is denied if the
+caller is no longer leader. SQLite connections serialize mutations; reopen behavior is tested.
+This is local-development durable state, not a production distributed party service,
+cross-region identity authority, or revocation-atomic party protocol.
+Party changes are not atomically coupled to matchmaking tickets: the stored party revision is
+not fenced during matching or admission. Do not rely on this prototype for a live party queue.
+
+Server principals may heartbeat and release a current allocation through authenticated
+server/lease routes. Heartbeats and disconnects use the current credential and lease version;
+mismatches are fenced. Disconnect of an active allocation produces `RECONCILIATION_REQUIRED`,
+never a fabricated raid outcome. Server registration and process credential issuance remain
+outside this HTTP boundary; a lifecycle owner must supply a secure process credential and
+attested lease handoff. HTTP transport does not establish native network disconnection or voice
+disconnect state.
+
+Server credential issuance and revocation remain disabled on the matchmaking HTTP boundary.
+No HTTP or environment-based handoff is assumed to be secure. The existing shared settlement
+store provides an in-process lifecycle API that binds credentials to a persisted raid-instance
+binding, active allocation, server ID and lease, but delivery to a real dedicated-server
+process requires a separately approved OS-protected launcher channel. The current launcher
+uses environment variables for local server credentials, so it is not eligible for dedicated
+credential handoff. Dedicated launch integration must remain blocked until that handoff exists.
+
+The HTTP form is loopback-capable local development transport; HTTPS transport is available only
+with explicitly supplied TLS material. Neither this boundary nor its test bearer adapter establishes
+production authentication, secure credential distribution, OIDC account linking, process identity,
+distributed atomicity or public multiplayer deployment. It must be composed with the existing
+Identity, dedicated-server lifecycle, and Raid owners rather than presented as those authorities.
+
 `createInMemoryTransactionStore(initialState)` remains available as a standalone primitive. Transaction
 store callbacks and publishers must be synchronous. Treat an injected store as trusted internal code:
 direct store access can bypass matchmaking authorization.
 
 ## Layout
 
-- `src/queue.js` – ticket lifecycle `QUEUED -> MATCHED | CANCELLED | EXPIRED | FAILED`; idempotent create/cancel, readiness invalidation.
+- `src/queue.js` – ticket lifecycle `QUEUED -> MATCHED | CANCELLED | EXPIRED | FAILED`; idempotent create/cancel,
+  session-bound member withdrawal, and readiness invalidation.
 - `src/servers.js` – registration (lease/fencing), monotonic heartbeats, timeout -> `UNHEALTHY`, drain/stop.
   States: `REGISTERING -> READY -> ALLOCATED -> RESETTING -> READY`; any -> `DRAINING | UNHEALTHY | STOPPED`.
   `RESETTING` is a matchmaking-side state: a server is reused only after it reports a safe reset (reuse policy is an open decision).
@@ -130,6 +197,12 @@ Queue and allocation deadlines, and server liveness, are reconciled on relevant 
 A matched participant cannot create another ticket until its allocation terminates; an expired allocation is reconciled on requeue.
 Grant issuance must use the original queued session, not a replacement session ID. All identity
 decisions require literal `ok: true`; unavailable/thrown identity checks deny access.
+
+`withdrawReadiness` is a session-bound member operation: it revalidates the member's canonical
+identity, requires the original queued session, and cancels a still-queued ticket deterministically.
+It is idempotent by idempotency key and cannot withdraw a ticket after it has matched. Cancellation
+keys also preserve idempotent leader cancellation; this service has no external identity or transport
+authentication and must remain behind a trusted caller.
 
 ## Single-authority in-memory composition
 

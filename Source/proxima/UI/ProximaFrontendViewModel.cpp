@@ -57,6 +57,8 @@ void FProximaFrontendViewModel::ClearData()
 	FrontendMissions = FProximaFrontendMissions();
 	FrontendRaidMaps = FProximaFrontendRaidMapChoices();
 	SecurityStatus = FProximaFrontendSecurityStatus();
+	PendingMissionRetry.bConfirmRetry = false;
+	bMissionRetryDispatch = false;
 	bMissionViewStale = false;
 	bMissionAcceptanceNeedsRefresh = false;
 	CatalogStatus.Reset();
@@ -158,6 +160,51 @@ bool FProximaFrontendViewModel::ApplySecurityResponse(const FProximaGameApiRespo
 	{
 		SecurityStatus.Read(Response.Body, AccountId);
 	}
+	return true;
+}
+
+bool FProximaFrontendViewModel::CanAcceptSelectedMission() const
+{
+	if (bFrontendRequestPending || bMissionAcceptanceNeedsRefresh ||
+		PendingMissionRetry.IsPending() || !bFrontendDataAvailable ||
+		SecurityStatus.Probation == EProximaFrontendProbation::Active ||
+		!FrontendMissions.Missions.IsValidIndex(FrontendItemOffset))
+	{
+		return false;
+	}
+	return FrontendMissions.Missions[FrontendItemOffset].Availability == EProximaMissionAvailability::Available;
+}
+
+bool FProximaFrontendViewModel::CanRetryMissionAcceptance() const
+{
+	return !bFrontendRequestPending && bFrontendDataAvailable &&
+		PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
+		PendingMissionRetry.MatchesView(FrontendMissions.AccountId, FrontendMissions.ProviderId);
+}
+
+bool FProximaFrontendViewModel::PrepareMissionRetry()
+{
+	bMissionRetryDispatch = false;
+	if (!PendingMissionRetry.IsPending())
+	{
+		PendingMissionRetry.bConfirmRetry = false;
+		PrimaryMenuFeedback = TEXT("No pending acceptance is tracked in this view.");
+		return false;
+	}
+	if (!CanRetryMissionAcceptance())
+	{
+		PendingMissionRetry.bConfirmRetry = false;
+		PrimaryMenuFeedback = TEXT("Refresh the original account and provider view before retrying this acceptance.");
+		return false;
+	}
+	if (!PendingMissionRetry.bConfirmRetry)
+	{
+		PendingMissionRetry.bConfirmRetry = true;
+		PrimaryMenuFeedback = TEXT("Retry the previous acceptance? It may still complete. Repeat to confirm.");
+		return false;
+	}
+	PendingMissionRetry.bConfirmRetry = false;
+	bMissionRetryDispatch = true;
 	return true;
 }
 
@@ -432,6 +479,10 @@ EProximaPrimaryMenuAction FProximaPrimaryMenuState::Confirm()
 		return EProximaPrimaryMenuAction::OpenGraphicsSettings;
 	case 4:
 		return EProximaPrimaryMenuAction::Exit;
+	case 5:
+		Page = EProximaPrimaryMenuPage::Social;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::Social;
 	default:
 		return EProximaPrimaryMenuAction::None;
 	}

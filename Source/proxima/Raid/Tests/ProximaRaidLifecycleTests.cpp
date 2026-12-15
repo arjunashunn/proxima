@@ -534,6 +534,132 @@ bool FProximaTravelFailureScopeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FProximaLocalRaidStartupTimeoutTest,
+	"Proxima.Raid.Startup.TimeoutFencesLateWork",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaLocalRaidStartupTimeoutTest::RunTest(const FString& Parameters)
+{
+	FScopedRaidClosureWorld Scope;
+	if (!Scope.Initialize(TEXT("ProximaStartupTimeoutWorld"))) return false;
+	AProximaGameMode* Mode = Scope.World->GetAuthGameMode<AProximaGameMode>();
+	AProximaGameState* State = Scope.World->GetGameState<AProximaGameState>();
+	if (!TestNotNull(TEXT("Game mode"), Mode) || !TestNotNull(TEXT("Game state"), State)) return false;
+
+	State->FrontendMode = EProximaFrontendMode::AdmissionPending;
+	State->RaidPhase = EProximaRaidPhase::WaitingPlayers;
+	Mode->bLocalRaidStartupFlowStarted = true;
+	Mode->bServiceAdmissionConfirmed = true;
+	const FGuid RaidId = FGuid::NewGuid();
+	Mode->ServiceAdmittedRaidInstanceId.Value = RaidId.ToString(EGuidFormats::DigitsLower);
+	Mode->ServiceAdmittedParticipantId.Value = TEXT("participant");
+	Mode->ServiceAdmittedMapId = FName(TEXT("ship_maintenance_bay"));
+	Mode->ServiceAdmissionId = TEXT("admission");
+	AProximaCharacter* Character = Scope.SpawnParticipant(TEXT("participant"), false);
+	AProximaCharacter* OtherCharacter = Scope.SpawnParticipant(TEXT("other"), false);
+	if (!Character || !OtherCharacter) return false;
+	UProximaExtractionComponent* Extraction = Character->FindComponentByClass<UProximaExtractionComponent>();
+	if (!Extraction) return false;
+	Mode->LocalRaidStartupCharacter = Character;
+	Mode->RegisteredParticipants.Add(Mode->ServiceAdmittedParticipantId.Value, Extraction);
+	int32 Completions = 0;
+	bool bReportedSuccess = true;
+	Mode->LocalRaidStartupCompletion = FProximaLocalRaidStartupCompletion::CreateLambda(
+		[Mode, &Completions, &bReportedSuccess](bool bSuccess, const FProximaParticipantId& Participant, const FString&)
+		{
+			++Completions;
+			bReportedSuccess = bSuccess;
+			Mode->FinishLocalRaidStartup(true, Participant, FString());
+		});
+	TestTrue(TEXT("Matching world-loot work is initially authorized"),
+		Mode->IsLocalRaidStartupPendingForWorldLoot(Mode->ServiceAdmittedMapId, RaidId,
+			Mode->ServiceAdmittedParticipantId, Mode->ServiceAdmissionId));
+	TestFalse(TEXT("Wrong admission cannot publish world loot"),
+		Mode->IsLocalRaidStartupPendingForWorldLoot(Mode->ServiceAdmittedMapId, RaidId,
+			Mode->ServiceAdmittedParticipantId, TEXT("other")));
+	Mode->bServiceAdmissionConfirmed = false;
+	TestTrue(TEXT("Consumed bootstrap policy retains validated world-loot identity"),
+		Mode->IsLocalRaidStartupPendingForWorldLoot(Mode->ServiceAdmittedMapId, RaidId,
+			Mode->ServiceAdmittedParticipantId, Mode->ServiceAdmissionId));
+	TestTrue(TEXT("Witness is the registered startup participant"),
+		Mode->IsPendingLocalRaidStartupParticipant(Character, Mode->ServiceAdmittedParticipantId));
+	TestFalse(TEXT("Another possessed pawn cannot witness this admission"),
+		Mode->IsPendingLocalRaidStartupParticipant(OtherCharacter, Mode->ServiceAdmittedParticipantId));
+	Mode->HandleLocalStartupTimeout();
+	TestEqual(TEXT("Timeout completes exactly once even under reentry"), Completions, 1);
+	TestFalse(TEXT("Timeout reports failure"), bReportedSuccess);
+	TestTrue(TEXT("Timeout rejects the frontend"), State->FrontendMode == EProximaFrontendMode::Rejected);
+	TestTrue(TEXT("Timeout keeps the raid waiting"), State->RaidPhase == EProximaRaidPhase::WaitingPlayers);
+	TestTrue(TEXT("Committed admission evidence remains"),
+		Mode->ServiceAdmittedRaidInstanceId.Value == RaidId.ToString(EGuidFormats::DigitsLower) &&
+		Mode->ServiceAdmissionId == TEXT("admission"));
+	TestFalse(TEXT("Late inventory callback may not proceed"), Mode->CanContinueLocalRaidStartup());
+	TestFalse(TEXT("Timed-out participant cannot witness world loot"),
+		Mode->IsPendingLocalRaidStartupParticipant(Character, Mode->ServiceAdmittedParticipantId));
+	TestFalse(TEXT("Late world-loot work may not publish"),
+		Mode->IsLocalRaidStartupPendingForWorldLoot(Mode->ServiceAdmittedMapId, RaidId,
+			Mode->ServiceAdmittedParticipantId, Mode->ServiceAdmissionId));
+	Mode->FinishLocalRaidStartup(true, Mode->ServiceAdmittedParticipantId, FString());
+	Mode->HandleLocalStartupTimeout();
+	TestEqual(TEXT("Late completion and repeated timeout are ignored"), Completions, 1);
+	TestFalse(TEXT("Timed-out raid cannot activate"), Mode->ActivateRaid());
+	TestFalse(TEXT("Unactivated admission cannot be aborted"), Mode->AbortRaid());
+	TestTrue(TEXT("Late completion cannot change rejection"), State->FrontendMode == EProximaFrontendMode::Rejected);
+
+	FScopedRaidClosureWorld BeforeStart;
+	if (!BeforeStart.Initialize(TEXT("ProximaStartupPossessionTimeoutWorld"))) return false;
+	AProximaGameMode* WaitingMode = BeforeStart.World->GetAuthGameMode<AProximaGameMode>();
+	AProximaGameState* WaitingState = BeforeStart.World->GetGameState<AProximaGameState>();
+	if (!WaitingMode || !WaitingState) return false;
+	WaitingState->FrontendMode = EProximaFrontendMode::AdmissionPending;
+	WaitingState->RaidPhase = EProximaRaidPhase::WaitingPlayers;
+	WaitingMode->HandleLocalStartupTimeout();
+	FString Failure;
+	int32 RejectedAttempts = 0;
+	TestFalse(TEXT("Possession arriving after timeout cannot start admission"),
+		WaitingMode->StartLocalRaidForParticipant(nullptr, NAME_None,
+			FProximaLocalRaidStartupCompletion::CreateLambda(
+				[&RejectedAttempts](bool, const FProximaParticipantId&, const FString&) { ++RejectedAttempts; }), Failure));
+	TestEqual(TEXT("Rejected attempt completes once"), RejectedAttempts, 1);
+	TestTrue(TEXT("Possession timeout stays rejected"), WaitingState->FrontendMode == EProximaFrontendMode::Rejected);
+
+	FScopedRaidClosureWorld Completed;
+	if (!Completed.Initialize(TEXT("ProximaStartupCompletedWorld"))) return false;
+	AProximaGameMode* CompletedMode = Completed.World->GetAuthGameMode<AProximaGameMode>();
+	AProximaGameState* CompletedState = Completed.World->GetGameState<AProximaGameState>();
+	if (!CompletedMode || !CompletedState) return false;
+	CompletedMode->bLocalRaidStartupFlowStarted = true;
+	CompletedState->RaidPhase = EProximaRaidPhase::Active;
+	CompletedState->FrontendMode = EProximaFrontendMode::Raid;
+	int32 SuccessCompletions = 0;
+	CompletedMode->LocalRaidStartupCompletion = FProximaLocalRaidStartupCompletion::CreateLambda(
+		[&SuccessCompletions](bool bSuccess, const FProximaParticipantId&, const FString&)
+		{ if (bSuccess) ++SuccessCompletions; });
+	CompletedMode->FinishLocalRaidStartup(true, FProximaParticipantId(), FString());
+	CompletedMode->HandleLocalStartupTimeout();
+	TestEqual(TEXT("Completed startup remains completed once"), SuccessCompletions, 1);
+	TestTrue(TEXT("Late timeout cannot reject an active raid"),
+		CompletedState->FrontendMode == EProximaFrontendMode::Raid &&
+		CompletedState->RaidPhase == EProximaRaidPhase::Active && !CompletedMode->bLocalRaidStartupTimedOut);
+
+	FScopedRaidClosureWorld Ending;
+	if (!Ending.Initialize(TEXT("ProximaStartupWorldEnd"))) return false;
+	AProximaGameMode* EndingMode = Ending.World->GetAuthGameMode<AProximaGameMode>();
+	if (!EndingMode) return false;
+	EndingMode->bLocalRaidStartupFlowStarted = true;
+	int32 EndCompletions = 0;
+	bool bEndSucceeded = true;
+	EndingMode->LocalRaidStartupCompletion = FProximaLocalRaidStartupCompletion::CreateLambda(
+		[&EndCompletions, &bEndSucceeded](bool bSuccess, const FProximaParticipantId&, const FString&)
+		{ ++EndCompletions; bEndSucceeded = bSuccess; });
+	Ending.World->DestroyWorld(false);
+	Ending.World = nullptr;
+	TestEqual(TEXT("World teardown completes pending startup once"), EndCompletions, 1);
+	TestFalse(TEXT("World teardown reports failure"), bEndSucceeded);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaRaidLifecycleTest, "Proxima.Raid.Lifecycle.TerminalFinalizationGate", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FProximaRaidLifecycleTest::RunTest(const FString& Parameters)

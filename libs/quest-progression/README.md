@@ -65,6 +65,12 @@ preserves committed progress, and moves unresolved provisional evidence to
 reconciliation. Completion creates pending entitlement intents only; a
 separately verified owner receipt is required to mark one delivered. Neither
 quests nor their callers should infer a reward grant from completion alone.
+Each intent explicitly binds its `goalId` and `completionId` alongside its
+stable `entitlementId`, owner reference, and idempotency key. A fulfillment
+relay can route and retry a grant without decoding identifiers or guessing
+which completed goal owns it. The owning reward service must return a receipt
+bound to those same values, plus the authenticated subject and scope; the
+progression authority verifies that receipt before marking delivery.
 Pending evidence can only be resolved through an explicitly authorized
 reconciliation decision naming its owner-issued decision ID, disposition
 (`commit` or `discard`), and exact source event IDs. Committing requires the

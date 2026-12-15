@@ -51,12 +51,14 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 	Character->SetupPlayerInputComponent(Input);
 
 	if (!TestEqual(TEXT("Two movement axes bound"), Input->AxisBindings.Num(), 2) ||
-		!TestEqual(TEXT("Two mouse axes bound"), Input->AxisKeyBindings.Num(), 2) ||
-		!TestEqual(TEXT("Four actions bound"), Input->KeyBindings.Num(), 4))
+		!TestTrue(TEXT("Mouse and gamepad look axes bound"), Input->AxisKeyBindings.Num() >= 4) ||
+		!TestTrue(TEXT("Keyboard and gamepad actions bound"), Input->KeyBindings.Num() >= 4))
 	{
 		World->DestroyWorld(false);
 		return false;
 	}
+	const int32 LookBindingCount = Input->AxisKeyBindings.Num();
+	const int32 ActionBindingCount = Input->KeyBindings.Num();
 	const FName ForwardAxis = Input->AxisBindings[0].AxisName;
 	const FName RightAxis = Input->AxisBindings[1].AxisName;
 	auto HasMapping = [Controller](FName Axis, FKey Key, float Scale)
@@ -68,6 +70,8 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("S moves backward"), HasMapping(ForwardAxis, EKeys::S, -1.0f));
 	TestTrue(TEXT("D moves right"), HasMapping(RightAxis, EKeys::D, 1.0f));
 	TestTrue(TEXT("A moves left"), HasMapping(RightAxis, EKeys::A, -1.0f));
+	TestTrue(TEXT("Gamepad stick moves forward"), HasMapping(ForwardAxis, EKeys::Gamepad_LeftY, 1.0f));
+	TestTrue(TEXT("Gamepad stick moves right"), HasMapping(RightAxis, EKeys::Gamepad_LeftX, 1.0f));
 	Input->AxisBindings[0].AxisDelegate.Execute(1.0f);
 	TestTrue(TEXT("Forward axis supplies forward movement"),
 		Character->ConsumeMovementInputVector().Equals(Character->GetActorForwardVector()));
@@ -89,6 +93,8 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 	Character->ConsumeMovementInputVector();
 	TestTrue(TEXT("Mouse X is a float-axis binding"), Input->AxisKeyBindings[0].AxisKey == EKeys::MouseX);
 	TestTrue(TEXT("Mouse Y is a float-axis binding"), Input->AxisKeyBindings[1].AxisKey == EKeys::MouseY);
+	TestTrue(TEXT("Gamepad X is a float-axis binding"), Input->AxisKeyBindings[2].AxisKey == EKeys::Gamepad_RightX);
+	TestTrue(TEXT("Gamepad Y is a float-axis binding"), Input->AxisKeyBindings[3].AxisKey == EKeys::Gamepad_RightY);
 	TestTrue(TEXT("Interact is bound on press"), Input->KeyBindings[0].Chord.Key == EKeys::E && Input->KeyBindings[0].KeyEvent == IE_Pressed);
 	TestTrue(TEXT("Fire is bound on press"), Input->KeyBindings[1].Chord.Key == EKeys::LeftMouseButton && Input->KeyBindings[1].KeyEvent == IE_Pressed);
 	TestTrue(TEXT("Reload is bound on press"), Input->KeyBindings[2].Chord.Key == EKeys::R && Input->KeyBindings[2].KeyEvent == IE_Pressed);
@@ -96,8 +102,8 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 
 	Character->SetupPlayerInputComponent(Input);
 	TestEqual(TEXT("Repeated setup does not duplicate movement"), Input->AxisBindings.Num(), 2);
-	TestEqual(TEXT("Repeated setup does not duplicate mouse"), Input->AxisKeyBindings.Num(), 2);
-	TestEqual(TEXT("Repeated setup does not duplicate actions"), Input->KeyBindings.Num(), 4);
+	TestEqual(TEXT("Repeated setup does not duplicate look axes"), Input->AxisKeyBindings.Num(), LookBindingCount);
+	TestEqual(TEXT("Repeated setup does not duplicate actions"), Input->KeyBindings.Num(), ActionBindingCount);
 	Controller->UnPossess();
 	TestTrue(TEXT("Unpossession removes forward mappings"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).IsEmpty());
 	TestTrue(TEXT("Unpossession removes right mappings"), Controller->PlayerInput->GetKeysForAxis(RightAxis).IsEmpty());
@@ -109,9 +115,9 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 	UEnhancedInputComponent* EnhancedInput = NewObject<UEnhancedInputComponent>(Character);
 	Character->SetupPlayerInputComponent(EnhancedInput);
 	TestEqual(TEXT("Native defaults also bind on an enhanced component"), EnhancedInput->AxisBindings.Num(), 2);
-	TestEqual(TEXT("Enhanced component receives the native actions"), EnhancedInput->KeyBindings.Num(), 4);
+	TestEqual(TEXT("Enhanced component receives the native actions"), EnhancedInput->KeyBindings.Num(), ActionBindingCount);
 	Character->SetupPlayerInputComponent(EnhancedInput);
-	TestEqual(TEXT("Enhanced component defaults are not duplicated"), EnhancedInput->KeyBindings.Num(), 4);
+	TestEqual(TEXT("Enhanced component defaults are not duplicated"), EnhancedInput->KeyBindings.Num(), ActionBindingCount);
 	Character->Destroy();
 	TestTrue(TEXT("EndPlay removes native mappings"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).IsEmpty());
 	World->DestroyWorld(false);
@@ -220,20 +226,20 @@ bool FProximaNativeInputClientRestartTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FName ForwardAxis = Input->AxisBindings[0].AxisName;
-	TestEqual(TEXT("Native forward keys initially mapped"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 2);
+	TestEqual(TEXT("Native forward keys initially mapped"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 3);
 	ControllerProperty->SetObjectPropertyValue_InContainer(Character, nullptr);
 	Character->ProcessEvent(OnRepController, nullptr);
 	TestTrue(TEXT("Controller loss removes native keys"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).IsEmpty());
 	ControllerProperty->SetObjectPropertyValue_InContainer(Character, Controller);
 	Character->PawnClientRestart();
 	TestTrue(TEXT("Client restart retains the same input component"), Character->FindComponentByClass<UInputComponent>() == Input);
-	TestEqual(TEXT("Client restart restores forward keys without setup"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 2);
+	TestEqual(TEXT("Client restart restores forward keys without setup"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 3);
 	TestEqual(TEXT("Client restart does not duplicate bindings"), Input->AxisBindings.Num(), 2);
 	ControllerProperty->SetObjectPropertyValue_InContainer(Character, nullptr);
 	Character->ProcessEvent(OnRepController, nullptr);
 	ControllerProperty->SetObjectPropertyValue_InContainer(Character, Controller);
 	Character->ProcessEvent(OnRepController, nullptr);
-	TestEqual(TEXT("Controller replication also restores keys without setup"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 2);
+	TestEqual(TEXT("Controller replication also restores keys without setup"), Controller->PlayerInput->GetKeysForAxis(ForwardAxis).Num(), 3);
 	TestEqual(TEXT("Controller replication does not duplicate bindings"), Input->AxisBindings.Num(), 2);
 	World->DestroyWorld(false);
 	return true;

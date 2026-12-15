@@ -172,6 +172,38 @@ bool UProximaHealthComponent::ApplyDamageTransaction(const FGuid& TransactionId,
     return true;
 }
 
+bool UProximaHealthComponent::ApplyMedicalRecoveryOnServer(const FGuid& ActionId, const float Amount)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || !GetWorld() ||
+        GetWorld()->GetNetMode() == NM_Client || !ActionId.IsValid() ||
+        !FMath::IsFinite(Amount) || Amount <= 0.0f)
+    {
+        return false;
+    }
+    if (const float* Existing = MedicalRecoveryTransactions.Find(ActionId))
+    {
+        return *Existing == Amount;
+    }
+    if (bHealthTransactionInProgress || !HasAuthoritativeHealthPolicy() || bEliminated ||
+        !IsValid(GetOwner()) || GetOwner()->IsActorBeingDestroyed() ||
+        !FMath::IsFinite(Health) || Health <= 0.0f || Health >= MaxHealth)
+    {
+        return false;
+    }
+
+    TStrongObjectPtr<UProximaHealthComponent> KeepAlive(this);
+    TStrongObjectPtr<AActor> KeepOwnerAlive(GetOwner());
+    TGuardValue<bool> TransactionGuard(bHealthTransactionInProgress, true);
+    Health = FMath::Min(MaxHealth, Health + FMath::Min(Amount, MaxHealth - Health));
+    MedicalRecoveryTransactions.Add(ActionId, Amount);
+    OnHealthChanged.Broadcast(Health);
+    if (IsValid(this) && IsValid(GetOwner()) && !GetOwner()->IsActorBeingDestroyed())
+    {
+        GetOwner()->ForceNetUpdate();
+    }
+    return true;
+}
+
 void UProximaHealthComponent::OnRep_Health()
 {
     OnHealthChanged.Broadcast(Health);

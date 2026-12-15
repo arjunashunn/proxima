@@ -24,6 +24,45 @@ test('real queue, allocation, lease and admission share the transaction store', 
   assert.ok(events(f.mm).includes('admission_replayed'));
 });
 
+test('session-bound withdrawal is a committed queue cancellation and remains idempotent', () => {
+  const f = fixture();
+  const ticket = f.mm.queue.createTicket(f.ticketReq());
+  const withdrawn = f.mm.queue.withdrawReadiness({
+    schemaVersion: 1,
+    queueTicketId: ticket.queueTicketId,
+    accountId: 'a1',
+    sessionId: 's-a1',
+    idempotencyKey: 'withdraw'
+  });
+  assert.equal(withdrawn.state, 'CANCELLED');
+  assert.equal(f.mm.queue.withdrawReadiness({
+    schemaVersion: 1,
+    queueTicketId: ticket.queueTicketId,
+    accountId: 'a1',
+    sessionId: 's-a1',
+    idempotencyKey: 'withdraw'
+  }).state, 'CANCELLED');
+  assert.deepEqual(events(f.mm).slice(-3), [
+    'readiness_changed',
+    'readiness_invalidated',
+    'queue_ticket_cancelled'
+  ]);
+});
+
+test('failed cancellation is not converted into an idempotent success after reconciliation', () => {
+  const f = fixture({ queueTicketTtlMs: 20 });
+  const ticket = f.mm.queue.createTicket(f.ticketReq());
+  f.clock.advance(20);
+  for (let i = 0; i < 2; i++) {
+    assert.throws(() => f.mm.queue.cancelTicket({
+      queueTicketId: ticket.queueTicketId,
+      requesterAccountId: 'a1',
+      idempotencyKey: 'cancel-expired'
+    }), { code: 'TICKET_NOT_CANCELLABLE' });
+  }
+  assert.equal(f.mm.queue.getTicket(ticket.queueTicketId).state, 'EXPIRED');
+});
+
 test('identity denial commits the failed ticket and staged events before throwing', () => {
   const f = fixture();
   f.readyServer('s1');

@@ -1,6 +1,9 @@
 #include "UI/ProximaRaidHUD.h"
 #include "AI/ProximaCivilianActor.h"
 
+#include "Accessibility/ProximaCaptionsComponent.h"
+#include "Accessibility/ProximaAccessibilitySettings.h"
+#include "Accessibility/ProximaAccessibleLayout.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Core/ProximaGameApiSubsystem.h"
 #include "Dom/JsonObject.h"
@@ -15,6 +18,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "Localization/ProximaLocalizationSubsystem.h"
 #include "Misc/App.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatWarningComponent.h"
@@ -24,6 +28,268 @@
 #include "Weapons/ProximaWeaponComponent.h"
 #include "UI/ProximaGraphicsSettingsMenu.h"
 #include "UI/ProximaFrontendIcons.h"
+
+namespace
+{
+	FString GetLocalizedHudText(const UObject* Context, const FString& Key, const FString& SourceText)
+	{
+		const UWorld* World = IsValid(Context) ? Context->GetWorld() : nullptr;
+		const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+		const UProximaLocalizationSubsystem* Localization = GameInstance
+			? GameInstance->GetSubsystem<UProximaLocalizationSubsystem>() : nullptr;
+		if (!Localization)
+		{
+			return SourceText;
+		}
+
+		const FString Localized = Localization->GetLocalizedText(Key).ToString();
+		return Localized.Equals(Key, ESearchCase::CaseSensitive) ? SourceText : Localized;
+	}
+
+	FString FormatLocalizedHudText(const UObject* Context, const FString& Key, const FString& SourceFormat,
+		const FFormatNamedArguments& Arguments)
+	{
+		const FString Format = GetLocalizedHudText(Context, Key, SourceFormat);
+		return FText::Format(FText::FromString(Format), Arguments).ToString();
+	}
+
+	FString LocalizeRaidHudText(const UObject* Context, const FString& SourceText)
+	{
+		static const TMap<FString, FString> SourceKeys = {
+			{ TEXT("Raid: awaiting state"), TEXT("hud.raid.awaiting") },
+			{ TEXT("Raid: creating"), TEXT("hud.raid.creating") },
+			{ TEXT("Raid: waiting for players"), TEXT("hud.raid.waiting_players") },
+			{ TEXT("Raid: active"), TEXT("hud.raid.active") },
+			{ TEXT("Raid: paused"), TEXT("hud.raid.paused") },
+			{ TEXT("Raid: closing"), TEXT("hud.raid.closing") },
+			{ TEXT("Raid: complete"), TEXT("hud.raid.complete") },
+			{ TEXT("Raid: aborted"), TEXT("hud.raid.aborted") },
+			{ TEXT("Raid: unknown"), TEXT("hud.raid.unknown") },
+			{ TEXT("Extraction: awaiting state"), TEXT("hud.extraction.awaiting") },
+			{ TEXT("Extraction: inactive"), TEXT("hud.extraction.inactive") },
+			{ TEXT("Extraction: starting (server state; not yet extracted)"), TEXT("hud.extraction.starting") },
+			{ TEXT("Extraction: holding (server state; not yet extracted)"), TEXT("hud.extraction.holding") },
+			{ TEXT("Extraction: settlement pending; outcome unconfirmed"), TEXT("hud.extraction.settling") },
+			{ TEXT("Extraction: complete (server state)"), TEXT("hud.extraction.complete") },
+			{ TEXT("Extraction: stopped; settlement outcome may be unconfirmed"), TEXT("hud.extraction.cancelled") },
+			{ TEXT("Extraction: unknown"), TEXT("hud.extraction.unknown") },
+			{ TEXT("Interact with the active extraction zone to request cancellation."), TEXT("hud.extraction.cancel_hint") },
+			{ TEXT("Health: awaiting state"), TEXT("hud.health.awaiting") },
+			{ TEXT("Health: eliminated"), TEXT("hud.health.eliminated") },
+			{ TEXT("Weapon: awaiting state"), TEXT("hud.weapon.awaiting") },
+			{ TEXT("Weapon: ammo state unavailable"), TEXT("hud.weapon.ammo_unavailable") },
+			{ TEXT("Weapon state: empty (0 loaded)"), TEXT("hud.weapon.empty") },
+			{ TEXT("Weapon: disabled"), TEXT("hud.weapon.disabled") },
+			{ TEXT("Weapon: unknown"), TEXT("hud.weapon.unknown") },
+			{ TEXT("Reload: local operation unresolved; no outcome confirmed."), TEXT("hud.reload.unresolved") },
+			{ TEXT("Stance: standing (server state)"), TEXT("hud.stance.standing_server") },
+			{ TEXT("Stance: standing (local prediction)"), TEXT("hud.stance.standing_predicted") },
+			{ TEXT("Stance: crouched (server state)"), TEXT("hud.stance.crouched_server") },
+			{ TEXT("Stance: crouched (local prediction)"), TEXT("hud.stance.crouched_predicted") },
+			{ TEXT("Stance: prone (server state)"), TEXT("hud.stance.prone_server") },
+			{ TEXT("Stance: prone (local prediction)"), TEXT("hud.stance.prone_predicted") },
+			{ TEXT("Stance: unknown"), TEXT("hud.stance.unknown") },
+			{ TEXT("Local view unavailable. Move clear; interaction or firing may be blocked."), TEXT("hud.view.unavailable") },
+			{ TEXT("WARNING: Threat detected"), TEXT("hud.threat.detected") },
+			{ TEXT("Interaction: no prompt"), TEXT("hud.interaction.no_prompt") },
+			{ TEXT("Interaction: unavailable"), TEXT("hud.interaction.unavailable") },
+			{ TEXT("Loot: interact to search; Tab / Back opens view"), TEXT("hud.loot.search_hint") },
+			{ TEXT("Shipboard provider: status unknown"), TEXT("hud.provider.unknown") },
+			{ TEXT("Shipboard provider: present; access checked on interaction"), TEXT("hud.provider.present") },
+			{ TEXT("Shipboard provider: disabled for this raid"), TEXT("hud.provider.disabled") },
+			{ TEXT("Shipboard provider: none configured here"), TEXT("hud.provider.not_configured") },
+			{ TEXT("Shipboard provider: not active"), TEXT("hud.provider.inactive") },
+			{ TEXT("Shipboard provider: unavailable"), TEXT("hud.provider.unavailable") },
+			{ TEXT("Last weapon action: accepted"), TEXT("hud.weapon_action.accepted") },
+			{ TEXT("Last weapon action: reload started"), TEXT("hud.weapon_action.reload_started") },
+			{ TEXT("Last weapon action: reload completed"), TEXT("hud.weapon_action.reload_completed") },
+			{ TEXT("Last weapon action: reload cancelled"), TEXT("hud.weapon_action.reload_cancelled") },
+			{ TEXT("Last reload action: unresolved; no outcome confirmed."), TEXT("hud.weapon_action.reload_unresolved") },
+			{ TEXT("Last weapon action: empty"), TEXT("hud.weapon_action.empty") },
+			{ TEXT("Last weapon action: not ready"), TEXT("hud.weapon_action.not_ready") },
+			{ TEXT("Last weapon action: reloading"), TEXT("hud.weapon_action.reloading") },
+			{ TEXT("Last weapon action: no reserve ammunition"), TEXT("hud.weapon_action.no_reserve") },
+			{ TEXT("Weapon unavailable: persistent ammunition authority is unavailable."), TEXT("hud.weapon_action.ammo_authority_unavailable") },
+			{ TEXT("Last weapon action: unavailable"), TEXT("hud.weapon_action.unavailable") },
+			{ TEXT("Last weapon action: not accepted"), TEXT("hud.weapon_action.not_accepted") },
+			{ TEXT("Another loot take is unresolved."), TEXT("hud.loot.another_take_unresolved") },
+			{ TEXT("Loot recovery unresolved for this item; awaiting server reconciliation."), TEXT("hud.loot.recovery_unresolved_item") },
+			{ TEXT("Take requested; awaiting server."), TEXT("hud.loot.take_requested") },
+			{ TEXT("Loot view expired. Close and search again."), TEXT("hud.loot.view_expired") },
+			{ TEXT("Loot operation conflict; server reconciliation is required."), TEXT("hud.loot.operation_conflict") },
+			{ TEXT("Loot recovery unresolved; awaiting server reconciliation."), TEXT("hud.loot.recovery_unresolved") },
+			{ TEXT("Loot take is still pending; awaiting confirmation."), TEXT("hud.loot.take_pending") },
+			{ TEXT("Search the original source again to retry the unresolved take."), TEXT("hud.loot.retry_original_source") },
+			{ TEXT("Retry requested; awaiting confirmation."), TEXT("hud.loot.retry_requested") },
+			{ TEXT("Select a current item first."), TEXT("hud.loot.select_current_item") },
+			{ TEXT("Loot take pending; waiting for server confirmation."), TEXT("hud.loot.take_waiting_confirmation") },
+			{ TEXT("Fresh view ready; press take to retry the unresolved operation."), TEXT("hud.loot.fresh_view_retry") },
+			{ TEXT("Loot take unresolved; retry needs the original source and item."), TEXT("hud.loot.retry_needs_original") },
+			{ TEXT("Loot snapshot: server-confirmed; take revalidates"), TEXT("hud.loot.snapshot_confirmed") },
+			{ TEXT("Loot view unavailable; the take remains unresolved."), TEXT("hud.loot.view_unavailable") },
+			{ TEXT("Last loot search: no current view"), TEXT("hud.loot.search_no_view") },
+			{ TEXT("Last loot search: unavailable"), TEXT("hud.loot.search_unavailable") },
+			{ TEXT("Loot take pending; waiting for a durable service receipt."), TEXT("hud.loot.durable_receipt_pending") },
+			{ TEXT("Loot source unavailable; take outcome remains unresolved."), TEXT("hud.loot.source_unavailable") },
+			{ TEXT("Take unresolved; search the original source again before retrying."), TEXT("hud.loot.retry_after_search") },
+			{ TEXT("Loot recovery pending; awaiting reconciliation."), TEXT("hud.loot.recovery_pending") },
+			{ TEXT("Loot recovery conflict; server reconciliation is required."), TEXT("hud.loot.recovery_conflict") },
+			{ TEXT("Last loot take: accepted"), TEXT("hud.loot.take_accepted") },
+			{ TEXT("Last loot take: unavailable"), TEXT("hud.loot.take_unavailable") },
+			{ TEXT("completed"), TEXT("hud.interaction_result.completed") },
+			{ TEXT("no valid target"), TEXT("hud.interaction_result.no_target") },
+			{ TEXT("out of range"), TEXT("hud.interaction_result.out_of_range") },
+			{ TEXT("blocked"), TEXT("hud.interaction_result.blocked") },
+			{ TEXT("door obstructed"), TEXT("hud.interaction_result.door_obstructed") },
+			{ TEXT("unavailable"), TEXT("hud.interaction_result.unavailable") },
+			{ TEXT("not permitted"), TEXT("hud.interaction_result.not_permitted") },
+			{ TEXT("duplicate request"), TEXT("hud.interaction_result.duplicate") },
+			{ TEXT("unknown result"), TEXT("hud.interaction_result.unknown") },
+			{ TEXT("Last extraction interaction: acknowledged; check server extraction state."), TEXT("hud.interaction_result.extraction_acknowledged") },
+			{ TEXT("LOOT - LAST SERVER VIEW"), TEXT("hud.loot.title") },
+			{ TEXT("Up/Down or D-pad: select"), TEXT("hud.loot.select_hint") },
+			{ TEXT("Enter / South: request take"), TEXT("hud.loot.take_hint") },
+			{ TEXT("Tab / Back / Esc / East: close"), TEXT("hud.loot.close_hint") },
+			{ TEXT("No current view. Close and search again."), TEXT("hud.loot.no_current_view") },
+			{ TEXT("No items in the last server view."), TEXT("hud.loot.no_items") },
+			{ TEXT("Select an item before taking."), TEXT("hud.loot.select_before_take") },
+			{ TEXT("Enter / South: retry the same operation."), TEXT("hud.loot.retry_same_operation") },
+			{ TEXT("Close loot, search the original source, then reopen to retry."), TEXT("hud.loot.retry_steps") },
+			{ TEXT("Waiting for server confirmation."), TEXT("hud.loot.server_confirmation_pending") },
+			{ TEXT("Take is rechecked by the server."), TEXT("hud.loot.server_rechecks") },
+			{ TEXT("pending"), TEXT("hud.loot.recovery.pending") },
+			{ TEXT("committed"), TEXT("hud.loot.recovery.committed") },
+			{ TEXT("rejected"), TEXT("hud.loot.recovery.rejected") },
+			{ TEXT("conflict; reconciliation required"), TEXT("hud.loot.recovery.conflict") },
+			{ TEXT("no reason supplied"), TEXT("hud.loot.recovery.no_reason") }
+		};
+
+		const FString* Key = SourceKeys.Find(SourceText);
+		if (Key)
+		{
+			return GetLocalizedHudText(Context, *Key, SourceText);
+		}
+
+		if (SourceText.StartsWith(TEXT("Health: ")))
+		{
+			const FString Prefix = TEXT("Health: ");
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Value"), FText::FromString(SourceText.RightChop(Prefix.Len())));
+			return FormatLocalizedHudText(Context, TEXT("hud.health.current"), TEXT("Health: {Value}"), Arguments);
+		}
+		if (SourceText.StartsWith(TEXT("Extraction settlement: ")))
+		{
+			const FString Prefix = TEXT("Extraction settlement: ");
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Reason"), FText::FromString(SourceText.RightChop(Prefix.Len())));
+			return FormatLocalizedHudText(Context, TEXT("hud.extraction.settlement"),
+				TEXT("Extraction settlement: {Reason}"), Arguments);
+		}
+		const FString InteractionPrefix = TEXT("Interact: ");
+		const FString InteractionSuffix = TEXT(" (local target; server checks)");
+		if (SourceText.StartsWith(InteractionPrefix) && SourceText.EndsWith(InteractionSuffix))
+		{
+			const FString Prompt = SourceText.Mid(InteractionPrefix.Len(),
+				SourceText.Len() - InteractionPrefix.Len() - InteractionSuffix.Len());
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Prompt"), FText::FromString(Prompt));
+			return FormatLocalizedHudText(Context, TEXT("hud.interaction.prompt"),
+				TEXT("Interact: {Prompt} (local target; server checks)"), Arguments);
+		}
+		if (SourceText.StartsWith(TEXT("Weapon state: ready (")) ||
+			SourceText.StartsWith(TEXT("Weapon state: reloading (")))
+		{
+			const int32 OpenParen = SourceText.Find(TEXT("("));
+			const int32 LoadedEnd = SourceText.Find(TEXT(" loaded"), ESearchCase::CaseSensitive,
+				ESearchDir::FromStart, OpenParen + 1);
+			if (OpenParen != INDEX_NONE && LoadedEnd > OpenParen)
+			{
+				const FString LoadedCount = SourceText.Mid(OpenParen + 1, LoadedEnd - OpenParen - 1);
+				FFormatNamedArguments Arguments;
+				Arguments.Add(TEXT("Loaded"), FText::FromString(LoadedCount));
+				if (SourceText.StartsWith(TEXT("Weapon state: ready (")))
+				{
+					return FormatLocalizedHudText(Context, TEXT("hud.weapon.ready_loaded"),
+						TEXT("Weapon state: ready ({Loaded} loaded; fire server-checked)"), Arguments);
+				}
+				return FormatLocalizedHudText(Context, TEXT("hud.weapon.reloading_loaded"),
+					TEXT("Weapon state: reloading ({Loaded} loaded)"), Arguments);
+			}
+		}
+		if (SourceText.StartsWith(TEXT("Loot recovery: ")) &&
+			SourceText.EndsWith(TEXT(" update(s); open loot to review")))
+		{
+			const FString Prefix = TEXT("Loot recovery: ");
+			const FString Suffix = TEXT(" update(s); open loot to review");
+			const FString Count = SourceText.Mid(Prefix.Len(), SourceText.Len() - Prefix.Len() - Suffix.Len());
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Count"), FText::FromString(Count));
+			return FormatLocalizedHudText(Context, TEXT("hud.loot.recovery_updates"),
+				TEXT("Loot recovery: {Count} update(s); open loot to review"), Arguments);
+		}
+		if (SourceText.StartsWith(TEXT("Last interaction response [")))
+		{
+			FString Target;
+			FString Result;
+			const FString Prefix = TEXT("Last interaction response [");
+			if (SourceText.RightChop(Prefix.Len()).Split(TEXT("]: "), &Target, &Result))
+			{
+				FFormatNamedArguments Arguments;
+				Arguments.Add(TEXT("Target"), FText::FromString(Target));
+				Arguments.Add(TEXT("Status"), FText::FromString(LocalizeRaidHudText(Context, Result)));
+				return FormatLocalizedHudText(Context, TEXT("hud.interaction.last_response"),
+					TEXT("Last interaction response [{Target}]: {Status}"), Arguments);
+			}
+		}
+		if (SourceText.StartsWith(TEXT("Last extraction interaction: ")))
+		{
+			const FString Prefix = TEXT("Last extraction interaction: ");
+			const FString Result = SourceText.RightChop(Prefix.Len());
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Status"), FText::FromString(LocalizeRaidHudText(Context, Result)));
+			return FormatLocalizedHudText(Context, TEXT("hud.interaction.extraction_status"),
+				TEXT("Last extraction interaction: {Status}"), Arguments);
+		}
+		if (SourceText.StartsWith(TEXT("Items ")))
+		{
+			const FString Prefix = TEXT("Items ");
+			FString Range;
+			FString Count;
+			FString First;
+			FString Last;
+			if (SourceText.RightChop(Prefix.Len()).Split(TEXT(" of "), &Range, &Count) &&
+				Range.Split(TEXT("-"), &First, &Last))
+			{
+				FFormatNamedArguments Arguments;
+				Arguments.Add(TEXT("First"), FCString::Atoi(*First));
+				Arguments.Add(TEXT("Last"), FCString::Atoi(*Last));
+				Arguments.Add(TEXT("Count"), FCString::Atoi(*Count));
+				return FormatLocalizedHudText(Context, TEXT("hud.loot.items_range"),
+					TEXT("Items {First}-{Last} of {Count}"), Arguments);
+			}
+		}
+		if (SourceText.StartsWith(TEXT("RECOVERY ")))
+		{
+			const int32 HintIndex = SourceText.Find(TEXT("  (Left/Right: page)"));
+			FString Range;
+			FString Count;
+			FString First;
+			FString Last;
+			if (HintIndex != INDEX_NONE &&
+				SourceText.Left(HintIndex).RightChop(FString(TEXT("RECOVERY ")).Len()).Split(TEXT(" / "), &Range, &Count) &&
+				Range.Split(TEXT("-"), &First, &Last))
+			{
+				FFormatNamedArguments Arguments;
+				Arguments.Add(TEXT("First"), FCString::Atoi(*First));
+				Arguments.Add(TEXT("Last"), FCString::Atoi(*Last));
+				Arguments.Add(TEXT("Count"), FCString::Atoi(*Count));
+				return FormatLocalizedHudText(Context, TEXT("hud.loot.recovery_range"),
+					TEXT("RECOVERY {First}-{Last} / {Count}  (Left/Right: page)"), Arguments);
+			}
+		}
+		return SourceText;
+	}
+}
 
 FProximaRaidHUDStatus FProximaRaidHUDStatus::ReadLocal(const APlayerController* Controller)
 {
@@ -52,6 +318,11 @@ FProximaRaidHUDStatus FProximaRaidHUDStatus::ReadLocal(const APlayerController* 
 		{
 			Status.bHasExtractionState = true;
 			Status.ExtractionState = Extraction->ExtractionState;
+			if (Extraction->ExtractionState == EProximaExtractionState::Settling ||
+				Extraction->ExtractionState == EProximaExtractionState::Complete)
+			{
+				Status.ExtractionSettlementFeedback = Extraction->CancellationReason.Left(256);
+			}
 		}
 	}
 
@@ -176,6 +447,18 @@ FString FProximaRaidHUDStatus::ExtractionHintText() const
 	return FString();
 }
 
+FString FProximaRaidHUDStatus::ExtractionSettlementText() const
+{
+	if (!bHasExtractionState ||
+		(ExtractionState != EProximaExtractionState::Settling &&
+		 ExtractionState != EProximaExtractionState::Complete) ||
+		ExtractionSettlementFeedback.TrimStartAndEnd().IsEmpty())
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("Extraction settlement: %s"), *ExtractionSettlementFeedback.TrimStartAndEnd());
+}
+
 FString FProximaRaidHUDStatus::HealthText() const
 {
 	if (!bHasHealth || !FMath::IsFinite(Health) || (Health <= 0.0f && !bEliminated))
@@ -216,6 +499,7 @@ AProximaRaidHUD::AProximaRaidHUD()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	GraphicsSettingsMenu = CreateDefaultSubobject<UProximaGraphicsSettingsMenu>(TEXT("GraphicsSettingsMenu"));
+	Captions = CreateDefaultSubobject<UProximaCaptionsComponent>(TEXT("Captions"));
 	FrontendIconRegistry = CreateDefaultSubobject<UProximaFrontendIconRegistry>(TEXT("FrontendIconRegistry"));
 }
 
@@ -934,6 +1218,15 @@ void AProximaRaidHUD::DrawHUD()
 		{
 			GraphicsSettingsMenu->Draw(*this, *Canvas);
 		}
+		if (Captions && !IsGraphicsSettingsOpen())
+		{
+			float ActionBottom = Canvas->SizeY * 0.84f;
+			for (const FProximaFrontendHitRegion& Region : FrontendLayout.HitRegions)
+			{
+				ActionBottom = FMath::Max(ActionBottom, Region.Bounds.Max.Y);
+			}
+			Captions->Draw(*this, *Canvas, ActionBottom);
+		}
 		return;
 	}
 
@@ -942,48 +1235,74 @@ void AProximaRaidHUD::DrawHUD()
 		GraphicsSettingsMenu->Draw(*this, *Canvas);
 	}
 	const FProximaRaidHUDStatus Status = FProximaRaidHUDStatus::ReadLocal(PlayerOwner);
+	TArray<FProximaLootRecoveryUpdate> RecoveryUpdates;
+	const bool bHasRecoveryUpdates = GetLootRecoveryUpdates(RecoveryUpdates) && !RecoveryUpdates.IsEmpty();
+	const int32 LineCount = 8 + !Status.ExtractionHintText().IsEmpty() + !Status.ExtractionSettlementText().IsEmpty() +
+		!Status.ReloadResolutionText().IsEmpty() + Status.bLocalViewUnavailable + !LastWeaponFeedback.IsEmpty() +
+		bThreatWarningActive + bHasRecoveryUpdates + !LastInteractionFeedback.IsEmpty() + !LastLootFeedback.IsEmpty();
 	const float X = 24.0f;
 	float Y = 24.0f;
-	const float LineHeight = GEngine->GetSmallFont()->GetMaxCharHeight() + 4.0f;
-	DrawText(Status.RaidText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	UFont* StatusFont = GEngine->GetSmallFont();
+	const float TextScale = ProximaAccessibility::HudTextScale(ProximaAccessibility::ReadMenuTextScale() / 100.0f,
+		Canvas->SizeY * 0.78f - Y, StatusFont->GetMaxCharHeight() + 4.0f, LineCount);
+	const float LineHeight = (StatusFont->GetMaxCharHeight() + 4.0f) * TextScale;
+	auto LineScale = [this, StatusFont, TextScale, X](const FString& Text)
+	{
+		if (TextScale <= 1.0f) { return 1.0f; }
+		float Width = 0.0f, Height = 0.0f;
+		GetTextSize(Text, Width, Height, StatusFont);
+		return Width > 0.0f ? FMath::Max(1.0f, FMath::Min(TextScale, (Canvas->SizeX - X * 2.0f) / Width)) : TextScale;
+	};
+	auto DrawHudLine = [this, X, &Y, StatusFont, &LineScale](const FString& Text)
+	{
+		const FString Localized = LocalizeRaidHudText(this, Text);
+		DrawText(Localized, FLinearColor::White, X, Y, StatusFont, LineScale(Localized));
+	};
+	DrawHudLine(Status.RaidText());
 	Y += LineHeight;
-	DrawText(Status.ExtractionText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	DrawHudLine(Status.ExtractionText());
 	if (!Status.ExtractionHintText().IsEmpty())
 	{
 		Y += LineHeight;
-		DrawText(Status.ExtractionHintText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(Status.ExtractionHintText());
+	}
+	if (!Status.ExtractionSettlementText().IsEmpty())
+	{
+		Y += LineHeight;
+		DrawHudLine(Status.ExtractionSettlementText());
 	}
 	Y += LineHeight;
-	DrawText(Status.HealthText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	DrawHudLine(Status.HealthText());
 	Y += LineHeight;
-	DrawText(Status.WeaponText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	DrawHudLine(Status.WeaponText());
 	if (!Status.ReloadResolutionText().IsEmpty())
 	{
 		Y += LineHeight;
-		DrawText(Status.ReloadResolutionText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(Status.ReloadResolutionText());
 	}
 	Y += LineHeight;
-	DrawText(Status.StanceText(), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	DrawHudLine(Status.StanceText());
 	if (Status.bLocalViewUnavailable)
 	{
 		Y += LineHeight;
-		DrawText(TEXT("Local view unavailable. Move clear; interaction or firing may be blocked."),
-			FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(TEXT("Local view unavailable. Move clear; interaction or firing may be blocked."));
 	}
 	if (!LastWeaponFeedback.IsEmpty())
 	{
 		Y += LineHeight;
-		DrawText(LastWeaponFeedback, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(LastWeaponFeedback);
 	}
 	if (bThreatWarningActive)
 	{
 		Y += LineHeight;
-		const FString WarningText(TEXT("WARNING: Threat detected"));
+		const FString WarningText = LocalizeRaidHudText(this, TEXT("WARNING: Threat detected"));
 		float Width = 0.0f;
 		float Height = 0.0f;
-		Canvas->StrLen(GEngine->GetSmallFont(), WarningText, Width, Height);
-		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f), X - 4.0f, Y - 2.0f, Width + 8.0f, Height + 4.0f);
-		DrawText(WarningText, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		Canvas->StrLen(StatusFont, WarningText, Width, Height);
+		const float WarningScale = LineScale(WarningText);
+		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f), X - 4.0f, Y - 2.0f,
+			Width * WarningScale + 8.0f, Height * WarningScale + 4.0f);
+		DrawHudLine(WarningText);
 	}
 	Y += LineHeight;
 	if (const UProximaInteractionComponent* Interaction = BoundInteraction.Get())
@@ -1004,41 +1323,39 @@ void AProximaRaidHUD::DrawHUD()
 		const FString Prompt = Interaction->GetInteractionPrompt().ToString();
 		if (!Prompt.IsEmpty())
 		{
-			DrawText(FString::Printf(TEXT("Interact: %s (local target; server checks)"), *Prompt.Left(160)),
-				FLinearColor::White, X, Y, GEngine->GetSmallFont());
+			DrawHudLine(FString::Printf(TEXT("Interact: %s (local target; server checks)"), *Prompt.Left(160)));
 		}
 		else
 		{
-			DrawText(TEXT("Interaction: no prompt"), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+			DrawHudLine(TEXT("Interaction: no prompt"));
 		}
 	}
 	else
 	{
-		DrawText(TEXT("Interaction: unavailable"), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(TEXT("Interaction: unavailable"));
 	}
 	Y += LineHeight;
-	DrawText(TEXT("Loot: interact to search; Tab / Back opens view"), FLinearColor::White, X, Y, GEngine->GetSmallFont());
+	DrawHudLine(TEXT("Loot: interact to search; Tab / Back opens view"));
 	Y += LineHeight;
-	DrawText(FProximaRaidHUDStatus::ProviderReadinessText(GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr),
-		FLinearColor::White, X, Y, GEngine->GetSmallFont());
-	TArray<FProximaLootRecoveryUpdate> RecoveryUpdates;
-	if (GetLootRecoveryUpdates(RecoveryUpdates) && !RecoveryUpdates.IsEmpty())
+	DrawHudLine(FProximaRaidHUDStatus::ProviderReadinessText(
+		GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr));
+	if (bHasRecoveryUpdates)
 	{
 		Y += LineHeight;
-		DrawText(FString::Printf(TEXT("Loot recovery: %d update(s); open loot to review"), RecoveryUpdates.Num()),
-			FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(FString::Printf(TEXT("Loot recovery: %d update(s); open loot to review"), RecoveryUpdates.Num()));
 	}
 	if (!LastInteractionFeedback.IsEmpty())
 	{
 		Y += LineHeight;
-		DrawText(LastInteractionFeedback, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(LastInteractionFeedback);
 	}
 	if (!LastLootFeedback.IsEmpty())
 	{
 		Y += LineHeight;
-		DrawText(LastLootFeedback, FLinearColor::White, X, Y, GEngine->GetSmallFont());
+		DrawHudLine(LastLootFeedback);
 	}
 	if (bLootViewOpen) { DrawLootView(*Canvas); }
+	if (Captions && !IsGraphicsSettingsOpen()) { Captions->Draw(*this, *Canvas); }
 }
 
 void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
@@ -1099,8 +1416,14 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 		}
 	}
 
+	for (FString& Line : Lines)
+	{
+		Line = LocalizeRaidHudText(this, Line);
+	}
+
 	const float AvailableWidth = InCanvas.SizeX * 0.53f;
-	const float AvailableHeight = InCanvas.SizeY * 0.9f;
+	const float AvailableHeight = FMath::Min(InCanvas.SizeY * 0.9f,
+		InCanvas.SizeY * 0.95f - (Captions ? Captions->GetReservedHeight(InCanvas) : 0.0f));
 	float MaxWidth = 0.0f;
 	float LineHeight = 0.0f;
 	for (const FString& Line : Lines)
@@ -1112,8 +1435,8 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 		LineHeight = FMath::Max(LineHeight, Height);
 	}
 	if (MaxWidth <= 0.0f || LineHeight <= 0.0f || AvailableWidth <= 16.0f || AvailableHeight <= 16.0f) { return; }
-	const float Scale = FMath::Min(1.0f, FMath::Min((AvailableWidth - 16.0f) / MaxWidth,
-		(AvailableHeight - 16.0f) / (LineHeight * Lines.Num())));
+	const float Scale = ProximaAccessibility::FitContentScale(ProximaAccessibility::ReadMenuTextScale() / 100.0f,
+		AvailableWidth - 16.0f, AvailableHeight - 16.0f, MaxWidth, LineHeight * Lines.Num());
 	const float X = InCanvas.SizeX - AvailableWidth;
 	const float Y = InCanvas.SizeY * 0.05f;
 	DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.95f), X, Y, AvailableWidth, LineHeight * Scale * Lines.Num() + 16.0f);

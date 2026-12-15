@@ -62,7 +62,16 @@ bool AProximaGameMode::StartLocalRaidForParticipant(AProximaCharacter* Character
 	FProximaLocalRaidStartupCompletion Completion, FString& OutFailureReason)
 {
 	OutFailureReason.Reset();
-	if (!HasAuthority() || bLocalRaidStartupFlowStarted || !IsValid(Character) ||
+	const AProximaGameState* State = GetProximaGameState();
+	if (!HasAuthority() || bLocalRaidStartupFlowStarted || bLocalRaidStartupFinished ||
+		!State || State->FrontendMode != EProximaFrontendMode::AdmissionPending ||
+		State->RaidPhase != EProximaRaidPhase::WaitingPlayers)
+	{
+		OutFailureReason = TEXT("Local raid startup is unavailable or already finished.");
+		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
+		return false;
+	}
+	if (!IsValid(Character) ||
 		Character->GetWorld() != GetWorld() || !Completion.IsBound() ||
 		!LoadRuntimeCatalog(OutFailureReason) ||
 		!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), MapId, OutFailureReason))
@@ -73,31 +82,62 @@ bool AProximaGameMode::StartLocalRaidForParticipant(AProximaCharacter* Character
 		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
 		return false;
 	}
+	bLocalRaidStartupFlowStarted = true;
+	LocalRaidStartupCharacter = Character;
+	LocalRaidStartupCompletion = MoveTemp(Completion);
 	TWeakObjectPtr<AProximaGameMode> WeakMode(this);
 	TWeakObjectPtr<AProximaCharacter> WeakCharacter(Character);
 	const bool bQueued = RequestLocalRaidAdmission(MapId,
 		FProximaLocalRaidAdmissionCompletion::CreateLambda(
-			[WeakMode, WeakCharacter, MapId, Completion](const FProximaParticipantId& ParticipantId, const FString& AdmissionFailure)
+			[WeakMode, WeakCharacter, MapId](const FProximaParticipantId& ParticipantId, const FString& AdmissionFailure)
 			{
 				AProximaGameMode* Mode = WeakMode.Get();
-				if (!Mode) return;
+				if (!Mode || !Mode->CanContinueLocalRaidStartup()) return;
 				if (!AdmissionFailure.IsEmpty() || !ParticipantId.IsValid())
 				{
 					Mode->FinishLocalRaidStartup(false, ParticipantId,
-						AdmissionFailure.IsEmpty() ? TEXT("Service returned no valid participant.") : AdmissionFailure, Completion);
+						AdmissionFailure.IsEmpty() ? TEXT("Service returned no valid participant.") : AdmissionFailure);
 					return;
 				}
-				Mode->RecoverAndComposeAdmittedLocalParticipant(WeakCharacter.Get(), MapId, ParticipantId, Completion);
+				Mode->RecoverAndComposeAdmittedLocalParticipant(WeakCharacter.Get(), MapId, ParticipantId);
 			}), OutFailureReason);
 	if (!bQueued)
 	{
-		if (AProximaGameState* State = GetProximaGameState())
-			State->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
-		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
+		FinishLocalRaidStartup(false, FProximaParticipantId(), OutFailureReason);
 		return false;
 	}
-	bLocalRaidStartupFlowStarted = true;
 	return true;
+}
+
+bool AProximaGameMode::CanContinueLocalRaidStartup() const
+{
+	const AProximaGameState* State = GetProximaGameState();
+	return HasAuthority() && bLocalRaidStartupFlowStarted && !bLocalRaidStartupFinished &&
+		!bLocalRaidStartupTimedOut && State &&
+		State->FrontendMode == EProximaFrontendMode::AdmissionPending &&
+		State->RaidPhase == EProximaRaidPhase::WaitingPlayers;
+}
+
+bool AProximaGameMode::IsLocalRaidStartupPendingForWorldLoot(FName MapId, const FGuid& RaidId,
+	const FProximaParticipantId& ParticipantId, const FString& AdmissionId) const
+{
+	FGuid AdmittedRaidId;
+	// Bootstrap consumes the one-shot admission policy but retains its validated identities.
+	return CanContinueLocalRaidStartup() &&
+		ServiceAdmittedRaidInstanceId.TryToGuid(AdmittedRaidId) && AdmittedRaidId == RaidId &&
+		ServiceAdmittedMapId == MapId && ServiceAdmittedParticipantId.Value == ParticipantId.Value &&
+		ParticipantId.IsValid() && !AdmissionId.IsEmpty() && ServiceAdmissionId == AdmissionId;
+}
+
+bool AProximaGameMode::IsPendingLocalRaidStartupParticipant(const AProximaCharacter* Character,
+	const FProximaParticipantId& ParticipantId) const
+{
+	const TWeakObjectPtr<UProximaExtractionComponent>* Registered = RegisteredParticipants.Find(ParticipantId.Value);
+	const APlayerController* Controller = IsValid(Character) ? Cast<APlayerController>(Character->GetController()) : nullptr;
+	return CanContinueLocalRaidStartup() && ParticipantId.IsValid() &&
+		ParticipantId.Value == ServiceAdmittedParticipantId.Value && Character == LocalRaidStartupCharacter.Get() &&
+		Registered && Registered->IsValid() && Registered->Get()->GetOwner() == Character &&
+		IsValid(Controller) && Controller->HasAuthority() && Controller->GetPawn() == Character;
 }
 
 bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId, FString& OutFailure)

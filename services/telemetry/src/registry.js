@@ -35,7 +35,8 @@ const familyPayloadFields = {
   authorization: ['error_class', 'reason_class'],
   request: ['error_class', 'reason_class'],
   event: ['error_class', 'reason_class', 'retry_count'],
-  recovery: ['state', 'result_class', 'error_class', 'retry_count']
+  recovery: ['state', 'result_class', 'error_class', 'retry_count'],
+  crash: ['error_class', 'reason_class']
 };
 
 const families = {
@@ -76,7 +77,8 @@ const families = {
   'request.invalid': 'Owning subsystem',
   'event.delivery_failed': 'Telemetry and Analytics',
   'event.quarantined': 'Telemetry and Analytics',
-  'recovery.raid_or_result_recovered': 'Telemetry and Analytics'
+  'recovery.raid_or_result_recovered': 'Telemetry and Analytics',
+  'crash.report_received': 'Diagnostics and Crash Reporting'
 };
 
 function freezeSchema(schema) {

@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "provenance": "Original procedural synthesis by generate.js; no external samples.",
+  "format": "mono PCM signed 16-bit 48000 Hz",
+  "assets": [
+    {
+      "event": "UiConfirm",
+      "file": "UiConfirm.wav",
+      "route": "Local2D",
+      "category": "UI",
+      "unreal_object": "/Game/game/audio/Imported/UiConfirm.UiConfirm",
+      "sha256": "168b5b4edd05d2f5a006da1338f4cb93180fb75342b7b8da9ba02456a76df359"
+    },
+    {
+      "event": "UiCancel",
+      "file": "UiCancel.wav",
+      "route": "Local2D",
+      "category": "UI",
+      "unreal_object": "/Game/game/audio/Imported/UiCancel.UiCancel",
+      "sha256": "da78c370032866457e3da0c02118f8e39671ef327440b15889e3ca98fbf3e81e"
+    },
+    {
+      "event": "WeaponFireConfirmed",
+      "file": "WeaponFireConfirmed.wav",
+      "route": "World3D",
+      "category": "World",
+      "unreal_object": "/Game/game/audio/Imported/WeaponFireConfirmed.WeaponFireConfirmed",
+      "sha256": "57f51e2b4fe7b0dee94a70de7d2f3aaa50a792ad3b4581b03078654f007b4394"
+    },
+    {
+      "event": "WeaponDryFire",
+      "file": "WeaponDryFire.wav",
+      "route": "World3D",
+      "category": "World",
+      "unreal_object": "/Game/game/audio/Imported/WeaponDryFire.WeaponDryFire",
+      "sha256": "8e470fddd77ad404d9b64ed879fe97f95a8c523e6b63278578bacc482eeb4f44"
+    },
+    {
+      "event": "Footstep",
+      "file": "Footstep.wav",
+      "route": "World3D",
+      "category": "World",
+      "unreal_object": "/Game/game/audio/Imported/Footstep.Footstep",
+      "sha256": "0c21574f05c63c1b6ab5e1881b0626c7ea00049754200c6fb23c32bb0dbc1ba9"
+    },
+    {
+      "event": "DoorOpened",
+      "file": "DoorOpened.wav",
+      "route": "World3D",
+      "category": "World",
+      "unreal_object": "/Game/game/audio/Imported/DoorOpened.DoorOpened",
+      "sha256": "698d23178dfb4f1f65ebe5f8b6cfd03aa9bb6240b1f1eae6c421d89702e16b0f"
+    },
+    {
+      "event": "ExtractionHoldStart",
+      "file": "ExtractionHoldStart.wav",
+      "route": "Local2D",
+      "category": "UI",
+      "unreal_object": "/Game/game/audio/Imported/ExtractionHoldStart.ExtractionHoldStart",
+      "sha256": "dcb113d79692d157cf5152bcc08ee38f795c61283732a929db461597b8c6a610"
+    },
+    {
+      "event": "ExtractionHoldCancelled",
+      "file": "ExtractionHoldCancelled.wav",
+      "route": "Local2D",
+      "category": "UI",
+      "unreal_object": "/Game/game/audio/Imported/ExtractionHoldCancelled.ExtractionHoldCancelled",
+      "sha256": "112214e84ad187e8af26aec5839ab2677d88bd5f138d2919a10106a4aa97f3a3"
+    },
+    {
+      "event": "ExtractionCompleted",
+      "file": "ExtractionCompleted.wav",
+      "route": "Local2D",
+      "category": "UI",
+      "unreal_object": "/Game/game/audio/Imported/ExtractionCompleted.ExtractionCompleted",
+      "sha256": "21f1b0fd85954a8daca486d2bfcc6f9738d7cd2ae70cdc06a40693626e41e8ce"
+    },
+    {
+      "event": "DoorClosed",
+      "file": "DoorClosed.wav",
+      "route": "World3D",
+      "category": "World",
+      "unreal_object": "/Game/game/audio/Imported/DoorClosed.DoorClosed",
+      "sha256": "e793f819d5652a29a9fb9873a61a71d532cc95db3868c7452b1221267f5fc3ec"
+    },
+    {
+      "event": "WeaponReloadStarted",
+      "file": "WeaponReloadStarted.wav",
+      "route": "World3D",
+      "category": "World",
+      "unreal_object": "/Game/game/audio/Imported/WeaponReloadStarted.WeaponReloadStarted",
+      "sha256": "bcf827ea7796634fe30718e0a3b0cde71fb5b85868fde6570421ba971d2b7e71"
+    },
+    {
+      "event": "WeaponReloadCompleted",
+      "file": "WeaponReloadCompleted.wav",
+      "route": "World3D",
+      "category": "World",
+      "unreal_object": "/Game/game/audio/Imported/WeaponReloadCompleted.WeaponReloadCompleted",
+      "sha256": "e5e2f9f15ce34de71b301f24ae6432116c28387a04638760e8850ad2119dbcb5"
+    }
+  ]
+}

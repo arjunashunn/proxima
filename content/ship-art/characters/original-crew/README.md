@@ -10,6 +10,89 @@ There is no face, exposed skin, hair, detailed cloth, realistic material
 textures, authored facial rig, weapons, gear, equipment sockets, LODs, or
 physics asset.
 
+The user now permits placeholder graphics, so this original draft may be
+investigated as a temporary placeholder; that permission is not production
+art approval or permission to omit NPC gameplay. No actor, gameplay gate or
+asset has been enabled by this change.
+
+## Two-role placeholder import preparation
+
+`tools/ship-art/import_placeholder_crew.py` is an **unreached in-engine**
+content-only sandbox import candidate. It uses only the locked original
+procedural civilian and security glTFs above; it does not use the third-party
+ACCAD files. It imports the two roles to separate folders and skeletons, and
+requires each to produce a skeletal mesh and all nine named source clips with
+matching skeleton and positive duration before saving either role. It records
+the actual imported object paths, classes, bounds, clip durations, and source
+hashes. These checks are not proof that the clips play correctly. It does not
+create an animation blueprint or class, modify a map, or change the catalog.
+Importer-generated names and API behavior are not yet verified in Unreal; it
+may fail closed and leave partial sandbox output.
+
+The script requires an explicitly selected content-only project, with no
+project modules or Source directory and an initially empty Content directory,
+strictly below `tools\ship-art\editor-sandbox\`. It refuses an existing marker,
+destination, or asset registry contents, uses `replace_existing=False`, and
+leaves an exclusive incomplete marker on failure. Preserve failed sandboxes:
+do not rerun or delete them to conceal evidence. A save failure can leave
+partial on-disk assets. Source locking and mocked offline checks do not prove
+the Unreal importer is deterministic or produces compatible output.
+
+### Guarded Editor attempt, 2026-12-14
+
+The prebuilt `UnrealEditor-Cmd.exe` was launched once in the new ignored
+`tools\ship-art\editor-sandbox\original-crew-20261214-01` content-only project,
+with `-NoCompile -NoCompileEditor -NoShaderCompile -NullRHI`, local DDC,
+`UE_SKIP_UBT_SDK_SETUP=1` and a Windows job limiting the Editor to one process.
+The job was assigned before resuming the suspended Editor, disallowed
+breakaway and denied child-process creation; its behavior was separately
+tested. This is stronger than sampled process monitoring, but does not detect
+compilation within the Editor itself or by an unrelated external service.
+The Python import script does not invoke compilation. The shader prohibition
+must remain in force; never build native code or compile Blueprints.
+
+The Editor logged that starting `UnrealTraceServer.exe` was denied by the job
+with Windows error 1816. It then progressed to loading
+`AndroidTargetPlatformSettings` but did not complete startup before the
+600-second timeout. The guard terminated the Editor; the import script was
+never reached, and no result marker or `.uasset` was produced. On 2026-12-14,
+the observed Editor PID 23216 and launcher PID 21420 were checked explicitly;
+neither PID nor any process with either as parent was present. The final
+logged module is not proof of the hang's cause,
+nor does the trace-server failure prove a compiler is needed. The separately
+preserved D3D12 visual attempt did fail at `AllowShaderCompiling()` with
+`-NoShaderCompile`. These observations do not establish a viable no-build
+character-import or visual-review path. Do not remove no-build safeguards,
+assume compilation is necessary, or retry into the same sandbox.
+
+`tools\ship-art\run_placeholder_probe.py` now also passes the source-documented
+`-notraceserver` switch to avoid that known denied helper, writes failure
+evidence on exceptions, and records the Editor and launcher PIDs after job
+assignment but before Editor resumption. It waits for the Editor to terminate
+on cleanup. These adjustments have **not** been run in the Editor. Any future
+attempt must use a new sandbox, establish why guarded
+startup stalls and maintain the no-compilation restrictions. Even a successful
+import requires reviewing every asset, dependency, axis, scale, material and
+motion in-engine. Never use this script on the actual game project.
+
+Offline checks, from the repository root:
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+& .\UnrealEngine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe -m unittest discover -s tools\ship-art -p test_import_placeholder_crew.py -v
+& .\UnrealEngine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe -m unittest discover -s tools\ship-art -p test_no_compile_job.py -v
+node .\tools\ship-art\validate-crew.js
+```
+
+No imported `.uasset` skeletal mesh or playable Unreal animation has been
+produced by this pipeline. Before either NPC can be enabled, the gameplay
+owners must supply and verify an appropriate animation class and movement
+signals, actor-relative transforms, collision and trusted-view behavior,
+stable encounter/death identities and recovery, navigation, replication,
+combat, civilian consequences, dependencies and cook paths. These are
+independent gates; placeholders do not waive them. Source poses have foot
+sliding, penetration and capsule-fit issues documented below.
+
 ## Files and provenance
 
 * `crew_civilian.gltf`, `crew_security.gltf`, `crew_player.gltf` reference the

@@ -124,7 +124,31 @@ test('Inventory v2 held/released history upgrades without loss and imports into 
     schema_version: '1', idempotency_key: 'cancel-old', listing_id: active.listing.listing_id,
     state_revision: active.listing.state_revision,
   });
-  assert.equal(cancelled.status, 'CANCELLED');
+  assert.equal(cancelled.status, 'PENDING_CANCELLATION');
+  assert.equal(legacy.stores.inventory.read().getMarketplaceCustodyByListing(active.listing.listing_id).state, 'HELD');
+  const operation = legacy.stores.marketplace.read().getOperationById(cancelled.operation_id);
+  const listing = legacy.stores.marketplace.read().getListing(operation.listing_id);
+  // Recreate a pre-fencing, already released v2 history for migration compatibility.
+  const release = await legacy.inventory.createMarketplaceCustodyAdapter('inventory-market').releaseMarketplaceCustody({
+    operation_id: operation.operation_id, idempotency_key: `${operation.operation_id}:release`,
+    listing_id: listing.listing_id, custody_id: listing.custody_id,
+    seller_account_id: listing.seller_account_id, quantity: listing.quantity,
+  });
+  assert.equal(release.status, 'COMMITTED');
+  legacy.stores.marketplace.transaction((tx) => {
+    tx.putOperation({ ...operation, status: 'CANCELLED', code: null });
+    tx.putListing({ ...listing, state: 'CANCELLED', state_revision: listing.state_revision + 1 });
+    tx.appendAudit({ at: operation.updated_at, event: 'MARKETPLACE_LISTING_CANCELLED',
+      operation_id: operation.operation_id, operation_type: operation.operation_type,
+      status: 'CANCELLED', listing_id: listing.listing_id, authority_id: operation.authority_id, code: null });
+  });
+  const held = await listOwnedItem(legacy, 'held-item');
+  const pending = await legacy.marketplace.cancelListing('seller', {
+    schema_version: '1', idempotency_key: 'cancel-held', listing_id: held.listing.listing_id,
+    state_revision: held.listing.state_revision,
+  });
+  assert.equal(pending.status, 'PENDING_CANCELLATION');
+  assert.equal(legacy.stores.inventory.read().getMarketplaceCustodyByListing(held.listing.listing_id).state, 'HELD');
   const before = legacy.stores.inventory.read().getItem('sale-item');
   files.closeAll();
   const db = new DatabaseSync(files.legacyFiles.inventory);
@@ -146,6 +170,16 @@ test('Inventory v2 held/released history upgrades without loss and imports into 
   assert.deepEqual(context.stores.inventory.read().getItem('sale-item'), before);
   assert.equal(context.stores.inventory.read().getMarketplaceCustodyByListing(active.listing.listing_id).state, 'RELEASED');
   assert.equal(context.stores.marketplace.read().getListing(active.listing.listing_id).state, 'CANCELLED');
+  const resumed = await context.marketplace.retryPending('seller', pending.operation_id);
+  assert.equal(resumed.status, 'CANCELLED');
+  assert.equal(resumed.operation_id, pending.operation_id);
+  assert.equal(context.stores.inventory.read().getMarketplaceCustodyByListing(held.listing.listing_id).state, 'RELEASED');
+  assert.equal(context.stores.inventory.read().getItem('held-item').revision, 3);
+  files.closeAll();
+  const reopened = files.open({}, true);
+  assert.equal((await reopened.marketplace.retryPending('seller', pending.operation_id)).status, 'CANCELLED');
+  assert.equal(reopened.stores.inventory.read().listMarketplaceOperations()
+    .filter((entry) => entry.operation_type === 'MARKETPLACE_RELEASE' && entry.listing_id === held.listing.listing_id).length, 1);
 });
 
 for (const stage of ['currency', 'delivery', 'workflow']) {

@@ -97,7 +97,55 @@ public:
 		const FString& RaidId,
 		const FString& IdempotencyKey,
 		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason,
+		TFunction<bool()> IsStillWanted = TFunction<bool()>());
+	bool GetAmmoSnapshot(
+		const FString& RaidId,
+		const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId,
+		const FString& ExpectedAccountId,
+		const FString& ExpectedCharacterId,
+		FProximaGameApiCompletion Completion,
 		FString& OutFailureReason);
+	bool SubmitAmmoOperation(
+		const FString& RaidId,
+		const FProximaParticipantId& ParticipantId,
+		const FString& ExpectedAccountId,
+		const FString& ExpectedCharacterId,
+		const TSharedPtr<FJsonObject>& Request,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool AcknowledgeAmmoProjection(
+		const FString& RaidId,
+		const FProximaParticipantId& ParticipantId,
+		const FString& ExpectedAccountId,
+		const FString& ExpectedCharacterId,
+		const TSharedPtr<FJsonObject>& Request,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool RecoverAmmoOperation(
+		const FString& RaidId,
+		const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId,
+		const FString& ExpectedAccountId,
+		const FString& ExpectedCharacterId,
+		const FGuid& OperationId,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool CompleteAmmoShotEffect(
+		const FString& RaidId,
+		const FProximaParticipantId& ParticipantId,
+		const FString& ExpectedAccountId,
+		const FString& ExpectedCharacterId,
+		const TSharedPtr<FJsonObject>& Request,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason);
+	bool GetAmmoOutboxOperationIds(
+		const FString& RaidId,
+		const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId,
+		TArray<FGuid>& OutOperationIds,
+		FString& OutFailureReason) const;
 	bool RequestNpcDeath(
 		const FString& RaidId,
 		const FProximaNpcDeathEvent& Event,
@@ -161,6 +209,19 @@ private:
 	friend class FProximaNpcDeathOutboxTest;
 	friend class FProximaTravelFailureScopeTest;
 	friend class FProximaExtractionJournalTest;
+	friend class FProximaAmmoAuthorityTransportTest;
+	friend class FProximaAdmissionLivenessTest;
+	static bool ValidateAmmoSnapshotContractForTest(const TSharedPtr<FJsonObject>& Response,
+		const FString& RaidId, const FString& RaidInstanceId, const FString& ParticipantId,
+		const FString& AccountId, const FString& CharacterId);
+	static bool ValidateAmmoRecoveryContractForTest(const TSharedPtr<FJsonObject>& Recovery,
+		const FString& RaidId, const FString& RaidInstanceId, const FString& ParticipantId,
+		const FString& AccountId, const FString& CharacterId, const FString& OperationId,
+		const TSharedPtr<FJsonObject>& JournalRequest, const TSharedPtr<FJsonObject>& JournalAckRequest);
+	static void ContinueAdmissionAfterLookup(
+		const TFunction<bool()>& IsStillWanted,
+		TFunction<void()> QueuePost,
+		FProximaGameApiCompletion Completion);
 	bool PrepareExtractionJournal(const FString& RaidId, const FGuid& Operation,
 		const TArray<uint8>& RequestBytes, FString& OutFailureReason);
 	bool LoadExtractionJournal(const FString& RaidId, const FGuid& Operation,
@@ -179,6 +240,42 @@ private:
 	bool PrepareLootClaimJournal(const FString& RaidId, const FString& CustodyRoute, const FString& CustodyId,
 		const TSharedPtr<FJsonObject>& Request, FString& OutPath, FString& OutFailure);
 	bool StoreLootClaimReceipt(const FString& Path, const TSharedPtr<FJsonObject>& Receipt);
+	bool PrepareAmmoOperationJournal(
+		const FString& RaidId,
+		const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId,
+		const FString& AccountId,
+		const FString& CharacterId,
+		const TSharedPtr<FJsonObject>& Request,
+		FString& OutPath,
+		FString& OutFailureReason);
+	bool LoadAmmoOperationJournal(
+		const FString& RaidId,
+		const FGuid& RaidInstanceId,
+		const FProximaParticipantId& ParticipantId,
+		const FString& AccountId,
+		const FString& CharacterId,
+		const FGuid& OperationId,
+		TSharedPtr<FJsonObject>& OutJournal,
+		FString& OutPath,
+		FString& OutFailureReason) const;
+	bool StoreAmmoOperationEnvelope(
+		const FString& Path,
+		const TSharedPtr<FJsonObject>& Recovery,
+		FString& OutFailureReason);
+	bool StoreAmmoOperationReceipt(
+		const FString& Path,
+		const TSharedPtr<FJsonObject>& Receipt,
+		FString& OutFailureReason);
+	bool StoreAmmoProjectionAcknowledgement(
+		const FString& Path,
+		const TSharedPtr<FJsonObject>& AckRequest,
+		const TSharedPtr<FJsonObject>& Acknowledgement,
+		FString& OutFailureReason);
+	bool StoreAmmoEffectCompletion(
+		const FString& Path,
+		const TSharedPtr<FJsonObject>& Completion,
+		FString& OutFailureReason);
 	bool RecordLootClaimConflict(const FString& Path, FName Reason);
 	bool ImportLootOperationEnvelope(const TSharedPtr<FJsonObject>& Body, const FString& RaidId,
 		const FGuid& RaidInstanceId, const FProximaParticipantId& ParticipantId,

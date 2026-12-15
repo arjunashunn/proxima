@@ -1,5 +1,26 @@
 # Proxima swarm reboot handoff
 
+## Work-in-progress snapshot
+
+The user requested that the current specialists stop and their work be
+integrated into GitHub `main`. This is a development snapshot, **not a
+playable beta**. Continue to honor the four-target build prohibition below.
+
+- Marketplace, settlement and service-journey tests passed together: 92 tests.
+  Raid-core, medical and faction-standing domain tests passed together: 36 tests.
+  These offline results do not validate Unreal gameplay.
+- The game still lacks playable Unreal maps and imported character assets.
+  Firing and admission remain gated on trusted durable combat, inventory and
+  recovery integration. Unreal build, automation, packaging and end-to-end
+  playtesting have not been performed.
+- Social, matchmaking, missions, insurance, hideout, voice, boss encounters,
+  events, localization, accessibility, audio and telemetry have incomplete
+  integrations or runtime verification. See their local documentation; do not
+  treat local-development adapters, proposed content or authored source tests
+  as proof of production or gameplay readiness.
+- Preserve local test databases, dependency installations, logs, caches and
+  sandbox evidence; they are not included in the snapshot.
+
 ## Snapshot update, 2026-12-13
 
 This handoff's remaining sections describe the earlier 2026-12-12 checkpoint.

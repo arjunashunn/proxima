@@ -1,5 +1,6 @@
 #include "Interaction/ProximaDoor.h"
 
+#include "Audio/ProximaAudioSubsystem.h"
 #include "CollisionQueryParams.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -8,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineTypes.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -147,7 +149,24 @@ bool AProximaDoor::SetDoorOpenOnServer(APawn* InteractingPawn, const bool bOpen)
 	bIsOpen = bOpen;
 	ApplyDoorState();
 	ForceNetUpdate();
+	MulticastDoorAudio(bOpen);
 	return true;
+}
+
+void AProximaDoor::MulticastDoorAudio_Implementation(bool bOpened)
+{
+	const UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	UGameInstance* Instance = GetGameInstance();
+	UProximaAudioSubsystem* Audio = Instance ? Instance->GetSubsystem<UProximaAudioSubsystem>() : nullptr;
+	if (Audio)
+	{
+		Audio->PostWorld(bOpened ? EProximaAudioEvent::DoorOpened : EProximaAudioEvent::DoorClosed,
+			FGuid::NewGuid().ToString(EGuidFormats::Digits), GetActorLocation());
+	}
 }
 
 void AProximaDoor::ResetInteractionAttemptOnServer()

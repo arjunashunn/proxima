@@ -1,5 +1,7 @@
 #include "UI/ProximaRaidHUD.h"
 
+#include "Accessibility/ProximaAccessibleLayout.h"
+#include "Accessibility/ProximaAccessibilitySettings.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -162,8 +164,36 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			TEXT("Mission providers"),
 			TEXT("Select ship raid"),
 			TEXT("Graphics settings"),
-			TEXT("Exit")
+			TEXT("Exit"),
+			TEXT("Friends and guilds")
 		};
+		const float PreferredScale = ProximaAccessibility::ReadMenuTextScale() / 100.0f;
+		const float LargeFontScale = Scale * 0.82f * PreferredScale;
+		const float LargeLineHeight = Font->GetMaxCharHeight() * LargeFontScale + 10.0f * Scale;
+		const int32 Capacity = LargeLineHeight > 0.0f ? FMath::FloorToInt((Height * 0.84f - Y) / LargeLineHeight) : 0;
+		if (PreferredScale > 1.0f && Capacity > 0)
+		{
+			int32 First = 0, End = 0;
+			ProximaAccessibility::VisibleRange(UE_ARRAY_COUNT(Options), Frontend.PrimaryMenuState.SelectedOption,
+				Capacity, First, End);
+			for (int32 Index = First; Index < End; ++Index)
+			{
+				const bool bSelected = Frontend.PrimaryMenuState.SelectedOption == Index;
+				const FString Label = bSelected
+					? FString::Printf(TEXT("> %s (%d/%d)"), Options[Index], Index + 1, static_cast<int32>(UE_ARRAY_COUNT(Options)))
+					: FString::Printf(TEXT("  %s"), Options[Index]);
+				float TextWidth = 0.0f, TextHeight = 0.0f;
+				GetTextSize(Label, TextWidth, TextHeight, Font);
+				const float FitScale = TextWidth > 0.0f ? FMath::Min(LargeFontScale, Width * 0.39f / TextWidth) : LargeFontScale;
+				DrawRect(bSelected ? FLinearColor(0.22f, 0.14f, 0.06f, 0.9f) : FLinearColor(0.07f, 0.10f, 0.11f, 0.9f),
+					Width * 0.105f, Y - 2.0f, Width * 0.415f, LargeLineHeight);
+				DrawText(Label, bSelected ? Accent : Primary, Width * 0.12f, Y, Font, FitScale);
+				FrontendLayout.Add(FBox2D(FVector2D(Width * 0.105f, Y - 2.0f),
+					FVector2D(Width * 0.52f, Y + LargeLineHeight - 2.0f)), EProximaFrontendHitAction::MainOption, Index);
+				Y += LargeLineHeight;
+			}
+			break;
+		}
 		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Options); ++Index)
 		{
 			const bool bSelected = Frontend.PrimaryMenuState.SelectedOption == Index;
@@ -230,15 +260,33 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 	case EProximaPrimaryMenuPage::MissionProviders:
 	{
 		DrawLine(TEXT("MISSION PROVIDERS"), Primary);
+		const bool bRetryPending = Frontend.PendingMissionRetry.IsPending();
+		const bool bCanRetry = Frontend.CanRetryMissionAcceptance() &&
+			(!bMissionProviderOverlayOpen || IsMissionProviderOverlayValid());
+		if (bRetryPending)
+		{
+			DrawLine(TEXT("Prior acceptance unresolved; it may already be complete."), Accent);
+			DrawLine(Frontend.bFrontendRequestPending ? TEXT("Waiting for service confirmation.")
+				: bCanRetry
+				? (Frontend.PendingMissionRetry.bConfirmRetry
+					? TEXT("Confirm retry: press Delete / West again.")
+					: TEXT("Retry original request: press Delete / West twice."))
+				: TEXT("Refresh the original account and provider to retry."), Muted);
+		}
 		const bool bMission = Frontend.bFrontendDataAvailable && Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset);
 		const int32 ObjectiveCount = bMission ? Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].Objectives.Num() : 0;
-		DrawSideButton(TEXT("Previous mission"), EProximaFrontendHitAction::MissionPrevious, 0.24f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendItemOffset > 0);
-		DrawSideButton(TEXT("Next mission"), EProximaFrontendHitAction::MissionNext, 0.31f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendItemOffset + 1 < Frontend.FrontendMissions.Missions.Num());
-		DrawSideButton(TEXT("Previous objective"), EProximaFrontendHitAction::ObjectivePrevious, 0.38f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendObjectiveOffset > 0);
-		DrawSideButton(TEXT("Next objective"), EProximaFrontendHitAction::ObjectiveNext, 0.45f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendObjectiveOffset + FProximaFrontendLayout::ObjectivePageSize < ObjectiveCount);
-		DrawSideButton(TEXT("Accept selected mission"), EProximaFrontendHitAction::MissionAccept, 0.55f, false,
-			!Frontend.bFrontendRequestPending && !Frontend.bMissionAcceptanceNeedsRefresh && bMission);
-		DrawSideButton(TEXT("Refresh provider"), EProximaFrontendHitAction::Refresh, 0.62f, false, !Frontend.bFrontendRequestPending);
+		DrawSideButton(TEXT("Previous mission"), EProximaFrontendHitAction::MissionPrevious, 0.20f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendItemOffset > 0);
+		DrawSideButton(TEXT("Next mission"), EProximaFrontendHitAction::MissionNext, 0.27f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendItemOffset + 1 < Frontend.FrontendMissions.Missions.Num());
+		DrawSideButton(TEXT("Previous objective"), EProximaFrontendHitAction::ObjectivePrevious, 0.34f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendObjectiveOffset > 0);
+		DrawSideButton(TEXT("Next objective"), EProximaFrontendHitAction::ObjectiveNext, 0.41f, false, !Frontend.bFrontendRequestPending && bMission && Frontend.FrontendObjectiveOffset + FProximaFrontendLayout::ObjectivePageSize < ObjectiveCount);
+		DrawSideButton(TEXT("Accept selected mission"), EProximaFrontendHitAction::MissionAccept, 0.48f, false,
+			Frontend.CanAcceptSelectedMission());
+		DrawSideButton(TEXT("Refresh provider"), EProximaFrontendHitAction::Refresh, 0.55f, false, !Frontend.bFrontendRequestPending);
+		if (bRetryPending)
+		{
+			DrawSideButton(Frontend.PendingMissionRetry.bConfirmRetry ? TEXT("Confirm retry") : TEXT("Retry acceptance"),
+				EProximaFrontendHitAction::MissionRetry, 0.62f, Frontend.PendingMissionRetry.bConfirmRetry, bCanRetry);
+		}
 		switch (Frontend.SecurityStatus.Probation)
 		{
 		case EProximaFrontendProbation::Active:
@@ -275,6 +323,13 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 					Frontend.FrontendMissions.Missions.Num(), *Mission.Title.Left(100)), Primary);
 				DrawLine(FString::Printf(TEXT("Status: %s   Provider: %s"),
 					*Mission.Status.Left(50), *Mission.ProviderId.Left(60)), Muted);
+				if (Mission.Availability != EProximaMissionAvailability::Available)
+				{
+					DrawLine(FString::Printf(TEXT("%s: %s"),
+						Mission.Availability == EProximaMissionAvailability::Unknown
+							? TEXT("Availability unknown") : TEXT("Unavailable"),
+						*Mission.UnavailableReason.Left(128)), Accent);
+				}
 				for (int32 Index = Frontend.FrontendObjectiveOffset;
 					Index < FMath::Min(Frontend.FrontendObjectiveOffset + FProximaFrontendLayout::ObjectivePageSize, Mission.Objectives.Num()); ++Index)
 				{
@@ -297,6 +352,98 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			DrawLine(Frontend.bFrontendRequestPending ? TEXT("Loading provider views...") : TEXT("Mission provider unavailable. Enter retries."), Muted);
 		}
 		DrawLine(TEXT("Esc / East returns."), Muted);
+		break;
+	}
+	case EProximaPrimaryMenuPage::Social:
+	{
+		UProximaSocialSubsystem* Social = SynchronizeSocialSession();
+		DrawLine(TEXT("FRIENDS / GUILDS"), Primary);
+		DrawLine(SocialView.TabText(), Accent);
+		DrawSideButton(TEXT("Previous list"), EProximaFrontendHitAction::SocialPreviousTab, 0.24f, false, !SocialView.bPending);
+		DrawSideButton(TEXT("Next list"), EProximaFrontendHitAction::SocialNextTab, 0.31f, false, !SocialView.bPending);
+		DrawSideButton(TEXT("Previous entry"), EProximaFrontendHitAction::SocialPreviousEntry, 0.38f, false,
+			!SocialView.bPending && SocialView.Selected > 0);
+		DrawSideButton(TEXT("Next entry"), EProximaFrontendHitAction::SocialNextEntry, 0.45f, false,
+			!SocialView.bPending && SocialView.Selected + 1 < SocialView.Entries.Num());
+		EProximaSocialMutation Operation;
+		FString SelectedId;
+		const bool bCanAccept = Social && Social->IsAuthenticated() && !Social->IsBusy() &&
+			!Social->HasPendingMutation() && !Social->IsJournalBlocked() &&
+			SocialView.SelectedAcceptOperation(Operation, SelectedId);
+		DrawSideButton(TEXT("Accept (confirm twice)"), EProximaFrontendHitAction::SocialAccept, 0.54f, false, bCanAccept);
+		DrawSideButton(TEXT("Refresh list"), EProximaFrontendHitAction::Refresh, 0.61f, false, !SocialView.bPending);
+		DrawSideButton(TEXT("Retry pending operation"), EProximaFrontendHitAction::SocialRetry, 0.68f, false,
+			Social && Social->IsAuthenticated() && Social->HasPendingMutation() && !Social->IsBusy() && !SocialView.bPending);
+		if (!Social || !Social->IsAuthenticated())
+		{
+			DrawLine(TEXT("Authenticated social session unavailable."), Muted);
+		}
+		else if (Social->IsJournalBlocked())
+		{
+			DrawLine(TEXT("Social recovery journal unavailable; operator recovery required."), Accent);
+		}
+		else if (Social->HasPendingMutation())
+		{
+			DrawLine(TEXT("A social operation is unresolved; retry the same operation."), Accent);
+		}
+		if (SocialView.bLoaded)
+		{
+			if (SocialView.Entries.IsEmpty())
+			{
+				DrawLine(TEXT("No entries returned."), Muted);
+			}
+			else
+			{
+				const float Preferred = ProximaAccessibility::ReadMenuTextScale() / 100.0f;
+				const float LargeScale = Scale * 0.82f * Preferred;
+				const float LargeLineHeight = Font->GetMaxCharHeight() * LargeScale + 10.0f * Scale;
+				if (Preferred > 1.0f && SocialView.Entries.IsValidIndex(SocialView.Selected) &&
+					LargeLineHeight > 0.0f && Y + LargeLineHeight <= Height * 0.71f)
+				{
+					FString Remaining = FString::Printf(TEXT("> %s"), *SocialView.Entries[SocialView.Selected].Label.Left(128))
+						.Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\r"), TEXT(" "));
+					const float MaxWidth = Width * 0.41f;
+					while (!Remaining.IsEmpty() && Y + LargeLineHeight <= Height * 0.71f)
+					{
+						int32 Length = Remaining.Len();
+						float TextWidth = 0.0f, TextHeight = 0.0f;
+						GetTextSize(Remaining, TextWidth, TextHeight, Font, LargeScale);
+						const bool bLastLine = Y + 2.0f * LargeLineHeight > Height * 0.71f;
+						if (!bLastLine)
+						{
+							while (Length > 1 && TextWidth > MaxWidth)
+							{
+								--Length;
+								GetTextSize(Remaining.Left(Length), TextWidth, TextHeight, Font, LargeScale);
+							}
+							if (Length < Remaining.Len())
+							{
+								const int32 Space = Remaining.Left(Length).Find(TEXT(" "), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+								if (Space > 0) { Length = Space; }
+							}
+						}
+						GetTextSize(Remaining.Left(Length), TextWidth, TextHeight, Font);
+						const float FitScale = TextWidth > 0.0f ? FMath::Min(LargeScale, MaxWidth / TextWidth) : LargeScale;
+						DrawText(Remaining.Left(Length), Primary, Width * 0.12f, Y, Font, FitScale);
+						Y += LargeLineHeight;
+						Remaining = Remaining.Mid(Length).TrimStart();
+					}
+				}
+				else
+				{
+					const int32 First = (SocialView.Selected / FProximaSocialView::PageSize) * FProximaSocialView::PageSize;
+					for (int32 Index = First; Index < FMath::Min(First + FProximaSocialView::PageSize, SocialView.Entries.Num()); ++Index)
+					{
+						DrawLine(FString::Printf(TEXT("%s %s"), Index == SocialView.Selected ? TEXT(">") : TEXT(" "),
+							*SocialView.Entries[Index].Label.Left(128)), Index == SocialView.Selected ? Primary : Muted);
+					}
+				}
+				DrawLine(FString::Printf(TEXT("%d / %d"), SocialView.Selected + 1, SocialView.Entries.Num()), Muted);
+			}
+		}
+		if (!SocialView.Feedback.IsEmpty()) { DrawLine(SocialView.Feedback, Muted); }
+		DrawLine(TEXT("Left / Right lists; Up / Down entries; Enter accepts twice."), Muted);
+		DrawLine(TEXT("F5 refreshes; Delete / West retries pending; Esc / East returns."), Muted);
 		break;
 	}
 	case EProximaPrimaryMenuPage::RaidSelection:
@@ -332,7 +479,17 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 		}
 		else
 		{
-			for (int32 Index = 0; Index < Options.Num(); ++Index)
+			const float Preferred = ProximaAccessibility::ReadMenuTextScale() / 100.0f;
+			const float LargeScale = Scale * 0.82f * Preferred;
+			const float LargeLineHeight = Font->GetMaxCharHeight() * LargeScale + 10.0f * Scale;
+			const int32 Capacity = LargeLineHeight > 0.0f ? FMath::FloorToInt((Height * 0.70f - Y) / LargeLineHeight) : 0;
+			const bool bLargeOptions = Preferred > 1.0f && Capacity > 0;
+			int32 First = 0, End = Options.Num();
+			if (bLargeOptions)
+			{
+				ProximaAccessibility::VisibleRange(Options.Num(), Frontend.PrimaryMenuState.SelectedOption, Capacity, First, End);
+			}
+			for (int32 Index = First; Index < End; ++Index)
 			{
 				const FProximaFrontendRaidMapChoice& Option = Options[Index];
 				FProximaRaidMapOption NativeOption;
@@ -342,10 +499,25 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 				const FString Availability = !bLocalModeRequested
 					? TEXT(" (local mode only)")
 					: bKnown && NativeOption.bAvailable ? TEXT(" (asset present)") : TEXT(" (asset unavailable)");
-				DrawButton(FString::Printf(TEXT("%s %s%s"),
+				const FString Label = FString::Printf(TEXT("%s %s%s"),
 					bSelected ? TEXT(">") : TEXT(" "),
-					bKnown ? *NativeOption.DisplayName.ToString() : *Option.DisplayName, *Availability),
-					EProximaFrontendHitAction::RaidOption, Index, bSelected && bSelectable);
+					bKnown ? *NativeOption.DisplayName.ToString() : *Option.DisplayName, *Availability);
+				if (bLargeOptions)
+				{
+					float TextWidth = 0.0f, TextHeight = 0.0f;
+					GetTextSize(Label, TextWidth, TextHeight, Font);
+					const float FitScale = TextWidth > 0.0f ? FMath::Min(LargeScale, Width * 0.39f / TextWidth) : LargeScale;
+					DrawRect(bSelected && bSelectable ? FLinearColor(0.22f, 0.14f, 0.06f, 0.9f) : FLinearColor(0.07f, 0.10f, 0.11f, 0.9f),
+						Width * 0.105f, Y - 2.0f, Width * 0.415f, LargeLineHeight);
+					DrawText(Label, bSelected && bSelectable ? Accent : Primary, Width * 0.12f, Y, Font, FitScale);
+					FrontendLayout.Add(FBox2D(FVector2D(Width * 0.105f, Y - 2.0f),
+						FVector2D(Width * 0.52f, Y + LargeLineHeight - 2.0f)), EProximaFrontendHitAction::RaidOption, Index);
+					Y += LargeLineHeight;
+				}
+				else
+				{
+					DrawButton(Label, EProximaFrontendHitAction::RaidOption, Index, bSelected && bSelectable);
+				}
 			}
 			if (Options.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
 			{

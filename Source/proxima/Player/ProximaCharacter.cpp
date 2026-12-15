@@ -1,5 +1,6 @@
 #include "Player/ProximaCharacter.h"
 
+#include "Accessibility/ProximaAccessibilitySettings.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -207,6 +208,10 @@ void AProximaCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	const bool bResolved = ResolveTrustedViewOrigin(Origin);
 	OutResult.Location = bResolved ? Origin : GetActorLocation();
 	APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	if (IsValid(PlayerController) && PlayerController->IsLocalController())
+	{
+		OutResult.FOV = ProximaAccessibility::ResolveFieldOfView(OutResult.FOV, true, ProximaAccessibility::ReadFieldOfView());
+	}
 	APlayerCameraManager* CameraManager = IsValid(PlayerController) && PlayerController->IsLocalController()
 		? PlayerController->PlayerCameraManager : nullptr;
 	if (bResolved || !IsValid(CameraManager))

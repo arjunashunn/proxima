@@ -10,6 +10,7 @@ const JWT = /\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/;
 const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|private[_-]?key)\s*[:=]\s*\S+/i;
 const PEM_PRIVATE_KEY = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i;
 const PHONE = /(?:\+\d{1,3}[ .-]?)?(?:\(?\d{3}\)?[ .-]?)\d{3}[ .-]?\d{4}/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SENSITIVE_KEY = /(?:^|[_-])(?:account|character|user|player|username|display[_-]?name|email|phone|ip|address|location|latitude|longitude|coordinate|device|fingerprint|token|password|passwd|secret|credential|authorization|auth|private[_-]?key|cookie|session[_-]?(?:token|credential)|chat|message|voice|evidence|raw[_-]?(?:body|request|response))(?=$|[_-])/i;
 
 export class TelemetryValidationError extends Error {
@@ -52,7 +53,7 @@ export function createTelemetryLimits({
 
 function checkString(value, path, limits, format) {
   if (value.length > limits.maxStringLength) fail('string_too_long', `${path} exceeds the string limit`);
-  if (EMAIL.test(value) || IPV4.test(value) || BEARER.test(value) || JWT.test(value) || SECRET_ASSIGNMENT.test(value) || PEM_PRIVATE_KEY.test(value) || PHONE.test(value)) {
+  if (EMAIL.test(value) || IPV4.test(value) || BEARER.test(value) || JWT.test(value) || SECRET_ASSIGNMENT.test(value) || PEM_PRIVATE_KEY.test(value) || (!UUID.test(value) && PHONE.test(value))) {
     fail('sensitive_value', `${path} contains a prohibited personal or secret-like value`);
   }
   if (format === 'date-time') {

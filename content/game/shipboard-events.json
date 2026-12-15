@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "event_catalog_id": "proxima.shipboard.event-proposals",
+  "event_catalog_version": "1.0.0",
+  "gameplay_catalog_id": "proxima.shipboard.first_playable",
+  "gameplay_catalog_version": "1.0.0",
+  "events": [
+    {
+      "event_id": "shipboard.event.maintenance_pressure_check",
+      "map_id": "ship_maintenance_bay",
+      "title": "Pressure check",
+      "notice": "A scheduled pressure-check window is approaching.",
+      "start_min_ms": 120000,
+      "start_max_ms": 180000,
+      "warning_ms": 30000,
+      "duration_ms": 45000
+    },
+    {
+      "event_id": "shipboard.event.transit_service_check",
+      "map_id": "ship_transit_concourse",
+      "title": "Transit service check",
+      "notice": "A scheduled transit service-check window is approaching.",
+      "start_min_ms": 150000,
+      "start_max_ms": 210000,
+      "warning_ms": 30000,
+      "duration_ms": 45000
+    },
+    {
+      "event_id": "shipboard.event.reclamation_filter_check",
+      "map_id": "ship_reclamation_plant",
+      "title": "Filter check",
+      "notice": "A scheduled filter-check window is approaching.",
+      "start_min_ms": 180000,
+      "start_max_ms": 240000,
+      "warning_ms": 30000,
+      "duration_ms": 60000
+    }
+  ]
+}

@@ -62,6 +62,15 @@ function validateState(state) {
       throw new Error(`invalid matchmaking ${section} state`);
     }
   }
+  for (const privateTicket of state.queue.privateData.values()) {
+    if (!privateTicket || typeof privateTicket !== 'object'
+      || !(privateTicket.sessions instanceof Map)
+      || !(privateTicket.revisions instanceof Map)
+      || (privateTicket.cancellationKeys !== undefined && !(privateTicket.cancellationKeys instanceof Map))
+      || (privateTicket.withdrawalKeys !== undefined && !(privateTicket.withdrawalKeys instanceof Map))) {
+      throw new Error('corrupt matchmaking queue private state');
+    }
+  }
 }
 
 function decode(blob, digest, what) {

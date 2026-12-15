@@ -2,6 +2,8 @@
 
 #include "UI/ProximaGraphicsSettingsMenu.h"
 
+#include "Accessibility/ProximaAccessibilitySettings.h"
+#include "Accessibility/ProximaCaptionsComponent.h"
 #include "AI/ProximaCivilianActor.h"
 #include "Components/InputComponent.h"
 #include "Dom/JsonObject.h"
@@ -76,6 +78,132 @@ bool FProximaGraphicsMenuStateTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaAccessibilityMenuTextTest,
+	"Proxima.UI.GraphicsSettings.AccessibleMenuText", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaAccessibilityMenuTextTest::RunTest(const FString& Parameters)
+{
+	FProximaPlayerGraphicsSettings Initial;
+	FProximaGraphicsMenuState State;
+	State.Reset(Initial, 125);
+	State.Move(-1);
+	State.Move(-1);
+	State.Move(-1);
+	TestTrue(TEXT("Text size is before Language"), State.Selected == EProximaGraphicsMenuRow::MenuTextSize);
+	State.Adjust(1);
+	TestEqual(TEXT("Text size increases"), State.EditedMenuTextScale, 150);
+	TestTrue(TEXT("Text edit is pending"), State.HasChanges());
+	TestFalse(TEXT("Text edit does not change graphics"), State.HasGraphicsChanges());
+	TestTrue(TEXT("Unchanged source permits text edit"), State.CanMergeMenuTextScale(125));
+	TestFalse(TEXT("Concurrent text edit conflicts"), State.CanMergeMenuTextScale(200));
+	State.Adjust(1);
+	State.Adjust(1);
+	TestEqual(TEXT("Text choices wrap"), State.EditedMenuTextScale, 100);
+	State.Adjust(-1);
+	TestEqual(TEXT("Text choices wrap backward"), State.EditedMenuTextScale, 200);
+	State.Reset(Initial, 125);
+	TestFalse(TEXT("Reset discards text edits"), State.HasChanges());
+	TestTrue(TEXT("Unedited external text size is preserved"), State.CanMergeMenuTextScale(200));
+	TestTrue(TEXT("Supported size is valid"), ProximaAccessibility::IsValidMenuTextScale(200));
+	TestFalse(TEXT("Unsupported size is rejected"), ProximaAccessibility::IsValidMenuTextScale(175));
+	State.Reset(Initial, 175);
+	TestEqual(TEXT("Invalid stored size falls back safely"), State.EditedMenuTextScale, 100);
+	State.Reset(Initial, 125, nullptr, false);
+	State.Adjust(1);
+	TestFalse(TEXT("Unavailable graphics cannot be edited"), State.HasGraphicsChanges());
+	State.Selected = EProximaGraphicsMenuRow::MenuTextSize;
+	State.Adjust(1);
+	TestTrue(TEXT("Text size remains editable without graphics"), State.HasChanges());
+	TestEqual(TEXT("Text size still advances without graphics"), State.EditedMenuTextScale, 150);
+	State.Selected = EProximaGraphicsMenuRow::Captions;
+	State.Adjust(1);
+	TestTrue(TEXT("Captions can be enabled"), State.bEditedCaptions);
+	TestTrue(TEXT("Unchanged caption source permits edit"), State.CanMergeCaptions(false));
+	TestFalse(TEXT("Concurrent caption edit conflicts"), State.CanMergeCaptions(true));
+	State.Reset(Initial, 100, nullptr, false, FString(), TArray<FString>(), true);
+	TestTrue(TEXT("Stored caption preference loads"), State.bEditedCaptions);
+	State.Adjust(1);
+	TestTrue(TEXT("Unavailable graphics does not change caption preference"), State.bEditedCaptions);
+	State.Selected = EProximaGraphicsMenuRow::FieldOfView;
+	State.Adjust(1);
+	TestEqual(TEXT("Camera FOV can be selected without graphics"), State.EditedFieldOfView, 75);
+	TestTrue(TEXT("Unchanged FOV permits edit"), State.CanMergeFieldOfView(0));
+	TestFalse(TEXT("Concurrent FOV edit conflicts"), State.CanMergeFieldOfView(90));
+	State.Reset(Initial, 100, nullptr, false, FString(), TArray<FString>(), false, 0, false);
+	State.Selected = EProximaGraphicsMenuRow::Captions;
+	State.Adjust(1);
+	TestFalse(TEXT("Unavailable captions cannot be enabled"), State.bEditedCaptions);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaAccessibilityLanguageMenuTest,
+	"Proxima.UI.GraphicsSettings.LanguageControls", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaAccessibilityLanguageMenuTest::RunTest(const FString& Parameters)
+{
+	FProximaPlayerGraphicsSettings Graphics;
+	const TArray<FString> Languages{ TEXT("en"), TEXT("es"), TEXT("fr") };
+	FProximaGraphicsMenuState State;
+	State.Reset(Graphics, 100, nullptr, false, TEXT("en"), Languages);
+	State.Selected = EProximaGraphicsMenuRow::Language;
+	State.Adjust(1);
+	TestEqual(TEXT("Language advances"), State.EditedLanguage, FString(TEXT("es")));
+	TestTrue(TEXT("Language edit is pending"), State.HasLanguageChanges());
+	TestTrue(TEXT("Unchanged source permits language edit"), State.CanMergeLanguage(TEXT("en")));
+	TestFalse(TEXT("Concurrent language edit conflicts"), State.CanMergeLanguage(TEXT("fr")));
+	State.Adjust(-1);
+	State.Adjust(-1);
+	TestEqual(TEXT("Language choices wrap"), State.EditedLanguage, FString(TEXT("fr")));
+	State.Reset(Graphics, 100, nullptr, false, TEXT("unknown"), Languages);
+	State.Selected = EProximaGraphicsMenuRow::Language;
+	State.Adjust(1);
+	TestFalse(TEXT("Missing current language cannot be edited"), State.HasLanguageChanges());
+	TestTrue(TEXT("Unedited external language is preserved"), State.CanMergeLanguage(TEXT("es")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaAccessibilityAudioMenuTest,
+	"Proxima.UI.GraphicsSettings.AudioControls", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaAccessibilityAudioMenuTest::RunTest(const FString& Parameters)
+{
+	FProximaPlayerGraphicsSettings Graphics;
+	FProximaAudioSettings Audio;
+	Audio.Master = 0.55f;
+	Audio.Music = 0.3f;
+	Audio.Dialogue = 0.4f;
+	FProximaGraphicsMenuState State;
+	State.Reset(Graphics, 100, &Audio);
+	State.Selected = EProximaGraphicsMenuRow::MasterVolume;
+	State.Adjust(1);
+	TestEqual(TEXT("Non-preset volume moves to next step"), State.EditedAudio.Master, 0.6f);
+	TestTrue(TEXT("Audio edit is pending"), State.HasAudioChanges());
+	TestFalse(TEXT("Audio edit does not modify graphics"), State.HasGraphicsChanges());
+
+	FProximaAudioSettings Current = Audio;
+	Current.UI = 0.5f;
+	Current.Music = 0.2f;
+	Current.Dialogue = 0.7f;
+	FProximaAudioSettings Request;
+	TestTrue(TEXT("Unedited external audio settings merge"), State.BuildAudioRequest(Current, Request));
+	TestEqual(TEXT("Edited master retained"), Request.Master, 0.6f);
+	TestEqual(TEXT("External UI retained"), Request.UI, 0.5f);
+	TestEqual(TEXT("External music retained"), Request.Music, 0.2f);
+	TestEqual(TEXT("External dialogue retained"), Request.Dialogue, 0.7f);
+	Current.Master = 0.7f;
+	TestFalse(TEXT("Concurrent edited gain conflicts"), State.BuildAudioRequest(Current, Request));
+	State.Reset(Graphics);
+	State.Selected = EProximaGraphicsMenuRow::WorldVolume;
+	State.Adjust(-1);
+	TestFalse(TEXT("Missing audio is not editable"), State.HasAudioChanges());
+	TestFalse(TEXT("Missing audio cannot build request"), State.BuildAudioRequest(Audio, Request));
+	State.Reset(Graphics, 100, &Audio);
+	State.Selected = EProximaGraphicsMenuRow::UIVolume;
+	State.Adjust(1);
+	TestEqual(TEXT("Gain remains clamped at maximum"), State.EditedAudio.UI, 1.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaGraphicsMenuInputTest,
 	"Proxima.UI.GraphicsSettings.InputLifecycle", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -120,6 +248,7 @@ bool FProximaGraphicsMenuInputTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	TestNotNull(TEXT("HUD owns caption presenter"), HUD->FindComponentByClass<UProximaCaptionsComponent>());
 	Menu->RefreshInput();
 	if (!TestNotNull(TEXT("Local input installed"), Menu->MenuInput.Get()))
 	{
@@ -228,6 +357,19 @@ bool FProximaGraphicsMenuInputTest::RunTest(const FString& Parameters)
 	Process();
 	TestTrue(TEXT("Gamepad menu button opens"), Menu->bOpen);
 	Key(EKeys::Gamepad_Special_Right, IE_Released);
+	const TArray<FString> Languages{ TEXT("en"), TEXT("es"), TEXT("fr") };
+	Menu->State.Reset(EditableSettings, 100, nullptr, false, TEXT("en"), Languages);
+	Menu->State.Selected = EProximaGraphicsMenuRow::MenuTextSize;
+	Menu->bAvailable = true;
+	Key(EKeys::Gamepad_DPad_Down, IE_Pressed);
+	Process();
+	TestTrue(TEXT("D-pad selects the language row"), Menu->State.Selected == EProximaGraphicsMenuRow::Language);
+	Key(EKeys::Gamepad_DPad_Down, IE_Released);
+	Key(EKeys::Gamepad_DPad_Right, IE_Pressed);
+	Process();
+	TestEqual(TEXT("D-pad adjusts language"), Menu->State.EditedLanguage, FString(TEXT("es")));
+	Key(EKeys::Gamepad_DPad_Right, IE_Released);
+	Menu->bAvailable = false;
 	Key(EKeys::Gamepad_Special_Left, IE_Pressed);
 	Process();
 	TestFalse(TEXT("Loot cannot open over graphics settings"), HUD->IsLootViewOpen());

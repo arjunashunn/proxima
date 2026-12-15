@@ -149,6 +149,8 @@ test('server-verified immediate evidence completes once and creates entitlement 
   assert.equal(first.receipt.accepted, true);
   assert.equal(first.receipt.entitlementIntents.length, 1);
   assert.equal(first.receipt.entitlementIntents[0].status, 'Pending');
+  assert.equal(first.receipt.entitlementIntents[0].goalId, 'goal-survey');
+  assert.equal(first.receipt.entitlementIntents[0].completionId, first.receipt.completionId);
   assert.equal(getQuestProgressView(first.state, questCatalog).projects['project-fieldwork'], true);
 
   const duplicate = recordQuestEvidence(first.state, {

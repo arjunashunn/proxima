@@ -49,8 +49,46 @@ test('queue: cancel is authorized, idempotent, and wins over later allocation', 
   const c = mm.queue.cancelTicket({ queueTicketId: t.queueTicketId, requesterAccountId: 'a1', idempotencyKey: 'x' });
   assert.equal(c.state, 'CANCELLED');
   assert.equal(mm.queue.cancelTicket({ queueTicketId: t.queueTicketId, requesterAccountId: 'a1', idempotencyKey: 'x' }).state, 'CANCELLED');
+  rejects(() => mm.queue.cancelTicket({ queueTicketId: t.queueTicketId, requesterAccountId: 'a2', idempotencyKey: 'x' }), 'NOT_AUTHORIZED');
   rejects(() => alloc(t.queueTicketId), 'TICKET_NOT_QUEUED');
   mm.queue.createTicket(ticketReq(1, { idempotencyKey: 'again' })); // requeue by new user action
+});
+
+test('queue: cancellation keys are stable and withdrawal is session-bound and idempotent', () => {
+  const f = setup();
+  const t = f.mm.queue.createTicket(f.ticketReq(1));
+  rejects(() => f.mm.queue.withdrawReadiness({
+    schemaVersion: SCHEMA_VERSION, queueTicketId: t.queueTicketId,
+    accountId: 'a1', sessionId: 'wrong-session', idempotencyKey: 'withdraw'
+  }), 'NOT_AUTHORIZED');
+  const withdrawn = f.mm.queue.withdrawReadiness({
+    schemaVersion: SCHEMA_VERSION, queueTicketId: t.queueTicketId,
+    accountId: 'a1', sessionId: 's-a1', idempotencyKey: 'withdraw'
+  });
+  assert.equal(withdrawn.state, 'CANCELLED');
+  assert.equal(withdrawn.terminalReason, 'PARTY_WITHDRAWAL');
+  assert.equal(f.mm.queue.withdrawReadiness({
+    schemaVersion: SCHEMA_VERSION, queueTicketId: t.queueTicketId,
+    accountId: 'a1', sessionId: 's-a1', idempotencyKey: 'withdraw'
+  }).state, 'CANCELLED');
+  assert.ok(f.events.types().includes('readiness_changed'));
+  assert.ok(f.events.types().includes('queue_ticket_cancelled'));
+});
+
+test('queue: failed withdrawal validation does not consume its idempotency key', () => {
+  const f = setup();
+  const t = f.mm.queue.createTicket(f.ticketReq(1));
+  f.revoked.add('a1');
+  rejects(() => f.mm.queue.withdrawReadiness({
+    schemaVersion: SCHEMA_VERSION, queueTicketId: t.queueTicketId,
+    accountId: 'a1', sessionId: 's-a1', idempotencyKey: 'withdraw-retry'
+  }), 'IDENTITY_INVALID');
+  assert.equal(f.mm.queue.getTicket(t.queueTicketId).state, 'QUEUED');
+  f.revoked.delete('a1');
+  assert.equal(f.mm.queue.withdrawReadiness({
+    schemaVersion: SCHEMA_VERSION, queueTicketId: t.queueTicketId,
+    accountId: 'a1', sessionId: 's-a1', idempotencyKey: 'withdraw-retry'
+  }).state, 'CANCELLED');
 });
 
 test('queue: readiness loss fails ticket; stale revisions ignored; expiry via tick', () => {

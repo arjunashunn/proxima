@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
 const APPLICATION_ID = 0x50584944;
@@ -21,6 +22,12 @@ const shape = (v, required, optional = []) => object(v) &&
   required.every((key) => Object.hasOwn(v, key)) &&
   Object.keys(v).every((key) => required.includes(key) || optional.includes(key));
 const deny = (reason) => ({ ok: false, reason });
+const LOCAL_ISSUER = 'proxima:local-development';
+const passwordValid = (v) => typeof v === 'string' && Buffer.byteLength(v) >= 12 && Buffer.byteLength(v) <= 256;
+const bearerValid = (v) => typeof v === 'string' && /^proxima_local_[A-Za-z0-9_-]{43}$/.test(v);
+const digest = (v) => createHash('sha256').update(v).digest('hex');
+const derive = (password, salt) => scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+const accountFields = ['username', 'password', 'accountId', 'characterId', 'partyId', 'permissions', 'roles'];
 
 function validSession(s) {
   return shape(s, SESSION_FIELDS, ['providerIdentity']) && s.schemaVersion === 1 &&
@@ -104,8 +111,29 @@ export class LocalDevelopmentSqliteSessions {
             PRAGMA application_id = ${APPLICATION_ID};
             PRAGMA user_version = 1;
           `);
-        } else if (version !== 1 || application !== APPLICATION_ID) {
+        } else if (![1, 2].includes(version) || application !== APPLICATION_ID) {
           throw new Error('Unsupported local database');
+        }
+        if (version === 0 || version === 1) {
+          this.#db.prepare('SELECT session_id, record, version FROM identity_sessions LIMIT 0').all();
+          this.#db.prepare('SELECT grant_id, session_id, claims, used, revoked FROM admission_grants LIMIT 0').all();
+          this.#db.prepare('SELECT session_id, revision FROM session_identity_revisions LIMIT 0').all();
+          this.#db.exec(`
+          CREATE TABLE local_accounts (
+            username TEXT PRIMARY KEY NOT NULL,
+            account_id TEXT UNIQUE NOT NULL,
+            record TEXT NOT NULL CHECK(json_valid(record)),
+            salt TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            active INTEGER NOT NULL CHECK(active IN (0, 1))
+          ) STRICT;
+          CREATE TABLE local_bearers (
+            token_hash TEXT PRIMARY KEY NOT NULL,
+            session_id TEXT UNIQUE NOT NULL REFERENCES identity_sessions(session_id),
+            username TEXT NOT NULL REFERENCES local_accounts(username)
+          ) STRICT;
+          PRAGMA user_version = 2;
+        `);
         }
       });
       this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
@@ -113,6 +141,8 @@ export class LocalDevelopmentSqliteSessions {
       this.#db.prepare('SELECT session_id, record, version FROM identity_sessions LIMIT 0').all();
       this.#db.prepare('SELECT grant_id, session_id, claims, used, revoked FROM admission_grants LIMIT 0').all();
       this.#db.prepare('SELECT session_id, revision FROM session_identity_revisions LIMIT 0').all();
+      this.#db.prepare('SELECT username, account_id, record, salt, password_hash, active FROM local_accounts LIMIT 0').all();
+      this.#db.prepare('SELECT token_hash, session_id, username FROM local_bearers LIMIT 0').all();
     } catch {
       this.#db?.close();
       this.#db = null;
@@ -167,6 +197,164 @@ export class LocalDevelopmentSqliteSessions {
 
   sessionVersion(sessionId) {
     return this.sessionSnapshot(sessionId)?.version ?? null;
+  }
+
+  // Trusted operator provisioning; never expose this as an unauthenticated registration endpoint.
+  createLocalAccount(input) {
+    if (!shape(input, accountFields) || !text(input.username) || !passwordValid(input.password) ||
+        !text(input.accountId) || !text(input.characterId) ||
+        !(input.partyId === null || text(input.partyId)) || !strings(input.permissions) || !strings(input.roles)) {
+      throw new TypeError('Invalid local account');
+    }
+    const salt = randomBytes(16).toString('hex');
+    const hash = derive(input.password, salt).toString('hex');
+    const record = {
+      accountId: input.accountId, characterId: input.characterId, partyId: input.partyId,
+      permissions: [...input.permissions], roles: [...input.roles]
+    };
+    return this.#transaction(() => {
+      const result = this.#db.prepare(`
+        INSERT INTO local_accounts (username, account_id, record, salt, password_hash, active)
+        VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING
+      `).run(input.username, input.accountId, JSON.stringify(record), salt, hash);
+      return result.changes === 1 ? { ok: true } : deny('ACCOUNT_CONFLICT');
+    });
+  }
+
+  // Trusted backend lookup only; this does not evaluate social policy.
+  isLocalAccountActive(accountId) {
+    if (!text(accountId)) return false;
+    try {
+      const row = this.#db.prepare('SELECT active FROM local_accounts WHERE account_id = ?').get(accountId);
+      return row?.active === 1;
+    } catch { throw new Error('LOCAL_STORE_UNAVAILABLE'); }
+  }
+
+  // ttlMs is trusted local service configuration, never a request-controlled policy.
+  createLocalSession(credentials, { ttlMs } = {}) {
+    if (!shape(credentials, ['username', 'password']) || !text(credentials.username) ||
+        !passwordValid(credentials.password) || !Number.isSafeInteger(ttlMs) || ttlMs <= 0 ||
+        ttlMs > 24 * 60 * 60 * 1000) return deny('AUTHENTICATION_FAILED');
+    try {
+      const account = this.#db.prepare('SELECT * FROM local_accounts WHERE username = ?').get(credentials.username);
+      const salt = account?.salt ?? '00000000000000000000000000000000';
+      const expected = account?.password_hash ?? '0'.repeat(64);
+      if (!/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{64}$/.test(expected)) throw new Error('Invalid credentials record');
+      const actual = derive(credentials.password, salt);
+      if (!timingSafeEqual(actual, Buffer.from(expected, 'hex')) || !account || account.active !== 1) {
+        return deny('AUTHENTICATION_FAILED');
+      }
+      return this.#transaction(() => {
+        const current = this.#db.prepare('SELECT * FROM local_accounts WHERE username = ?').get(credentials.username);
+        if (!current || current.active !== 1 || current.password_hash !== account.password_hash ||
+            current.salt !== account.salt || current.record !== account.record) return deny('AUTHENTICATION_FAILED');
+        const at = this.#clock.now();
+        if (!time(at) || !time(at + ttlMs)) throw new Error('Invalid clock');
+        const profile = JSON.parse(current.record);
+        const sessionId = `session_${randomBytes(32).toString('hex')}`;
+        const token = `proxima_local_${randomBytes(32).toString('base64url')}`;
+        const record = {
+          schemaVersion: 1, sessionId, ...profile, sessionState: 'ACTIVE', accountState: 'ACTIVE',
+          expiresAt: at + ttlMs, identityRevision: 1,
+          providerIdentity: { issuer: LOCAL_ISSUER, subject: current.account_id, tenant: null }
+        };
+        if (!validSession(record) || record.accountId !== current.account_id) throw new Error('Invalid account');
+        this.#db.prepare('INSERT INTO identity_sessions (session_id, record, version) VALUES (?, ?, 1)')
+          .run(sessionId, JSON.stringify(record));
+        this.#db.prepare('INSERT INTO session_identity_revisions (session_id, revision) VALUES (?, ?)')
+          .run(sessionId, JSON.stringify(record.identityRevision));
+        this.#db.prepare('INSERT INTO local_bearers (token_hash, session_id, username) VALUES (?, ?, ?)')
+          .run(digest(token), sessionId, credentials.username);
+        return { ok: true, token, expiresAt: record.expiresAt };
+      });
+    } catch { throw new Error('LOCAL_STORE_UNAVAILABLE'); }
+  }
+
+  // Synchronous provider.verify adapter for createSessionIdentity; bearer is not a session ID.
+  verifyLocalBearer(token) {
+    if (!bearerValid(token)) return { ok: false };
+    try {
+      const row = this.#db.prepare(`
+        SELECT b.session_id, a.active, a.account_id FROM local_bearers b
+        JOIN local_accounts a ON a.username = b.username WHERE b.token_hash = ?
+      `).get(digest(token));
+      if (!row || row.active !== 1) return { ok: false };
+      const session = this.#readSession(row.session_id)?.record;
+      const at = this.#clock.now();
+      if (!time(at) || !session || session.accountId !== row.account_id ||
+          session.sessionState !== 'ACTIVE' || session.accountState !== 'ACTIVE' || session.expiresAt <= at ||
+          session.providerIdentity?.issuer !== LOCAL_ISSUER ||
+          session.providerIdentity?.subject !== row.account_id || session.providerIdentity?.tenant !== null) return { ok: false };
+      return { ok: true, schemaVersion: 1, ...session.providerIdentity, sessionId: session.sessionId, expiresAt: session.expiresAt };
+    } catch { throw new Error('LOCAL_STORE_UNAVAILABLE'); }
+  }
+
+  revokeLocalBearer(token) {
+    if (!bearerValid(token)) return false;
+    return this.#transaction(() => {
+      const row = this.#db.prepare('SELECT session_id FROM local_bearers WHERE token_hash = ?').get(digest(token));
+      if (!row) return false;
+      const current = this.#readSession(row.session_id);
+      if (!current) throw new Error('Missing session');
+      if (current.record.sessionState !== 'REVOKED') {
+        if (!Number.isSafeInteger(current.version + 1)) throw new Error('Invalid session version');
+        current.record.sessionState = 'REVOKED';
+        this.#db.prepare('UPDATE identity_sessions SET record = ?, version = version + 1 WHERE session_id = ?')
+          .run(JSON.stringify(current.record), row.session_id);
+      }
+      return true;
+    });
+  }
+
+  #revokeLocalSessions(username) {
+    const rows = this.#db.prepare('SELECT session_id FROM local_bearers WHERE username = ?').all(username);
+    for (const row of rows) {
+      const current = this.#readSession(row.session_id);
+      if (!current) throw new Error('Invalid session');
+      if (current.record.sessionState !== 'REVOKED') {
+        if (!Number.isSafeInteger(current.version + 1)) throw new Error('Invalid session version');
+        current.record.sessionState = 'REVOKED';
+        this.#db.prepare('UPDATE identity_sessions SET record = ?, version = version + 1 WHERE session_id = ?')
+          .run(JSON.stringify(current.record), row.session_id);
+      }
+    }
+  }
+
+  changeLocalPassword(credentials, newPassword) {
+    if (!shape(credentials, ['username', 'password']) || !text(credentials.username) ||
+        !passwordValid(credentials.password) || !passwordValid(newPassword)) return deny('AUTHENTICATION_FAILED');
+    try {
+      const account = this.#db.prepare('SELECT * FROM local_accounts WHERE username = ?').get(credentials.username);
+      const salt = account?.salt ?? '00000000000000000000000000000000';
+      const expected = account?.password_hash ?? '0'.repeat(64);
+      if (!/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{64}$/.test(expected)) throw new Error('Invalid credentials record');
+      if (!timingSafeEqual(derive(credentials.password, salt), Buffer.from(expected, 'hex')) ||
+          !account || account.active !== 1) return deny('AUTHENTICATION_FAILED');
+      const newSalt = randomBytes(16).toString('hex');
+      const newHash = derive(newPassword, newSalt).toString('hex');
+      return this.#transaction(() => {
+        const current = this.#db.prepare('SELECT salt, password_hash, active FROM local_accounts WHERE username = ?')
+          .get(credentials.username);
+        if (!current || current.active !== 1 || current.salt !== account.salt ||
+            current.password_hash !== account.password_hash) return deny('AUTHENTICATION_FAILED');
+        this.#revokeLocalSessions(credentials.username);
+        this.#db.prepare('UPDATE local_accounts SET salt = ?, password_hash = ? WHERE username = ?')
+          .run(newSalt, newHash, credentials.username);
+        return { ok: true };
+      });
+    } catch { throw new Error('LOCAL_STORE_UNAVAILABLE'); }
+  }
+
+  // Trusted operator action. Revokes every existing session in the same SQLite transaction.
+  disableLocalAccount(username) {
+    if (!text(username)) return false;
+    return this.#transaction(() => {
+      const account = this.#db.prepare('SELECT username FROM local_accounts WHERE username = ?').get(username);
+      if (!account) return false;
+      this.#revokeLocalSessions(username);
+      this.#db.prepare('UPDATE local_accounts SET active = 0 WHERE username = ?').run(username);
+      return true;
+    });
   }
 
   // Trusted local maintenance, not login/session issuance. CAS prevents lost updates or resurrection.

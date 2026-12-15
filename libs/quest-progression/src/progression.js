@@ -86,6 +86,8 @@ function appendEntitlementIntents(record, goal, subjectId, scopeId, completionId
     const entitlementId = canonical([subjectId, scopeId, completionId, reference]);
     record.entitlements[entitlementId] = {
       entitlementId,
+      goalId: goal.goalId,
+      completionId,
       reference,
       idempotencyKey: canonical(['quest-entitlement', entitlementId]),
       status: 'Pending',

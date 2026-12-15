@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Inventory/ProximaInventoryComponent.h"
+#include "Weapons/ProximaWeaponAmmoAuthority.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/EngineBaseTypes.h"
@@ -1492,6 +1493,458 @@ bool FProximaInventoryContentHardeningTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Still held until the outermost batch ends"), LiveNotifications, LiveBefore);
     }
     TestEqual(TEXT("Outer batch delivers once even after the inventory died"), LiveNotifications, LiveBefore + 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryAmmoProjectionTest,
+    "Proxima.Inventory.Ammo.FencedProjection",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryAmmoProjectionTest::RunTest(const FString& Parameters)
+{
+    using namespace ProximaWeaponAmmoAuthority;
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize()) return false;
+    AActor* Participant = TestWorld.World->SpawnActor<AActor>();
+    if (!Participant) return false;
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Participant);
+    UProximaInventoryContainerComponent* Pack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    UProximaInventoryContainerComponent* Pouch = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Participant);
+    const FGuid Raid = FGuid::NewGuid();
+    const FGuid Operation = FGuid::NewGuid();
+    const FGuid Weapon = FGuid::NewGuid();
+    FProximaParticipantId ParticipantId;
+    ParticipantId.Value = TEXT("participant");
+    TestTrue(TEXT("Initialize inventory"), Inventory->InitializeInventory(Raid));
+    TestTrue(TEXT("Bind participant"), Inventory->SetAuthenticatedParticipantIdOnServer(ParticipantId));
+    TestTrue(TEXT("Initialize pack"), Pack->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestTrue(TEXT("Initialize pouch"), Pouch->InitializeContainer(FGuid::NewGuid(), Raid, Participant));
+    TestTrue(TEXT("Register pack"), Inventory->RegisterContainer(Pack));
+    TestTrue(TEXT("Register pouch"), Inventory->RegisterContainer(Pouch));
+    TestTrue(TEXT("Assign destination"), Inventory->AssignPrimaryDestination(Pack));
+    auto MakeItem = [&Raid](FGuid Id, FName Definition, int32 Quantity)
+    {
+        FProximaInventoryItem Item;
+        Item.InstanceId = Id;
+        Item.DefinitionId = Definition;
+        Item.Quantity = Quantity;
+        Item.RaidInstanceId = Raid;
+        Item.ProvenanceSource = TEXT("test");
+        return Item;
+    };
+    const FProximaInventoryItem Gun = MakeItem(Weapon, TEXT("test.weapon"), 1);
+    const FProximaInventoryItem First = MakeItem(FGuid::NewGuid(), TEXT("test.ammo"), 2);
+    const FProximaInventoryItem Second = MakeItem(FGuid::NewGuid(), TEXT("test.ammo"), 5);
+    TestTrue(TEXT("Add weapon"), Pack->AddItem(Gun));
+    TestTrue(TEXT("Add first stack"), Pack->AddItem(First));
+    TestTrue(TEXT("Add second stack"), Pouch->AddItem(Second));
+    auto IdText = [](const FGuid& Id) { return Id.ToString(EGuidFormats::DigitsLower); };
+    FSnapshot Before;
+    Before.RaidId = TEXT("raid");
+    Before.RaidInstanceId = IdText(Raid);
+    Before.ParticipantId = ParticipantId.Value;
+    Before.AccountId = TEXT("account");
+    Before.CharacterId = TEXT("character");
+    Before.LeaseEpoch = 3;
+    Before.CustodyRevision = 10;
+    Before.Digest = TEXT("before");
+    Before.Items.Add({ IdText(Weapon), TEXT("test.weapon"), 1 });
+    Before.Items.Add({ IdText(First.InstanceId), TEXT("test.ammo"), 2 });
+    Before.Items.Add({ IdText(Second.InstanceId), TEXT("test.ammo"), 5 });
+    Before.Magazines.Add({ IdText(Weapon), TEXT("test.ammo"), 10, 1, 8 });
+    FSnapshot After = Before;
+    After.CustodyRevision = 11;
+    After.Digest = TEXT("after");
+    After.PendingProjectionOperationIds.Add(IdText(Operation));
+    After.Items.RemoveAt(1);
+    After.Items[1].Quantity = 4;
+    After.Magazines[0].LoadedRounds = 4;
+    After.Magazines[0].Revision = 9;
+    TArray<FProximaInventoryItem> Preimage;
+    FName Reason;
+    TestTrue(TEXT("Fence acquired"), Inventory->BeginInventoryMutationFenceOnServer(Operation, Preimage, Reason));
+    const TArray<uint8> RequestBytes = { 1, 2, 3 };
+    TestTrue(TEXT("Request bound"), Inventory->BindInventoryMutationFenceRequestOnServer(Operation, RequestBytes));
+    TestFalse(TEXT("Unsubmitted projection refused"),
+        Inventory->PrepareAmmoProjectionOnServer(Operation, Before, After, Weapon, Reason));
+    TestTrue(TEXT("Fence marked submitted"), Inventory->MarkInventoryMutationFenceSubmittedOnServer(Operation));
+    EProximaInventoryAmmoProjectionPhase Phase = EProximaInventoryAmmoProjectionPhase::Prepared;
+    TestFalse(TEXT("Unprepared operation has no projection phase"),
+        Inventory->InspectAmmoProjectionPhaseOnServer(Operation, Phase, Reason));
+    TestTrue(TEXT("Unavailable phase is explicit"), Phase == EProximaInventoryAmmoProjectionPhase::Unavailable);
+    FSnapshot Bad = After;
+    Bad.ParticipantId = TEXT("other");
+    TestFalse(TEXT("Participant mismatch refused"), Inventory->PrepareAmmoProjectionOnServer(Operation, Before, Bad, Weapon, Reason));
+    Bad = After;
+    Bad.CustodyRevision = Before.CustodyRevision;
+    TestFalse(TEXT("Stale custody refused"), Inventory->PrepareAmmoProjectionOnServer(Operation, Before, Bad, Weapon, Reason));
+    Bad = After;
+    Bad.Magazines[0].Revision = Before.Magazines[0].Revision;
+    TestFalse(TEXT("Stale magazine refused"), Inventory->PrepareAmmoProjectionOnServer(Operation, Before, Bad, Weapon, Reason));
+    Bad = After;
+    Bad.Items[1].Quantity = 5;
+    TestFalse(TEXT("Nonconserving debit refused"), Inventory->PrepareAmmoProjectionOnServer(Operation, Before, Bad, Weapon, Reason));
+    TestEqual(TEXT("Refusals do not change pack"), Pack->GetItems().Num(), 2);
+    TestEqual(TEXT("Refusals do not change pouch"), Pouch->GetItems()[0].Quantity, 5);
+    TestTrue(TEXT("Prepare exact projection"), Inventory->PrepareAmmoProjectionOnServer(Operation, Before, After, Weapon, Reason));
+    TestTrue(TEXT("Exact prepare retry succeeds"),
+        Inventory->PrepareAmmoProjectionOnServer(Operation, Before, After, Weapon, Reason));
+    Bad = After;
+    Bad.Digest = TEXT("different");
+    TestFalse(TEXT("Conflicting prepare retry fails"),
+        Inventory->PrepareAmmoProjectionOnServer(Operation, Before, Bad, Weapon, Reason));
+    TestTrue(TEXT("Prepared phase is recoverable while fenced"),
+        Inventory->InspectAmmoProjectionPhaseOnServer(Operation, Phase, Reason));
+    TestTrue(TEXT("Phase is prepared"), Phase == EProximaInventoryAmmoProjectionPhase::Prepared);
+    FProximaInventoryJointAmmoView JointView;
+    JointView.OperationId = Operation;
+    JointView.Items.Add(Gun);
+    TestFalse(TEXT("Missing weapon cannot produce joint view"),
+        Inventory->ReadCoherentAmmoProjectionOnServer(Operation, After, nullptr, JointView, Reason));
+    TestFalse(TEXT("Failed joint view clears identity"), JointView.OperationId.IsValid());
+    TestTrue(TEXT("Failed joint view clears items"), JointView.Items.IsEmpty());
+    TestEqual(TEXT("Prepare does not mutate"), Pouch->GetItems()[0].Quantity, 5);
+    TArray<FProximaInventoryItem> AppliedItems;
+    TestFalse(TEXT("Prepared projection has no applied postimage"),
+        Inventory->CopyAppliedAmmoProjectionItemsOnServer(Operation, AppliedItems, Reason));
+    ++Pack->MaxItemSlots;
+    TestFalse(TEXT("Changed container metadata fences commit"), Inventory->CommitAmmoProjectionOnServer(Operation, Reason));
+    --Pack->MaxItemSlots;
+    int32 Notifications = 0;
+    Pack->OnContentChanged().AddLambda([&](UProximaInventoryContainerComponent*, uint64)
+    {
+        ++Notifications;
+        TestEqual(TEXT("Listener observes both containers committed"), Pouch->GetItems()[0].Quantity, 4);
+    });
+    const uint64 Revision = Pack->GetContentRevision();
+    {
+        FProximaInventoryNotificationBatch Batch(Inventory);
+        TestFalse(TEXT("Wrong operation cannot commit"), Inventory->CommitAmmoProjectionOnServer(FGuid::NewGuid(), Reason));
+        TestTrue(TEXT("Projection committed"), Inventory->CommitAmmoProjectionOnServer(Operation, Reason));
+        TestEqual(TEXT("Notifications held"), Notifications, 0);
+        TestEqual(TEXT("First stack removed"), Pack->GetItems().Num(), 1);
+        TestEqual(TEXT("Second stack debited"), Pouch->GetItems()[0].Quantity, 4);
+        TestTrue(TEXT("Applied phase is recoverable while fenced"),
+            Inventory->InspectAmmoProjectionPhaseOnServer(Operation, Phase, Reason));
+        TestTrue(TEXT("Phase is applied"), Phase == EProximaInventoryAmmoProjectionPhase::Applied);
+        ++Pouch->MaxItemSlots;
+        TestFalse(TEXT("Damaged fence cannot report a recovery phase"),
+            Inventory->InspectAmmoProjectionPhaseOnServer(Operation, Phase, Reason));
+        TestFalse(TEXT("Changed checkpoint cannot be read as applied"),
+            Inventory->CopyAppliedAmmoProjectionItemsOnServer(Operation, AppliedItems, Reason));
+        --Pouch->MaxItemSlots;
+        TestFalse(TEXT("Wrong operation cannot inspect the postimage"),
+            Inventory->CopyAppliedAmmoProjectionItemsOnServer(FGuid::NewGuid(), AppliedItems, Reason));
+        TestTrue(TEXT("Applied postimage is available while fenced"),
+            Inventory->CopyAppliedAmmoProjectionItemsOnServer(Operation, AppliedItems, Reason));
+        TestEqual(TEXT("Applied postimage excludes consumed stack"), AppliedItems.Num(), 2);
+        const FProximaInventoryItem* AppliedSecond = AppliedItems.FindByPredicate([&](const FProximaInventoryItem& Item)
+        {
+            return Item.InstanceId == Second.InstanceId;
+        });
+        if (TestNotNull(TEXT("Applied postimage contains second stack"), AppliedSecond))
+        {
+            TestEqual(TEXT("Applied postimage contains debited quantity"), AppliedSecond->Quantity, 4);
+        }
+        TArray<FProximaInventoryItem> RetriedPreimage;
+        TestTrue(TEXT("Fence retry returns original preimage"),
+            Inventory->BeginInventoryMutationFenceOnServer(Operation, RetriedPreimage, Reason));
+        TestEqual(TEXT("Original preimage retains removed stack"), RetriedPreimage.Num(), 3);
+        const FProximaInventoryItem* OriginalSecond = RetriedPreimage.FindByPredicate([&](const FProximaInventoryItem& Item)
+        {
+            return Item.InstanceId == Second.InstanceId;
+        });
+        if (TestNotNull(TEXT("Original preimage retains second stack"), OriginalSecond))
+        {
+            TestEqual(TEXT("Original quantity is not replaced by postimage"), OriginalSecond->Quantity, 5);
+        }
+        TestTrue(TEXT("Commit replay succeeds"), Inventory->CommitAmmoProjectionOnServer(Operation, Reason));
+        TestEqual(TEXT("Replay does not mutate"), Pack->GetContentRevision(), Revision + 1);
+    }
+    TestEqual(TEXT("Notification delivered once"), Notifications, 1);
+    Pack->OnContentChanged().Clear();
+    TestTrue(TEXT("Rollback restores inventory"), Inventory->RollbackAmmoProjectionOnServer(Operation, Reason));
+    TestTrue(TEXT("Rolled back phase is recoverable while fenced"),
+        Inventory->InspectAmmoProjectionPhaseOnServer(Operation, Phase, Reason));
+    TestTrue(TEXT("Phase is rolled back"), Phase == EProximaInventoryAmmoProjectionPhase::RolledBack);
+    TestFalse(TEXT("Rolled back projection has no applied postimage"),
+        Inventory->CopyAppliedAmmoProjectionItemsOnServer(Operation, AppliedItems, Reason));
+    TestEqual(TEXT("Failed postimage read clears output"), AppliedItems.Num(), 0);
+    TestEqual(TEXT("Restored stack"), Pack->GetItems().Num(), 2);
+    TestEqual(TEXT("Restored quantity"), Pouch->GetItems()[0].Quantity, 5);
+    TestTrue(TEXT("Rollback replay succeeds"), Inventory->RollbackAmmoProjectionOnServer(Operation, Reason));
+    TestFalse(TEXT("Rolled back projection cannot be recommitted"), Inventory->CommitAmmoProjectionOnServer(Operation, Reason));
+    TestTrue(TEXT("Submitted fence remains held"), Inventory->HasInventoryMutationFenceOnServer());
+    TestFalse(TEXT("Submitted fence cannot be cancelled"), Inventory->CancelUnsubmittedInventoryMutationFenceOnServer(Operation));
+    Inventory->DestroyComponent();
+    TestFalse(TEXT("Destroyed component cannot report a recoverable phase"),
+        Inventory->InspectAmmoProjectionPhaseOnServer(Operation, Phase, Reason));
+    TestTrue(TEXT("Destroyed component yields unavailable phase"), Phase == EProximaInventoryAmmoProjectionPhase::Unavailable);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryAmmoFireProjectionTest,
+    "Proxima.Inventory.Ammo.FireProjection",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryAmmoFireProjectionTest::RunTest(const FString& Parameters)
+{
+    using namespace ProximaWeaponAmmoAuthority;
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize()) return false;
+    AActor* Owner = TestWorld.World->SpawnActor<AActor>();
+    if (!Owner) return false;
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Owner);
+    UProximaInventoryContainerComponent* Pack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Owner);
+    const FGuid Raid = FGuid::NewGuid(), Weapon = FGuid::NewGuid(), Operation = FGuid::NewGuid();
+    FProximaParticipantId Participant;
+    Participant.Value = TEXT("participant");
+    TestTrue(TEXT("Initialize"), Inventory->InitializeInventory(Raid));
+    TestTrue(TEXT("Participant bound"), Inventory->SetAuthenticatedParticipantIdOnServer(Participant));
+    TestTrue(TEXT("Pack initialized"), Pack->InitializeContainer(FGuid::NewGuid(), Raid, Owner));
+    TestTrue(TEXT("Pack registered"), Inventory->RegisterContainer(Pack));
+    TestTrue(TEXT("Destination set"), Inventory->AssignPrimaryDestination(Pack));
+    FProximaInventoryItem Item;
+    Item.InstanceId = Weapon;
+    Item.DefinitionId = TEXT("test.weapon");
+    Item.Quantity = 1;
+    Item.RaidInstanceId = Raid;
+    Item.ProvenanceSource = TEXT("test");
+    TestTrue(TEXT("Weapon carried"), Pack->AddItem(Item));
+    auto Text = [](const FGuid& Id) { return Id.ToString(EGuidFormats::DigitsLower); };
+    FSnapshot Before;
+    Before.RaidId = TEXT("raid");
+    Before.RaidInstanceId = Text(Raid);
+    Before.ParticipantId = Participant.Value;
+    Before.AccountId = TEXT("account");
+    Before.CharacterId = TEXT("character");
+    Before.LeaseEpoch = 1;
+    Before.CustodyRevision = 0;
+    Before.Digest = TEXT("before");
+    Before.Items.Add({ Text(Weapon), TEXT("test.weapon"), 1 });
+    Before.Magazines.Add({ Text(Weapon), TEXT("test.ammo"), 10, 2, 1 });
+    FSnapshot After = Before;
+    After.CustodyRevision = 1;
+    After.Digest = TEXT("after");
+    After.Magazines[0].LoadedRounds = 1;
+    After.Magazines[0].Revision = 2;
+    After.PendingProjectionOperationIds.Add(Text(Operation));
+    TArray<FProximaInventoryItem> Preimage;
+    FName Reason;
+    TestTrue(TEXT("Fence"), Inventory->BeginInventoryMutationFenceOnServer(Operation, Preimage, Reason));
+    TestTrue(TEXT("Bind bytes"), Inventory->BindInventoryMutationFenceRequestOnServer(Operation, TArray<uint8>{ 1 }));
+    TestTrue(TEXT("Mark submitted"), Inventory->MarkInventoryMutationFenceSubmittedOnServer(Operation));
+    TestFalse(TEXT("Fire without pending effect refused"),
+        Inventory->PrepareAmmoProjectionOnServer(Operation, Before, After, Weapon, Reason));
+    After.PendingEffectOperationIds.Add(Text(Operation));
+    FSnapshot Mismatch = Before;
+    Mismatch.Items[0].Quantity = 2;
+    TestFalse(TEXT("Local preimage mismatch refused"),
+        Inventory->PrepareAmmoProjectionOnServer(Operation, Mismatch, After, Weapon, Reason));
+    TestTrue(TEXT("Fire inventory prepared"), Inventory->PrepareAmmoProjectionOnServer(Operation, Before, After, Weapon, Reason));
+    const uint64 Revision = Pack->GetContentRevision();
+    TestTrue(TEXT("Unchanged inventory postimage verified"), Inventory->CommitAmmoProjectionOnServer(Operation, Reason));
+    TestEqual(TEXT("No invented inventory mutation"), Pack->GetContentRevision(), Revision);
+    TestTrue(TEXT("Fire rollback"), Inventory->RollbackAmmoProjectionOnServer(Operation, Reason));
+    TestEqual(TEXT("Rollback also leaves item unchanged"), Pack->GetItems()[0].Quantity, 1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryMedicalReservationTest,
+    "Proxima.Inventory.Medical.ReservationAndReceipt",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryMedicalReservationTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize()) return false;
+    AActor* Owner = TestWorld.World->SpawnActor<AActor>();
+    if (!Owner) return false;
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Owner);
+    UProximaInventoryContainerComponent* Pack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Owner);
+    const FGuid Raid = FGuid::NewGuid();
+    FProximaParticipantId Participant;
+    Participant.Value = TEXT("participant");
+    TestTrue(TEXT("Inventory initialized"), Inventory->InitializeInventory(Raid));
+    TestTrue(TEXT("Participant bound"), Inventory->SetAuthenticatedParticipantIdOnServer(Participant));
+    TestTrue(TEXT("Container initialized"), Pack->InitializeContainer(FGuid::NewGuid(), Raid, Owner));
+    TestTrue(TEXT("Container registered"), Inventory->RegisterContainer(Pack));
+    TestTrue(TEXT("Destination assigned"), Inventory->AssignPrimaryDestination(Pack));
+    FProximaInventoryItem Item;
+    Item.InstanceId = FGuid::NewGuid();
+    Item.DefinitionId = TEXT("test.medical");
+    Item.Quantity = 2;
+    Item.RaidInstanceId = Raid;
+    Item.ProvenanceSource = TEXT("test");
+    TestTrue(TEXT("Item added"), Pack->AddItem(Item));
+    FProximaInventoryMedicalOperation Operation;
+    Operation.ActionId = FGuid::NewGuid();
+    Operation.ReservationId = FGuid::NewGuid();
+    Operation.RaidId = TEXT("raid");
+    Operation.RaidInstanceId = Raid;
+    Operation.ParticipantId = Participant.Value;
+    Operation.AccountId = TEXT("account");
+    Operation.CharacterId = TEXT("character");
+    Operation.ItemInstanceId = Item.InstanceId;
+    Operation.ItemDefinitionId = Item.DefinitionId;
+    Operation.EffectDefinitionId = TEXT("test.recovery");
+    Operation.EffectVersion = TEXT("v1");
+    Operation.HealthRecovery = 20.0f;
+    Operation.DurationSeconds = 2.0f;
+    Operation.ExpectedItemQuantity = 2;
+    Operation.LeaseEpoch = 5;
+    Operation.ExpectedCustodyRevision = 10;
+    Operation.BeforeSnapshotDigest = FString::ChrN(64, TEXT('a'));
+    FName Reason;
+    TestFalse(TEXT("No authority means no reservation"), Inventory->ReserveMedicalItemOnServer(Operation, Reason));
+    bool bServiceVerified = false;
+    int32 Verifications = 0;
+    TestTrue(TEXT("Trusted verifier installed"), Inventory->SetMedicalReceiptVerifierOnServer(
+        FProximaInventoryMedicalReceiptVerifier::CreateLambda(
+            [&](const FProximaInventoryMedicalReceipt&, const TArray<uint8>& RequestBytes)
+            {
+                ++Verifications;
+                return bServiceVerified && RequestBytes == TArray<uint8>{ 7, 8, 9 };
+            })));
+    FProximaInventoryMedicalOperation Wrong = Operation;
+    Wrong.ParticipantId = TEXT("other");
+    TestFalse(TEXT("Wrong participant refused"), Inventory->ReserveMedicalItemOnServer(Wrong, Reason));
+    Wrong = Operation;
+    Wrong.ExpectedItemQuantity = 1;
+    TestFalse(TEXT("Wrong item preimage refused"), Inventory->ReserveMedicalItemOnServer(Wrong, Reason));
+    TestTrue(TEXT("Item reserved"), Inventory->ReserveMedicalItemOnServer(Operation, Reason));
+    TestTrue(TEXT("Exact reservation replay"), Inventory->ReserveMedicalItemOnServer(Operation, Reason));
+    Wrong = Operation;
+    Wrong.EffectVersion = TEXT("v2");
+    TestFalse(TEXT("Conflicting effect rejected"), Inventory->IsMedicalReservationCurrentOnServer(Wrong));
+    TestTrue(TEXT("Unsubmitted reservation cancelled"), Inventory->CancelUnsubmittedMedicalReservationOnServer(Operation, Reason));
+    TestTrue(TEXT("Cancellation replay"), Inventory->CancelUnsubmittedMedicalReservationOnServer(Operation, Reason));
+    TestFalse(TEXT("Cancelled identifiers cannot be reused"), Inventory->ReserveMedicalItemOnServer(Operation, Reason));
+    Operation.ActionId = FGuid::NewGuid();
+    Operation.ReservationId = FGuid::NewGuid();
+    TestTrue(TEXT("New action can reserve"), Inventory->ReserveMedicalItemOnServer(Operation, Reason));
+    FProximaInventoryMedicalReceipt Receipt;
+    Receipt.Operation = Operation;
+    Receipt.ReceiptId = FGuid::NewGuid();
+    Receipt.CommittedCustodyRevision = 11;
+    Receipt.RemainingItemQuantity = 1;
+    Receipt.PayloadDigest = FString::ChrN(64, TEXT('b'));
+    Receipt.AfterSnapshotDigest = FString::ChrN(64, TEXT('c'));
+    TestFalse(TEXT("Unsubmitted receipt refused"), Inventory->ApplyMedicalConsumptionReceiptOnServer(Receipt, Reason));
+    const TArray<uint8> Bytes = { 7, 8, 9 };
+    TestTrue(TEXT("Submission records bytes"), Inventory->MarkMedicalConsumptionSubmittedOnServer(Operation, Bytes, Reason));
+    TestTrue(TEXT("Exact submission replay"), Inventory->MarkMedicalConsumptionSubmittedOnServer(Operation, Bytes, Reason));
+    TestFalse(TEXT("Different submitted bytes refused"),
+        Inventory->MarkMedicalConsumptionSubmittedOnServer(Operation, TArray<uint8>{ 7, 8 }, Reason));
+    TestFalse(TEXT("Submitted reservation cannot cancel"), Inventory->CancelUnsubmittedMedicalReservationOnServer(Operation, Reason));
+    FProximaInventoryMedicalReceipt Bad = Receipt;
+    Bad.CommittedCustodyRevision = 10;
+    TestFalse(TEXT("Stale receipt refused"), Inventory->ApplyMedicalConsumptionReceiptOnServer(Bad, Reason));
+    TestFalse(TEXT("Unverified service receipt refused"), Inventory->ApplyMedicalConsumptionReceiptOnServer(Receipt, Reason));
+    TestEqual(TEXT("No consumption on failures"), Pack->GetItems()[0].Quantity, 2);
+    bServiceVerified = true;
+    ++Pack->MaxItemSlots;
+    TestFalse(TEXT("Changed fenced container refuses receipt"), Inventory->ApplyMedicalConsumptionReceiptOnServer(Receipt, Reason));
+    --Pack->MaxItemSlots;
+    int32 Notifications = 0;
+    bool bVisibleDuringCommit = true;
+    Pack->OnContentChanged().AddLambda([&](UProximaInventoryContainerComponent*, uint64)
+    {
+        ++Notifications;
+        bVisibleDuringCommit = Inventory->IsMedicalConsumptionReceiptCurrentOnServer(Receipt);
+    });
+    const uint64 Revision = Pack->GetContentRevision();
+    TestTrue(TEXT("Verified receipt consumes one item"), Inventory->ApplyMedicalConsumptionReceiptOnServer(Receipt, Reason));
+    TestEqual(TEXT("Quantity decremented"), Pack->GetItems()[0].Quantity, 1);
+    TArray<FProximaInventoryItem> OriginalPreimage;
+    TestTrue(TEXT("Medical fence retry returns original preimage"),
+        Inventory->BeginInventoryMutationFenceOnServer(Operation.ReservationId, OriginalPreimage, Reason));
+    if (TestEqual(TEXT("Medical preimage has the original stack"), OriginalPreimage.Num(), 1))
+    {
+        TestEqual(TEXT("Medical preimage retains original quantity"), OriginalPreimage[0].Quantity, 2);
+    }
+    TestEqual(TEXT("Provenance preserved"), Pack->GetItems()[0].ProvenanceSource, Item.ProvenanceSource);
+    TestEqual(TEXT("One notification"), Notifications, 1);
+    TestFalse(TEXT("Verifier cannot observe success during commit callbacks"), bVisibleDuringCommit);
+    TestTrue(TEXT("Exact receipt now verifies"), Inventory->IsMedicalConsumptionReceiptCurrentOnServer(Receipt));
+    TestTrue(TEXT("Receipt replay does not consume twice"), Inventory->ApplyMedicalConsumptionReceiptOnServer(Receipt, Reason));
+    TestEqual(TEXT("One content revision"), Pack->GetContentRevision(), Revision + 1);
+    TestEqual(TEXT("One notification on replay"), Notifications, 1);
+    Bad = Receipt;
+    Bad.ReceiptId = FGuid::NewGuid();
+    TestFalse(TEXT("Conflicting receipt refused"), Inventory->IsMedicalConsumptionReceiptCurrentOnServer(Bad));
+    bServiceVerified = false;
+    TestFalse(TEXT("Lost lease or authority closes verification"), Inventory->IsMedicalConsumptionReceiptCurrentOnServer(Receipt));
+    TestTrue(TEXT("Submitted fence remains held"), Inventory->HasInventoryMutationFenceOnServer());
+    TestFalse(TEXT("Generic fence cancellation remains blocked"), Inventory->CancelUnsubmittedInventoryMutationFenceOnServer(Operation.ReservationId));
+    TestTrue(TEXT("Verifier actually called"), Verifications >= 3);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FProximaInventoryMedicalLastUnitTest,
+    "Proxima.Inventory.Medical.LastUnit",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaInventoryMedicalLastUnitTest::RunTest(const FString& Parameters)
+{
+    FInventoryTransferTestWorld TestWorld;
+    if (!TestWorld.Initialize()) return false;
+    AActor* Owner = TestWorld.World->SpawnActor<AActor>();
+    if (!Owner) return false;
+    UProximaInventoryComponent* Inventory = TestWorld.AddComponent<UProximaInventoryComponent>(Owner);
+    UProximaInventoryContainerComponent* Pack = TestWorld.AddComponent<UProximaInventoryContainerComponent>(Owner);
+    const FGuid Raid = FGuid::NewGuid();
+    FProximaParticipantId Participant;
+    Participant.Value = TEXT("participant");
+    TestTrue(TEXT("Initialize"), Inventory->InitializeInventory(Raid));
+    TestTrue(TEXT("Bind participant"), Inventory->SetAuthenticatedParticipantIdOnServer(Participant));
+    TestTrue(TEXT("Initialize container"), Pack->InitializeContainer(FGuid::NewGuid(), Raid, Owner));
+    TestTrue(TEXT("Register container"), Inventory->RegisterContainer(Pack));
+    TestTrue(TEXT("Set destination"), Inventory->AssignPrimaryDestination(Pack));
+    FProximaInventoryItem Item;
+    Item.InstanceId = FGuid::NewGuid();
+    Item.DefinitionId = TEXT("test.medical");
+    Item.Quantity = 1;
+    Item.RaidInstanceId = Raid;
+    Item.ProvenanceSource = TEXT("test");
+    TestTrue(TEXT("Add last unit"), Pack->AddItem(Item));
+    FProximaInventoryMedicalOperation Operation;
+    Operation.ActionId = FGuid::NewGuid();
+    Operation.ReservationId = FGuid::NewGuid();
+    Operation.RaidId = TEXT("raid");
+    Operation.RaidInstanceId = Raid;
+    Operation.ParticipantId = Participant.Value;
+    Operation.AccountId = TEXT("account");
+    Operation.CharacterId = TEXT("character");
+    Operation.ItemInstanceId = Item.InstanceId;
+    Operation.ItemDefinitionId = Item.DefinitionId;
+    Operation.EffectDefinitionId = TEXT("test.recovery");
+    Operation.EffectVersion = TEXT("v1");
+    Operation.HealthRecovery = 1.0f;
+    Operation.ExpectedItemQuantity = 1;
+    Operation.LeaseEpoch = 1;
+    Operation.BeforeSnapshotDigest = FString::ChrN(64, TEXT('a'));
+    FProximaInventoryMedicalReceipt Receipt;
+    Receipt.Operation = Operation;
+    Receipt.ReceiptId = FGuid::NewGuid();
+    Receipt.CommittedCustodyRevision = 1;
+    Receipt.RemainingItemQuantity = 0;
+    Receipt.PayloadDigest = FString::ChrN(64, TEXT('b'));
+    Receipt.AfterSnapshotDigest = FString::ChrN(64, TEXT('c'));
+    TestTrue(TEXT("Install fixture verifier"), Inventory->SetMedicalReceiptVerifierOnServer(
+        FProximaInventoryMedicalReceiptVerifier::CreateLambda(
+            [&Receipt](const FProximaInventoryMedicalReceipt& Candidate, const TArray<uint8>& Bytes)
+            { return Candidate == Receipt && Bytes == TArray<uint8>{ 1 }; })));
+    FName Reason;
+    TestTrue(TEXT("Reserve"), Inventory->ReserveMedicalItemOnServer(Operation, Reason));
+    TestTrue(TEXT("Mark submitted"), Inventory->MarkMedicalConsumptionSubmittedOnServer(Operation, TArray<uint8>{ 1 }, Reason));
+    TestTrue(TEXT("Apply"), Inventory->ApplyMedicalConsumptionReceiptOnServer(Receipt, Reason));
+    TestEqual(TEXT("Empty stack removed"), Pack->GetItems().Num(), 0);
+    TestTrue(TEXT("Replay verifies removed postimage"), Inventory->IsMedicalConsumptionReceiptCurrentOnServer(Receipt));
     return true;
 }
 

@@ -129,6 +129,9 @@ class TileGeometryTests(unittest.TestCase):
             def set_collision_profile_name(self, name):
                 calls.append(("collision", name))
 
+            def set_editor_property(self, key, value):
+                calls.append((key, value))
+
         class Actor:
             static_mesh_component = Component()
 
@@ -155,13 +158,30 @@ class TileGeometryTests(unittest.TestCase):
         self.assertIn(("mesh", "approved mesh"), calls)
         self.assertIn(("scale", (1, 1, 1)), calls)
         self.assertIn(("collision", "BlockAll"), calls)
+        calls.clear()
+        deck = plan_layout(self.layouts["ship_maintenance_bay"])[0]
+        with patch.object(author_level, "unreal", fake, create=True):
+            author_level._spawn_geometry(Actors(), {deck["module"]: "mesh"}, deck, 0, "area", True)
+        self.assertIn(("collision", "NoCollision"), calls)
+        self.assertIn(("can_ever_affect_navigation", False), calls)
 
     def test_imported_mesh_requires_centered_exact_bounds_and_simple_collision(self):
         def vector(x, y, z):
             return SimpleNamespace(x=x, y=y, z=z)
 
+        class Props:
+            def __init__(self, **values):
+                self.values = values
+
+            def get_editor_property(self, key):
+                return self.values[key]
+
+        box = Props(center=vector(0, 0, 0), rotation=SimpleNamespace(roll=0, pitch=0, yaw=0),
+                    x=50, y=300, z=600)
+        aggregate = Props(box_elems=[box])
         mesh = SimpleNamespace(get_bounding_box=lambda: SimpleNamespace(
-            min=vector(-25, -150, -300), max=vector(25, 150, 300)))
+            min=vector(-25, -150, -300), max=vector(25, 150, 300)),
+            get_editor_property=lambda key: Props(agg_geom=aggregate) if key == "body_setup" else None)
         fake = SimpleNamespace(EditorStaticMeshLibrary=SimpleNamespace(
             get_simple_collision_count=lambda _: 1))
         author_level._validate_loaded_geometry_asset(fake, mesh, "SM_Bulkhead_300x600")
@@ -174,6 +194,175 @@ class TileGeometryTests(unittest.TestCase):
         fake.EditorStaticMeshLibrary.get_simple_collision_count = lambda _: 0
         with self.assertRaisesRegex(RuntimeError, "simple collision"):
             author_level._validate_loaded_geometry_asset(fake, mesh, "SM_Bulkhead_300x600")
+        fake.EditorStaticMeshLibrary.get_simple_collision_count = lambda _: 1
+        aggregate.values["box_elems"] = []
+        with self.assertRaisesRegex(RuntimeError, "cannot be inspected"):
+            author_level._validate_loaded_geometry_asset(fake, mesh, "SM_Bulkhead_300x600")
+        aggregate.values["box_elems"] = [box]
+        for key, bad in (("x", 49), ("center", vector(1, 0, 0)),
+                         ("rotation", SimpleNamespace(roll=0, pitch=0, yaw=float("nan")))):
+            good = box.values[key]
+            box.values[key] = bad
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "collision box does not match"):
+                author_level._validate_loaded_geometry_asset(fake, mesh, "SM_Bulkhead_300x600")
+            box.values[key] = good
+
+    def test_door_bounds_use_hinge_pivot_not_just_dimensions(self):
+        def vector(x, y, z):
+            return SimpleNamespace(x=x, y=y, z=z)
+        mesh = SimpleNamespace(get_bounding_box=lambda: SimpleNamespace(
+            min=vector(-4, 0, 0), max=vector(4, 296, 396)))
+        author_level._validate_mesh_bounds(mesh, "leaf", [-4, 0, 0], [4, 296, 396])
+        mesh.get_bounding_box = lambda: SimpleNamespace(
+            min=vector(-4, -148, 0), max=vector(4, 148, 396))
+        with self.assertRaisesRegex(RuntimeError, "bounds/pivot"):
+            author_level._validate_mesh_bounds(mesh, "leaf", [-4, 0, 0], [4, 296, 396])
+
+    def test_continuous_deck_matches_each_layout_and_rejects_bad_collision(self):
+        def vector(x, y, z):
+            return SimpleNamespace(x=x, y=y, z=z)
+
+        class Box:
+            def __init__(self):
+                self.extent = vector(0, 0, 0)
+                self.values = {}
+                self.profile = ""
+                self.responses = {"pawn": "block", "visibility": "block", "camera": "block"}
+                self.simulating = False
+
+            def set_mobility(self, mobility): self.values["mobility"] = mobility
+            def set_box_extent(self, value): self.extent = value
+            def set_collision_profile_name(self, value): self.profile = value
+            def set_editor_property(self, key, value): self.values[key] = value
+            def get_editor_property(self, key): return self.values[key]
+            def get_unscaled_box_extent(self): return self.extent
+            def get_scaled_box_extent(self): return self.extent
+            def get_collision_enabled(self): return "query_physics"
+            def get_collision_object_type(self): return "world_static"
+            def get_collision_profile_name(self): return self.profile
+            def get_collision_response_to_channel(self, channel): return self.responses[channel]
+            def is_simulating_physics(self): return self.simulating
+
+        class Actor:
+            def __init__(self, pos):
+                self.pos, self.box, self.values = pos, Box(), {}
+
+            def set_actor_label(self, value): self.label = value
+            def get_actor_label(self): return self.label
+            def set_editor_property(self, key, value): self.values[key] = value
+            def get_editor_property(self, key):
+                return self.box if key == "root_component" else self.values[key]
+            def get_actor_location(self): return self.pos
+            def get_actor_rotation(self): return SimpleNamespace(roll=0, pitch=0, yaw=0)
+            def get_actor_scale3d(self): return vector(1, 1, 1)
+            def get_actor_enable_collision(self): return True
+
+        fake = SimpleNamespace(
+            Vector=vector, Rotator=lambda **kwargs: kwargs, Name=lambda value: value,
+            TriggerBox=object, BoxComponent=Box, ComponentMobility=SimpleNamespace(STATIC="static"),
+            CollisionEnabled=SimpleNamespace(QUERY_AND_PHYSICS="query_physics"),
+            CollisionChannel=SimpleNamespace(ECC_WORLD_STATIC="world_static", ECC_PAWN="pawn",
+                                             ECC_VISIBILITY="visibility", ECC_CAMERA="camera"),
+            CollisionResponseType=SimpleNamespace(ECR_BLOCK="block"))
+        actors = []
+        subsystem = SimpleNamespace(spawn_actor_from_class=lambda cls, pos, rotation: (
+            actors.append(Actor(pos)) or actors[-1]))
+        fake.EditorLevelLibrary = SimpleNamespace(get_editor_world=lambda: "world")
+        fake.GameplayStatics = SimpleNamespace(get_all_actors_of_class=lambda world, cls: actors)
+        with patch.object(author_level, "unreal", fake, create=True):
+            for layout in self.layouts.values():
+                actors.clear()
+                actor = author_level._spawn_box_deck(fake, subsystem, layout)
+                self.assertEqual((actor.box.extent.x, actor.box.extent.y, actor.box.extent.z),
+                                 tuple(v / 2 for v in layout["floor"]["size"]))
+                author_level._verify_saved_box_deck(fake, layout)
+                actor.box.values["can_ever_affect_navigation"] = False
+                with self.assertRaisesRegex(RuntimeError, "deck box differs"):
+                    author_level._verify_saved_box_deck(fake, layout)
+                actor.box.values["can_ever_affect_navigation"] = True
+                actor.box.simulating = True
+                with self.assertRaisesRegex(RuntimeError, "deck box differs"):
+                    author_level._validate_box_deck(fake, actor, layout)
+                actor.box.simulating = False
+                actor.box.responses["visibility"] = "ignore"
+                with self.assertRaisesRegex(RuntimeError, "deck box differs"):
+                    author_level._validate_box_deck(fake, actor, layout)
+                actor.box.responses["visibility"] = "block"
+                actor.box.responses["camera"] = "ignore"
+                with self.assertRaisesRegex(RuntimeError, "deck box differs"):
+                    author_level._validate_box_deck(fake, actor, layout)
+                actor.box.responses["camera"] = "block"
+                actor.box.extent.x += 1
+                with self.assertRaisesRegex(RuntimeError, "deck box differs"):
+                    author_level._validate_box_deck(fake, actor, layout)
+                actor.box.extent.x -= 1
+                actor.values["is_editor_only_actor"] = True
+                with self.assertRaisesRegex(RuntimeError, "deck box differs"):
+                    author_level._validate_box_deck(fake, actor, layout)
+
+    def test_reloaded_geometry_requires_exact_mesh_transform_collision_and_identity(self):
+        def vector(values):
+            return SimpleNamespace(x=values[0], y=values[1], z=values[2])
+
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        tiles = plan_layout(layout)[:2]
+        modules = {tile["module"]: {"asset_path": "/Game/Kit/" + tile["module"]}
+                   for tile in tiles}
+        layout["runtime_contracts"]["geometry_assets"] = {"modules": modules}
+
+        class Actor:
+            def __init__(self, index, tile):
+                self.label = f"{tile['owner']}_{index:04d}"
+                self.location = vector(tile["center"])
+                self.rotation = SimpleNamespace(roll=0, pitch=0, yaw=tile["yaw"])
+                self.scale = vector((1, 1, 1))
+                self.tags = ["ShipLayout." + layout["area_id"]]
+                self.profile = "BlockAll"
+                self.can_nav = False
+                self.mesh = SimpleNamespace(get_path_name=lambda: modules[tile["module"]]["asset_path"])
+                self.static_mesh_component = self
+
+            def get_actor_label(self): return self.label
+            def get_actor_location(self): return self.location
+            def get_actor_rotation(self): return self.rotation
+            def get_actor_scale3d(self): return self.scale
+            def get_collision_profile_name(self): return self.profile
+            def get_collision_enabled(self): return "none" if self.profile == "NoCollision" else "query"
+            def get_editor_property(self, key):
+                return {"tags": self.tags, "static_mesh": self.mesh,
+                        "can_ever_affect_navigation": self.can_nav}[key]
+
+        actors = [Actor(index, tile) for index, tile in enumerate(tiles)]
+        fake = SimpleNamespace(
+            EditorLevelLibrary=SimpleNamespace(get_editor_world=lambda: "world"),
+            GameplayStatics=SimpleNamespace(get_all_actors_of_class=lambda world, cls: actors),
+            StaticMeshActor=object, CollisionEnabled=SimpleNamespace(NO_COLLISION="none"))
+        author_level._verify_saved_geometry(fake, layout, tiles)
+        layout["runtime_contracts"]["geometry_assets"]["collision_owner"] = author_level.BOX_DECK_OWNER
+        for actor in actors:
+            actor.profile = "NoCollision"
+        author_level._verify_saved_geometry(fake, layout, tiles)
+        actors[0].can_nav = True
+        with self.assertRaisesRegex(RuntimeError, "collision differs"):
+            author_level._verify_saved_geometry(fake, layout, tiles)
+        actors[0].can_nav = False
+        layout["runtime_contracts"]["geometry_assets"]["collision_owner"] = "static_mesh_components"
+        for actor in actors:
+            actor.profile = "BlockAll"
+        actors[0].profile = "NoCollision"
+        with self.assertRaisesRegex(RuntimeError, "collision differs"):
+            author_level._verify_saved_geometry(fake, layout, tiles)
+        actors[0].profile = "BlockAll"
+        actors[0].location.x += 1
+        with self.assertRaisesRegex(RuntimeError, "transform"):
+            author_level._verify_saved_geometry(fake, layout, tiles)
+        actors[0].location.x -= 1
+        actors[0].mesh = None
+        with self.assertRaisesRegex(RuntimeError, "mesh"):
+            author_level._verify_saved_geometry(fake, layout, tiles)
+        actors.pop()
+        with self.assertRaisesRegex(RuntimeError, "missing, extra or duplicated"):
+            author_level._verify_saved_geometry(fake, layout, tiles)
 
     def test_authored_extraction_stays_unavailable_until_server_activation(self):
         changes = []
@@ -419,6 +608,15 @@ class TileGeometryTests(unittest.TestCase):
             author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
         contracts["extraction_radius_cm"] = 100
         contracts["extraction_hold_seconds"] = 1
+        with self.assertRaisesRegex(RuntimeError, "composition and binding are not fully implemented and verified"):
+            author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
+        contracts["geometry_assets"]["collision_owner"] = author_level.BOX_DECK_OWNER
+        with self.assertRaisesRegex(RuntimeError, "continuous box deck requires explicit owner approval"):
+            author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
+        contracts["geometry_assets"]["box_deck_owner_approved"] = True
+        with self.assertRaisesRegex(RuntimeError, "door sweeps against the selected collision layout"):
+            author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
+        contracts["door_swing_clearance"] = "verified_for_box_deck_and_tiled_walls"
         with self.assertRaisesRegex(RuntimeError, "composition and binding are not fully implemented and verified"):
             author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
 

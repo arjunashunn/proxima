@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/ProximaFrontendData.h"
+#include "UI/ProximaMissionRetry.h"
 
 class AProximaGameState;
 struct FProximaRaidResult;
@@ -12,6 +13,7 @@ enum class EProximaPrimaryMenuPage : uint8
 	CharacterLoadout,
 	MissionProviders,
 	RaidSelection,
+	Social,
 	Loading
 };
 
@@ -22,7 +24,8 @@ enum class EProximaPrimaryMenuAction : uint8
 	MissionProviders,
 	RaidSelection,
 	OpenGraphicsSettings,
-	Exit
+	Exit,
+	Social
 };
 
 enum class EProximaDiscardAction : uint8
@@ -41,7 +44,7 @@ struct PROXIMA_API FProximaDiscardConfirmation
 
 struct PROXIMA_API FProximaPrimaryMenuState
 {
-	void Move(int32 Direction, int32 OptionCount = 5);
+	void Move(int32 Direction, int32 OptionCount = 6);
 	EProximaPrimaryMenuAction Confirm();
 	void Back();
 
@@ -71,6 +74,7 @@ struct PROXIMA_API FProximaFrontendViewModel
 	FProximaFrontendMissions FrontendMissions;
 	FProximaFrontendRaidMapChoices FrontendRaidMaps;
 	FProximaFrontendSecurityStatus SecurityStatus;
+	FProximaMissionRetry PendingMissionRetry;
 	bool bFrontendDataAvailable = false;
 	bool bFrontendRaidMapsAvailable = false;
 	bool bFrontendRequestPending = false;
@@ -81,6 +85,7 @@ struct PROXIMA_API FProximaFrontendViewModel
 	bool bWasAdmissionPending = false;
 	bool bMissionViewStale = false;
 	bool bMissionAcceptanceNeedsRefresh = false;
+	bool bMissionRetryDispatch = false;
 	uint64 FrontendRequestGeneration = 0;
 	int32 FrontendItemOffset = 0;
 	int32 SelectedStashItem = INDEX_NONE;
@@ -98,6 +103,9 @@ struct PROXIMA_API FProximaFrontendViewModel
 	static FString MissionReceiptText(const FProximaMissionReceipt& Receipt);
 	bool ApplySecurityResponse(const FProximaGameApiResponse& Response, uint64 Generation,
 		const FString& AccountId, bool bVisible);
+	bool CanAcceptSelectedMission() const;
+	bool CanRetryMissionAcceptance() const;
+	bool PrepareMissionRetry();
 	void AdjustSlot(int32 Direction);
 	void SelectStashItem(int32 ItemIndex);
 	void AssignStashItem(int32 ItemIndex);

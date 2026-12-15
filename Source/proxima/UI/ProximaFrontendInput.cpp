@@ -1,6 +1,7 @@
 #include "UI/ProximaRaidHUD.h"
 
 #include "AI/ProximaCivilianActor.h"
+#include "Audio/ProximaAudioSubsystem.h"
 #include "Components/InputComponent.h"
 #include "Core/ProximaGameApiSubsystem.h"
 #include "Engine/Engine.h"
@@ -19,6 +20,23 @@
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaRaidMapCatalog.h"
 #include "UI/ProximaGraphicsSettingsMenu.h"
+
+namespace
+{
+	void PlayMenuInputSound(const APlayerController* Controller, EProximaAudioEvent Event)
+	{
+		if (!IsValid(Controller) || !Controller->IsLocalController() || !Controller->GetLocalPlayer())
+		{
+			return;
+		}
+		UGameInstance* Instance = Controller->GetGameInstance();
+		UProximaAudioSubsystem* Audio = Instance ? Instance->GetSubsystem<UProximaAudioSubsystem>() : nullptr;
+		if (Audio)
+		{
+			Audio->PostLocal(Event, FGuid::NewGuid().ToString(EGuidFormats::Digits));
+		}
+	}
+}
 
 void AProximaRaidHUD::HandleFrontendTravelFailure(UWorld* FailedWorld, ETravelFailure::Type FailureType, const FString& Error)
 {
@@ -270,9 +288,14 @@ void AProximaRaidHUD::MovePrimaryMenu(int32 Direction)
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders)
 	{
+		Frontend.PendingMissionRetry.bConfirmRetry = false;
 		const int32 Count = Frontend.bFrontendDataAvailable ? Frontend.FrontendMissions.Missions.Num() : 0;
 		Frontend.FrontendItemOffset = FMath::Clamp(Frontend.FrontendItemOffset + (Direction > 0 ? 1 : -1), 0, FMath::Max(0, Count - 1));
 		Frontend.FrontendObjectiveOffset = 0;
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social && !SocialView.bPending)
+	{
+		SocialView.MoveSelection(Direction);
 	}
 }
 
@@ -366,6 +389,11 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 		}
 		return;
 	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	{
+		AcceptSocialSelection();
+		return;
+	}
 
 	switch (Frontend.PrimaryMenuState.Confirm())
 	{
@@ -376,6 +404,10 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 		break;
 	case EProximaPrimaryMenuAction::RaidSelection:
 		RequestFrontendRaidMaps();
+		break;
+	case EProximaPrimaryMenuAction::Social:
+		ClearFrontendData();
+		RequestSocialView();
 		break;
 	case EProximaPrimaryMenuAction::OpenGraphicsSettings:
 		OpenGraphicsSettingsFromMenu();
@@ -419,16 +451,17 @@ void AProximaRaidHUD::BackPrimaryMenu()
 	Frontend.PrimaryMenuFeedback.Reset();
 	const bool bHasUnsavedEdits = Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout &&
 		Frontend.bFrontendProfileEdited;
-	if (!Frontend.DiscardConfirmation.Confirm(EProximaDiscardAction::Back, bHasUnsavedEdits || Frontend.bFrontendRequestPending))
+	const bool bSocialPending = Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social && SocialView.bPending;
+	if (!Frontend.DiscardConfirmation.Confirm(EProximaDiscardAction::Back, bHasUnsavedEdits || Frontend.bFrontendRequestPending || bSocialPending))
 	{
-		Frontend.PrimaryMenuFeedback = Frontend.bFrontendRequestPending
+		Frontend.PrimaryMenuFeedback = (Frontend.bFrontendRequestPending || bSocialPending)
 			? (bHasUnsavedEdits
 				? TEXT("A request is pending and may complete. Press Back again to leave; unsaved edits will be discarded.")
 				: TEXT("A request is pending and may complete. Press Back again to leave."))
 			: TEXT("Unsaved loadout edits will be discarded. Press Back again to confirm.");
 		return;
 	}
-	const bool bRequestMayStillComplete = Frontend.bFrontendRequestPending;
+	const bool bRequestMayStillComplete = Frontend.bFrontendRequestPending || bSocialPending;
 	ClearFrontendData();
 	Frontend.PrimaryMenuState.Back();
 	if (bRequestMayStillComplete)
@@ -457,6 +490,7 @@ void AProximaRaidHUD::RequestExitWhileWaiting()
 
 void AProximaRaidHUD::OpenGraphicsSettingsFromMenu()
 {
+	Frontend.PendingMissionRetry.bConfirmRetry = false;
 	if (!GraphicsSettingsMenu)
 	{
 		Frontend.PrimaryMenuFeedback = TEXT("Graphics settings are unavailable.");
@@ -566,7 +600,12 @@ void AProximaRaidHUD::PrimaryMenuLeft()
 	FrontendLayout.Reset();
 	if (IsGraphicsSettingsOpen() || IsFrontendAdmissionPending() || Frontend.bFrontendRequestPending) { return; }
 	Frontend.DiscardConfirmation.Reset();
-	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
+	Frontend.PendingMissionRetry.bConfirmRetry = false;
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	{
+		ChangeSocialTab(-1);
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
 		Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
 	{
 		Frontend.FrontendObjectiveOffset = FMath::Max(0, Frontend.FrontendObjectiveOffset - 1);
@@ -582,7 +621,12 @@ void AProximaRaidHUD::PrimaryMenuRight()
 	FrontendLayout.Reset();
 	if (IsGraphicsSettingsOpen() || IsFrontendAdmissionPending() || Frontend.bFrontendRequestPending) { return; }
 	Frontend.DiscardConfirmation.Reset();
-	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
+	Frontend.PendingMissionRetry.bConfirmRetry = false;
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	{
+		ChangeSocialTab(1);
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
 		Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
 	{
 		const int32 Count = Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].Objectives.Num();
@@ -603,12 +647,35 @@ void AProximaRaidHUD::PrimaryMenuClearSlot()
 	}
 	FrontendLayout.Reset();
 	Frontend.DiscardConfirmation.Reset();
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders)
+	{
+		if (bMissionProviderOverlayOpen && !IsMissionProviderOverlayValid())
+		{
+			Frontend.PendingMissionRetry.bConfirmRetry = false;
+			Frontend.PrimaryMenuFeedback = TEXT("Mission provider session changed; refresh the original provider view.");
+		}
+		else if (Frontend.PrepareMissionRetry())
+		{
+			AcceptFrontendMission();
+		}
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	{
+		RetrySocialMutation();
+		return;
+	}
 	Frontend.ClearSelectedSlot();
 }
 
 void AProximaRaidHUD::PrimaryMenuRefresh()
 {
 	if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending() &&
+		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	{
+		RequestSocialView();
+	}
+	else if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending() &&
 		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
 	{
 		RequestFrontendRaidMaps();
@@ -655,15 +722,21 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 	{
 		return;
 	}
+	PlayMenuInputSound(Controller, Selected.Action == EProximaFrontendHitAction::Back
+		? EProximaAudioEvent::UiCancel : EProximaAudioEvent::UiConfirm);
 	FrontendLayout.Reset();
 	if (Selected.Action != EProximaFrontendHitAction::Back && Selected.Action != EProximaFrontendHitAction::Refresh)
 	{
 		Frontend.DiscardConfirmation.Reset();
 	}
+	if (Selected.Action != EProximaFrontendHitAction::MissionRetry)
+	{
+		Frontend.PendingMissionRetry.bConfirmRetry = false;
+	}
 	switch (Selected.Action)
 	{
 	case EProximaFrontendHitAction::MainOption:
-		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Main && Selected.Index >= 0 && Selected.Index < 5)
+		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Main && Selected.Index >= 0 && Selected.Index < 6)
 		{
 			Frontend.PrimaryMenuState.SelectedOption = Selected.Index;
 			AcceptPrimaryMenuSelection();
@@ -702,6 +775,13 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 	case EProximaFrontendHitAction::ObjectivePrevious: PrimaryMenuLeft(); break;
 	case EProximaFrontendHitAction::ObjectiveNext: PrimaryMenuRight(); break;
 	case EProximaFrontendHitAction::MissionAccept: AcceptFrontendMission(); break;
+	case EProximaFrontendHitAction::MissionRetry: PrimaryMenuClearSlot(); break;
+	case EProximaFrontendHitAction::SocialPreviousTab: ChangeSocialTab(-1); break;
+	case EProximaFrontendHitAction::SocialNextTab: ChangeSocialTab(1); break;
+	case EProximaFrontendHitAction::SocialPreviousEntry: MovePrimaryMenu(-1); break;
+	case EProximaFrontendHitAction::SocialNextEntry: MovePrimaryMenu(1); break;
+	case EProximaFrontendHitAction::SocialAccept: AcceptSocialSelection(); break;
+	case EProximaFrontendHitAction::SocialRetry: RetrySocialMutation(); break;
 	case EProximaFrontendHitAction::RaidOption:
 		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection &&
 			Frontend.bFrontendRaidMapsAvailable && Frontend.FrontendRaidMaps.Maps.IsValidIndex(Selected.Index))
@@ -718,11 +798,19 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 
 void AProximaRaidHUD::PrimaryMenuAccept()
 {
+	if (!IsGraphicsSettingsOpen())
+	{
+		PlayMenuInputSound(PrimaryMenuInputOwner.Get(), EProximaAudioEvent::UiConfirm);
+	}
 	AcceptPrimaryMenuSelection();
 }
 
 void AProximaRaidHUD::PrimaryMenuBack()
 {
+	if (!IsGraphicsSettingsOpen())
+	{
+		PlayMenuInputSound(PrimaryMenuInputOwner.Get(), EProximaAudioEvent::UiCancel);
+	}
 	BackPrimaryMenu();
 }
 

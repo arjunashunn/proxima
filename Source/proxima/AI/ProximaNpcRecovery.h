@@ -4,6 +4,8 @@
 #include "AI/ProximaCivilianActor.h"
 #include "AI/ProximaGuardActor.h"
 
+class FJsonObject;
+
 // Proposed adapter types only. They are not evidence of an authenticated or durable registry.
 enum class EProximaNpcRecoveryLifecycle : uint8
 {
@@ -57,6 +59,23 @@ namespace ProximaNpcRecovery
     PROXIMA_API bool ValidateIdentitySnapshot(const FProximaNpcRecoveryIdentitySnapshot& Snapshot,
         const FGuid& ExpectedRaidId, const FString& ExpectedCatalogDigest,
         const TArray<FProximaNpcRecoveryExpectedEncounter>& ExpectedEncounters);
+
+    // Both snapshots require independent authentication, fencing and completeness proof.
+    // The previous snapshot must be a trusted high-water mark, not a local guess.
+    PROXIMA_API bool ValidateIdentitySnapshotTransition(
+        const FProximaNpcRecoveryIdentitySnapshot& Previous,
+        const FProximaNpcRecoveryIdentitySnapshot& Candidate,
+        const FGuid& ExpectedRaidId, const FString& ExpectedCatalogDigest,
+        const TArray<FProximaNpcRecoveryExpectedEncounter>& ExpectedEncounters);
+
+    // Structural decoder only: caller must authenticate transport and independently
+    // establish the expected lease, trusted high-water mark, catalog and roster.
+    PROXIMA_API bool DecodeLocalIdentitySnapshot(const TSharedPtr<FJsonObject>& Body,
+        const FGuid& ExpectedRaidId, const FString& ExpectedCatalogDigest,
+        const FString& ExpectedManifestId, uint64 ExpectedLeaseEpoch, uint64 MinimumRevision,
+        const TArray<FProximaNpcRecoveryExpectedEncounter>& ExpectedEncounters,
+        const TMap<FName, FString>& CanonicalItemIds, const TMap<FName, int32>& ItemLimits,
+        FProximaNpcRecoveryIdentitySnapshot& OutSnapshot);
 
     PROXIMA_API EProximaNpcRecoveryAction GetRequiredAction(const FProximaNpcRecoveryIdentity& Identity);
 

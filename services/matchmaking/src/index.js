@@ -11,7 +11,9 @@ export { SCHEMA_VERSION } from './config.js';
 export * from './adapters/index.js';
 export { createInMemoryTransactionStore } from './adapters/inMemoryTransactionStore.js';
 export { createSqliteMatchmakingStore, LOCAL_MATCHMAKING_SCHEMA } from './adapters/sqliteMatchmakingStore.js';
+export { createSqlitePartyAuthority } from './adapters/sqlitePartyAuthority.js';
 export { MockGameServer } from './harness/mockGameServer.js';
+export { createMatchmakingHttpServer } from './httpBoundary.js';
 
 /**
  * Ports (all injected except clock/ids/events, which default to local adapters):
@@ -39,9 +41,9 @@ function createFacade(invoke) {
     }
   };
   const methods = {
-    queue: ['createTicket', 'getTicket', 'cancelTicket', 'updateReadiness', 'expireDue', 'queuedTicketIds'],
+    queue: ['createTicket', 'getTicket', 'cancelTicket', 'withdrawReadiness', 'updateReadiness', 'expireDue', 'queuedTicketIds'],
     servers: ['register', 'heartbeat', 'drain', 'stop', 'getServer', 'sweep'],
-    allocations: ['allocate', 'acceptAllocation', 'issueAdmissionGrant', 'validateAdmission', 'confirmAdmission', 'releaseAllocation', 'expireAllocation', 'getAllocation', 'checkSettlementAssignment', 'expireDue']
+    allocations: ['allocate', 'acceptAllocation', 'issueAdmissionGrant', 'validateAdmission', 'confirmAdmission', 'releaseAllocation', 'releaseAllocationForServer', 'expireAllocation', 'getAllocation', 'checkSettlementAssignment', 'expireDue']
   };
   const publicMethods = (serviceName) => Object.fromEntries(
     methods[serviceName].map((name) => [name, guarded((...args) => invoke.run((s) => s[serviceName][name](...args)))])

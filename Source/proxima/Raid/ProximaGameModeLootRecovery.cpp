@@ -17,13 +17,14 @@
 #include "TimerManager.h"
 
 void AProximaGameMode::RecoverAndComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId,
-	const FProximaParticipantId& ParticipantId, FProximaLocalRaidStartupCompletion Completion)
+	const FProximaParticipantId& ParticipantId)
 {
+	if (!CanContinueLocalRaidStartup()) return;
 	UProximaGameApiSubsystem* Api = GetGameInstance() ? GetGameInstance()->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
 	FGuid RaidId;
 	if (!Api || !ServiceAdmittedRaidInstanceId.TryToGuid(RaidId))
 	{
-		FinishLocalRaidStartup(false, ParticipantId, TEXT("Committed admission cannot start current-inventory recovery."), Completion);
+		FinishLocalRaidStartup(false, ParticipantId, TEXT("Committed admission cannot start current-inventory recovery."));
 		return;
 	}
 	TWeakObjectPtr<AProximaGameMode> WeakMode(this);
@@ -31,10 +32,10 @@ void AProximaGameMode::RecoverAndComposeAdmittedLocalParticipant(AProximaCharact
 	FString Failure;
 	const bool bQueued = Api->RecoverLootClaimsAndGetInventory(MapId.ToString(), RaidId, ParticipantId,
 		FProximaGameApiCompletion::CreateLambda(
-			[WeakMode, WeakCharacter, MapId, RaidId, ParticipantId, Completion](const FProximaGameApiResponse& Response)
+			[WeakMode, WeakCharacter, MapId, RaidId, ParticipantId](const FProximaGameApiResponse& Response)
 			{
 				AProximaGameMode* Mode = WeakMode.Get();
-				if (!Mode) return;
+				if (!Mode || !Mode->CanContinueLocalRaidStartup()) return;
 				FString Error = Response.ErrorMessage;
 				if (!Response.bSucceeded || !Mode->RuntimeCatalog.IsValid() ||
 					!ProximaRaidServices::ParseCurrentInventorySnapshot(Response.Body, MapId, RaidId, ParticipantId,
@@ -43,7 +44,7 @@ void AProximaGameMode::RecoverAndComposeAdmittedLocalParticipant(AProximaCharact
 					!Mode->ComposeAdmittedLocalParticipant(WeakCharacter.Get(), MapId, Error))
 				{
 					Mode->FinishLocalRaidStartup(false, ParticipantId,
-						Error.IsEmpty() ? TEXT("Authoritative inventory recovery or composition is unresolved.") : Error, Completion);
+						Error.IsEmpty() ? TEXT("Authoritative inventory recovery or composition is unresolved.") : Error);
 					return;
 				}
 				UProximaGameApiSubsystem* CurrentApi = Mode->GetGameInstance()
@@ -51,32 +52,36 @@ void AProximaGameMode::RecoverAndComposeAdmittedLocalParticipant(AProximaCharact
 				if (!CurrentApi || !CurrentApi->ReconcileLootClaimJournalAfterInventoryRestore(
 					MapId.ToString(), RaidId, ParticipantId, Error))
 				{
-					Mode->FinishLocalRaidStartup(false, ParticipantId, Error, Completion);
+					Mode->FinishLocalRaidStartup(false, ParticipantId, Error);
 					return;
 				}
 				const bool bLootQueued = ProximaRaidServices::ComposeCatalogWorldLoot(Mode, CurrentApi,
 					Mode->RuntimeCatalog->Document, MapId, RaidId, ParticipantId, Mode->ServiceAdmissionId,
 					FProximaWorldLootCompositionCompletion::CreateLambda(
-						[WeakMode, WeakCharacter, ParticipantId, Completion](bool bReady, const FString& LootFailure)
+						[WeakMode, WeakCharacter, ParticipantId](bool bReady, const FString& LootFailure)
 						{
 							AProximaGameMode* Current = WeakMode.Get();
-							if (!Current) return;
+							if (!Current || !Current->CanContinueLocalRaidStartup()) return;
 							AProximaCharacter* Character = WeakCharacter.Get();
 							const bool bSafePlacement = IsValid(Character) && Character->HasSafeAuthoritativePlacement();
 							const bool bActive = bReady && bSafePlacement && Current->ActivateRaid();
 							Current->FinishLocalRaidStartup(bActive, ParticipantId, bActive ? FString() :
 								(!LootFailure.IsEmpty() ? LootFailure : (!bSafePlacement
 									? TEXT("Participant placement or view clearance could not be validated.")
-									: TEXT("Composed raid could not activate."))), Completion);
+									: TEXT("Composed raid could not activate."))));
 						}), Error);
-				if (!bLootQueued) Mode->FinishLocalRaidStartup(false, ParticipantId, Error, Completion);
+				if (!bLootQueued) Mode->FinishLocalRaidStartup(false, ParticipantId, Error);
 			}), Failure);
-	if (!bQueued) FinishLocalRaidStartup(false, ParticipantId, Failure, Completion);
+	if (!bQueued) FinishLocalRaidStartup(false, ParticipantId, Failure);
 }
 
 void AProximaGameMode::FinishLocalRaidStartup(bool bSucceeded, const FProximaParticipantId& ParticipantId,
-	const FString& Failure, FProximaLocalRaidStartupCompletion Completion)
+	const FString& Failure)
 {
+	if (bLocalRaidStartupFinished) return;
+	bLocalRaidStartupFinished = true;
+	FProximaLocalRaidStartupCompletion Completion = MoveTemp(LocalRaidStartupCompletion);
+	LocalRaidStartupCompletion.Unbind();
 	if (AProximaGameState* State = GetProximaGameState())
 	{
 		State->SetAuthoritativeFrontendMode(bSucceeded ? EProximaFrontendMode::Raid : EProximaFrontendMode::Rejected, Failure);

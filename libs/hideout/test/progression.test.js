@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HideoutValidationError, prepareFacilityProgression } from '../src/index.js';
+import {
+  HideoutValidationError,
+  listFacilityUpgradeOptions,
+  prepareFacilityProgression,
+} from '../src/index.js';
 import { authority, createState, definition, evidence, limits, request } from '../support/fixtures.js';
 
 test('prepares progression only with current state and satisfied owned dependencies', () => {
@@ -34,6 +38,112 @@ test('prepares progression only with current state and satisfied owned dependenc
   assert.equal(current.revision, 0);
   assert.equal(current.facilities[0].stageId, 'closed');
   assert.ok(Object.isFrozen(prepared.plan));
+});
+
+test('lists upgrade requirements from authorized snapshots without changing hideout state', () => {
+  const current = createState();
+  const result = listFacilityUpgradeOptions({
+    state: current, definition, authority, dependencyEvidence: evidence, limits,
+  });
+
+  assert.equal(result.status, 'Snapshot');
+  assert.equal(result.stateRevision, 0);
+  assert.equal(result.definitionRevision, definition.revision);
+  assert.equal(result.evidenceVersion, evidence.version);
+  assert.deepEqual(result.upgrades.map(({ upgradeId, status, reasons }) => ({
+    upgradeId, status, reasons,
+  })), [
+    { upgradeId: 'open-return-point', status: 'Upgradeable', reasons: [] },
+    {
+      upgradeId: 'expand-locker',
+      status: 'Restricted',
+      reasons: ['PrerequisiteFacilityStageUnavailable'],
+    },
+  ]);
+  assert.deepEqual(result.upgrades[1].missingFacilityStages, [{
+    facilityId: 'return-point', requiredStageId: 'open', currentStageId: 'closed',
+  }]);
+  assert.ok(Object.isFrozen(result.upgrades[0].reasons));
+  assert.equal(current.revision, 0);
+  assert.equal(current.facilities[0].stageId, 'closed');
+
+  const delegated = listFacilityUpgradeOptions({
+    state: current,
+    definition,
+    authority: { ...authority, authenticatedActorId: 'delegated-actor' },
+    dependencyEvidence: evidence,
+    limits,
+  });
+  assert.equal(delegated.status, 'Snapshot');
+});
+
+test('explains missing owned grants and commitments after facility prerequisites are met', () => {
+  const current = createState();
+  const state = {
+    ...current,
+    revision: 1,
+    facilities: [
+      { facilityId: 'return-point', stageId: 'open' },
+      { facilityId: 'locker', stageId: 'standard' },
+    ],
+  };
+  const result = listFacilityUpgradeOptions({
+    state,
+    definition,
+    authority,
+    dependencyEvidence: { ...evidence, grantRefs: [], commitmentRefs: [] },
+    limits,
+  });
+  const locker = result.upgrades.find(item => item.upgradeId === 'expand-locker');
+  assert.equal(locker.status, 'Restricted');
+  assert.deepEqual(locker.reasons, ['GrantUnavailable', 'CommitmentUnavailable']);
+  assert.deepEqual(locker.missingGrantRefs, ['grant-record']);
+  assert.deepEqual(locker.missingCommitmentRefs, ['inventory-commitment']);
+
+  const satisfied = listFacilityUpgradeOptions({
+    state,
+    definition,
+    authority,
+    dependencyEvidence: evidence,
+    limits,
+  });
+  assert.equal(satisfied.upgrades.find(item => item.upgradeId === 'expand-locker').status, 'Upgradeable');
+});
+
+test('does not disclose upgrade options without authority and rejects malformed evidence', () => {
+  const unauthorized = listFacilityUpgradeOptions({
+    state: null,
+    definition: null,
+    authority: { ...authority, canManage: false },
+    dependencyEvidence: null,
+    limits,
+  });
+  assert.deepEqual(unauthorized, { status: 'Rejected', reason: 'Unauthorized' });
+
+  const outOfScope = listFacilityUpgradeOptions({
+    state: createState(),
+    definition,
+    authority: { ...authority, hideoutId: 'other-hideout' },
+    dependencyEvidence: evidence,
+    limits,
+  });
+  assert.deepEqual(outOfScope, { status: 'Rejected', reason: 'Unauthorized' });
+
+  assert.throws(() => listFacilityUpgradeOptions({
+    state: createState(),
+    definition,
+    authority,
+    dependencyEvidence: { ...evidence, grantRefs: ['duplicate', 'duplicate'] },
+    limits,
+  }), HideoutValidationError);
+  assert.throws(() => listFacilityUpgradeOptions({
+    state: createState(),
+    definition,
+    authority,
+    dependencyEvidence: evidence,
+    limits,
+    mutate: true,
+  }), HideoutValidationError);
 });
 
 test('fails closed for unauthorized, stale, changed, and malformed inputs', () => {

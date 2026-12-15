@@ -4,9 +4,10 @@ import { isAbsolute } from 'node:path';
 import { loadSecurityProbationPolicy } from './security-probation-policy.js';
 
 const APPLICATION_ID = 1346916689;
-const SCHEMA_VERSION = 17;
+const SCHEMA_VERSION = 18;
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 const ITEM_INSTANCE_ID = /^(?=.*[1-9a-f])[0-9a-f]{32}$/;
+const PENDING_EFFECT_PAGE_SIZE = 100;
 const MAP_PACKAGE = /^\/Game\/(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/;
 const NON_WEAPON_ITEM_CATEGORIES = new Set(['ammunition', 'utility', 'medical', 'salvage', 'mission_record']);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
@@ -172,6 +173,16 @@ const ADD_AMMO_PROJECTION_SQL = `
     CHECK(acknowledgement_json IS NULL OR json_valid(acknowledgement_json));
 `;
 
+const CREATE_SHOT_EFFECT_COMPLETIONS_SQL = `
+  CREATE TABLE local_shot_effect_completions (
+    operation_id TEXT PRIMARY KEY REFERENCES local_ammo_operations(operation_id),
+    effect_id TEXT NOT NULL UNIQUE,
+    commit_id TEXT NOT NULL UNIQUE,
+    proof_json TEXT NOT NULL CHECK(json_valid(proof_json) AND json_type(proof_json) = 'object'),
+    completion_json TEXT NOT NULL CHECK(json_valid(completion_json) AND json_type(completion_json) = 'object')
+  ) STRICT;
+`;
+
 function validId(value) {
   return typeof value === 'string' && ID.test(value);
 }
@@ -299,6 +310,20 @@ function normalizeAmmoOperation(request) {
   return structuredClone(request);
 }
 
+export function normalizeShotCompletionRequest(request) {
+  const keys = ['schema_version', 'operation_id', 'effect_id', 'raid_instance_id',
+    'participant_id', 'lease_epoch', 'payload_digest'];
+  if (!isRecord(request) || Object.keys(request).length !== keys.length
+    || keys.some((key) => !own(request, key)) || request.schema_version !== 1
+    || !validItemInstanceId(request.operation_id) || !validItemInstanceId(request.effect_id)
+    || !validItemInstanceId(request.raid_instance_id) || !validId(request.participant_id)
+    || !Number.isSafeInteger(request.lease_epoch) || request.lease_epoch < 1
+    || !/^[0-9a-f]{64}$/.test(request.payload_digest ?? '')) {
+    throw new TypeError('shot effect completion request is invalid');
+  }
+  return structuredClone(request);
+}
+
 function normalizeSlots(slots) {
   if (!Array.isArray(slots) || slots.length > 128) throw new TypeError('slots must be an array');
   const slotIds = new Set();
@@ -421,6 +446,7 @@ export class LocalPlayerStore {
   #closed = false;
   #missionEligibilityResolver = null;
   #session = null;
+  #combatReceiver = null;
 
   #needsMagazineAuthority(items) {
     return items.some((item) => {
@@ -430,7 +456,8 @@ export class LocalPlayerStore {
     });
   }
 
-  constructor(filename, { busyTimeoutMs = 1000, catalog = null, session = null, securityPolicyPath } = {}) {
+  constructor(filename, { busyTimeoutMs = 1000, catalog = null, session = null, securityPolicyPath,
+    combatReceiver = null } = {}) {
     if (typeof filename !== 'string' || !filename.trim() || !isAbsolute(filename)
       || filename === ':memory:' || filename.startsWith('file:')) {
       throw new TypeError('an absolute persistent local database filename is required');
@@ -450,6 +477,10 @@ export class LocalPlayerStore {
       || typeof session.credential !== 'string' || session.credential.length < 32)) {
       throw new TypeError('local session credential and epoch are invalid');
     }
+    if (combatReceiver !== null && typeof combatReceiver.verifyCommittedEffect !== 'function') {
+      throw new TypeError('trusted combat receiver is invalid');
+    }
+    this.#combatReceiver = combatReceiver;
     this.#session = session && {
       epoch: session.epoch,
       credentialHash: createHash('sha256').update(session.credential).digest('hex'),
@@ -678,6 +709,7 @@ export class LocalPlayerStore {
           ${CREATE_LOCAL_CREDENTIAL_HISTORY_SQL}
           ${CREATE_AMMO_AUTHORITY_SQL}
           ${ADD_AMMO_PROJECTION_SQL}
+          ${CREATE_SHOT_EFFECT_COMPLETIONS_SQL}
           PRAGMA application_id = ${APPLICATION_ID};
           PRAGMA user_version = ${SCHEMA_VERSION};
         `);
@@ -989,7 +1021,7 @@ export class LocalPlayerStore {
         try { this.#db.exec('ROLLBACK'); } catch {}
         throw error;
       }
-    } else if (applicationId !== APPLICATION_ID || ![5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, SCHEMA_VERSION].includes(version)) {
+    } else if (applicationId !== APPLICATION_ID || ![5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, SCHEMA_VERSION].includes(version)) {
       throw new Error('local player database has an unknown application or schema version');
     }
     let upgradedVersion = this.#db.prepare('PRAGMA user_version').get().user_version;
@@ -1059,7 +1091,7 @@ export class LocalPlayerStore {
         try { this.#db.exec('ROLLBACK'); } catch {}
         throw error;
       }
-    } else if (applicationId !== APPLICATION_ID || ![9, 10, 11, 12, 13, 14, 15, 16, SCHEMA_VERSION].includes(upgradedVersion)) {
+    } else if (applicationId !== APPLICATION_ID || ![9, 10, 11, 12, 13, 14, 15, 16, 17, SCHEMA_VERSION].includes(upgradedVersion)) {
       throw new Error('local player database has an unknown application or schema version');
     }
     upgradedVersion = this.#db.prepare('PRAGMA user_version').get().user_version;
@@ -1183,6 +1215,17 @@ export class LocalPlayerStore {
       }
     }
     upgradedVersion = this.#db.prepare('PRAGMA user_version').get().user_version;
+    if (applicationId === APPLICATION_ID && upgradedVersion === 17) {
+      this.#db.exec('BEGIN IMMEDIATE');
+      try {
+        this.#db.exec(CREATE_SHOT_EFFECT_COMPLETIONS_SQL);
+        this.#db.exec('PRAGMA user_version = 18; COMMIT');
+      } catch (error) {
+        try { this.#db.exec('ROLLBACK'); } catch {}
+        throw error;
+      }
+    }
+    upgradedVersion = this.#db.prepare('PRAGMA user_version').get().user_version;
     const tables = new Set(this.#db.prepare(`SELECT name FROM sqlite_master
       WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).all().map(({ name }) => name));
     const required = [
@@ -1193,7 +1236,7 @@ export class LocalPlayerStore {
       'local_mission_outbox',
       'local_mission_event_eligibility',
       'local_session_lease', 'local_custody_clock', 'local_session_credential_history',
-      'local_weapon_magazines', 'local_ammo_operations',
+      'local_weapon_magazines', 'local_ammo_operations', 'local_shot_effect_completions',
       'local_starter_grants', 'local_world_loot_custody', 'local_world_loot_claims',
       'local_loot_operations', 'local_security_probation', 'local_extraction_ammo_consumption',
     ];
@@ -1221,7 +1264,9 @@ export class LocalPlayerStore {
     try {
       this.#assertOpen();
       if (!allowPendingShot && this.#db.prepare(`SELECT 1 FROM local_ammo_operations
-        WHERE effect_status = 'PENDING' LIMIT 1`).get()) {
+        WHERE effect_status = 'PENDING' AND NOT EXISTS
+          (SELECT 1 FROM local_shot_effect_completions c WHERE c.operation_id = local_ammo_operations.operation_id)
+        LIMIT 1`).get()) {
         const error = new Error('an authoritative shot effect remains unresolved');
         error.code = 'PENDING_SHOT_EFFECT';
         throw error;
@@ -1570,6 +1615,8 @@ export class LocalPlayerStore {
     }
     const pending = this.#db.prepare(`SELECT operation_id, effect_id FROM local_ammo_operations
       WHERE raid_instance_id = ? AND participant_id = ? AND effect_status = 'PENDING'
+        AND NOT EXISTS (SELECT 1 FROM local_shot_effect_completions c
+          WHERE c.operation_id = local_ammo_operations.operation_id)
       ORDER BY operation_id`).all(admission.raid_instance_id, admission.participant_id);
     const pendingLoot = this.#db.prepare(`SELECT operation_id FROM local_loot_operations
       WHERE raid_instance_id = ? AND participant_id = ? AND (status = 'Pending' OR mutation_applied = 0)
@@ -1604,7 +1651,9 @@ export class LocalPlayerStore {
       const admission = this.#ammoAdmission(principal, raidId, raidInstanceId, participantId, false);
       if (!admission) return { ok: false, code: 'ADMISSION_NOT_FOUND' };
       const rows = this.#db.prepare(`SELECT operation_id, request_json, receipt_json, projection_status,
-        acknowledged_epoch, acknowledged_revision, acknowledged_digest, acknowledgement_json FROM local_ammo_operations
+        acknowledged_epoch, acknowledged_revision, acknowledged_digest, acknowledgement_json,
+        (SELECT completion_json FROM local_shot_effect_completions c
+          WHERE c.operation_id = local_ammo_operations.operation_id) AS completion_json FROM local_ammo_operations
         WHERE raid_id = ? AND raid_instance_id = ? AND participant_id = ? AND account_id = ?
         ORDER BY created_at, operation_id`).all(raidId, raidInstanceId, participantId, principal.accountId);
       const operations = rows.filter((row) => operationId === null || row.operation_id === operationId)
@@ -1613,11 +1662,166 @@ export class LocalPlayerStore {
           projection_status: row.projection_status, acknowledged_epoch: row.acknowledged_epoch,
           acknowledged_revision: row.acknowledged_revision, acknowledged_digest: row.acknowledged_digest,
           acknowledgement: row.acknowledgement_json ? JSON.parse(row.acknowledgement_json) : null,
+          effect_completion: row.completion_json ? JSON.parse(row.completion_json) : null,
         }));
       if (operationId !== null) return operations.length
         ? { ok: true, state: operations[0].receipt.status, ...operations[0] }
         : { ok: true, state: 'UNKNOWN' };
       return { ok: true, operations };
+    }, { allowPendingShot: true, allowPendingProjection: true });
+  }
+
+  getPendingShotEffects({ principal, after = null }) {
+    if (after !== null && !validItemInstanceId(after)) throw new TypeError('invalid pending-effect cursor');
+    return this.#transaction(() => {
+      if (!this.#session || !isRecord(principal) || principal.kind !== 'local_listen_server'
+        || !validId(principal.accountId) || !validId(principal.characterId)) {
+        return { ok: false, code: 'LOCAL_LEASE_FENCED' };
+      }
+      const rows = this.#db.prepare(`SELECT o.raid_id, o.raid_instance_id, o.participant_id,
+        o.operation_id, o.effect_id, o.payload_digest, o.projection_status
+        FROM local_ammo_operations o
+        JOIN local_admissions a ON a.raid_id = o.raid_id AND a.raid_instance_id = o.raid_instance_id
+          AND a.participant_id = o.participant_id AND a.account_id = o.account_id
+        WHERE o.account_id = ? AND a.character_id = ? AND o.effect_status = 'PENDING'
+          AND o.operation_id > ? AND NOT EXISTS
+            (SELECT 1 FROM local_shot_effect_completions c WHERE c.operation_id = o.operation_id)
+        ORDER BY o.operation_id LIMIT ?`).all(
+        principal.accountId, principal.characterId, after ?? '', PENDING_EFFECT_PAGE_SIZE + 1,
+      );
+      const hasMore = rows.length > PENDING_EFFECT_PAGE_SIZE;
+      const effects = rows.slice(0, PENDING_EFFECT_PAGE_SIZE).map((row) => ({ ...row }));
+      return {
+        ok: true, lease_epoch: this.#session.epoch, effects,
+        next_cursor: hasMore ? effects.at(-1).operation_id : null,
+      };
+    }, { allowPendingShot: true, allowPendingProjection: true });
+  }
+
+  #verifyLocalCombatProjection(proof, operation, request) {
+    const projection = proof.local_projection;
+    const keys = ['schema_version', 'lease_epoch', 'projection_id', 'recovery_digest'];
+    if (!isRecord(projection) || Object.keys(projection).length !== keys.length
+      || keys.some((key) => !own(projection, key)) || projection.schema_version !== 1
+      || projection.lease_epoch !== request.lease_epoch || !validId(projection.projection_id)
+      || !/^[0-9a-f]{64}$/.test(projection.recovery_digest ?? '') || proof.commit_id !== request.effect_id) return false;
+    const tables = this.#db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'
+      AND name IN ('local_combat_effects', 'local_combat_targets', 'local_combat_deaths',
+        'local_combat_projection_receipts')`).all();
+    if (tables.length !== 4) return false;
+    const row = this.#db.prepare(`SELECT binding_json, evidence_json, result_json,
+      (SELECT death_json FROM local_combat_deaths d WHERE d.operation_id = e.operation_id) AS death_json
+      FROM local_combat_effects e WHERE e.operation_id = ? AND e.effect_id = ?`)
+      .get(request.operation_id, request.effect_id);
+    const saved = this.#db.prepare(`SELECT receipt_json FROM local_combat_projection_receipts
+      WHERE operation_id = ? AND lease_epoch = ? AND projection_id = ? AND recovery_digest = ?`)
+      .get(request.operation_id, request.lease_epoch, projection.projection_id, projection.recovery_digest);
+    if (!row || !saved) return false;
+    const binding = JSON.parse(row.binding_json);
+    const evidence = JSON.parse(row.evidence_json);
+    const result = JSON.parse(row.result_json);
+    const death = row.death_json ? JSON.parse(row.death_json) : null;
+    const receipt = JSON.parse(saved.receipt_json);
+    const receiptKeys = ['schema_version', 'status', 'operation_id', 'effect_id', 'raid_instance_id',
+      'shot_digest', 'recovery_digest', 'lease_epoch', 'projection_id', 'projection_digest', 'high_water_revision'];
+    if (!isRecord(receipt) || Object.keys(receipt).length !== receiptKeys.length
+      || receiptKeys.some((key) => !own(receipt, key))
+      || canonical(binding) !== canonical(proof.binding) || receipt.schema_version !== 1
+      || receipt.status !== 'COMMITTED' || receipt.operation_id !== request.operation_id
+      || receipt.effect_id !== request.effect_id || receipt.raid_instance_id !== request.raid_instance_id
+      || receipt.lease_epoch !== request.lease_epoch || receipt.projection_id !== projection.projection_id
+      || receipt.recovery_digest !== projection.recovery_digest || !validId(receipt.projection_id)
+      || !/^[0-9a-f]{64}$/.test(receipt.projection_digest ?? '')
+      || !Number.isSafeInteger(receipt.high_water_revision) || receipt.high_water_revision < 1) return false;
+    let target = null;
+    if (result.target_id !== null) {
+      const current = this.#db.prepare(`SELECT * FROM local_combat_targets
+        WHERE raid_instance_id = ? AND target_id = ?`).get(request.raid_instance_id, result.target_id);
+      if (!current) return false;
+      target = { raid_instance_id: request.raid_instance_id, target_id: result.target_id,
+        entity_kind: current.entity_kind, baseline: JSON.parse(current.baseline_json),
+        health: current.health, revision: current.revision };
+    }
+    const shotDigest = digest({ binding, evidence, result, death });
+    const recovery = { binding, operation: JSON.parse(operation.request_json), evidence, result, death, target };
+    return shotDigest === proof.commit_digest && receipt.shot_digest === shotDigest
+      && digest(recovery) === projection.recovery_digest;
+  }
+
+  async completeShotEffect({ principal, raidId, request }) {
+    request = normalizeShotCompletionRequest(request);
+    const inspect = () => {
+      const admission = this.#ammoAdmission(principal, raidId, request.raid_instance_id, request.participant_id, false);
+      if (!admission) return { error: 'ADMISSION_NOT_FOUND' };
+      if (request.lease_epoch !== this.#session.epoch) return { error: 'LOCAL_LEASE_FENCED' };
+      const operation = this.#db.prepare(`SELECT * FROM local_ammo_operations
+        WHERE operation_id = ? AND raid_id = ? AND raid_instance_id = ?
+          AND participant_id = ? AND account_id = ?`).get(
+        request.operation_id, raidId, request.raid_instance_id, request.participant_id, principal.accountId,
+      );
+      if (!operation || operation.status !== 'COMMITTED' || operation.effect_status !== 'PENDING'
+        || operation.effect_id !== request.effect_id || operation.payload_digest !== request.payload_digest) {
+        return { error: 'IDEMPOTENCY_KEY_CONFLICT' };
+      }
+      const existing = this.#db.prepare('SELECT completion_json FROM local_shot_effect_completions WHERE operation_id = ?')
+        .get(request.operation_id);
+      if (existing) return { completion: JSON.parse(existing.completion_json) };
+      if (admission.state !== 'ADMITTED') return { error: 'ADMISSION_ALREADY_FINALIZED' };
+      const operationRequest = JSON.parse(operation.request_json);
+      return { binding: {
+        raid_id: raidId, raid_instance_id: request.raid_instance_id, participant_id: request.participant_id,
+        account_id: principal.accountId, character_id: principal.characterId,
+        operation_id: request.operation_id, effect_id: request.effect_id,
+        weapon_instance_id: operation.weapon_instance_id, payload_digest: operation.payload_digest,
+        effect_payload_digest: digest(operationRequest.effect.payload),
+        operation_lease_epoch: operationRequest.lease_epoch,
+      }, operationRequest };
+    };
+    const read = () => this.#transaction(inspect, { allowPendingShot: true, allowPendingProjection: true });
+    const initial = read();
+    if (initial.error) return { ok: false, code: initial.error };
+    if (initial.completion) return { ...initial.completion, replayed: true };
+    if (!this.#combatReceiver) return { ok: false, code: 'COMBAT_RECEIVER_UNAVAILABLE' };
+    let proof = await this.#combatReceiver.verifyCommittedEffect({
+      binding: structuredClone(initial.binding), operation: structuredClone(initial.operationRequest),
+      recovery_lease_epoch: request.lease_epoch,
+    });
+    const proofKeys = ['schema_version', 'status', 'binding', 'commit_id', 'commit_digest',
+      ...(proof?.schema_version === 2 ? ['local_projection'] : [])];
+    if (!isRecord(proof) || Object.keys(proof).length !== proofKeys.length
+      || proofKeys.some((key) => !own(proof, key)) || ![1, 2].includes(proof.schema_version)
+      || proof.status !== 'COMMITTED' || !isRecord(proof.binding)
+      || canonical(proof.binding) !== canonical(initial.binding) || !validId(proof.commit_id)
+      || !/^[0-9a-f]{64}$/.test(proof.commit_digest ?? '')) {
+      return { ok: false, code: 'COMBAT_RECEIPT_UNVERIFIED' };
+    }
+    proof = structuredClone(proof);
+    return this.#transaction(() => {
+      const current = inspect();
+      if (current.error) return { ok: false, code: current.error };
+      if (current.completion) return { ...current.completion, replayed: true };
+      if (canonical(current.binding) !== canonical(initial.binding)) {
+        return { ok: false, code: 'IDEMPOTENCY_KEY_CONFLICT' };
+      }
+      if (proof.schema_version === 2) {
+        const operation = this.#db.prepare('SELECT * FROM local_ammo_operations WHERE operation_id = ?')
+          .get(request.operation_id);
+        if (!operation || !this.#verifyLocalCombatProjection(proof, operation, request)) {
+          return { ok: false, code: 'COMBAT_RECEIPT_UNVERIFIED' };
+        }
+      }
+      if (this.#db.prepare('SELECT 1 FROM local_shot_effect_completions WHERE commit_id = ?').get(proof.commit_id)) {
+        return { ok: false, code: 'IDEMPOTENCY_KEY_CONFLICT' };
+      }
+      const completion = {
+        ok: true, status: 'COMPLETED', operation_id: request.operation_id, effect_id: request.effect_id,
+        payload_digest: request.payload_digest, commit_id: proof.commit_id, commit_digest: proof.commit_digest,
+        lease_epoch: request.lease_epoch, replayed: false,
+      };
+      this.#db.prepare(`INSERT INTO local_shot_effect_completions
+        (operation_id, effect_id, commit_id, proof_json, completion_json) VALUES (?, ?, ?, ?, ?)`)
+        .run(request.operation_id, request.effect_id, proof.commit_id, JSON.stringify(proof), JSON.stringify(completion));
+      return completion;
     }, { allowPendingShot: true, allowPendingProjection: true });
   }
 
@@ -1635,7 +1839,9 @@ export class LocalPlayerStore {
       }
       if (admission.state !== 'ADMITTED') return { ok: false, code: 'ADMISSION_ALREADY_FINALIZED' };
       if (request.lease_epoch !== this.#session.epoch) return { ok: false, code: 'LOCAL_LEASE_FENCED' };
-      if (this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE effect_status = 'PENDING' LIMIT 1`).get()) {
+      if (this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE effect_status = 'PENDING'
+        AND NOT EXISTS (SELECT 1 FROM local_shot_effect_completions c
+          WHERE c.operation_id = local_ammo_operations.operation_id) LIMIT 1`).get()) {
         return { ok: false, code: 'PENDING_SHOT_EFFECT' };
       }
       if (this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE projection_status = 'PENDING' LIMIT 1`).get()) {
@@ -2160,7 +2366,9 @@ export class LocalPlayerStore {
         }
         return { ...JSON.parse(prior.receipt_json), replayed: true };
       }
-      if (this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE effect_status = 'PENDING' LIMIT 1`).get()) {
+      if (this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE effect_status = 'PENDING'
+        AND NOT EXISTS (SELECT 1 FROM local_shot_effect_completions c
+          WHERE c.operation_id = local_ammo_operations.operation_id) LIMIT 1`).get()) {
         return { ok: false, code: 'PENDING_SHOT_EFFECT' };
       }
       if (this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE projection_status = 'PENDING' LIMIT 1`).get()) {
@@ -2304,7 +2512,16 @@ export class LocalPlayerStore {
         .get(event.event_id);
       if (prior) {
         if (prior.payload_digest !== payloadDigest) return { ok: false, code: 'DEATH_EVENT_CONFLICT' };
-        return { ...JSON.parse(prior.receipt_json), replayed: true };
+        const receipt = JSON.parse(prior.receipt_json);
+        if (event.victim.role === 'Civilian') {
+          return {
+            ok: receipt.ok,
+            event_id: receipt.event_id,
+            replayed: true,
+            consequence_id: receipt.consequence_id,
+          };
+        }
+        return { ...receipt, replayed: true };
       }
       const admission = this.#db.prepare(`SELECT * FROM local_admissions
         WHERE raid_id = ? AND raid_instance_id = ? AND participant_id = ?

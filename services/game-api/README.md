@@ -123,6 +123,13 @@ another account by adding identity fields.
   retained for the authenticated account.
 - `GET /v1/missions/provider-views` returns
   `{ok,account_id,provider_id,missions:[{mission_id,provider_id,title,status,map_id,map_package,available,unavailable_reason,objectives}]}` from the selected provider. `account_id` comes from the authenticated principal.
+  The same response includes an authoritative `security_probation` projection.
+  When probation is active, every mission view has `available:false` and
+  `unavailable_reason:"SECURITY_PROBATION_ACTIVE"`; lifecycle status and
+  objective progress are not altered by the probation overlay. This is a point-in-time
+  advisory read, not an acceptance guarantee; `POST /accept` performs the
+  authoritative atomic store gate. The existing native mission decoder ignores
+  the probation projection and unavailable reason.
 - `POST /v1/missions/{missionId}/accept` accepts
   `{schema_version:1,idempotency_key,expected_account_id}`. Success includes
   the authenticated `account_id`, mission ID and durable acceptance receipt.
@@ -171,10 +178,215 @@ another account by adding identity fields.
   The local transaction verifies exact operation, current epoch, revision and
   snapshot digest, then records an idempotent ACK; pending projections block
   unrelated custody writes. Historical snapshots/ACKs are not current-state
-  proof. Fire effects remain pending after ACK, blocking later mutations and
-  settlement. Native atomic inventory/weapon projection, post-ACK fencing and
-  durable hit/health authority do not yet exist; weapon admission and firing
-  remain disabled.
+  proof. Fire effects remain pending after ACK. Their separate completion
+  contract is described below; until verified, they block later custody writes
+  and settlement. Native atomic inventory/weapon projection, post-ACK fencing
+  and durable hit/health authority do not yet exist; weapon admission and
+  firing remain disabled.
+
+### Local shot-effect recovery contract (not a combat implementation)
+
+The local server bearer, not a player, may call
+`POST /v1/raids/{raidId}/participants/{participantId}/ammo-operations/{operationId}/effect-completion`
+with exactly
+`{schema_version:1,operation_id,effect_id,raid_instance_id,participant_id,lease_epoch,payload_digest}`.
+The operation and effect IDs must identify the same committed FIRE operation;
+the digest is its original ammo receipt's `payload_digest`, not a client digest.
+The epoch is the **current** launcher lease epoch, including on retries.
+Caller-supplied proofs or extra fields are rejected. A projection ACK is not
+combat proof; completing an effect does not ACK a projection.
+
+The service only queries a trusted, server-configured
+`combatReceiver.verifyCommittedEffect({binding, operation, recovery_lease_epoch})`
+passed to `createLocalPlayerStore`. This port is **read-only**: it must
+independently look up an already durably committed effect (including a
+durably recorded miss), not apply damage or trust the request, bearer,
+ammo debit, or a client-provided receipt. The receiver must authenticate its
+own authoritative combat owner, enforce owner/epoch fencing on effect commit,
+deduplicate by exact operation and effect identity, and retain combat state and
+receipts across crashes and ownership transfers. It must return exactly
+`{schema_version:1,status:"COMMITTED",binding,commit_id,commit_digest}` only
+after independently verifying durable state. `commit_id` is a unique service-wide
+stable ID; `commit_digest` is the 64 lowercase-hex SHA-256 digest of the
+receiver's immutable committed record. `binding` must exactly equal the
+supplied `{raid_id,raid_instance_id,participant_id,account_id,character_id,
+operation_id,effect_id,weapon_instance_id,payload_digest,effect_payload_digest,
+operation_lease_epoch}`. Digests use SHA-256 over this service's recursively
+key-sorted, compact JSON encoding. The supplied `operation` is the original
+immutable FIRE request; the port must independently bind its effect and
+outcome rather than simply echo these fields. The local ledger adapter described
+below additionally returns a version 2 proof with a local projection reference;
+the store rechecks its persisted proof and current health postimage inside the
+same SQLite transaction that records completion.
+
+The service checks the active lease and participant before and after the
+asynchronous lookup, checks the entire proof binding, then atomically persists
+the proof and completion in SQLite. Unknown, unavailable, malformed, or
+uncommitted proof leaves the effect pending. Unexpected receiver exceptions
+propagate from the store; the HTTP boundary logs the error with its correlation
+ID and returns an error without completing the effect. Do not put credentials
+or player data in receiver error messages. Duplicate commit IDs across
+operations are rejected. Concurrent or later exact retries return the stored
+completion, including after a lease rotation or finalized admission, but still
+require the current authenticated lease and exact identity. Recover by reading
+`ammo-operations` for the original request, receipt and `effect_completion`,
+querying current `ammo-snapshot`, restoring the combat owner's durable state,
+then retrying with the current epoch. The original receipt and projection ACK
+are historical; their `effect_status` is not current. A fresh snapshot's
+`pending_effects` and the operation's `effect_completion` show current state.
+The database and combat receiver must both survive restart: loss of either
+store is not evidence that an effect did or did not commit. The local
+single-database pending fence is global, not raid-scoped.
+
+For bootstrap without knowing the raid or participant, the current local
+server can call `GET /v1/ammo/pending-effects[?after={operationId}]`.
+It returns `{ok,lease_epoch,effects,next_cursor}` in operation-ID order, at
+most 100 entries per page. Each entry contains `raid_id`, `raid_instance_id`,
+`participant_id`, `operation_id`, `effect_id`, `payload_digest`, and
+`projection_status`. Follow `next_cursor` as `after` until null, then fetch
+each exact operation and current participant snapshot using the existing
+endpoints. Results are scoped to the credential-derived account and character,
+not the entire global fence; an empty page is not proof that no other account
+or orphaned record blocks the database. Pagination is a point-in-time scan,
+not a multi-request snapshot: re-read/reconcile under the current lease before
+enabling gameplay. It neither validates nor applies an effect.
+
+No receiver is configured by the launcher today, so completion returns
+`COMBAT_RECEIVER_UNAVAILABLE` and remains blocked. An in-process adapter is a
+trust boundary, not a proof by itself: do not wire a client, an in-memory
+combat system, or a callback that just echoes the binding. Dedicated-server
+ammo/combat authority, receiver authentication and fencing, crash-safe damage,
+native recovery, magazine-aware extraction and multiplayer verification remain
+unimplemented. Even verified shot completion does not bypass the separate
+weapon-magazine extraction gate.
+
+**Receiver integration requirements:** The native authoritative shot owner
+must produce a stable shot/operation/effect identity and a server-validated
+trace result (including a miss), raid/catalog/encounter identity, weapon,
+shooter and target identity, hit data and damage policy version; raw client
+aim, target, damage or completion claims are not evidence. The receiver needs
+an authenticated, fenced owner channel and a persisted target baseline with
+stable player/NPC identity. It must atomically deduplicate the exact effect,
+serialize damage and healing against a monotonic health revision, persist the
+resulting health/death and immutable receipt, and commit death/corpse and
+civilian-consequence outboxes together or keep completion blocked. Replay
+must return the same result without applying damage twice. Restart/transfer
+must restore target health, death state, identities, pending outboxes and
+ownership high-water marks before any gameplay, and reconcile native state
+from durable authority rather than treating an actor callback as a commit.
+There is currently no configured independently verifiable authority for
+these validations. The existing native health transaction IDs and NPC identity
+snapshot validators are not a durable health/hit receiver.
+
+### Isolated combat ledger (not wired to gameplay)
+
+`LocalCombatLedger` is an opt-in, server-process component using the **same**
+local player SQLite database and launcher-issued `{epoch,credential}`. It
+requires an independently trusted `evidenceSource` at construction; there is
+no default implementation. Each SQLite transaction checks
+the current credential hash and active lease, including after asynchronous
+evidence lookup. Its versioned tables store target baselines, health revisions,
+exact committed ammo/effect bindings, independently sourced hit/miss evidence,
+and lethal death obligations. Its optional completion adapter and recovery read
+are fail-closed unless the separate trusted authorities described below are
+configured. The launcher configures none of them and does not enable firing,
+respawn, corpse creation, or extraction.
+
+- `registerTarget({raidInstanceId,targetId})` asks
+  `resolveTargetBaseline({raid_instance_id,target_id,recovery_lease_epoch})`
+  for exactly `{schema_version:1,raid_instance_id,target_id,entity_kind,
+  initial_health,max_health,baseline_id,baseline_digest}`. Identity is a
+  lowercase 32-hex GUID scoped to the raid. `entity_kind` is `PLAYER`, `GUARD`,
+  or `CIVILIAN`; health is positive safe-integer units with initial no greater
+  than maximum. The source must authenticate the immutable encounter/player
+  identity, catalog and initial state and attest that health has not already
+  changed elsewhere. A different baseline is rejected, never used to reset
+  health. No such production source currently exists.
+- `applyShot({raidId,raidInstanceId,participantId,operationId})` resolves the
+  actual committed FIRE operation and exact binding from the player database.
+  `getValidatedShot({binding,operation,recovery_lease_epoch})` must independently
+  retrieve an authoritative server-validated trace and return exactly
+  `{schema_version:1,binding,outcome,target_id,damage,evidence_id,evidence_digest}`.
+  A miss requires null target and zero damage; a hit requires a registered
+  target GUID and positive safe-integer damage. `evidence_digest` and
+  `baseline_digest` are lowercase SHA-256 digests of the source's immutable
+  records. A boolean, client-provided hit, echoed request, unsigned claim,
+  or untrusted adapter is not proof. The source must independently bind the
+  shooter, weapon, raid, catalog, scene, target, validated hit and damage
+  policy to the provided immutable ammo binding and retain its evidence.
+- The ledger atomically deduplicates operation, effect and evidence IDs;
+  updates target health and its revision; and on lethal damage inserts
+  `local_combat_deaths` in the same transaction. The immutable death event ID
+  is the effect ID. `getTarget` and `getShot` recover persisted state;
+  duplicate application returns the original result. A failure during any
+  insertion rolls back the health change. A death obligation is **not** an
+  existing NPC death receipt, corpse custody, civilian consequence, or native
+  presentation. The isolated encounter registry can stage its matching
+  identity as `DEATH_PENDING`; this is not settlement or recovery proof.
+
+The ledger can be explicitly passed as `combatReceiver` only with an independent
+`projectionSource.verifyDurableProjection` in its constructor. The method is
+called with `{recovery,recovery_digest,shot_digest,recovery_lease_epoch}` and
+must independently authenticate a durable native combat owner, exact effect,
+target health/death and recovery state, including durable death/corpse and
+consequence obligations, and an external anti-rollback high-water. It returns
+exactly `{schema_version:1,status:"COMMITTED",operation_id,effect_id,
+raid_instance_id,shot_digest,recovery_digest,lease_epoch,projection_id,
+projection_digest,high_water_revision}` only after that verification. The
+projection ID must identify one effect, the digest is lowercase SHA-256 of its
+immutable projection proof, and high-water is a positive independently
+authenticated revision. A ledger write, client ACK, in-memory UE actor, echoed
+digest, or simple boolean is not a projection proof. The adapter persists the
+proof, rejects conflicting same-epoch retries and stale postimages, and returns
+a version 2 local proof to the ammo store. The ammo completion transaction
+reconstructs the exact ledger postimage and checks its persisted projection
+proof again before removing the pending-effect fence. A lease change or health
+change during verification fails closed. Historical completed retries return
+their stored receipt; they do not prove present-day health.
+
+An optional local server-only
+`GET /v1/raids/{raidId}/participants/{participantId}/ammo-operations/{operationId}/combat-recovery?raid_instance_id=...`
+requires explicitly configured `combatLedger` and
+`combatRecoveryAnchor.verifyRecovery`; absent either, it returns 503. It checks
+the actual loopback socket, server bearer against the ledger owner, account,
+character, path, lease, and exact independently anchored recovery digest before
+and after the asynchronous anchor read. The anchor must independently retrieve
+the latest authenticated, durable anti-rollback record and return exactly
+`{schema_version:1,raid_instance_id,operation_id,effect_id,recovery_digest,
+lease_epoch,high_water_revision}`; merely echoing the supplied values is unsafe.
+The response is `{ok,lease_epoch,recovery,recovery_canonical,recovery_digest,high_water_revision}`;
+`recovery` contains exact `{binding,operation,evidence,result,death,target}`.
+`binding` and `operation` are the original FIRE binding/request above;
+`evidence` is the exact validated-shot shape. `result` contains
+`{ok,operation_id,effect_id,outcome,target_id,damage,previous_health,
+resulting_health,health_revision,death,death_event_id,replayed}`. A miss has
+null target and health fields; a hit's `target` is
+`{raid_instance_id,target_id,entity_kind,baseline,health,revision}`. `death`
+is null unless lethal; otherwise it is the original result plus `entity_kind`.
+The persisted result has `replayed:false` even when read again: determine
+replay from durable identity, not this historical field. All numeric health
+values are safe integers. `recovery_digest` is SHA-256 over recursively
+key-sorted compact JSON for `recovery`, excluding the outer fields.
+`recovery_canonical` is that exact JSON as a UTF-8 string: hash those bytes,
+strictly parse them and ensure they equal the separately returned object.
+This avoids relying on cross-language JSON number/string reserialization.
+The health snapshot is not a native application receipt. Because loopback HTTP
+authenticates the caller to the service but not the service to native code,
+UE must independently verify a protected service identity/attestation and
+revalidate the current lease and high-water before applying any projection.
+There is no production anchor, projection source, native decoder or integration.
+
+The ledger is not integrated with UE health or medical actions. Native health
+and healing currently mutate memory independently; medical item consumption,
+durable receipt and health ordering remain unimplemented. Therefore the
+ledger must not be enabled as a second live authority: all damage, healing,
+item custody and native projection need one fenced, recoverable ordering and
+reconciliation protocol first. No component currently restores ledger health
+into native actors, verifies a real hit, integrates the death obligation with
+NPC custody/consequences, or checks an independent durable health/identity
+high-water mark against database rollback. The existing player-database and
+combat evidence backups must survive together. Tests use synthetic trusted
+sources and do not establish native integration or security.
 - `POST /v1/raids/{raidId}/deaths` requires the local/dedicated server bearer
   and a server-authored event
   `{schema_version,event_id,raid_instance_id,victim:{entity_id,role},instigator_player_id,weapon:{instance_id,definition_id},damage,final_damage_source,equipment_items}`.
@@ -186,7 +398,10 @@ another account by adding identity fields.
   No non-player death policy is implemented. Local mode deduplicates event/NPC identity and commits the
   death receipt, non-empty corpse custody and audit row in one SQLite
   transaction. A civilian death also activates account security probation in
-  that same transaction; duplicate event retries do not reactivate it. The response echoes only the items committed to custody and
+  that same transaction; duplicate event retries do not reactivate it. Civilian
+  responses contain exactly `{ok,event_id,replayed,consequence_id}` for native
+  outbox compatibility; current probation is read separately from
+  `/v1/profile/security-incidents`. Combatant responses echo only the items committed to custody and
   includes `claim_available:true` and `snapshot_revision:1`. The server-side
   GameMode must approve each definition before constructing this event; the
   repository currently contains no configured production NPC item catalog, so

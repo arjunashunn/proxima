@@ -30,6 +30,23 @@ export function createQueueService(ctx, state = createQueueState()) {
 
   const view = (t) => structuredClone(t);
 
+  function privateFor(queueTicketId) {
+    const privateTicket = privateData.get(queueTicketId);
+    if (!privateTicket) fail('TICKET_NOT_FOUND', 'unknown queue ticket');
+    if (!(privateTicket.sessions instanceof Map) || !(privateTicket.revisions instanceof Map)) {
+      throw new Error('corrupt matchmaking queue private state');
+    }
+    if (privateTicket.cancellationKeys !== undefined && !(privateTicket.cancellationKeys instanceof Map)) {
+      throw new Error('corrupt matchmaking queue private state');
+    }
+    if (privateTicket.withdrawalKeys !== undefined && !(privateTicket.withdrawalKeys instanceof Map)) {
+      throw new Error('corrupt matchmaking queue private state');
+    }
+    if (!(privateTicket.cancellationKeys instanceof Map)) privateTicket.cancellationKeys = new Map();
+    if (!(privateTicket.withdrawalKeys instanceof Map)) privateTicket.withdrawalKeys = new Map();
+    return privateTicket;
+  }
+
   function terminate(t, state, reason) {
     t.state = state;
     t.terminalReason = reason;
@@ -137,7 +154,9 @@ export function createQueueService(ctx, state = createQueueState()) {
       tickets.set(queueTicketId, ticket);
       privateData.set(queueTicketId, {
         sessions: new Map(req.roster.map((m) => [m.accountId, m.sessionId])),
-        revisions: new Map()
+        revisions: new Map(),
+        cancellationKeys: new Map(),
+        withdrawalKeys: new Map()
       });
       byKey.set(key, { fp, ticketId: queueTicketId });
       for (const m of roster) activeByAccount.set(m.accountId, queueTicketId);
@@ -153,7 +172,51 @@ export function createQueueService(ctx, state = createQueueState()) {
       if (t.requesterAccountId !== requesterAccountId) fail('NOT_AUTHORIZED', 'only the ticket creator may cancel');
       if (t.state === 'CANCELLED') return view(t);
       if (t.state !== 'QUEUED') ctx.failAfterReconciliation('TICKET_NOT_CANCELLABLE', `ticket is ${t.state}`);
+      const privateTicket = privateFor(queueTicketId);
+      const key = JSON.stringify([queueTicketId, idempotencyKey]);
+      const prior = privateTicket.cancellationKeys.get(key);
+      if (prior) {
+        if (prior.requesterAccountId !== requesterAccountId) fail('IDEMPOTENCY_CONFLICT', 'idempotency key reused with different cancellation request');
+        return view(t);
+      }
+      privateTicket.cancellationKeys.set(key, { requesterAccountId });
       terminate(t, 'CANCELLED', 'USER_CANCELLED');
+      return view(t);
+    },
+
+    // A roster member may withdraw its own queued readiness. The queued session
+    // and canonical identity are rechecked before the ticket is cancelled.
+    withdrawReadiness({ schemaVersion, queueTicketId, accountId, sessionId, idempotencyKey }) {
+      ctx.assertSchema(schemaVersion);
+      nonEmptyString(idempotencyKey, 'idempotencyKey');
+      nonEmptyString(accountId, 'accountId');
+      nonEmptyString(sessionId, 'sessionId');
+      const t = get(queueTicketId);
+      const member = t.participantRoster.find((m) => m.accountId === accountId);
+      if (!member) fail('NOT_AUTHORIZED', 'not a ticket participant');
+      const privateTicket = privateFor(queueTicketId);
+      if (privateTicket.sessions.get(accountId) !== sessionId) fail('NOT_AUTHORIZED', 'not the queued session');
+      const key = JSON.stringify([queueTicketId, accountId, idempotencyKey]);
+      const prior = privateTicket.withdrawalKeys.get(key);
+      if (prior) {
+        if (prior.sessionId !== sessionId) fail('IDEMPOTENCY_CONFLICT', 'idempotency key reused with a different session');
+        return view(t);
+      }
+      if (t.state !== 'QUEUED') ctx.failAfterReconciliation('TICKET_NOT_QUEUED', `ticket is ${t.state}`);
+      const id = ctx.validateParticipant({
+        accountId,
+        characterId: member.characterId,
+        sessionId,
+        partyId: t.partyId
+      });
+      if (!id?.ok || (id.identityRevision ?? null) !== member.identityRevision) {
+        fail('IDENTITY_INVALID', 'identity validation failed', { reason: id?.reason });
+      }
+      privateTicket.withdrawalKeys.set(key, { sessionId });
+      member.readiness = 'NOT_READY';
+      ctx.emit('readiness_changed', { queueTicketId, accountId }, { state: 'NOT_READY', reasons: ['WITHDRAWN'] });
+      ctx.emit('readiness_invalidated', { queueTicketId }, { reasons: ['WITHDRAWN'] });
+      terminate(t, 'CANCELLED', 'PARTY_WITHDRAWAL');
       return view(t);
     },
 
@@ -165,7 +228,7 @@ export function createQueueService(ctx, state = createQueueState()) {
       const t = get(queueTicketId);
       if (!t.participantRoster.some((m) => m.accountId === accountId)) fail('NOT_AUTHORIZED', 'not a ticket participant');
       if (t.state !== 'QUEUED') ctx.failAfterReconciliation('TICKET_NOT_QUEUED', `ticket is ${t.state}`);
-      const revisions = privateData.get(queueTicketId).revisions;
+      const revisions = privateFor(queueTicketId).revisions;
       if (!Number.isInteger(revision) || revision <= (revisions.get(accountId) ?? 0)) fail('STALE_REVISION', 'stale readiness revision');
       revisions.set(accountId, revision);
       if (state === 'READY') return view(t);
@@ -189,7 +252,7 @@ export function createQueueService(ctx, state = createQueueState()) {
     // Internal surface for the allocation service.
     internal: {
       raw: get,
-      sessionFor: (ticketId, accountId) => privateData.get(ticketId)?.sessions.get(accountId),
+      sessionFor: (ticketId, accountId) => privateFor(ticketId).sessions.get(accountId),
       markMatched(t, allocationId) {
         if (t.state !== 'QUEUED') fail('TICKET_NOT_QUEUED', `ticket is ${t.state}`);
         t.state = 'MATCHED';

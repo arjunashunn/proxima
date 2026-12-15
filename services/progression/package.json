@@ -7,7 +7,10 @@
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
-    "./local-development/sqlite": "./src/local-development/sqliteStore.js"
+    "./local-development/sqlite": "./src/local-development/sqliteStore.js",
+    "./local-development/reward-owner-sqlite": "./src/local-development/rewardOwnerSqliteStore.js",
+    "./reward-catalog": "./src/reward-catalog.js",
+    "./reward-fulfillment": "./src/reward-fulfillment.js"
   },
   "engines": {
     "node": ">=26"

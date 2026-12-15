@@ -47,6 +47,8 @@ class PROXIMA_API UProximaHealthComponent : public UActorComponent
 {
     GENERATED_BODY()
 
+    friend class UProximaMedicalComponent;
+
 public:
     UProximaHealthComponent();
 
@@ -100,6 +102,9 @@ protected:
     float MaxAcceptedDamage = 0.0f;
 
 private:
+    // Medical may call this only after its server-side resource boundary succeeds.
+    bool ApplyMedicalRecoveryOnServer(const FGuid& ActionId, float Amount);
+
     UFUNCTION()
     void OnRep_Health();
 
@@ -117,6 +122,7 @@ private:
     };
 
     TMap<FGuid, FDamageTransactionRecord> DamageTransactions;
+    TMap<FGuid, float> MedicalRecoveryTransactions;
     FProximaDamageResult LastAppliedDamageResult;
     FProximaLethalDamageCommit LethalDamageCommit;
     FProximaDamageEligibilityCheck DamageEligibility;

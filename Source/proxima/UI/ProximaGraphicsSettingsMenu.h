@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Audio/ProximaAudioSubsystem.h"
 #include "Components/ActorComponent.h"
 #include "Player/ProximaPlayerSettingsSubsystem.h"
 #include "ProximaGraphicsSettingsMenu.generated.h"
@@ -9,12 +10,20 @@ class APlayerController;
 class AProximaRaidHUD;
 class UCanvas;
 class UInputComponent;
+class UProximaLocalizationSubsystem;
 
 enum class EProximaGraphicsMenuRow : uint8
 {
 	VSync,
 	FrameLimit,
 	Quality,
+	MasterVolume,
+	UIVolume,
+	WorldVolume,
+	FieldOfView,
+	Captions,
+	MenuTextSize,
+	Language,
 	Apply,
 	Count
 };
@@ -22,15 +31,40 @@ enum class EProximaGraphicsMenuRow : uint8
 // An edit buffer; it never applies or saves engine state.
 struct PROXIMA_API FProximaGraphicsMenuState
 {
-	void Reset(const FProximaPlayerGraphicsSettings& Current);
+	void Reset(const FProximaPlayerGraphicsSettings& Current, int32 MenuTextScale = 100,
+		const FProximaAudioSettings* Audio = nullptr, bool bHasGraphics = true,
+		const FString& Language = FString(), const TArray<FString>& Languages = TArray<FString>(), bool bCaptions = false,
+		int32 FieldOfView = 0, bool bCaptionSupported = true);
 	void Move(int32 Direction);
 	void Adjust(int32 Direction);
 	bool HasChanges() const;
+	bool HasGraphicsChanges() const;
+	bool HasAudioChanges() const;
+	bool HasLanguageChanges() const;
+	bool CanMergeMenuTextScale(int32 Current) const;
+	bool CanMergeCaptions(bool bCurrent) const;
+	bool CanMergeFieldOfView(int32 Current) const;
+	bool CanMergeLanguage(const FString& Current) const;
+	bool BuildAudioRequest(const FProximaAudioSettings& Current, FProximaAudioSettings& OutRequest) const;
 	bool BuildRequest(const FProximaPlayerGraphicsSettings& Current, FProximaPlayerGraphicsSettings& OutRequest) const;
 
 	EProximaGraphicsMenuRow Selected = EProximaGraphicsMenuRow::VSync;
 	FProximaPlayerGraphicsSettings Original;
 	FProximaPlayerGraphicsSettings Edited;
+	int32 OriginalMenuTextScale = 100;
+	int32 EditedMenuTextScale = 100;
+	bool bGraphicsAvailable = true;
+	bool bAudioAvailable = false;
+	bool bOriginalCaptions = false;
+	bool bEditedCaptions = false;
+	bool bCaptionsAvailable = true;
+	int32 OriginalFieldOfView = 0;
+	int32 EditedFieldOfView = 0;
+	FProximaAudioSettings OriginalAudio;
+	FProximaAudioSettings EditedAudio;
+	TArray<FString> AvailableLanguages;
+	FString OriginalLanguage;
+	FString EditedLanguage;
 };
 
 UCLASS()
@@ -68,6 +102,8 @@ private:
 	void Accept();
 	void CancelHeldRunInput() const;
 	UProximaPlayerSettingsSubsystem* GetSettings() const;
+	UProximaAudioSubsystem* GetAudio() const;
+	UProximaLocalizationSubsystem* GetLocalization() const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputComponent> MenuInput;

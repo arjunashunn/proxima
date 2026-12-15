@@ -111,8 +111,14 @@ bool FProximaRaidHUDStatusTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Pending settlement is not presented as extraction success"), Status.ExtractionText(),
 		FString(TEXT("Extraction: settlement pending; outcome unconfirmed")));
 	TestTrue(TEXT("Settlement offers no cancellation"), Status.ExtractionHintText().IsEmpty());
+	Status.ExtractionSettlementFeedback = TEXT("Settlement committed; inventory reconciliation remains unavailable.");
+	TestEqual(TEXT("Committed settlement feedback is displayed without inventing reconciliation"),
+		Status.ExtractionSettlementText(),
+		FString(TEXT("Extraction settlement: Settlement committed; inventory reconciliation remains unavailable.")));
 	Status.ExtractionState = EProximaExtractionState::Complete;
 	TestEqual(TEXT("Completion is attributed to server state"), Status.ExtractionText(), FString(TEXT("Extraction: complete (server state)")));
+	Status.ExtractionSettlementFeedback.Reset();
+	TestTrue(TEXT("No replicated settlement feedback is not fabricated"), Status.ExtractionSettlementText().IsEmpty());
 	Status.ExtractionState = static_cast<EProximaExtractionState>(255);
 	TestEqual(TEXT("Unknown extraction fails closed"), Status.ExtractionText(), FString(TEXT("Extraction: unknown")));
 
@@ -136,7 +142,11 @@ bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Menu starts on its first option"), State.SelectedOption, 0);
 
 	State.Move(-1);
-	TestEqual(TEXT("Main menu selection wraps upward"), State.SelectedOption, 4);
+	TestEqual(TEXT("Main menu selection wraps upward to social"), State.SelectedOption, 5);
+	TestTrue(TEXT("Social opens the social page"), State.Confirm() == EProximaPrimaryMenuAction::Social &&
+		State.Page == EProximaPrimaryMenuPage::Social);
+	State.Back();
+	State.SelectedOption = 4;
 	TestTrue(TEXT("Exit is a local menu action"), State.Confirm() == EProximaPrimaryMenuAction::Exit);
 	TestTrue(TEXT("Exit does not invent a gameplay transition"), State.Page == EProximaPrimaryMenuPage::Main);
 

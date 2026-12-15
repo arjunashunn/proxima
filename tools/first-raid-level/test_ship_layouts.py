@@ -8,6 +8,7 @@ from author_level import _validate_runtime_contracts
 from validate_ship_layouts import (
     EXPECTED_MAPS,
     CATALOG_PATH,
+    analyze_door_closures,
     load_layouts,
     runtime_contract_gaps,
     validate_all,
@@ -22,6 +23,22 @@ class ShipLayoutTests(unittest.TestCase):
 
     def test_three_distinct_ship_interiors_are_geometrically_navigable(self):
         self.assertEqual(validate_all(self.layouts), [])
+
+    def test_single_door_closure_reports_isolated_loot_and_extractions(self):
+        maintenance = analyze_door_closures(self.layouts["ship_maintenance_bay"])
+        self.assertTrue(all(not disconnected for disconnected in maintenance.values()))
+
+        reclamation = analyze_door_closures(self.layouts["ship_reclamation_plant"])
+        self.assertEqual(
+            set(reclamation["SouthCellDoor"]),
+            {"PrimaryRecovery", "OptionalRecovery", "SouthReturn", "NorthReturn"},
+        )
+
+        transit = analyze_door_closures(self.layouts["ship_transit_concourse"])
+        self.assertEqual(
+            set(transit["CargoNookDoor"]),
+            {"PrimaryManifest", "OptionalParcel", "ServiceReturn"},
+        )
 
     def test_area_ids_and_map_packages_are_the_agreed_stable_interfaces(self):
         self.assertEqual(set(self.layouts), set(EXPECTED_MAPS))

@@ -2,7 +2,8 @@
 
 Status: **draft source only**, not imported, visually reviewed, or
 production/beta approved. Epic template rights are discussed separately below.
-No Unreal Editor was started.
+The guarded character sandbox attempt on 2026-12-14 timed out during Editor
+startup without reaching import; details are in the character handoff.
 
 The separate [modular ship kit](kit/README.md) contains draft structural,
 area-accent, prop and material studies with offline validation and layout-fit
@@ -75,8 +76,11 @@ coordinates, navigation or gameplay.
 An original rigged, animated and fully clothed procedural character study,
 with civilian, security and player colorways, is in
 [`characters/original-crew/`](characters/original-crew/README.md). It is not
-an imported Unreal mesh or approved character; the README records its visual,
-animation, dependency and actor-integration limitations.
+an imported Unreal mesh or approved character. Placeholder graphics are now
+permitted, and an unexecuted, isolated two-role import candidate has been
+added; the README records its safety conditions and remaining visual,
+animation, dependency and actor-integration blockers. NPC gameplay gates
+remain unchanged.
 
 The [v2 ACCAD retarget experiment](characters/accad-crew-retarget-v2/README.md)
 adds sampled floor-lift and loop-seam diagnostics for that rejected rig.

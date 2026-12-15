@@ -1,0 +1,2 @@
+# These are Wavefront source meshes, not compiler object files.
+!*.obj

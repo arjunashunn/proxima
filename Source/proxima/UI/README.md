@@ -40,6 +40,25 @@ restored only when that mode becomes Raid.
 Client network failures from the current world's active net driver are also
 shown during admission as unconfirmed, not as proof that a request failed.
 
+The title menu's Friends and guilds page uses the owning local player's social
+subsystem, not the game-server credential. Left/Right changes between friends,
+incoming/outgoing friend requests, guilds, invitations, ownership transfers and
+an explicit unconnected party/matchmaking page;
+Up/Down selects entries. Enter/South twice accepts an incoming request,
+invitation or ownership transfer. F5/North refreshes; Delete/West retries the
+same journaled operation. Mouse buttons provide the same actions. Back while a
+request is pending requires confirmation and does not cancel or roll it back.
+Failures, missing authentication, busy state, malformed responses, and blocked
+recovery are shown explicitly. A pending mutation must be replayed or resolved
+by the owning service/operator; the UI never discards it or assumes rollback.
+Session and request generations invalidate results from an old local-player
+session or view. Only service-returned lists are shown, never fabricated data.
+Creating requests and guilds, roster management, and other mutations are not
+implemented in this Canvas page. The trusted login host must configure the
+social subsystem; this checkout does not wire that host. Social transport is
+Windows-only, and deployment, input/layout, networking, and automation remain
+unverified in Unreal. Canvas accessibility and localization are incomplete.
+
 `FProximaFrontendViewModel` owns frontend state, request-generation checks,
 response/error presentation and local loadout edits. Menu input and Canvas
 presentation are separated into `ProximaFrontendInput.cpp` and
@@ -108,6 +127,16 @@ replay flag confirms an acceptance or domain denial. HTTP success alone does
 not imply acceptance. Ambiguous failures and malformed responses retain the
 same retry key; the provider view is marked potentially stale. After a
 confirmed receipt and local journal cleanup, refresh before another request.
+While this HUD exists, a submitted unconfirmed acceptance is retained with its
+account, provider, mission and exact key. Refresh the original provider view
+and press Delete/West or the retry button twice to retry it, even if the latest mission availability
+or probation has changed. The server independently checks the request, so a
+retry may still commit or be denied; neither implies the earlier outcome.
+Other new acceptance attempts are blocked until the tracked request is
+confirmed and its key cleaned up. HUD replacement or restart loses this
+in-memory retry binding: Core retains the key, but exposes no read-only pending
+acceptance discovery interface to this UI. Recovery across restart remains an
+integration dependency.
 Both acceptance and loadout save carry the displayed account as a server-checked
 precondition; requests do not treat it as authority. Provider, identity, or
 key-store failures remain visible and do not produce fabricated success.
@@ -118,6 +147,17 @@ recovery; cleared means only that probation is not active as of the response.
 Unknown, stale, malformed, or unavailable responses never imply clearance.
 The server checks each acceptance independently; external providers may be
 unavailable, and raid admission/extraction are not blocked by this UI.
+Mission-provider payloads now retain the existing `available` and
+`unavailable_reason` fields for each mission. An unavailable mission disables
+acceptance and shows the service reason code; active probation from the
+security profile also disables acceptance locally as presentation-only guard,
+while the server remains authoritative. Unknown/loading probation does not
+become cleared and does not bypass the server's independent probation check.
+External provider views predating these fields remain visible. Missing
+`available` is displayed as unknown and acceptance is disabled; it is never
+inferred as available. Supplied `available` must be a Boolean and a supplied
+`unavailable_reason` must be null or non-empty text. An explicit false with no reason
+is shown as an unspecified provider-unavailable state.
 Refresh after settlement to check confirmed recovery; extraction state alone
 does not establish that probation cleared.
 During a raid, a successful owner/session-bound interaction with a configured
@@ -184,8 +224,12 @@ outcome from the global phase or from another participant's result. Zero health
 without the replicated elimination flag is treated as awaiting initialization;
 the health API does not expose an initialization flag. Settling is displayed as
 unconfirmed; a stopped extraction can still have an ambiguous settlement.
-Cancellation is intentionally generic because its reason replicates separately
-and does not prove that the service failed to commit.
+The replicated extraction settlement reason is displayed only while the owner
+is settling or marked complete. The HUD treats messages such as
+`Settlement committed` or `inventory reconciliation remains unavailable`
+as server feedback, not as a separate client-side guarantee or an inventory
+receipt. Cancellation remains generic while there is no authoritative
+settlement reason.
 Extraction zones implement the interaction interface. A locally suggested
 zone is only a preview; server validation decides whether a start or cancellation
 is accepted. Interacting again with the same active zone requests cancellation

@@ -205,6 +205,12 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
         return;
     }
 
+    if (MagazineProjectionRevision > 0)
+    {
+        NotifyActionResolved(RequestId, FName(TEXT("MagazineProjectionPending")));
+        return;
+    }
+
     // A round cannot be exposed until its durable effect is acknowledged.
     const FName Result = State == EProximaWeaponState::Disabled
         ? FName(TEXT("Disabled")) : FName(TEXT("DurableAmmoUnavailable"));
@@ -243,6 +249,12 @@ void UProximaWeaponComponent::ServerRequestReload_Implementation(const FGuid Ope
     if (HasUnresolvedReload())
     {
         NotifyActionResolved(OperationId, FName(TEXT("ReloadResolutionPending")));
+        return;
+    }
+
+    if (MagazineProjectionRevision > 0)
+    {
+        NotifyActionResolved(OperationId, FName(TEXT("MagazineProjectionPending")));
         return;
     }
 

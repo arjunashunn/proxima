@@ -7,6 +7,7 @@
 class UProximaInventoryComponent;
 class UProximaHitscanComponent;
 class AProximaCharacter;
+namespace ProximaWeaponAmmoAuthority { struct FSnapshot; }
 
 DECLARE_DELEGATE_RetVal_OneParam(bool, FProximaWeaponEligibilityCheck, const AActor*);
 
@@ -85,6 +86,20 @@ public:
     bool HasDurableAmmoAuthority() const;
     void InterruptReload();
 
+    // Server-only local projection. The caller must authenticate and durably recover the service
+    // operation and coordinate the inventory fence; these methods do not establish authority.
+    bool BindMagazineProjectionBaselineOnServer(const ProximaWeaponAmmoAuthority::FSnapshot& Snapshot, FName& OutReason);
+    bool PrepareMagazineProjectionOnServer(const FGuid& OperationId,
+        const ProximaWeaponAmmoAuthority::FSnapshot& Before,
+        const ProximaWeaponAmmoAuthority::FSnapshot& After, FName& OutReason);
+    bool CommitMagazineProjectionOnServer(const FGuid& OperationId, FName& OutReason);
+    bool RollbackMagazineProjectionOnServer(const FGuid& OperationId, FName& OutReason);
+    bool PublishMagazineProjectionOnServer(const FGuid& OperationId, FName& OutReason);
+    // Staged values are not applied, not replicated, and never evidence for a service ACK.
+    bool InspectStagedMagazineProjectionOnServer(const FGuid& OperationId, int32& OutRounds, int64& OutRevision) const;
+    // Only the actual published local postimage; still not service or joint-atomicity proof.
+    bool InspectPublishedMagazineProjectionOnServer(const FGuid& OperationId, int32& OutRounds, int64& OutRevision) const;
+
     UFUNCTION(BlueprintPure, Category="Weapons")
     EProximaWeaponState GetWeaponState() const { return State; }
 
@@ -135,6 +150,7 @@ private:
     friend class UProximaHitscanComponent;
     friend class FProximaWeaponShotOriginTest;
     friend class FProximaWeaponDurableAmmoTest;
+    friend class FProximaWeaponMagazineProjectionTest;
 
     struct FShotRequestRecord
     {
@@ -163,6 +179,21 @@ private:
     TWeakObjectPtr<UProximaHitscanComponent> HitscanConsumer;
     bool bEligibilityValidatorInstalled = false;
     bool bRequiredEligibilityValidatorInstalled = false;
+    enum class EMagazineProjectionState : uint8 { None, Prepared, Staged, RolledBack, Published };
+    EMagazineProjectionState MagazineProjectionState = EMagazineProjectionState::None;
+    FGuid MagazineProjectionOperationId;
+    int32 MagazineProjectionBeforeRounds = 0;
+    int32 MagazineProjectionAfterRounds = 0;
+    int64 MagazineProjectionRevision = 0;
+    int64 MagazineProjectionAfterRevision = 0;
+    int64 MagazineProjectionBeforeSequence = 0;
+    int64 MagazineProjectionLeaseEpoch = 0;
+    int64 MagazineProjectionCustodyRevision = 0;
+    FString MagazineProjectionRaidId;
+    FString MagazineProjectionParticipantId;
+    FString MagazineProjectionAccountId;
+    FString MagazineProjectionCharacterId;
+    FString MagazineProjectionDigest;
 
     bool InstallRequiredEligibilityValidator(FProximaWeaponEligibilityCheck Validator);
     bool EnsureEligibilityValidator(FProximaWeaponEligibilityCheck Validator);

@@ -43,8 +43,8 @@ port must resolve an **already-linked** `(issuer, subject, tenant)` to a canonic
 refuse unlinked subjects without automatic linking/account creation, mint a fresh non-guessable
 application session, and cap its expiry at `providerExpiresAt`. Identity resolves and validates
 that session before returning a canonical principal. Authentication transaction state/nonce
-creation, account linking, durable session storage, and application-session refresh/logout remain
-the responsibility of trusted production adapters.
+creation, account linking, production durable session storage, and application-session refresh/logout
+remain the responsibility of trusted production adapters.
 
 Example shape (all values are deployment-owned; this is not a provider configuration):
 
@@ -207,12 +207,14 @@ No directory is created implicitly and there is no permissive storage or authent
   rejects already-expired/future-issued evidence. Consumption rejects an invalid/backwards
   clock, expired grant or session, even if the caller's earlier `now` predates lock waiting.
 - `WAL` journal mode and `synchronous=FULL` request SQLite's committed-write persistence.
-  Unknown database version/application marker, malformed records, storage errors and exhausted
+  Version 1 identity databases are migrated transactionally to version 2; unknown database
+  version/application marker, malformed records, storage errors and exhausted
   lock timeout fail closed (`LOCAL_STORE_UNAVAILABLE` exception, mapped by Identity to denial).
   No automatic reset, migration, success retry or adoption of an unrelated database.
 - Inputs use explicit whitelists: missing/unsupported fields and unknown credential/token
-  fields are rejected. Records store no raw bearer tokens, provider credentials, signatures,
-  signing keys or service credentials. Provider identity, if supplied, is limited to
+  fields are rejected. Records store no raw passwords, bearer tokens, provider credentials,
+  signatures, signing keys or service credentials. Local password verifiers and bearer hashes
+  are stored as described below. Provider identity, if supplied, is limited to
   issuer/subject/tenant adapter metadata. Identifiers and metadata are still privacy-sensitive;
   this local file is plaintext, not encrypted or access-controlled by the adapter.
 
@@ -228,7 +230,7 @@ No directory is created implicitly and there is no permissive storage or authent
   lookup, not a coherent read with a separately fetched record.
 - `revokeSession` is sticky, transactional and idempotent; it increments the store version
   and cannot be undone by `setSession`, even with the latest version. A fresh authenticated
-  session requires a new ID and an unimplemented approved authentication flow.
+  session requires a new ID.
 - `revokeGrant` preserves consumption history and revokes known grants transactionally.
   Both revoke methods return `false` for unknown IDs, never create missing state.
 
@@ -239,9 +241,58 @@ allocation release, server admission confirmation, key custody, provider verific
 network authentication. It is not used as a second issuer by the matchmaking journey and
 does not make matchmaking's separate in-memory replay registry durable.
 
+### Local account and bearer lifecycle
+
+The same local SQLite adapter provides **explicitly provisioned local-development accounts**.
+This is not an external provider, OIDC account linking, or a production login service.
+Only a trusted operator may invoke `createLocalAccount`: it sets the canonical account,
+character, party, permissions and roles. Never expose it to untrusted callers or grant
+client-selected permissions. Duplicate usernames or account IDs conflict; unknown provider
+subjects are not linked or provisioned. Session IDs are not credentials.
+
+```js
+sessions.createLocalAccount({
+  username: localUsername, password: localPassword,
+  accountId, characterId, partyId: null, permissions: ['raid:admit'], roles: []
+});
+// ttlMs is trusted local server configuration (positive, at most 24 hours).
+const login = sessions.createLocalSession({ username: localUsername, password: localPassword }, { ttlMs });
+const identity = createSessionIdentity({
+  provider: { verify: bearer => sessions.verifyLocalBearer(bearer) }, sessions, clock, ids
+});
+const principal = identity.validateProviderIdentity(login.token);
+sessions.revokeLocalBearer(login.token); // logout; idempotent for a known bearer
+```
+
+The caller supplies canonical `ids`, a trusted clock, and the same store as `sessions`.
+Successful login returns a newly generated 256-bit bearer and expiry, not a provider token;
+the store saves only its SHA-256 hash. Passwords must be 12–256 UTF-8 bytes and are stored
+as salted scrypt verifiers (N=16384, r=8, p=1), never plaintext. `changeLocalPassword` takes
+`({username, password}, newPassword)` and atomically changes the verifier and revokes all
+existing account sessions. `disableLocalAccount(username)` is a **trusted operator-only**
+action, permanently disables local login and revokes all existing sessions transactionally.
+Login rechecks account state and verifier inside the issuing transaction, so concurrent
+password change or disable cannot issue a session using stale credentials. Local sessions,
+bearer hashes, account state, and revocation survive reopen. `verifyLocalBearer` is a
+synchronous provider port; it checks the hashed bearer and fresh account/session state before
+emitting internally generated local evidence. It does not authenticate OIDC subjects.
+`isLocalAccountActive(accountId)` is a trusted-backend-only existence/active lookup; it
+does not authorize social actions, establish opt-in/privacy policy, or fence later operations.
+
+This local API has no transport, TLS, CSRF defenses, rate limiting, account recovery,
+MFA, approved password policy or secure credential delivery. Keep its file and credentials
+private, use disposable local data, and do not expose it on an untrusted network. Credential
+hashes remain sensitive. There is no refresh or automatic re-enablement; sign in again after
+expiry or logout. The local issuer is an internal namespace, not an external provider.
+
+Verification and a consumer's separate database operation are not atomic. In particular,
+social reads/writes may commit after a concurrent session or policy revocation. A shared
+transactional serialization authority covering identity, social policy and each operation
+is a future integration dependency; rechecks and separate SQLite files do not provide it.
+
 Limitations: one local database file, trusted non-reentrant synchronous callers, blocking I/O,
 no distributed database/replication, no network filesystem guarantees, backup/retention/encryption,
-clock synchronization, session creation/refresh or production durability/SLA claim. Persistence
+clock synchronization, production account/session creation/refresh or production durability/SLA claim. Persistence
 depends on SQLite, the OS and local filesystem; tests establish reopen/uncommitted-rollback
 behavior, not resilience to arbitrary hardware failure. Tests use unique fixture directories
 under `services\identity\test`, clean them up, and race independent worker-thread connections.

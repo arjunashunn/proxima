@@ -4,6 +4,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import { raidCoreResultDigest, raidCoreSnapshotDigest } from '../../settlement/src/index.js';
 import { isLocalMissionProviderForStore } from './local-missions.js';
 import { loadIconProjection } from './icon-projection.js';
+import { normalizeShotCompletionRequest } from './local-player-store.js';
 
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 const ITEM_INSTANCE_ID = /^(?=.*[1-9a-f])[0-9a-f]{32}$/;
@@ -607,6 +608,7 @@ function statusFor(code) {
   if (['ATTESTOR_ABSENT', 'BINDING_AUTHORIZER_ABSENT', 'PERSISTENCE_UNAVAILABLE',
     'LOCAL_LEASE_FENCED',
     'PENDING_SHOT_EFFECT', 'AMMO_PROJECTION_PENDING', 'CUSTODY_REVISION_EXHAUSTED',
+    'COMBAT_RECEIVER_UNAVAILABLE', 'COMBAT_RECEIPT_UNVERIFIED', 'COMBAT_RECOVERY_UNAVAILABLE',
     'DEATH_AUTHORITY_UNAVAILABLE', 'CIVILIAN_CONSEQUENCE_UNAVAILABLE',
     'CORPSE_CUSTODY_UNAVAILABLE', 'MISSION_PROGRESS_UNAVAILABLE',
     'ONBOARDING_CONTENT_UNAVAILABLE'].includes(code)) return 503;
@@ -657,7 +659,12 @@ export function createGameApiServer(options) {
     lootCustodyAuthority = null, lossAuthority = null, gameplayCatalog = null, tls = null,
     securityConsequenceAuthority = null,
     iconManifestPath = undefined,
+    combatLedger = null, combatRecoveryAnchor = null,
+    reportShotCompletionError = (error, correlationId) => console.error(
+      'Shot completion failed', { correlation_id: correlationId, error },
+    ),
   } = options ?? {};
+  if (typeof reportShotCompletionError !== 'function') throw new TypeError('shot completion error reporter is invalid');
   let iconProjection;
   let iconsLoaded = false;
   const resolvedDeathAuthority = deathAuthority ?? (mode === 'local-listen-server'
@@ -800,6 +807,113 @@ export function createGameApiServer(options) {
           account_id: principal.accountId,
           mission_id: missionAcceptanceMatch[1],
         }, correlationId);
+        return;
+      }
+
+      if (request.method === 'GET' && url.pathname === '/v1/ammo/pending-effects') {
+        const { principal } = principalFor(request, authenticator);
+        requirePrincipalKind(principal, ['local_listen_server'], mode);
+        if (mode !== 'local-listen-server' || typeof store?.getPendingShotEffects !== 'function') {
+          throw new ApiError(503, 'AMMO_AUTHORITY_UNAVAILABLE', 'No local ammo authority is configured.', true);
+        }
+        const after = url.searchParams.get('after');
+        if ([...url.searchParams.keys()].some((key) => key !== 'after')
+          || url.searchParams.getAll('after').length > 1 || (after !== null && !ITEM_INSTANCE_ID.test(after))) {
+          throw new ApiError(400, 'INVALID_REQUEST', 'The pending-effect cursor is invalid.');
+        }
+        const result = store.getPendingShotEffects({ principal, after });
+        if (result?.ok !== true) {
+          const status = statusFor(result?.code);
+          throw new ApiError(status, result?.code ?? 'AMMO_AUTHORITY_UNAVAILABLE',
+            'Pending shot effects could not be read.', status >= 500);
+        }
+        send(response, 200, result, correlationId);
+        return;
+      }
+
+      const combatRecoveryMatch = /^\/v1\/raids\/([A-Za-z0-9_.:-]{1,128})\/participants\/([A-Za-z0-9_.:-]{1,128})\/ammo-operations\/([0-9a-f]{32})\/combat-recovery$/.exec(url.pathname);
+      if (request.method === 'GET' && combatRecoveryMatch) {
+        const { principal, credential } = principalFor(request, authenticator);
+        requirePrincipalKind(principal, ['local_listen_server'], mode);
+        if (mode !== 'local-listen-server' || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)
+          || typeof combatLedger?.isOwnerSession !== 'function'
+          || typeof combatLedger?.getRecoveryRecord !== 'function'
+          || typeof combatRecoveryAnchor?.verifyRecovery !== 'function') {
+          throw new ApiError(503, 'COMBAT_RECOVERY_UNAVAILABLE', 'Combat recovery authority is unavailable.', true);
+        }
+        const raidInstanceId = url.searchParams.get('raid_instance_id');
+        if (!ITEM_INSTANCE_ID.test(combatRecoveryMatch[3]) || !ITEM_INSTANCE_ID.test(raidInstanceId ?? '')
+          || url.searchParams.getAll('raid_instance_id').length !== 1
+          || [...url.searchParams.keys()].some((key) => key !== 'raid_instance_id')) {
+          throw new ApiError(400, 'INVALID_REQUEST', 'Exactly one raid_instance_id is required.');
+        }
+        if (!combatLedger.isOwnerSession(credential)) throw new ApiError(403, 'FORBIDDEN', 'Combat owner does not match.');
+        const first = combatLedger.getRecoveryRecord({ operationId: combatRecoveryMatch[3] });
+        const binding = first.recovery?.binding;
+        if (!first.ok || binding?.raid_id !== combatRecoveryMatch[1] || binding.raid_instance_id !== raidInstanceId
+          || binding.participant_id !== combatRecoveryMatch[2] || binding.account_id !== principal.accountId
+          || binding.character_id !== principal.characterId) {
+          throw new ApiError(404, 'NOT_FOUND', 'Combat recovery record was not found.');
+        }
+        let anchor;
+        try {
+          anchor = await combatRecoveryAnchor.verifyRecovery({
+            raid_instance_id: raidInstanceId, operation_id: binding.operation_id, effect_id: binding.effect_id,
+            recovery_digest: first.recovery_digest, lease_epoch: first.lease_epoch,
+          });
+        } catch (error) {
+          reportShotCompletionError(error, correlationId);
+          throw new ApiError(503, 'COMBAT_RECOVERY_UNAVAILABLE', 'Combat recovery anchor failed.', true);
+        }
+        const anchorKeys = ['schema_version', 'raid_instance_id', 'operation_id', 'effect_id',
+          'recovery_digest', 'lease_epoch', 'high_water_revision'];
+        if (!exactKeys(anchor, anchorKeys) || anchor.schema_version !== 1
+          || anchor.raid_instance_id !== raidInstanceId || anchor.operation_id !== binding.operation_id
+          || anchor.effect_id !== binding.effect_id || anchor.recovery_digest !== first.recovery_digest
+          || anchor.lease_epoch !== first.lease_epoch
+          || !Number.isSafeInteger(anchor.high_water_revision) || anchor.high_water_revision < 1) {
+          throw new ApiError(503, 'COMBAT_RECOVERY_UNAVAILABLE', 'Combat recovery high-water proof is unavailable.', true);
+        }
+        if (!combatLedger.isOwnerSession(credential)) throw new ApiError(403, 'FORBIDDEN', 'Combat owner does not match.');
+        const current = combatLedger.getRecoveryRecord({ operationId: binding.operation_id });
+        if (!current.ok || current.lease_epoch !== first.lease_epoch || current.recovery_digest !== first.recovery_digest) {
+          throw new ApiError(503, 'COMBAT_RECOVERY_UNAVAILABLE', 'Combat recovery changed during verification.', true);
+        }
+        send(response, 200, { ...current, high_water_revision: anchor.high_water_revision }, correlationId);
+        return;
+      }
+
+      const effectCompletionMatch = /^\/v1\/raids\/([A-Za-z0-9_.:-]{1,128})\/participants\/([A-Za-z0-9_.:-]{1,128})\/ammo-operations\/([0-9a-f]{32})\/effect-completion$/.exec(url.pathname);
+      if (request.method === 'POST' && effectCompletionMatch) {
+        const { principal } = principalFor(request, authenticator);
+        requirePrincipalKind(principal, ['local_listen_server'], mode);
+        if (mode !== 'local-listen-server' || typeof store?.completeShotEffect !== 'function') {
+          throw new ApiError(503, 'COMBAT_RECEIVER_UNAVAILABLE', 'No local combat authority is configured.', true);
+        }
+        const body = await readJson(request);
+        if (body?.participant_id !== effectCompletionMatch[2] || body?.operation_id !== effectCompletionMatch[3]) {
+          throw new ApiError(400, 'INVALID_REQUEST', 'Shot completion does not match the path.');
+        }
+        try {
+          normalizeShotCompletionRequest(body);
+        } catch (error) {
+          if (error instanceof TypeError) throw new ApiError(400, 'INVALID_REQUEST', 'Shot completion is invalid.');
+          throw error;
+        }
+        let result;
+        try {
+          result = await store.completeShotEffect({ principal, raidId: effectCompletionMatch[1], request: body });
+        } catch (error) {
+          reportShotCompletionError(error, correlationId);
+          if (error?.code === 'LOCAL_LEASE_FENCED') throw error;
+          throw new ApiError(500, 'SHOT_COMPLETION_FAILED', 'Shot completion failed unexpectedly.', true);
+        }
+        if (result?.ok !== true) {
+          const status = statusFor(result?.code);
+          throw new ApiError(status, result?.code ?? 'COMBAT_RECEIVER_UNAVAILABLE',
+            'Shot effect was not verified.', status >= 500);
+        }
+        send(response, 200, result, correlationId);
         return;
       }
 
@@ -1243,11 +1357,41 @@ export function createGameApiServer(options) {
         if (!missionProvider?.getProviderViews) {
           throw new ApiError(503, 'MISSION_PROVIDER_UNAVAILABLE', 'No mission provider is configured.', true);
         }
+        if (typeof resolvedSecurityConsequenceAuthority?.getSecurityProbation !== 'function') {
+          throw new ApiError(503, 'SECURITY_INCIDENTS_UNAVAILABLE',
+            'No authoritative security-probation state is configured for mission gating.', true);
+        }
         const views = validateProviderViews(await missionProvider.getProviderViews({
           accountId: principal.accountId,
           principal,
         }));
-        send(response, 200, { ...views, ok: true, account_id: principal.accountId }, correlationId);
+        let probation;
+        try {
+          probation = validateSecurityProbation(await resolvedSecurityConsequenceAuthority.getSecurityProbation({
+            accountId: principal.accountId,
+            principal,
+          }));
+        } catch (error) {
+          if (error instanceof ApiError) throw error;
+          throw new ApiError(503, 'SECURITY_INCIDENTS_UNAVAILABLE',
+            'Security-probation state could not be loaded for mission gating.', true);
+        }
+        const gatedViews = probation.status === 'ACTIVE'
+          ? {
+            ...views,
+            missions: views.missions.map((mission) => ({
+              ...mission,
+              available: false,
+              unavailable_reason: 'SECURITY_PROBATION_ACTIVE',
+            })),
+          }
+          : views;
+        send(response, 200, {
+          ...gatedViews,
+          ok: true,
+          account_id: principal.accountId,
+          security_probation: probation,
+        }, correlationId);
         return;
       }
 

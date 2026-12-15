@@ -342,7 +342,7 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Provider mission response is read"), Missions.Read(ParseFrontendTestJson(
 		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
-		TEXT("\"status\":\"available\",\"objectives\":[\"Inspect\",{\"description\":\"Report\"}]}]}"))));
+		TEXT("\"status\":\"available\",\"available\":true,\"objectives\":[\"Inspect\",{\"description\":\"Report\"}]}]}"))));
 	TestEqual(TEXT("Provider is retained"), Missions.ProviderId, FString(TEXT("provider")));
 	TestEqual(TEXT("Provider view account is retained for acceptance precondition"), Missions.AccountId, FString(TEXT("account")));
 	TestEqual(TEXT("Mission count is retained"), Missions.Missions.Num(), 1);
@@ -354,16 +354,67 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 	if (Missions.Missions.Num() == 1)
 	{
 		TestEqual(TEXT("Objective text is read from provider"), Missions.Missions[0].Objectives.Num(), 2);
+		TestTrue(TEXT("An available provider mission can be accepted"),
+			Missions.Missions[0].Availability == EProximaMissionAvailability::Available);
 		Missions.Missions[0].ProviderId = TEXT("other");
 		TestFalse(TEXT("A mission from another provider is rejected"), Missions.MatchesProvider(TEXT("provider")));
 	}
+	TestTrue(TEXT("Unavailable missions without a reason remain safely unavailable"), Missions.Read(ParseFrontendTestJson(
+		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
+		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+		Missions.Missions.Num() == 1 &&
+		Missions.Missions[0].Availability == EProximaMissionAvailability::Unavailable &&
+		Missions.Missions[0].UnavailableReason == TEXT("PROVIDER_UNAVAILABLE_REASON_UNSPECIFIED"));
+	TestTrue(TEXT("Available missions accept a null unavailable reason"), Missions.Read(ParseFrontendTestJson(
+		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
+		TEXT("\"status\":\"available\",\"available\":true,\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+		Missions.Missions.Num() == 1 &&
+		Missions.Missions[0].Availability == EProximaMissionAvailability::Available &&
+		Missions.Missions[0].UnavailableReason.IsEmpty()));
+	TestTrue(TEXT("Probation-gated missions retain the authoritative reason"), Missions.Read(ParseFrontendTestJson(
+		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
+		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":\"SECURITY_PROBATION_ACTIVE\",")
+		TEXT("\"objectives\":[]}]}")) &&
+		Missions.Missions.Num() == 1 &&
+		Missions.Missions[0].Availability == EProximaMissionAvailability::Unavailable &&
+		Missions.Missions[0].UnavailableReason == TEXT("SECURITY_PROBATION_ACTIVE"));
+	TestTrue(TEXT("External missions without availability remain visible as unknown"),
+		Missions.Read(ParseFrontendTestJson(
+			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+			TEXT("{\"mission_id\":\"legacy\",\"provider_id\":\"provider\",\"title\":\"Legacy Survey\",")
+			TEXT("\"status\":\"available\",\"objectives\":[]}]}")) &&
+		Missions.Missions.Num() == 1 &&
+		Missions.Missions[0].Availability == EProximaMissionAvailability::Unknown &&
+		Missions.Missions[0].UnavailableReason == TEXT("AVAILABILITY_UNKNOWN"));
+	TestTrue(TEXT("Unknown availability remains unknown when the reason is null"),
+		Missions.Read(ParseFrontendTestJson(
+			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+			TEXT("{\"mission_id\":\"legacy\",\"provider_id\":\"provider\",\"title\":\"Legacy Survey\",")
+			TEXT("\"status\":\"available\",\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+		Missions.Missions.Num() == 1 &&
+		Missions.Missions[0].Availability == EProximaMissionAvailability::Unknown &&
+		Missions.Missions[0].UnavailableReason == TEXT("AVAILABILITY_UNKNOWN"));
+	TestFalse(TEXT("Malformed supplied availability is rejected"),
+		Missions.Read(ParseFrontendTestJson(
+			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+			TEXT("{\"mission_id\":\"bad\",\"provider_id\":\"provider\",\"title\":\"Bad\",")
+			TEXT("\"status\":\"available\",\"available\":\"yes\",\"objectives\":[]}]}"))));
+	TestFalse(TEXT("Malformed supplied unavailable reason is rejected"),
+		Missions.Read(ParseFrontendTestJson(
+			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+			TEXT("{\"mission_id\":\"bad\",\"provider_id\":\"provider\",\"title\":\"Bad\",")
+			TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":42,")
+			TEXT("\"objectives\":[]}]}"))));
 	TestFalse(TEXT("Missing provider result is not presented as an empty mission list"),
 		Missions.Read(ParseFrontendTestJson(TEXT("{\"ok\":true,\"missions\":[]}"))));
 	TestFalse(TEXT("Provider views without authenticated account are rejected"),
 		Missions.Read(ParseFrontendTestJson(TEXT("{\"ok\":true,\"provider_id\":\"provider\",\"missions\":[]}"))));
 	TestFalse(TEXT("Mixed provider identities cannot populate a view"), Missions.Read(ParseFrontendTestJson(
 		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
-		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"other\",\"title\":\"Survey\",\"status\":\"available\",\"objectives\":[]}]}"))));
+		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"other\",\"title\":\"Survey\",\"status\":\"available\",\"available\":true,\"objectives\":[]}]}"))));
 
 	FProximaFrontendSecurityStatus Security;
 	const TSharedPtr<FJsonObject> Active = ParseFrontendTestJson(
@@ -449,6 +500,23 @@ bool FProximaFrontendViewModelTest::RunTest(const FString& Parameters)
 		RaidRequest.IsCurrentRequest(MapGeneration, true));
 	RaidRequest.ClearData();
 	TestFalse(TEXT("Leaving invalidates a delayed authenticated map response"), RaidRequest.IsCurrentRequest(MapGeneration, true));
+	FProximaFrontendViewModel Acceptance;
+	Acceptance.PrimaryMenuState.Page = EProximaPrimaryMenuPage::MissionProviders;
+	Acceptance.bFrontendDataAvailable = true;
+	FProximaFrontendMission AvailableMission;
+	AvailableMission.Availability = EProximaMissionAvailability::Available;
+	Acceptance.FrontendMissions.Missions.Add(AvailableMission);
+	TestTrue(TEXT("A confirmed available mission can be accepted"), Acceptance.CanAcceptSelectedMission());
+	Acceptance.SecurityStatus.Probation = EProximaFrontendProbation::Active;
+	TestFalse(TEXT("Confirmed active probation disables mission acceptance"), Acceptance.CanAcceptSelectedMission());
+	Acceptance.SecurityStatus.Probation = EProximaFrontendProbation::Cleared;
+	Acceptance.FrontendMissions.Missions[0].Availability = EProximaMissionAvailability::Unavailable;
+	Acceptance.FrontendMissions.Missions[0].UnavailableReason = TEXT("SECURITY_PROBATION_ACTIVE");
+	TestFalse(TEXT("A provider-gated unavailable mission is not accepted"), Acceptance.CanAcceptSelectedMission());
+	Acceptance.SecurityStatus.Probation = EProximaFrontendProbation::Unknown;
+	Acceptance.FrontendMissions.Missions[0].Availability = EProximaMissionAvailability::Unknown;
+	Acceptance.FrontendMissions.Missions[0].UnavailableReason = TEXT("AVAILABILITY_UNKNOWN");
+	TestFalse(TEXT("Unknown mission availability does not permit acceptance"), Acceptance.CanAcceptSelectedMission());
 	FProximaFrontendViewModel Model;
 	Model.PrimaryMenuState.Page = EProximaPrimaryMenuPage::CharacterLoadout;
 	Model.BeginRequest(TEXT("waiting"));

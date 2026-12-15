@@ -124,20 +124,22 @@ test('verified upstream evidence writes an entitlement outbox and verified recei
   assert.equal(evidenceResult.receipt.entitlementIntents.length, 1);
   assert.equal(service.getPendingEntitlementIntents('trusted-fixture').intents.length, 1);
 
-  const intent = evidenceResult.receipt.entitlementIntents[0];
+  const [intent] = service.getPendingEntitlementIntents('trusted-fixture').intents;
+  assert.equal(intent.goalId, 'fixture-goal');
+  assert.equal(intent.completionId, evidenceResult.receipt.completionId);
   const receipt = {
     entitlementId: intent.entitlementId,
     receiptRef: 'owner-receipt',
     accepted: true,
     subjectId: principal.subjectId,
     scopeId: principal.scopeId,
-    completionId: evidenceResult.receipt.completionId,
+    completionId: intent.completionId,
     reference: intent.reference,
     idempotencyKey: intent.idempotencyKey,
   };
   const beforeReceipt = service.getProgress('trusted-fixture').progress.revision;
   const unverified = serviceFor(store, { verifyReceipt: false }).applyEntitlementReceipt('trusted-fixture', {
-    goalId: 'fixture-goal',
+    goalId: intent.goalId,
     entitlementReceipt: receipt,
     idempotencyKey: 'unverified-owner-receipt',
   });
@@ -145,11 +147,139 @@ test('verified upstream evidence writes an entitlement outbox and verified recei
   assert.equal(service.getProgress('trusted-fixture').progress.revision, beforeReceipt);
   assert.equal(service.getPendingEntitlementIntents('trusted-fixture').intents.length, 1);
   assert.equal(service.applyEntitlementReceipt('trusted-fixture', {
-    goalId: 'fixture-goal',
+    goalId: intent.goalId,
     entitlementReceipt: receipt,
     idempotencyKey: 'owner-receipt-application',
   }).ok, true);
   assert.deepEqual(service.getPendingEntitlementIntents('trusted-fixture').intents, []);
+  store.close();
+});
+
+test('durably reconciles an owner receipt after restart and safely replays it', () => {
+  const { filename, store: openedStore } = openStore();
+  let store = openedStore;
+  try {
+    let service = serviceFor(store);
+    assert.equal(service.acceptGoal('trusted-fixture', acceptedGoalRequest()).ok, true);
+    const completion = service.recordEvidence('trusted-fixture', {
+      goalId: 'fixture-goal',
+      evidence: verifiedEvidence(),
+      idempotencyKey: 'durable-reward-evidence',
+    });
+    assert.equal(completion.ok, true);
+    const [intent] = service.getPendingEntitlementIntents('trusted-fixture').intents;
+    const request = {
+      goalId: intent.goalId,
+      entitlementReceipt: {
+        accepted: true,
+        entitlementId: intent.entitlementId,
+        receiptRef: 'owner-receipt',
+        subjectId: principal.subjectId,
+        scopeId: principal.scopeId,
+        completionId: intent.completionId,
+        reference: intent.reference,
+        idempotencyKey: intent.idempotencyKey,
+      },
+      idempotencyKey: 'durable-owner-receipt-application',
+    };
+
+    store.close();
+    store = createLocalSqliteStore(filename);
+    service = serviceFor(store, { verifyReceipt: false });
+    const denied = service.applyEntitlementReceipt('trusted-fixture', request);
+    assert.equal(denied.code, 'FORBIDDEN');
+    assert.equal(service.getPendingEntitlementIntents('trusted-fixture').intents.length, 1);
+    assert.equal(service.getProgress('trusted-fixture').progress.revision, 2);
+
+    const failingStore = {
+      read: () => store.read(),
+      transaction: (callback) => store.transaction((tx) => callback({
+        ...tx,
+        markOutboxDelivered() { throw new Error('injected receipt/outbox commit failure'); },
+      })),
+    };
+    const uncommittable = serviceFor(failingStore).applyEntitlementReceipt('trusted-fixture', request);
+    assert.deepEqual(uncommittable, { ok: false, code: 'PERSISTENCE_UNAVAILABLE' });
+    assert.equal(service.getPendingEntitlementIntents('trusted-fixture').intents.length, 1);
+    assert.equal(service.getProgress('trusted-fixture').progress.revision, 2);
+
+    service = serviceFor(store);
+    const applied = service.applyEntitlementReceipt('trusted-fixture', request);
+    assert.equal(applied.ok, true);
+    assert.equal(applied.replayed, false);
+    assert.equal(applied.progress.goals['fixture-goal'].entitlements[intent.entitlementId].status, 'Delivered');
+    assert.deepEqual(service.getPendingEntitlementIntents('trusted-fixture').intents, []);
+
+    store.close();
+    store = createLocalSqliteStore(filename);
+    service = serviceFor(store);
+    const recovered = service.getProgress('trusted-fixture');
+    assert.equal(recovered.progress.goals['fixture-goal'].entitlements[intent.entitlementId].receiptRef, 'owner-receipt');
+    assert.deepEqual(service.getPendingEntitlementIntents('trusted-fixture').intents, []);
+    const replay = service.applyEntitlementReceipt('trusted-fixture', request);
+    assert.equal(replay.ok, true);
+    assert.equal(replay.replayed, true);
+  } finally {
+    store.close();
+  }
+});
+
+test('enriches legacy pending intents from their uniquely owning goal and completion', () => {
+  const { store } = openStore();
+  const writer = serviceFor(store);
+  assert.equal(writer.acceptGoal('trusted-fixture', acceptedGoalRequest()).ok, true);
+  const completion = writer.recordEvidence('trusted-fixture', {
+    goalId: 'fixture-goal',
+    evidence: verifiedEvidence(),
+    idempotencyKey: 'legacy-binding-evidence',
+  });
+  assert.equal(completion.ok, true);
+
+  const legacyStore = {
+    transaction: (callback) => store.transaction(callback),
+    read() {
+      const snapshot = store.read();
+      return {
+        getState(subjectId, scopeId) {
+          const current = snapshot.getState(subjectId, scopeId);
+          if (!current) return current;
+          const legacy = structuredClone(current);
+          for (const goal of Object.values(legacy.goals)) {
+            for (const entitlement of Object.values(goal.entitlements ?? {})) {
+              delete entitlement.goalId;
+              delete entitlement.completionId;
+            }
+          }
+          return legacy;
+        },
+        listPendingOutbox(subjectId, scopeId) {
+          return snapshot.listPendingOutbox(subjectId, scopeId)
+            .map(({ goalId, completionId, ...intent }) => intent);
+        },
+      };
+    },
+  };
+  const legacyPending = serviceFor(legacyStore).getPendingEntitlementIntents('trusted-fixture');
+  assert.equal(legacyPending.ok, true);
+  assert.equal(legacyPending.intents.length, 1);
+  assert.equal(legacyPending.intents[0].goalId, 'fixture-goal');
+  assert.equal(legacyPending.intents[0].completionId, completion.receipt.completionId);
+
+  const conflictingStore = {
+    ...legacyStore,
+    read() {
+      const snapshot = legacyStore.read();
+      return {
+        getState: (...args) => snapshot.getState(...args),
+        listPendingOutbox: (...args) => snapshot.listPendingOutbox(...args)
+          .map((intent) => ({ ...intent, completionId: 'unrelated-completion' })),
+      };
+    },
+  };
+  assert.deepEqual(serviceFor(conflictingStore).getPendingEntitlementIntents('trusted-fixture'), {
+    ok: false,
+    code: 'PERSISTENCE_UNAVAILABLE',
+  });
   store.close();
 });
 

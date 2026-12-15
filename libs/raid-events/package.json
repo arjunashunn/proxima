@@ -1,0 +1,9 @@
+{
+  "name": "@proxima/raid-events",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Durable deterministic shipboard raid event scheduling",
+  "engines": { "node": ">=26" },
+  "scripts": { "test": "node --test" }
+}

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export const ARMOR_SCHEMA_VERSION = 1;
 
 function failSchema(version, domain) {
@@ -104,9 +106,14 @@ export function createArmorItem({
     assertId(durability.durabilitySchemaVersion, 'durability.durabilitySchemaVersion');
     const maximum = assertNonNegative(durability.maximum, 'durability.maximum');
     const remaining = assertNonNegative(durability.remaining, 'durability.remaining');
+    const revision = durability.revision ?? 0;
+    if (!Number.isSafeInteger(maximum) || !Number.isSafeInteger(remaining)) {
+      throw new RangeError('durability values must be safe integers');
+    }
+    if (!Number.isSafeInteger(revision) || revision < 0) throw new RangeError('durability.revision must be a non-negative safe integer');
     if (maximum <= 0) throw new RangeError('durability.maximum must be positive');
     if (remaining > maximum) throw new RangeError('durability.remaining must not exceed maximum');
-    normalizedDurability = deepFreeze({ durabilitySchemaVersion: durability.durabilitySchemaVersion, maximum, remaining });
+    normalizedDurability = deepFreeze({ durabilitySchemaVersion: durability.durabilitySchemaVersion, maximum, remaining, revision });
   }
   return deepFreeze({ schemaVersion, instanceId, definitionId, definitionVersion, location: clone(location), usable: usable && (normalizedDurability?.remaining !== 0), durability: normalizedDurability });
 }
@@ -138,6 +145,8 @@ export function createArmorState({
     operations: {},
     resolutions: {},
     wearOperations: {},
+    wearEffects: {},
+    effectReceipts: {},
   });
 }
 
@@ -287,27 +296,60 @@ export function resolveArmorProtection(state, request, context, config) {
   failSchema(request?.schemaVersion ?? ARMOR_SCHEMA_VERSION, 'armor protection request');
   assertId(request?.operationId, 'operationId');
   assertId(request?.combatTransactionId, 'combatTransactionId');
-  assertId(request?.canonicalHitRegion, 'canonicalHitRegion');
   assertId(request?.targetParticipantId, 'targetParticipantId');
   if (request.targetParticipantId !== state.participantId) throw new RangeError('targetParticipantId must match armor state');
   if (!Number.isSafeInteger(request?.serverSequence) || request.serverSequence < 0) throw new RangeError('serverSequence must be a non-negative safe integer');
   const mappings = requireObject(config, 'hitRegionMappings', 'armor protection');
   const definitions = requireObject(config, 'itemDefinitions', 'armor protection');
   if (!config?.protectionPolicy || typeof config.protectionPolicy !== 'object') throw new TypeError('armor protection requires injected protectionPolicy');
+  assertId(config.protectionPolicy.policyVersion, 'protectionPolicy.policyVersion');
+  requireFunction(config, 'verifyCombatEffect', 'armor protection');
   const prior = Object.hasOwn(state.resolutions, request.combatTransactionId) ? state.resolutions[request.combatTransactionId] : null;
-  const digest = canonical({ request, protectionPolicyVersion: config.protectionPolicy.policyVersion });
+  const digest = canonical({
+    request,
+    protectionPolicyVersion: config.protectionPolicy.policyVersion,
+    wearPolicyVersion: config.wearPolicy?.policyVersion ?? null,
+  });
   if (prior) {
     if (prior.digest !== digest) return { state, proposal: deepFreeze({ accepted: false, reason: 'IdempotencyPayloadMismatch', combatTransactionId: request.combatTransactionId, schemaVersion: ARMOR_SCHEMA_VERSION }) };
     return { state, proposal: prior.proposal };
   }
   let proposal;
+  let verifiedEffect = null;
   let reason = validateContext(context, state.raidInstanceId, state.participantId);
   if (!reason && request.serverSequence <= state.lastServerSequence) reason = 'StaleSequence';
   if (!reason && context.raidStatus !== 'Active') reason = 'RaidInactive';
   if (!reason && context.participantStatus !== 'InRaid') reason = 'ParticipantUnavailable';
-  if (!reason && request.hitAccepted !== true) reason = 'HitNotAccepted';
-  if (!reason && !Array.isArray(mappings[request.canonicalHitRegion])) reason = 'UnknownHitRegion';
-  const coveredSlotIds = reason ? [] : mappings[request.canonicalHitRegion];
+  if (!reason) {
+    try {
+      verifiedEffect = structuredClone(config.verifyCombatEffect({
+        evidence: request.combatEvidence,
+        combatTransactionId: request.combatTransactionId,
+        raidInstanceId: state.raidInstanceId,
+        targetParticipantId: state.participantId,
+        context,
+      }));
+    } catch {
+      reason = 'CombatEvidenceRejected';
+    }
+    const verifiedEffectKeys = ['canonicalHitRegion', 'combatTransactionId', 'effectId', 'raidInstanceId', 'targetParticipantId'];
+    if (!reason && (!verifiedEffect || Object.keys(verifiedEffect).length !== verifiedEffectKeys.length
+      || verifiedEffectKeys.some(key => !Object.hasOwn(verifiedEffect, key))
+      || verifiedEffect.combatTransactionId !== request.combatTransactionId
+      || verifiedEffect.raidInstanceId !== state.raidInstanceId
+      || verifiedEffect.targetParticipantId !== state.participantId
+      || typeof verifiedEffect.effectId !== 'string' || !verifiedEffect.effectId.trim()
+      || typeof verifiedEffect.canonicalHitRegion !== 'string' || !verifiedEffect.canonicalHitRegion.trim())) {
+      reason = 'CombatEvidenceRejected';
+    }
+  }
+  if (!reason) {
+    const alreadyResolved = Object.values(state.resolutions)
+      .some(resolution => resolution.proposal.effectId === verifiedEffect.effectId);
+    if (alreadyResolved) reason = 'CombatEffectAlreadyResolved';
+  }
+  if (!reason && !Array.isArray(mappings[verifiedEffect.canonicalHitRegion])) reason = 'UnknownHitRegion';
+  const coveredSlotIds = reason ? [] : mappings[verifiedEffect.canonicalHitRegion];
   const coverage = reason ? [] : Object.values(state.items).filter(item =>
     item.location.kind === 'Slot'
     && coveredSlotIds.includes(item.location.slotId)
@@ -328,6 +370,8 @@ export function resolveArmorProtection(state, request, context, config) {
       accepted: true,
       reason: null,
       combatTransactionId: request.combatTransactionId,
+      effectId: verifiedEffect.effectId,
+      canonicalHitRegion: verifiedEffect.canonicalHitRegion,
       mitigationCategory: 'NoMitigation',
       boundedMitigationValue: 0,
       armorInstanceRefs: coverage.map(item => item.instanceId),
@@ -339,28 +383,47 @@ export function resolveArmorProtection(state, request, context, config) {
   } else if (!reason && config.protectionPolicy.mode === 'ApprovedMitigation') {
     requireFunction(config.protectionPolicy, 'resolveMitigation', 'approved mitigation');
     const max = assertNonNegative(config.protectionPolicy.maxMitigationValue, 'maxMitigationValue');
-    const resolved = config.protectionPolicy.resolveMitigation({ state, request, coverage, hitRegion: request.canonicalHitRegion });
+    const resolved = config.protectionPolicy.resolveMitigation({ state, request, coverage, hitRegion: verifiedEffect.canonicalHitRegion });
     if (!resolved || typeof resolved !== 'object') reason = 'InvalidMitigationProposal';
-    if (!reason && (typeof resolved.boundedMitigationValue !== 'number' || !Number.isFinite(resolved.boundedMitigationValue) || resolved.boundedMitigationValue < 0 || resolved.boundedMitigationValue > max)) reason = 'InvalidMitigationBounds';
+    if (!reason && (!Number.isSafeInteger(max)
+      || !Number.isSafeInteger(resolved.boundedMitigationValue)
+      || resolved.boundedMitigationValue < 0
+      || resolved.boundedMitigationValue > max)) reason = 'InvalidMitigationBounds';
     if (!reason && typeof resolved.mitigationCategory !== 'string') reason = 'InvalidMitigationProposal';
     if (!reason) {
       let wearProposals = [];
+      let wearPolicyVersion = null;
       if (config.wearPolicy) {
         if (config.wearPolicy.mode !== 'ApprovedDurability') reason = 'UnsupportedWearPolicy';
+        if (!reason) {
+          try { wearPolicyVersion = assertId(config.wearPolicy.policyVersion, 'wearPolicy.policyVersion'); }
+          catch { reason = 'UnsupportedWearPolicy'; }
+        }
         requireFunction(config.wearPolicy, 'resolveWear', 'approved durability');
         requireFunction(config.wearPolicy, 'verifyWearProposal', 'approved durability');
-        if (!reason) wearProposals = config.wearPolicy.resolveWear({ state, request, coverage, hitRegion: request.canonicalHitRegion });
+        if (!reason) wearProposals = config.wearPolicy.resolveWear({ state, request, coverage, hitRegion: verifiedEffect.canonicalHitRegion });
         if (!Array.isArray(wearProposals)) reason = 'InvalidWearProposal';
         if (!reason) {
           const normalized = [];
+          const seen = new Set();
           for (const wear of wearProposals) {
             const item = Object.hasOwn(state.items, wear?.armorInstanceId) ? state.items[wear.armorInstanceId] : null;
-            if (!item || !item.durability) { reason = 'InvalidWearProposal'; break; }
+            if (!item || !item.durability || !coverage.some(covered => covered.instanceId === item.instanceId)
+              || seen.has(item.instanceId)) { reason = 'InvalidWearProposal'; break; }
+            seen.add(item.instanceId);
+            if (item.durability.revision === Number.MAX_SAFE_INTEGER) { reason = 'DurabilityRevisionExhausted'; break; }
             const maximum = assertNonNegative(wear.maximum, 'wear.maximum');
             const remaining = assertNonNegative(wear.remaining, 'wear.remaining');
-            if (maximum !== item.durability.maximum || remaining > maximum || remaining > item.durability.remaining) { reason = 'InvalidWearProposal'; break; }
+            if (maximum !== item.durability.maximum || remaining > maximum || remaining >= item.durability.remaining) { reason = 'InvalidWearProposal'; break; }
             if (!config.wearPolicy.verifyWearProposal({ state, request, item, wear })) { reason = 'InvalidWearProposal'; break; }
-            normalized.push(deepFreeze({ armorInstanceId: item.instanceId, durabilitySchemaVersion: item.durability.durabilitySchemaVersion, maximum, remaining }));
+            normalized.push(deepFreeze({
+              armorInstanceId: item.instanceId,
+              durabilitySchemaVersion: item.durability.durabilitySchemaVersion,
+              maximum,
+              remaining,
+              preDurabilityRevision: item.durability.revision,
+              postDurabilityRevision: item.durability.revision + 1,
+            }));
           }
           wearProposals = normalized;
         }
@@ -369,10 +432,13 @@ export function resolveArmorProtection(state, request, context, config) {
         accepted: true,
         reason: null,
         combatTransactionId: request.combatTransactionId,
+        effectId: verifiedEffect.effectId,
+        canonicalHitRegion: verifiedEffect.canonicalHitRegion,
         mitigationCategory: resolved.mitigationCategory,
         boundedMitigationValue: resolved.boundedMitigationValue,
         armorInstanceRefs: coverage.map(item => item.instanceId),
         wearProposals,
+        wearPolicyVersion,
         resultReasonCodes: [],
         policyVersion: config.protectionPolicy.policyVersion,
         schemaVersion: ARMOR_SCHEMA_VERSION,
@@ -386,6 +452,8 @@ export function resolveArmorProtection(state, request, context, config) {
       accepted: false,
       reason,
       combatTransactionId: request.combatTransactionId,
+      effectId: verifiedEffect?.effectId ?? null,
+      canonicalHitRegion: verifiedEffect?.canonicalHitRegion ?? null,
       mitigationCategory: null,
       boundedMitigationValue: 0,
       armorInstanceRefs: [],
@@ -395,6 +463,7 @@ export function resolveArmorProtection(state, request, context, config) {
       schemaVersion: ARMOR_SCHEMA_VERSION,
     });
   }
+  if (!proposal.accepted) return { state, proposal };
   const resolution = deepFreeze({ digest, proposal });
   return {
     state: deepFreeze({
@@ -414,28 +483,53 @@ export function commitArmorWear(state, request, context, config) {
   if (!Number.isSafeInteger(request?.serverSequence) || request.serverSequence < 0) throw new RangeError('serverSequence must be a non-negative safe integer');
   const prior = Object.hasOwn(state.wearOperations, request.operationId) ? state.wearOperations[request.operationId] : null;
   const digest = canonical(request);
+  const resolution = Object.hasOwn(state.resolutions, request.combatTransactionId)
+    ? state.resolutions[request.combatTransactionId]
+    : null;
+  const effectId = resolution?.proposal.effectId ?? null;
+  const effectDigest = canonical({
+    effectId,
+    serverSequence: request.serverSequence,
+  });
   if (prior) {
     if (prior.digest !== digest) return { state, receipt: deepFreeze({ accepted: false, reason: 'IdempotencyPayloadMismatch', operationId: request.operationId }) };
     return { state, receipt: prior.receipt };
+  }
+  const committedEffect = effectId && Object.hasOwn(state.wearEffects, effectId)
+    ? state.wearEffects[effectId]
+    : null;
+  if (committedEffect) {
+    const receipt = committedEffect.digest === effectDigest
+      ? committedEffect.receipt
+      : deepFreeze({ accepted: false, reason: 'CombatEffectAlreadyCommitted', operationId: request.operationId, combatTransactionId: request.combatTransactionId });
+    return { state, receipt };
   }
   let reason = validateContext(context, state.raidInstanceId, state.participantId);
   if (!reason && request.serverSequence <= state.lastServerSequence) reason = 'StaleSequence';
   if (!reason && context.raidStatus !== 'Active') reason = 'RaidInactive';
   if (!reason && context.participantStatus !== 'InRaid') reason = 'ParticipantUnavailable';
-  const resolution = Object.hasOwn(state.resolutions, request.combatTransactionId) ? state.resolutions[request.combatTransactionId] : null;
   if (!reason && (!resolution || !resolution.proposal.accepted)) reason = 'ProtectionUnavailable';
   if (!reason && resolution.proposal.wearProposals.length === 0) reason = 'NoWearProposal';
-  if (!reason && !config?.wearPolicy) reason = 'UnsupportedWearPolicy';
+  if (!reason && (!config?.wearPolicy || config.wearPolicy.mode !== 'ApprovedDurability'
+    || config.wearPolicy.policyVersion !== resolution.proposal.wearPolicyVersion)) reason = 'UnsupportedWearPolicy';
   let nextItems = state.items;
   if (!reason) {
     nextItems = { ...state.items };
     for (const wear of resolution.proposal.wearProposals) {
       const item = Object.hasOwn(nextItems, wear.armorInstanceId) ? nextItems[wear.armorInstanceId] : null;
-      if (!item?.durability || wear.durabilitySchemaVersion !== item.durability.durabilitySchemaVersion || wear.maximum !== item.durability.maximum || wear.remaining > item.durability.remaining) {
+      if (!item?.durability || wear.durabilitySchemaVersion !== item.durability.durabilitySchemaVersion
+        || wear.maximum !== item.durability.maximum || wear.remaining > item.durability.remaining
+        || wear.preDurabilityRevision !== item.durability.revision
+        || wear.postDurabilityRevision !== item.durability.revision + 1) {
         reason = 'InvalidWearProposal';
         break;
       }
-      nextItems[item.instanceId] = createArmorItem({ ...item, usable: wear.remaining > 0, durability: { durabilitySchemaVersion: wear.durabilitySchemaVersion, maximum: wear.maximum, remaining: wear.remaining } });
+      nextItems[item.instanceId] = createArmorItem({ ...item, usable: wear.remaining > 0, durability: {
+        durabilitySchemaVersion: wear.durabilitySchemaVersion,
+        maximum: wear.maximum,
+        remaining: wear.remaining,
+        revision: wear.postDurabilityRevision,
+      } });
     }
   }
   const receipt = deepFreeze({
@@ -451,6 +545,102 @@ export function commitArmorWear(state, request, context, config) {
     revision: receipt.revision,
     lastServerSequence: reason ? state.lastServerSequence : request.serverSequence,
     wearOperations: { ...state.wearOperations, [request.operationId]: { digest, receipt } },
+    wearEffects: reason ? state.wearEffects : {
+      ...state.wearEffects,
+      [effectId]: { digest: effectDigest, receipt },
+    },
   });
   return { state: nextState, receipt };
+}
+
+export function applyArmorCombatEffect(state, request, context, config) {
+  const resolved = resolveArmorProtection(state, request, context, config);
+  if (!resolved.proposal.accepted) return { state, proposal: resolved.proposal, receipt: null };
+  const proposal = resolved.proposal;
+  const priorReceipt = Object.hasOwn(state.effectReceipts, proposal.effectId)
+    ? state.effectReceipts[proposal.effectId]
+    : null;
+  if (priorReceipt) return { state, proposal, receipt: priorReceipt };
+
+  const nextItems = { ...resolved.state.items };
+  for (const wear of proposal.wearProposals) {
+    const item = Object.hasOwn(nextItems, wear.armorInstanceId) ? nextItems[wear.armorInstanceId] : null;
+    if (!item?.durability || wear.durabilitySchemaVersion !== item.durability.durabilitySchemaVersion
+      || wear.maximum !== item.durability.maximum || wear.remaining >= item.durability.remaining
+      || wear.preDurabilityRevision !== item.durability.revision
+      || wear.postDurabilityRevision !== item.durability.revision + 1) {
+      return {
+        state,
+        proposal: deepFreeze({ ...proposal, accepted: false, reason: 'InvalidWearProposal', resultReasonCodes: ['InvalidWearProposal'] }),
+        receipt: null,
+      };
+    }
+    nextItems[item.instanceId] = createArmorItem({ ...item, usable: wear.remaining > 0, durability: {
+      durabilitySchemaVersion: wear.durabilitySchemaVersion,
+      maximum: wear.maximum,
+      remaining: wear.remaining,
+      revision: wear.postDurabilityRevision,
+    } });
+  }
+
+  const hasWear = proposal.wearProposals.length > 0;
+  const nextRevision = state.revision + (hasWear ? 1 : 0);
+  if (!Number.isSafeInteger(nextRevision)) {
+    return {
+      state,
+      proposal: deepFreeze({ ...proposal, accepted: false, reason: 'ArmorRevisionExhausted', resultReasonCodes: ['ArmorRevisionExhausted'] }),
+      receipt: null,
+    };
+  }
+  const nextState = deepFreeze({
+    ...resolved.state,
+    items: hasWear ? nextItems : resolved.state.items,
+    revision: nextRevision,
+  });
+  const receipt = deepFreeze({
+    accepted: true,
+    effectId: proposal.effectId,
+    combatTransactionId: proposal.combatTransactionId,
+    policyVersion: proposal.policyVersion,
+    wearPolicyVersion: proposal.wearPolicyVersion ?? null,
+    armorPreimageRevision: state.revision,
+    armorPostimageRevision: nextState.revision,
+    armorPreimageDigest: createHash('sha256').update(canonical(state.items)).digest('hex'),
+    armorPostimageDigest: createHash('sha256').update(canonical(nextState.items)).digest('hex'),
+    boundedMitigationValue: proposal.boundedMitigationValue,
+    mitigationCategory: proposal.mitigationCategory,
+    wearProposals: proposal.wearProposals,
+    schemaVersion: ARMOR_SCHEMA_VERSION,
+  });
+  const effectReceipts = { ...nextState.effectReceipts, [proposal.effectId]: receipt };
+  if (!hasWear) return { state: deepFreeze({ ...nextState, effectReceipts }), proposal, receipt };
+
+  const wearOperationId = `${proposal.effectId}:armor-wear`;
+  const wearReceipt = deepFreeze({
+    accepted: true,
+    reason: null,
+    operationId: wearOperationId,
+    combatTransactionId: proposal.combatTransactionId,
+    revision: nextState.revision,
+  });
+  const effectDigest = canonical({
+    effectId: proposal.effectId,
+    serverSequence: request.serverSequence,
+  });
+  return {
+    state: deepFreeze({
+      ...nextState,
+      effectReceipts,
+      wearOperations: {
+        ...nextState.wearOperations,
+        [wearOperationId]: { digest: canonical({ operationId: wearOperationId, combatTransactionId: proposal.combatTransactionId, serverSequence: request.serverSequence }), receipt: wearReceipt },
+      },
+      wearEffects: {
+        ...nextState.wearEffects,
+        [proposal.effectId]: { digest: effectDigest, receipt: wearReceipt },
+      },
+    }),
+    proposal,
+    receipt,
+  };
 }

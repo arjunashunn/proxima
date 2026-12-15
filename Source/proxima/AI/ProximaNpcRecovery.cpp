@@ -76,6 +76,52 @@ namespace
             return false;
         }
     }
+
+    bool HasSameOriginalEquipment(const FProximaNpcRecoveryIdentity& A,
+        const FProximaNpcRecoveryIdentity& B)
+    {
+        if (A.OriginalEquipment.Num() != B.OriginalEquipment.Num()) return false;
+        TMap<FGuid, const FProximaInventoryItem*> ById;
+        for (const FProximaInventoryItem& Item : A.OriginalEquipment) ById.Add(Item.InstanceId, &Item);
+        for (const FProximaInventoryItem& Item : B.OriginalEquipment)
+        {
+            const FProximaInventoryItem* const* Previous = ById.Find(Item.InstanceId);
+            if (!Previous || (*Previous)->DefinitionId != Item.DefinitionId ||
+                (*Previous)->Quantity != Item.Quantity || (*Previous)->RaidInstanceId != Item.RaidInstanceId ||
+                (*Previous)->ProvenanceSource != Item.ProvenanceSource ||
+                (*Previous)->TransferHistory != Item.TransferHistory) return false;
+        }
+        return true;
+    }
+
+    bool IsCompatibleTransition(const FProximaNpcRecoveryIdentity& Previous,
+        const FProximaNpcRecoveryIdentity& Candidate, bool bSameRevision)
+    {
+        if (Previous.NpcEntityId != Candidate.NpcEntityId ||
+            Previous.Role != Candidate.Role || Previous.WeaponInstanceId != Candidate.WeaponInstanceId ||
+            !HasSameOriginalEquipment(Previous, Candidate))
+            return false;
+        if ((Previous.Lifecycle == EProximaNpcRecoveryLifecycle::DeathPending &&
+             Candidate.Lifecycle == EProximaNpcRecoveryLifecycle::Alive) ||
+            (Previous.Lifecycle == EProximaNpcRecoveryLifecycle::DeathCommitted &&
+             Candidate.Lifecycle != EProximaNpcRecoveryLifecycle::DeathCommitted)) return false;
+        if (Previous.DeathEventId.IsValid() && Previous.DeathEventId != Candidate.DeathEventId)
+            return false;
+        if (Previous.Lifecycle == EProximaNpcRecoveryLifecycle::DeathCommitted &&
+            (Previous.CorpseContainerId != Candidate.CorpseContainerId ||
+             Previous.LootCustodyId != Candidate.LootCustodyId ||
+             Previous.ConsequenceId != Candidate.ConsequenceId ||
+             Candidate.CustodyRevision < Previous.CustodyRevision))
+            return false;
+        if (bSameRevision &&
+            (Previous.Lifecycle != Candidate.Lifecycle || Previous.DeathEventId != Candidate.DeathEventId ||
+             Previous.CorpseContainerId != Candidate.CorpseContainerId ||
+             Previous.LootCustodyId != Candidate.LootCustodyId ||
+             Previous.CustodyRevision != Candidate.CustodyRevision ||
+             Previous.ConsequenceId != Candidate.ConsequenceId))
+            return false;
+        return true;
+    }
 }
 
 bool ProximaNpcRecovery::ValidateIdentitySnapshot(const FProximaNpcRecoveryIdentitySnapshot& Snapshot,
@@ -117,6 +163,30 @@ bool ProximaNpcRecovery::ValidateIdentitySnapshot(const FProximaNpcRecoveryIdent
             if (ItemIds.Contains(Item.InstanceId)) return false;
             ItemIds.Add(Item.InstanceId);
         }
+    }
+    for (const FGuid& NpcId : NpcIds)
+        if (ItemIds.Contains(NpcId)) return false;
+    return true;
+}
+
+bool ProximaNpcRecovery::ValidateIdentitySnapshotTransition(
+    const FProximaNpcRecoveryIdentitySnapshot& Previous,
+    const FProximaNpcRecoveryIdentitySnapshot& Candidate,
+    const FGuid& ExpectedRaidId, const FString& ExpectedCatalogDigest,
+    const TArray<FProximaNpcRecoveryExpectedEncounter>& ExpectedEncounters)
+{
+    if (!ValidateIdentitySnapshot(Previous, ExpectedRaidId, ExpectedCatalogDigest, ExpectedEncounters) ||
+        !ValidateIdentitySnapshot(Candidate, ExpectedRaidId, ExpectedCatalogDigest, ExpectedEncounters) ||
+        Candidate.Revision < Previous.Revision) return false;
+
+    TMap<FString, const FProximaNpcRecoveryIdentity*> PreviousByKey;
+    for (const FProximaNpcRecoveryIdentity& Identity : Previous.Encounters)
+        PreviousByKey.Add(Identity.EncounterKey, &Identity);
+    for (const FProximaNpcRecoveryIdentity& Identity : Candidate.Encounters)
+    {
+        const FProximaNpcRecoveryIdentity* const* Earlier = PreviousByKey.Find(Identity.EncounterKey);
+        if (!Earlier || !IsCompatibleTransition(**Earlier, Identity, Candidate.Revision == Previous.Revision))
+            return false;
     }
     return true;
 }

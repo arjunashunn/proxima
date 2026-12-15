@@ -51,6 +51,7 @@ public:
 	AProximaGameMode();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Logout(AController* Exiting) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Proxima|Raid")
@@ -76,6 +77,11 @@ public:
 	bool StartLocalRaidForParticipant(AProximaCharacter* Character, FName MapId,
 		FProximaLocalRaidStartupCompletion Completion, FString& OutFailureReason);
 	FProximaRaidParticipantAdmissionPolicy MakeCurrentServiceAdmissionPolicy();
+	// World-loot async stages must check this before issuing work or publishing actors.
+	bool IsLocalRaidStartupPendingForWorldLoot(FName MapId, const FGuid& RaidId,
+		const FProximaParticipantId& ParticipantId, const FString& AdmissionId) const;
+	bool IsPendingLocalRaidStartupParticipant(const AProximaCharacter* Character,
+		const FProximaParticipantId& ParticipantId) const;
 
 	FProximaNpcDeathReceipt HandleNpcDeathOnServer(const FProximaNpcDeathEvent& DeathEvent);
 	FProximaNpcDeathHandler MakeNpcDeathHandlerOnServer();
@@ -137,6 +143,7 @@ private:
 	friend class UProximaExtractionComponent;
 	friend class FProximaRaidLifecycleTest;
 	friend class FProximaNpcReceiptParsingTest;
+	friend class FProximaLocalRaidStartupTimeoutTest;
 
 	static bool TryParseNpcEquipmentItem(const TSharedPtr<FJsonValue>& Value,
 		const FGuid& ExpectedRaidId, const TArray<FProximaInventoryItem>& ExpectedItems,
@@ -158,11 +165,12 @@ private:
 	void HandleLocalStartupTimeout();
 	void TryStartConfiguredLocalRaid();
 	bool LoadRuntimeCatalog(FString& OutFailure);
+	bool CanContinueLocalRaidStartup() const;
 	bool ComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId, FString& OutFailure);
 	void RecoverAndComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId,
-		const FProximaParticipantId& ParticipantId, FProximaLocalRaidStartupCompletion Completion);
+		const FProximaParticipantId& ParticipantId);
 	void FinishLocalRaidStartup(bool bSucceeded, const FProximaParticipantId& ParticipantId,
-		const FString& Failure, FProximaLocalRaidStartupCompletion Completion);
+		const FString& Failure);
 	void RouteLootRecoveryNotices();
 	void RefreshProviderReadiness();
 	void RetryLiveLootClaimRecovery();
@@ -215,4 +223,8 @@ private:
 	bool bServiceAdmissionResumed = false;
 	bool bServiceWeaponStateVerified = false;
 	bool bLocalRaidStartupFlowStarted = false;
+	bool bLocalRaidStartupFinished = false;
+	bool bLocalRaidStartupTimedOut = false;
+	TWeakObjectPtr<AProximaCharacter> LocalRaidStartupCharacter;
+	FProximaLocalRaidStartupCompletion LocalRaidStartupCompletion;
 };

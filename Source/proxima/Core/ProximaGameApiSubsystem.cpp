@@ -433,11 +433,20 @@ bool UProximaGameApiSubsystem::RequestRaidAdmission(
 	const FString& RaidId,
 	const FString& IdempotencyKey,
 	FProximaGameApiCompletion Completion,
-	FString& OutFailureReason)
+	FString& OutFailureReason,
+	TFunction<bool()> IsStillWanted)
 {
-	if (!IsValidServiceId(RaidId) || !IsValidServiceId(IdempotencyKey))
+	OutFailureReason.Reset();
+	if (!IsValidServiceId(RaidId) || !IsValidServiceId(IdempotencyKey) ||
+		!IsLocalListenServerMode() || LocalRaidAdmissionIdempotencyKey != IdempotencyKey ||
+		LocalRaidTravelMapId.IsNone())
 	{
-		OutFailureReason = TEXT("Raid ID or admission idempotency key is invalid.");
+		OutFailureReason = TEXT("Raid admission requires the current local startup idempotency key and travel context.");
+		return false;
+	}
+	if (IsStillWanted && !IsStillWanted())
+	{
+		OutFailureReason = TEXT("Raid startup no longer wants this admission request.");
 		return false;
 	}
 
@@ -447,10 +456,28 @@ bool UProximaGameApiSubsystem::RequestRaidAdmission(
 	TWeakObjectPtr<UProximaGameApiSubsystem> WeakThis(this);
 	return QueueRequest(TEXT("GET"), FString::Printf(TEXT("/v1/raids/%s/admission"), *RaidId),
 		nullptr, ECredentialScope::Server, FProximaGameApiCompletion::CreateLambda(
-			[WeakThis, RaidId, Body, Completion](const FProximaGameApiResponse& Existing)
+			[WeakThis, RaidId, IdempotencyKey, Body, Completion,
+				IsStillWanted = MoveTemp(IsStillWanted)](const FProximaGameApiResponse& Existing)
 			{
 				UProximaGameApiSubsystem* Api = WeakThis.Get();
 				if (!Api) return;
+				const TFunction<bool()> IsAdmissionStillWanted = [WeakThis, IdempotencyKey, IsStillWanted]()
+				{
+					const UProximaGameApiSubsystem* CurrentApi = WeakThis.Get();
+					return CurrentApi &&
+						CurrentApi->LocalRaidAdmissionIdempotencyKey == IdempotencyKey &&
+						!CurrentApi->LocalRaidTravelMapId.IsNone() &&
+						(!IsStillWanted || IsStillWanted());
+				};
+				const bool bStillCurrent = IsAdmissionStillWanted();
+				if (!bStillCurrent)
+				{
+					FProximaGameApiResponse Cancelled;
+					Cancelled.ErrorCode = FName(TEXT("ADMISSION_REQUEST_CANCELLED"));
+					Cancelled.ErrorMessage = TEXT("Startup ended before the admission lookup completed; no admission POST was sent.");
+					Completion.ExecuteIfBound(Cancelled);
+					return;
+				}
 				if (Existing.bSucceeded)
 				{
 					FProximaGameApiResponse Resumed = Existing;
@@ -463,17 +490,41 @@ bool UProximaGameApiSubsystem::RequestRaidAdmission(
 					Completion.ExecuteIfBound(Existing);
 					return;
 				}
-				FString Failure;
-				if (!Api->QueueRequest(TEXT("POST"), FString::Printf(TEXT("/v1/raids/%s/admission"), *RaidId),
-					Body, ECredentialScope::Server, Completion, Failure))
+				// Recheck immediately before the side-effecting POST; the lookup can outlive startup.
+				ContinueAdmissionAfterLookup(IsAdmissionStillWanted, [Api, RaidId, Body, Completion]()
 				{
-					FProximaGameApiResponse Rejected;
-					Rejected.ErrorCode = FName(TEXT("ADMISSION_REQUEST_UNAVAILABLE"));
-					Rejected.ErrorMessage = Failure;
-					Rejected.bRetryable = true;
-					Completion.ExecuteIfBound(Rejected);
-				}
+					FString Failure;
+					if (!Api->QueueRequest(TEXT("POST"), FString::Printf(TEXT("/v1/raids/%s/admission"), *RaidId),
+						Body, ECredentialScope::Server, Completion, Failure))
+					{
+						FProximaGameApiResponse Rejected;
+						Rejected.ErrorCode = FName(TEXT("ADMISSION_REQUEST_UNAVAILABLE"));
+						Rejected.ErrorMessage = Failure;
+						Rejected.bRetryable = true;
+						Completion.ExecuteIfBound(Rejected);
+					}
+				}, Completion);
 			}), OutFailureReason);
+}
+
+void UProximaGameApiSubsystem::ContinueAdmissionAfterLookup(
+	const TFunction<bool()>& IsStillWanted,
+	TFunction<void()> QueuePost,
+	FProximaGameApiCompletion Completion)
+{
+	if (!IsStillWanted || !IsStillWanted())
+	{
+		FProximaGameApiResponse Cancelled;
+		Cancelled.ErrorCode = FName(TEXT("ADMISSION_REQUEST_CANCELLED"));
+		Cancelled.ErrorMessage = TEXT("Startup ended before admission creation; no admission POST was sent.");
+		Completion.ExecuteIfBound(Cancelled);
+		return;
+	}
+
+	if (QueuePost)
+	{
+		QueuePost();
+	}
 }
 
 bool UProximaGameApiSubsystem::RequestNpcDeath(

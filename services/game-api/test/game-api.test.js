@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { issueLocalSessionLease, revokeLocalSessionLease } from '../src/local-session-issuer.js';
 import { loadIconProjection } from '../src/icon-projection.js';
 import { loadSecurityProbationPolicy } from '../src/security-probation-policy.js';
+import { LocalCombatLedger } from '../src/local-combat-ledger.js';
 import { startLocalListenServerFromEnvironment } from '../src/local-config.js';
 import {
   createGameApiServer,
@@ -21,6 +22,23 @@ import {
 } from '../src/index.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+
+function testMissionAuthorities(catalog) {
+  return {
+    readinessAuthority: {
+      withReadiness(binding, action) {
+        if (!catalog.missions.get(binding.mission_id)?.available) return null;
+        const now = Date.now();
+        return action({
+          schema_version: 1, binding, issued_at_ms: now, expires_at_ms: now + 1000,
+          lease_id: 'test-lease', proof: 'test-proof',
+        });
+      },
+      verifyReadiness: () => true,
+    },
+    missionEvidenceAuthority: { verifyEvidence: () => true },
+  };
+}
 
 function fixture(t, options = {}) {
   const directory = mkdtempSync(join(HERE, '.game-api-'));
@@ -41,6 +59,7 @@ function fixture(t, options = {}) {
       playerToken: PLAYER_TOKEN,
       serverToken: SERVER_TOKEN,
       catalog: options.missionCatalog,
+      ...(options.missionCatalog ? testMissionAuthorities(options.missionCatalog) : {}),
     })
     : options.missionProvider ?? null;
   const raidConfigs = new Map([['raid-maintenance', {
@@ -463,7 +482,7 @@ test('legacy unknown events are quarantined without blocking or granting later a
   const legacy = new DatabaseSync(f.filename);
   legacy.exec(`DROP TABLE local_mission_event_eligibility;
     DROP TABLE local_session_lease; DROP TABLE local_custody_clock;
-    DROP TABLE local_session_credential_history; DROP TABLE local_ammo_operations;
+    DROP TABLE local_session_credential_history; DROP TABLE local_shot_effect_completions; DROP TABLE local_ammo_operations;
     DROP TABLE local_weapon_magazines; PRAGMA user_version = 12;`);
   legacy.close();
   const migrated = createLocalPlayerStore(f.filename);
@@ -477,6 +496,7 @@ test('legacy unknown events are quarantined without blocking or granting later a
   const provider = createLocalMissionProvider({
     playerStore: migrated, progressionDatabasePath: join(f.directory, 'legacy-progress.sqlite'),
     localAuthenticator: f.authenticator, playerToken: PLAYER_TOKEN, serverToken: SERVER_TOKEN, catalog,
+    ...testMissionAuthorities(catalog),
   });
   try {
     assert.equal(migrated.getPendingMissionEvents('account-local')[0].eligibility_state, 'UNKNOWN');
@@ -619,6 +639,7 @@ test('shipboard mission catalog persists accepted goals and processes extraction
     playerToken: PLAYER_TOKEN,
     serverToken: SERVER_TOKEN,
     catalog: testCatalog,
+    ...testMissionAuthorities(testCatalog),
   });
   try {
     const recovered = await recoveredProvider.getProviderViews({
@@ -961,6 +982,20 @@ test('civilian probation blocks mission acceptance until successful extraction i
   assert.equal(initialProbation.status, 'CLEARED');
   assert.equal(initialProbation.effect, 'NONE');
   assert.equal(initialProbation.consequence_id, null);
+  const activeMissionId = 'shipboard-transit-concourse-return';
+  const existingAcceptance = await fetch(`${baseUrl}/v1/missions/${activeMissionId}/accept`, {
+    method: 'POST',
+    headers: headers(PLAYER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      idempotency_key: 'existing-mission-acceptance',
+      expected_account_id: 'account-local',
+    }),
+  });
+  assert.equal(existingAcceptance.status, 200);
+  const initialViews = await fetch(`${baseUrl}/v1/missions/provider-views`, { headers: headers(PLAYER_TOKEN) });
+  const initialActive = (await initialViews.json()).missions.find((mission) => mission.mission_id === activeMissionId);
+  assert.equal(initialActive.status, 'Active');
   const admissionResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
     method: 'POST',
     headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
@@ -996,6 +1031,38 @@ test('civilian probation blocks mission acceptance until successful extraction i
     body: JSON.stringify(civilian),
   });
   assert.equal(deathResponse.status, 200, await deathResponse.clone().text());
+  const deathReceipt = await deathResponse.json();
+  assert.deepEqual(Object.keys(deathReceipt).sort(), ['consequence_id', 'event_id', 'ok', 'replayed']);
+  assert.equal(deathReceipt.event_id, civilian.event_id);
+  assert.equal(deathReceipt.replayed, false);
+  const persisted = new DatabaseSync(f.filename);
+  try {
+    persisted.prepare('UPDATE local_npc_deaths SET receipt_json = ? WHERE event_id = ?')
+      .run(JSON.stringify({ ...deathReceipt, consequence: { status: 'ACTIVE' } }), civilian.event_id);
+  } finally {
+    persisted.close();
+  }
+  const legacyReplay = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(civilian),
+  });
+  assert.equal(legacyReplay.status, 200);
+  assert.deepEqual(await legacyReplay.json(), { ...deathReceipt, replayed: true });
+
+  const gatedViewsResponse = await fetch(`${baseUrl}/v1/missions/provider-views`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(gatedViewsResponse.status, 200);
+  const gatedViews = await gatedViewsResponse.json();
+  assert.equal(gatedViews.security_probation.status, 'ACTIVE');
+  for (const mission of gatedViews.missions) {
+    assert.equal(mission.available, false);
+    assert.equal(mission.unavailable_reason, 'SECURITY_PROBATION_ACTIVE');
+  }
+  const gatedActive = gatedViews.missions.find((mission) => mission.mission_id === activeMissionId);
+  assert.equal(gatedActive.status, 'Active');
+  assert.deepEqual(gatedActive.objectives, initialActive.objectives);
 
   const missionUrl = `${baseUrl}/v1/missions/shipboard-maintenance-bay-return/accept`;
   const acceptRequest = () => fetch(missionUrl, {
@@ -1113,10 +1180,71 @@ test('civilian probation blocks mission acceptance until successful extraction i
   });
   assert.equal(replayDeath.replayed, true);
   assert.equal(f.store.getSecurityProbation('account-local').status, 'CLEARED');
+  const replayResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(civilian),
+  });
+  assert.equal(replayResponse.status, 200);
+  assert.deepEqual(await replayResponse.json(), { ...deathReceipt, replayed: true });
 
   const allowed = await acceptRequest();
   assert.equal(allowed.status, 200, await allowed.clone().text());
   assert.equal((await allowed.json()).receipt.accepted, true);
+  const recoveredViewsResponse = await fetch(`${baseUrl}/v1/missions/provider-views`, {
+    headers: headers(PLAYER_TOKEN),
+  });
+  assert.equal(recoveredViewsResponse.status, 200);
+  const recoveredViews = await recoveredViewsResponse.json();
+  assert.equal(recoveredViews.security_probation.status, 'CLEARED');
+  assert.equal(recoveredViews.missions.find((mission) =>
+    mission.mission_id === 'shipboard-maintenance-bay-return').available, true);
+});
+
+test('probation view gating preserves mission lifecycle and objective progress', async (t) => {
+  const missions = ['Active', 'Completed', 'Unavailable'].map((status, index) => ({
+    mission_id: `mission-${index}`,
+    provider_id: 'test-provider',
+    title: `Mission ${index}`,
+    status,
+    available: status !== 'Unavailable',
+    unavailable_reason: status === 'Unavailable' ? 'RUNTIME_AUTHORITY_UNAVAILABLE' : null,
+    objectives: [{ description: 'Objective', committed_count: index, required_count: 2, status }],
+  }));
+  const f = fixture(t, {
+    missionProvider: { async getProviderViews() { return { provider_id: 'test-provider', missions }; } },
+  });
+  const baseUrl = await listen(f.server);
+  const admissionResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'view-gate-admission' }),
+  });
+  assert.equal(admissionResponse.status, 200);
+  const admission = await admissionResponse.json();
+  const death = await fetch(`${baseUrl}/v1/raids/raid-maintenance/deaths`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      event_id: '11000000000000000000000000000005',
+      raid_instance_id: admission.raid_instance_id,
+      victim: { entity_id: '22000000000000000000000000000005', role: 'Civilian' },
+      instigator_player_id: admission.participant_id,
+      weapon: { instance_id: '33000000000000000000000000000005', definition_id: 'test-weapon' },
+      damage: 50,
+      final_damage_source: 'BallisticHitscan',
+      equipment_items: [],
+    }),
+  });
+  assert.equal(death.status, 200);
+  const response = await fetch(`${baseUrl}/v1/missions/provider-views`, { headers: headers(PLAYER_TOKEN) });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).missions, missions.map((mission) => ({
+    ...mission,
+    available: false,
+    unavailable_reason: 'SECURITY_PROBATION_ACTIVE',
+  })));
 });
 
 test('external mission acceptance fails closed rather than racing probation', async (t) => {
@@ -1986,7 +2114,7 @@ test('migrates v4 corpse custody schema without losing existing database content
   const migrated = createLocalPlayerStore(filename);
   migrated.close();
   const verify = new DatabaseSync(filename);
-  assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 17);
+  assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 18);
   assert.equal(verify.prepare(`SELECT snapshot_revision FROM local_corpse_custody
     WHERE corpse_container_id = 'legacy-corpse'`).get().snapshot_revision, 1);
   assert.equal(verify.prepare(`SELECT COUNT(*) AS count FROM local_corpse_claims`).get().count, 0);
@@ -2008,6 +2136,7 @@ test('upgrades v11 to preserve prior data and track extraction ammo consumption'
     DROP TABLE local_session_lease;
     DROP TABLE local_custody_clock;
     DROP TABLE local_session_credential_history;
+    DROP TABLE local_shot_effect_completions;
     DROP TABLE local_ammo_operations;
     DROP TABLE local_weapon_magazines;
     PRAGMA user_version = 11;
@@ -2019,7 +2148,7 @@ test('upgrades v11 to preserve prior data and track extraction ammo consumption'
   upgraded.close();
   const verify = new DatabaseSync(filename);
   try {
-    assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 17);
+    assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 18);
     assert.equal(verify.prepare(`SELECT COUNT(*) AS count FROM local_audit
       WHERE event = 'BEFORE_AMMO_MIGRATION'`).get().count, 1);
     assert.equal(verify.prepare(`SELECT COUNT(*) AS count FROM local_extraction_ammo_consumption`).get().count, 0);
@@ -2031,10 +2160,19 @@ test('upgrades v11 to preserve prior data and track extraction ammo consumption'
 test('upgrades every intermediate ammo and lease schema independently', (t) => {
   const directory = mkdtempSync(join(HERE, '.game-api-migration-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  for (const version of [13, 14, 15, 16]) {
+  for (const version of [13, 14, 15, 16, 17]) {
     const filename = join(directory, `v${version}.sqlite`);
     createLocalPlayerStore(filename).close();
     const db = new DatabaseSync(filename);
+    db.exec('DROP TABLE local_shot_effect_completions;');
+    if (version === 17) {
+      db.prepare(`INSERT INTO local_ammo_operations
+        (operation_id, payload_digest, raid_id, raid_instance_id, participant_id, account_id,
+         weapon_instance_id, status, effect_status, effect_id, request_json, receipt_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'COMMITTED', 'PENDING', ?, '{}', '{}', '2026-01-01')`)
+        .run('10000000000000000000000000000001', 'a'.repeat(64), 'raid', '10000000000000000000000000000002',
+          'participant', 'account', '10000000000000000000000000000003', '10000000000000000000000000000004');
+    }
     if (version < 17) {
       for (const column of ['acknowledgement_json', 'acknowledged_digest', 'acknowledged_revision',
         'acknowledged_epoch', 'projection_status']) {
@@ -2048,8 +2186,12 @@ test('upgrades every intermediate ammo and lease schema independently', (t) => {
     db.close();
     createLocalPlayerStore(filename).close();
     const verify = new DatabaseSync(filename);
-    assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 17);
+    assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 18);
     assert.ok(verify.prepare("SELECT name FROM pragma_table_info('local_ammo_operations') WHERE name = 'acknowledgement_json'").get());
+    if (version === 17) {
+      assert.equal(verify.prepare("SELECT effect_status FROM local_ammo_operations").get().effect_status, 'PENDING');
+      assert.equal(verify.prepare("SELECT count(*) AS count FROM local_shot_effect_completions").get().count, 0);
+    }
     verify.close();
   }
 });
@@ -2176,6 +2318,94 @@ test('leased ammo operations persist exact replay, rejection, and unresolved sho
   assert.equal((await (await post(fire)).json()).replayed, true);
   const fireAck = await acknowledge(fired);
   assert.equal(fireAck.effect_status, 'PENDING');
+  const targetId = '00000000000000000000000000000801';
+  let evidenceMode = 'invalid';
+  let baselineHealth = 10;
+  const combatSource = {
+    async resolveTargetBaseline({ raid_instance_id, target_id }) {
+      return { schema_version: 1, raid_instance_id, target_id, entity_kind: 'GUARD',
+        initial_health: baselineHealth, max_health: 10, baseline_id: 'encounter-baseline', baseline_digest: 'b'.repeat(64) };
+    },
+    async getValidatedShot({ binding }) {
+      if (evidenceMode === 'throw') throw new Error('evidence source failure');
+      if (evidenceMode === 'boolean') return true;
+      return { schema_version: 1, binding: evidenceMode === 'invalid' ? { ...binding, effect_id: targetId } : binding,
+        outcome: 'HIT', target_id: targetId, damage: evidenceMode === 'lethal' ? 6 : 4,
+        evidence_id: `evidence-${evidenceMode === 'reuse' ? fire.effect.effect_id : binding.effect_id}`,
+        evidence_digest: 'c'.repeat(64) };
+    },
+  };
+  assert.throws(() => new LocalCombatLedger(f.filename, { session: { epoch, credential: SERVER_TOKEN } }), TypeError);
+  const identity = {
+    raidId: 'raid-maintenance', raidInstanceId: initial.raid_instance_id,
+    participantId: initial.participant_id, operationId: fire.operation_id,
+  };
+  const target = { raidInstanceId: initial.raid_instance_id, targetId };
+  const ledger = new LocalCombatLedger(f.filename, { session: { epoch, credential: SERVER_TOKEN }, evidenceSource: combatSource });
+  evidenceMode = 'valid';
+  assert.equal((await ledger.applyShot(identity)).code, 'TARGET_BASELINE_UNAVAILABLE');
+  assert.equal((await ledger.registerTarget(target)).ok, true);
+  assert.equal((await ledger.registerTarget(target)).replayed, true);
+  baselineHealth = 9;
+  assert.equal((await ledger.registerTarget(target)).code, 'TARGET_BASELINE_CONFLICT');
+  baselineHealth = 10;
+  evidenceMode = 'invalid';
+  assert.equal((await ledger.applyShot(identity)).code, 'SHOT_EVIDENCE_UNVERIFIED');
+  evidenceMode = 'boolean';
+  assert.equal((await ledger.applyShot(identity)).code, 'SHOT_EVIDENCE_UNVERIFIED');
+  assert.equal(ledger.getTarget(target).target.health, 10);
+  evidenceMode = 'throw';
+  await assert.rejects(ledger.applyShot(identity), /evidence source failure/);
+  assert.equal(ledger.getTarget(target).target.health, 10);
+  evidenceMode = 'valid';
+  const applied = await Promise.all([ledger.applyShot(identity), ledger.applyShot(identity)]);
+  assert.deepEqual(applied.map((value) => value.replayed).sort(), [false, true]);
+  assert.equal(ledger.getTarget(target).target.health, 6);
+  assert.equal(ledger.getTarget(target).target.revision, 2);
+  assert.equal(ledger.getShot({ operationId: fire.operation_id }).result.resulting_health, 6);
+  ledger.close();
+  const pendingPath = `${baseUrl}/v1/ammo/pending-effects`;
+  assert.equal((await fetch(pendingPath, { headers: headers(PLAYER_TOKEN) })).status, 403);
+  assert.equal((await fetch(`${pendingPath}?after=bad`, { headers: headers(SERVER_TOKEN) })).status, 400);
+  assert.equal((await fetch(`${pendingPath}?after=${fire.operation_id}&after=${fire.operation_id}`, {
+    headers: headers(SERVER_TOKEN),
+  })).status, 400);
+  const pending = await (await fetch(pendingPath, { headers: headers(SERVER_TOKEN) })).json();
+  assert.equal(pending.lease_epoch, epoch);
+  assert.deepEqual(pending.effects, [{
+    raid_id: 'raid-maintenance', raid_instance_id: initial.raid_instance_id,
+    participant_id: initial.participant_id, operation_id: fire.operation_id,
+    effect_id: fire.effect.effect_id, payload_digest: fired.payload_digest, projection_status: 'ACKNOWLEDGED',
+  }]);
+  assert.equal(pending.next_cursor, null);
+  assert.deepEqual((await (await fetch(`${pendingPath}?after=${fire.operation_id}`, {
+    headers: headers(SERVER_TOKEN),
+  })).json()).effects, []);
+  const extraDb = new DatabaseSync(f.filename);
+  try {
+    const insert = extraDb.prepare(`INSERT INTO local_ammo_operations
+      (operation_id, payload_digest, raid_id, raid_instance_id, participant_id, account_id,
+       weapon_instance_id, status, effect_status, effect_id, request_json, receipt_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'COMMITTED', 'PENDING', ?, '{}', '{}', '2026-01-01')`);
+    extraDb.exec('BEGIN IMMEDIATE');
+    for (let i = 1; i <= 101; i++) {
+      insert.run(`b${i.toString(16).padStart(31, '0')}`, 'a'.repeat(64), 'raid-maintenance',
+        initial.raid_instance_id, initial.participant_id, 'account-local', weapon.instance_id,
+        `c${i.toString(16).padStart(31, '0')}`);
+    }
+    extraDb.exec('COMMIT');
+    const firstPage = await (await fetch(pendingPath, { headers: headers(SERVER_TOKEN) })).json();
+    assert.equal(firstPage.effects.length, 100);
+    const lastPage = await (await fetch(`${pendingPath}?after=${firstPage.next_cursor}`, {
+      headers: headers(SERVER_TOKEN),
+    })).json();
+    assert.equal(lastPage.effects.length, 2);
+    assert.equal(lastPage.next_cursor, null);
+    assert.equal(new Set([...firstPage.effects, ...lastPage.effects].map((row) => row.operation_id)).size, 102);
+  } finally {
+    extraDb.exec("DELETE FROM local_ammo_operations WHERE operation_id LIKE 'b%';");
+    extraDb.close();
+  }
   const next = await post({ ...fire, operation_id: '00000000000000000000000000000105' });
   assert.equal(next.status, 503);
   const settlement = await fetch(`${baseUrl}/v1/raids/raid-maintenance/extractions`, {
@@ -2184,9 +2414,54 @@ test('leased ammo operations persist exact replay, rejection, and unresolved sho
   });
   assert.equal(settlement.status, 503);
   assert.equal((await settlement.json()).error.code, 'PENDING_SHOT_EFFECT');
+  const completionBody = {
+    schema_version: 1, operation_id: fire.operation_id, effect_id: fire.effect.effect_id,
+    raid_instance_id: initial.raid_instance_id, participant_id: initial.participant_id,
+    lease_epoch: epoch, payload_digest: fired.payload_digest,
+  };
+  const completionUrl = `${path}/ammo-operations/${fire.operation_id}/effect-completion`;
+  const completeHttp = (body, token = SERVER_TOKEN) => fetch(completionUrl, {
+    method: 'POST', headers: headers(token, { 'Content-Type': 'application/json' }), body: JSON.stringify(body),
+  });
+  assert.equal((await completeHttp(completionBody, PLAYER_TOKEN)).status, 403);
+  assert.equal((await completeHttp({ ...completionBody, proof: { status: 'COMMITTED' } })).status, 400);
+  assert.equal((await completeHttp({ ...completionBody, effect_id: reload.operation_id })).status, 409);
+  const unavailable = await completeHttp(completionBody);
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).error.code, 'COMBAT_RECEIVER_UNAVAILABLE');
   const nextCredential = 'next-local-server-credential-000000000000000000';
   const nextEpoch = issueLocalSessionLease({ filename: f.filename, credential: nextCredential });
-  const restarted = createLocalPlayerStore(f.filename, { catalog, session: { epoch: nextEpoch, credential: nextCredential } });
+  let receiverMode = 'invalid';
+  let resumeVerification;
+  let verificationStarted;
+  const started = new Promise((resolve) => { verificationStarted = resolve; });
+  const receiver = {
+    async verifyCommittedEffect({ binding, operation, recovery_lease_epoch }) {
+      assert.equal(operation.effect.effect_id, binding.effect_id);
+      assert.ok(recovery_lease_epoch >= nextEpoch);
+      if (receiverMode === 'throw') throw new TypeError('receiver failed unexpectedly');
+      if (receiverMode === 'wait') {
+        verificationStarted();
+        await new Promise((resolve) => { resumeVerification = resolve; });
+      }
+      return {
+        schema_version: 1, status: 'COMMITTED',
+        binding: receiverMode === 'invalid' ? { ...binding, effect_id: reload.operation_id } : binding,
+        commit_id: 'combat-commit-1', commit_digest: 'a'.repeat(64),
+      };
+    },
+  };
+  const restarted = createLocalPlayerStore(f.filename, {
+    catalog, session: { epoch: nextEpoch, credential: nextCredential }, combatReceiver: receiver,
+  });
+  const principal = f.authenticator.authenticate(SERVER_TOKEN);
+  const recoveredLedger = new LocalCombatLedger(f.filename, {
+    session: { epoch: nextEpoch, credential: nextCredential }, evidenceSource: combatSource,
+  });
+  assert.equal(recoveredLedger.getTarget(target).target.health, 6);
+  assert.equal((await recoveredLedger.applyShot(identity)).replayed, true);
+  assert.equal((await recoveredLedger.registerTarget(target)).replayed, true);
+  const completionRequest = { ...completionBody, lease_epoch: nextEpoch };
   try {
     assert.equal(restarted.ensureStarterGrant('account-local').replayed, true);
     const discovered = restarted.getAmmoOperations({
@@ -2197,6 +2472,168 @@ test('leased ammo operations persist exact replay, rejection, and unresolved sho
     assert.equal(discovered.receipt.effect_status, 'PENDING');
     assert.deepEqual(discovered.request, fire);
     assert.throws(() => store.getProfile('account-local'), { code: 'LOCAL_LEASE_FENCED' });
+    assert.throws(() => store.getPendingShotEffects({ principal }), { code: 'LOCAL_LEASE_FENCED' });
+    assert.equal(restarted.getPendingShotEffects({ principal }).effects[0].operation_id, fire.operation_id);
+    assert.deepEqual(restarted.getPendingShotEffects({
+      principal: { ...principal, characterId: 'another-character' },
+    }).effects, []);
+    assert.deepEqual(restarted.getPendingShotEffects({
+      principal: { ...principal, accountId: 'another-account' },
+    }).effects, []);
+    const complete = (request = completionRequest) => restarted.completeShotEffect({
+      principal, raidId: 'raid-maintenance', request,
+    });
+    assert.equal((await complete()).code, 'COMBAT_RECEIPT_UNVERIFIED');
+    receiverMode = 'throw';
+    await assert.rejects(complete(), { name: 'TypeError', message: 'receiver failed unexpectedly' });
+    const errors = [];
+    const throwingServer = createGameApiServer({
+      mode: 'local-listen-server', store: restarted, gameplayCatalog: catalog, admissionProvider,
+      authenticator: createLocalBearerAuthenticator({
+        playerToken: PLAYER_TOKEN, serverToken: nextCredential,
+        accountId: 'account-local', characterId: 'character-local',
+      }),
+      reportShotCompletionError: (error, correlationId) => errors.push({ error, correlationId }),
+    });
+    try {
+      const throwingBase = await listen(throwingServer);
+      const response = await fetch(`${throwingBase}/v1/raids/raid-maintenance/participants/${initial.participant_id}`
+        + `/ammo-operations/${fire.operation_id}/effect-completion`, {
+        method: 'POST', headers: headers(nextCredential, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(completionRequest),
+      });
+      assert.equal(response.status, 500);
+      const failed = await response.json();
+      assert.equal(failed.error.code, 'SHOT_COMPLETION_FAILED');
+      assert.equal(errors.length, 1);
+      assert.equal(errors[0].error.message, 'receiver failed unexpectedly');
+      assert.equal(errors[0].correlationId, failed.error.correlation_id);
+      assert.equal(restarted.getPendingShotEffects({ principal }).effects[0].effect_id, fire.effect.effect_id);
+      assert.throws(() => restarted.settleExtraction({
+        raidId: 'raid-maintenance', principal, result: extractedResult(), snapshot: { ...extractedSnapshot(), items: [] },
+      }), { code: 'PENDING_SHOT_EFFECT' });
+    } finally {
+      await new Promise((resolve) => throwingServer.close(resolve));
+    }
+    assert.equal((await complete({ ...completionRequest, payload_digest: '0'.repeat(64) })).code,
+      'IDEMPOTENCY_KEY_CONFLICT');
+    assert.equal((await complete({ ...completionRequest, lease_epoch: epoch })).code, 'LOCAL_LEASE_FENCED');
+    assert.equal((await restarted.completeShotEffect({
+      principal: { ...principal, kind: 'local_player' }, raidId: 'raid-maintenance', request: completionRequest,
+    })).code, 'ADMISSION_NOT_FOUND');
+    receiverMode = 'wait';
+    const inflight = complete();
+    await started;
+    const lastCredential = 'last-local-server-credential-000000000000000000';
+    const lastEpoch = issueLocalSessionLease({ filename: f.filename, credential: lastCredential });
+    resumeVerification();
+    await assert.rejects(inflight, { code: 'LOCAL_LEASE_FENCED' });
+    assert.throws(() => recoveredLedger.getTarget(target), { code: 'LOCAL_LEASE_FENCED' });
+    recoveredLedger.close();
+    const recovered = createLocalPlayerStore(f.filename, {
+      catalog, session: { epoch: lastEpoch, credential: lastCredential }, combatReceiver: receiver,
+    });
+    try {
+      receiverMode = 'valid';
+      const request = { ...completionRequest, lease_epoch: lastEpoch };
+      const results = await Promise.all([0, 1].map(() => recovered.completeShotEffect({
+        principal, raidId: 'raid-maintenance', request,
+      })));
+      assert.deepEqual(results.map((entry) => entry.replayed).sort(), [false, true]);
+      assert.equal(results[0].status, 'COMPLETED');
+      assert.equal((await recovered.completeShotEffect({ principal, raidId: 'raid-maintenance', request })).replayed, true);
+      const current = recovered.getFencedAmmoSnapshot({
+        principal, raidId: 'raid-maintenance', raidInstanceId: initial.raid_instance_id,
+        participantId: initial.participant_id,
+      });
+      assert.deepEqual(current.snapshot.pending_effects, []);
+      assert.deepEqual(recovered.getPendingShotEffects({ principal }).effects, []);
+      assert.equal(recovered.getAmmoOperations({
+        principal, raidId: 'raid-maintenance', raidInstanceId: initial.raid_instance_id,
+        participantId: initial.participant_id, operationId: fire.operation_id,
+      }).effect_completion.commit_id, 'combat-commit-1');
+      const recoveredServer = createGameApiServer({
+        mode: 'local-listen-server', store: recovered, gameplayCatalog: catalog, admissionProvider,
+        authenticator: createLocalBearerAuthenticator({
+          playerToken: PLAYER_TOKEN, serverToken: lastCredential,
+          accountId: 'account-local', characterId: 'character-local',
+        }),
+      });
+      try {
+        const recoveredBase = await listen(recoveredServer);
+        const url = `${recoveredBase}/v1/raids/raid-maintenance/participants/${initial.participant_id}`
+          + `/ammo-operations/${fire.operation_id}/effect-completion`;
+        const sendCompletion = (token) => fetch(url, {
+          method: 'POST', headers: headers(token, { 'Content-Type': 'application/json' }), body: JSON.stringify(request),
+        });
+        assert.equal((await sendCompletion(SERVER_TOKEN)).status, 401);
+        const response = await sendCompletion(lastCredential);
+        assert.equal(response.status, 200);
+        assert.equal((await response.json()).replayed, true);
+      } finally {
+        await new Promise((resolve) => recoveredServer.close(resolve));
+      }
+      assert.equal(recovered.settleExtraction({
+        raidId: 'raid-maintenance', principal, result: extractedResult(), snapshot: { ...extractedSnapshot(), items: [] },
+      }).code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+      const secondFire = {
+        ...fire, operation_id: '00000000000000000000000000000106',
+        effect: { ...fire.effect, effect_id: '00000000000000000000000000000107' },
+        lease_epoch: lastEpoch, expected_custody_revision: current.snapshot.custody_revision,
+        expected_magazine_revision: current.snapshot.magazines[0].revision,
+      };
+      const second = recovered.submitAmmoOperation({ principal, raidId: 'raid-maintenance', request: secondFire });
+      assert.equal(second.status, 'COMMITTED');
+      const lastLedger = new LocalCombatLedger(f.filename, {
+        session: { epoch: lastEpoch, credential: lastCredential }, evidenceSource: combatSource,
+      });
+      evidenceMode = 'reuse';
+      assert.equal((await lastLedger.applyShot({ ...identity, operationId: secondFire.operation_id })).code,
+        'SHOT_IDENTITY_CONFLICT');
+      assert.equal(lastLedger.getTarget(target).target.health, 6);
+      evidenceMode = 'lethal';
+      const faultDb = new DatabaseSync(f.filename);
+      faultDb.exec(`CREATE TRIGGER test_combat_death_fault BEFORE INSERT ON local_combat_deaths
+        BEGIN SELECT RAISE(ABORT, 'injected death failure'); END`);
+      await assert.rejects(lastLedger.applyShot({ ...identity, operationId: secondFire.operation_id }),
+        /injected death failure/);
+      assert.equal(lastLedger.getTarget(target).target.health, 6);
+      assert.equal(lastLedger.getShot({ operationId: secondFire.operation_id }).code, 'SHOT_NOT_FOUND');
+      faultDb.exec('DROP TRIGGER test_combat_death_fault');
+      faultDb.close();
+      const lethal = await lastLedger.applyShot({ ...identity, operationId: secondFire.operation_id });
+      assert.equal(lethal.resulting_health, 0);
+      assert.equal(lethal.health_revision, 3);
+      assert.equal(lethal.death_event_id, secondFire.effect.effect_id);
+      assert.equal(lastLedger.getShot({ operationId: secondFire.operation_id }).death.death_event_id,
+        secondFire.effect.effect_id);
+      lastLedger.close();
+      const reopenedLedger = new LocalCombatLedger(f.filename, {
+        session: { epoch: lastEpoch, credential: lastCredential }, evidenceSource: combatSource,
+      });
+      assert.equal(reopenedLedger.getTarget(target).target.health, 0);
+      assert.equal((await reopenedLedger.applyShot({ ...identity, operationId: secondFire.operation_id })).replayed, true);
+      reopenedLedger.close();
+      assert.equal(recovered.getPendingShotEffects({ principal }).effects[0].operation_id, secondFire.operation_id);
+      assert.equal((await recovered.completeShotEffect({
+        principal, raidId: 'raid-maintenance', request: {
+          ...request, operation_id: secondFire.operation_id, effect_id: secondFire.effect.effect_id,
+          payload_digest: second.payload_digest,
+        },
+      })).code, 'IDEMPOTENCY_KEY_CONFLICT');
+      assert.throws(() => recovered.settleExtraction({
+        raidId: 'raid-maintenance', principal, result: extractedResult(), snapshot: { ...extractedSnapshot(), items: [] },
+      }), { code: 'PENDING_SHOT_EFFECT' });
+      recovered.close();
+      const reopened = createLocalPlayerStore(f.filename, { catalog, session: { epoch: lastEpoch, credential: lastCredential } });
+      try {
+        assert.equal((await reopened.completeShotEffect({ principal, raidId: 'raid-maintenance', request })).replayed, true);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      try { recovered.close(); } catch {}
+    }
   } finally {
     restarted.close();
   }

@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createInventoryService, createLocalSqliteStore as createInventorySqliteStore } from '../../services/inventory/src/index.js';
-import { createMarketplaceService, createLocalSqliteStore as createMarketplaceSqliteStore } from '../../services/marketplace/src/index.js';
+import { createLocalSqliteStore as createEconomySqliteStore } from '../../services/economy/src/index.js';
+import { createLocalAtomicSaleStore, createMarketplaceService, createLocalSqliteStore as createMarketplaceSqliteStore } from '../../services/marketplace/src/index.js';
 
 const directoryFor = () => join(dirname(fileURLToPath(import.meta.url)), `.marketplace-inventory-${randomUUID()}`);
 const clock = { now: () => '2026-12-10T00:00:00.000Z' };
@@ -99,6 +100,31 @@ function createFiles(t) {
   return {
     openInventory: () => open(() => createInventorySqliteStore(join(directory, 'inventory.sqlite'))),
     openMarketplace: () => open(() => createMarketplaceSqliteStore(join(directory, 'marketplace.sqlite'))),
+    initializeEconomy: () => {
+      const store = createEconomySqliteStore(join(directory, 'economy.sqlite'));
+      store.close();
+    },
+    openShared: (migrate = false) => open(() => createLocalAtomicSaleStore(join(directory, 'shared.sqlite'), {
+      ...(migrate ? { legacyFiles: {
+        inventory: join(directory, 'inventory.sqlite'),
+        marketplace: join(directory, 'marketplace.sqlite'),
+        economy: join(directory, 'economy.sqlite'),
+      } } : {}),
+      custodyRelease: {
+        credential: marketplaceInventoryCredential, clock,
+        authority: {
+          authenticate: (credential) => credential === marketplaceInventoryCredential
+            ? { trusted: true, id: 'journey_marketplace', kind: 'service', permissions: ['marketplace.release'] }
+            : null,
+          authorize: ({ principal, action, operation, listing }) => ({
+            allowed: principal.id === 'journey_marketplace' && action === 'marketplace.release'
+              && operation.operation_type === 'LISTING_CANCEL' && operation.status === 'PENDING_CANCELLATION'
+              && operation.authority_id === sellerAccountId && operation.listing_id === listing.listing_id
+              && listing.seller_account_id === sellerAccountId && listing.state === 'PENDING_CANCELLATION',
+          }),
+        },
+      },
+    })),
     close,
   };
 }
@@ -158,7 +184,7 @@ function cancellationRequest(listing, idempotencyKey = 'journey-cancel-1') {
   };
 }
 
-test('Marketplace and Inventory local SQLite stores compose for custody, release, and pending purchase', async (t) => {
+test('legacy custody migrates to shared authority for release, relisting and pending purchase', async (t) => {
   const files = createFiles(t);
   let inventoryStore = files.openInventory();
   let marketplaceStore = files.openMarketplace();
@@ -263,16 +289,33 @@ test('Marketplace and Inventory local SQLite stores compose for custody, release
   inventoryService = composeInventory(inventoryStore);
   const reopenedAdapter = inventoryService.createMarketplaceCustodyAdapter(marketplaceInventoryCredential);
   marketplace = composeMarketplace(marketplaceStore, reopenedAdapter);
+  const unfenced = await marketplace.retryPending('journey-seller', pendingCancellation.operation_id);
+  assert.equal(unfenced.ok, false);
+  assert.equal(unfenced.status, 'PENDING_CANCELLATION');
+  assert.equal(unfenced.operation_id, pendingCancellation.operation_id);
+  assert.equal(inventoryStore.read().getItem(admitted.item.instance_id).location.kind, 'custody');
+  assert.equal(inventoryStore.read().listMarketplaceOperations().length, 1);
+  files.close(inventoryStore);
+  files.close(marketplaceStore);
+  files.initializeEconomy();
+  let shared = files.openShared(true);
+  inventoryStore = shared.stores.inventory;
+  marketplaceStore = shared.stores.marketplace;
+  inventoryService = composeInventory(inventoryStore);
+  const sharedAdapter = inventoryService.createMarketplaceCustodyAdapter(marketplaceInventoryCredential);
+  marketplace = composeMarketplace(marketplaceStore, sharedAdapter);
   const cancelled = await marketplace.retryPending('journey-seller', pendingCancellation.operation_id);
   assert.equal(cancelled.ok, true);
   assert.equal(cancelled.status, 'CANCELLED');
+  assert.equal(cancelled.operation_id, pendingCancellation.operation_id);
+  assert.equal((await marketplace.retryPending('journey-seller', pendingCancellation.operation_id)).status, 'CANCELLED');
   assert.equal(marketplaceStore.read().getListing(active.listing.listing_id).state, 'CANCELLED');
   const releasedItem = inventoryStore.read().getItem(admitted.item.instance_id);
   assert.equal(releasedItem.owner_account_id, sellerAccountId);
   assert.deepEqual(releasedItem.location, { kind: 'account' });
   assert.equal(releasedItem.revision, 3);
   assert.equal(inventoryStore.read().listMarketplaceOperations().length, 2);
-  assert.equal(await reopenedAdapter.verifyCustodyReceipt(reserveReceipt, {
+  assert.equal(await sharedAdapter.verifyCustodyReceipt(reserveReceipt, {
     operation_id: createOperation.operation_id,
     listing_id: createOperation.listing_id,
     seller_account_id: sellerAccountId,
@@ -312,10 +355,10 @@ test('Marketplace and Inventory local SQLite stores compose for custody, release
     code: 'IDEMPOTENCY_KEY_CONFLICT',
   });
 
-  files.close(inventoryStore);
-  files.close(marketplaceStore);
-  inventoryStore = files.openInventory();
-  marketplaceStore = files.openMarketplace();
+  files.close(shared);
+  shared = files.openShared();
+  inventoryStore = shared.stores.inventory;
+  marketplaceStore = shared.stores.marketplace;
   inventoryService = composeInventory(inventoryStore);
   marketplace = composeMarketplace(
     marketplaceStore,

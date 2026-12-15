@@ -112,6 +112,9 @@ protected:
 
 private:
 	friend class FProximaDoorWorldObstructionTest;
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastDoorAudio(bool bOpened);
+
 	enum class EDoorClearance : uint8 { Clear, Obstructed, Invalid };
 	EDoorClearance CheckMotionClearanceOnServer(bool bOpen) const;
 	void ApplyDoorState();

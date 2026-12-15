@@ -690,6 +690,7 @@ export function createLocalSharedRaidStore({ filename, config, busyTimeoutMs = 1
     raidBindings,
     raidParticipants,
     serverCredentials,
+    serverAuthenticator,
     settleRaidResult(credential, result, idempotencyKey) {
       ensureOpen();
       if (!bindingMatchmaking) return { ok: false, code: 'LIFECYCLE_AUTHORITY_ABSENT' };

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { deserialize, serialize } from 'node:v8';
 import { createHmacSigner, createSqliteMatchmakingStore, createTransactionalMatchmaking, ManualClock, uuidIds } from '../src/index.js';
 import { setup, TEST_CONFIG } from './helpers.js';
 
@@ -71,6 +72,95 @@ function child(filename, script = worker) {
   });
   return { p, ready, result };
 }
+
+test('old persisted tickets without cancellation or withdrawal maps reopen safely', (t) => {
+  const db = database(t);
+  const store = db.open();
+  const f = fixture(store);
+  const cancelled = f.mm.queue.createTicket(f.ticketReq(1, { idempotencyKey: 'cancel-old' }));
+  const withdrawn = f.mm.queue.createTicket(f.ticketReq(2, { idempotencyKey: 'withdraw-old' }));
+  db.close(store);
+
+  const raw = new DatabaseSync(db.filename);
+  const row = raw.prepare('SELECT * FROM mm_metadata WHERE id = 1').get();
+  const state = deserialize(row.state);
+  for (const privateTicket of state.queue.privateData.values()) {
+    delete privateTicket.cancellationKeys;
+    delete privateTicket.withdrawalKeys;
+  }
+  const stateBlob = serialize(state);
+  const stateHash = createHash('sha256').update(stateBlob).digest('hex');
+  const metadataHash = createHash('sha256').update(JSON.stringify([
+    stateHash, row.config, row.instance_id, row.first_sequence, row.next_sequence
+  ])).digest('hex');
+  raw.prepare('UPDATE mm_metadata SET state = ?, state_hash = ?, metadata_hash = ? WHERE id = 1')
+    .run(stateBlob, stateHash, metadataHash);
+  raw.close();
+
+  const reopened = fixture(db.open());
+  assert.equal(reopened.mm.queue.cancelTicket({
+    queueTicketId: cancelled.queueTicketId,
+    requesterAccountId: 'a1',
+    idempotencyKey: 'cancel-old-retry'
+  }).state, 'CANCELLED');
+  assert.equal(reopened.mm.queue.withdrawReadiness({
+    schemaVersion: 1,
+    queueTicketId: withdrawn.queueTicketId,
+    accountId: 'a2',
+    sessionId: 's-a2',
+    idempotencyKey: 'withdraw-old-retry'
+  }).state, 'CANCELLED');
+});
+
+test('corrupt persisted queue private maps fail closed', (t) => {
+  for (const corrupt of ['sessions', 'revisions', 'cancellationKeys', 'withdrawalKeys']) {
+    const db = database(t);
+    const store = db.open();
+    const f = fixture(store);
+    f.mm.queue.createTicket(f.ticketReq());
+    db.close(store);
+
+    const raw = new DatabaseSync(db.filename);
+    const row = raw.prepare('SELECT * FROM mm_metadata WHERE id = 1').get();
+    const state = deserialize(row.state);
+    const privateTicket = state.queue.privateData.values().next().value;
+    privateTicket[corrupt] = [];
+    const stateBlob = serialize(state);
+    const stateHash = createHash('sha256').update(stateBlob).digest('hex');
+    const metadataHash = createHash('sha256').update(JSON.stringify([
+      stateHash, row.config, row.instance_id, row.first_sequence, row.next_sequence
+    ])).digest('hex');
+    raw.prepare('UPDATE mm_metadata SET state = ?, state_hash = ?, metadata_hash = ? WHERE id = 1')
+      .run(stateBlob, stateHash, metadataHash);
+    raw.close();
+
+    assert.throws(() => db.open(), /corrupt matchmaking queue private state/);
+  }
+
+  for (const missing of ['sessions', 'revisions']) {
+    const db = database(t);
+    const store = db.open();
+    const f = fixture(store);
+    f.mm.queue.createTicket(f.ticketReq());
+    db.close(store);
+
+    const raw = new DatabaseSync(db.filename);
+    const row = raw.prepare('SELECT * FROM mm_metadata WHERE id = 1').get();
+    const state = deserialize(row.state);
+    const privateTicket = state.queue.privateData.values().next().value;
+    delete privateTicket[missing];
+    const stateBlob = serialize(state);
+    const stateHash = createHash('sha256').update(stateBlob).digest('hex');
+    const metadataHash = createHash('sha256').update(JSON.stringify([
+      stateHash, row.config, row.instance_id, row.first_sequence, row.next_sequence
+    ])).digest('hex');
+    raw.prepare('UPDATE mm_metadata SET state = ?, state_hash = ?, metadata_hash = ? WHERE id = 1')
+      .run(stateBlob, stateHash, metadataHash);
+    raw.close();
+
+    assert.throws(() => db.open(), /corrupt matchmaking queue private state/);
+  }
+});
 
 test('process reopen preserves consumed grants, lease fencing and pending event IDs', (t) => {
   const db = database(t);

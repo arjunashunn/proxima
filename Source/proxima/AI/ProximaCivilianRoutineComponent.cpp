@@ -114,6 +114,11 @@ bool UProximaCivilianRoutineComponent::PauseForViolenceOnServer(const float Dura
     return true;
 }
 
+bool UProximaCivilianRoutineComponent::IsTransientPawnObstacleHit(const FHitResult& Hit)
+{
+    return Hit.bBlockingHit && IsValid(Cast<APawn>(Hit.GetActor()));
+}
+
 bool UProximaCivilianRoutineComponent::IsPathStillValid() const
 {
     if (!GetWorld() || !FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()) ||
@@ -205,7 +210,7 @@ void UProximaCivilianRoutineComponent::TickComponent(float DeltaTime, ELevelTick
     if (World->SweepSingleByChannel(Hit, Start, Start + Delta, FQuat::Identity, Settings.ObstacleTraceChannel,
         FCollisionShape::MakeSphere(Radius), Params))
     {
-        if (!Hit.bStartPenetrating && IsValid(Cast<APawn>(Hit.GetActor())))
+        if (IsTransientPawnObstacleHit(Hit))
         {
             ResumeAt = World->GetTimeSeconds() + 0.5;
             return;
@@ -215,7 +220,7 @@ void UProximaCivilianRoutineComponent::TickComponent(float DeltaTime, ELevelTick
     }
 
     Sphere->MoveComponent(Delta, Sphere->GetComponentQuat(), true, &Hit, MOVECOMP_NoFlags, ETeleportType::None);
-    if (Hit.bBlockingHit && !Hit.bStartPenetrating && IsValid(Cast<APawn>(Hit.GetActor())))
+    if (IsTransientPawnObstacleHit(Hit))
     {
         ResumeAt = World->GetTimeSeconds() + 0.5;
         return;

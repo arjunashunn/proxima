@@ -8,6 +8,7 @@
 #include "Raid/ProximaGameState.h"
 #include "UI/ProximaFrontendViewModel.h"
 #include "UI/ProximaFrontendLayout.h"
+#include "UI/ProximaSocialView.h"
 #include "ProximaRaidHUD.generated.h"
 
 class APlayerController;
@@ -17,9 +18,11 @@ class UCanvas;
 class UInputComponent;
 class UNetDriver;
 class UProximaGraphicsSettingsMenu;
+class UProximaCaptionsComponent;
 class UProximaFrontendIconRegistry;
 class UProximaThreatWarningComponent;
 class UProximaWeaponComponent;
+class UProximaSocialSubsystem;
 class UTexture;
 
 // A local presentation snapshot, never a source of gameplay decisions.
@@ -34,6 +37,7 @@ struct PROXIMA_API FProximaRaidHUDStatus
 	bool bEliminated = false;
 	bool bLocalViewUnavailable = false;
 	bool bHasUnresolvedReload = false;
+	FString ExtractionSettlementFeedback;
 	FString WeaponStatus = TEXT("Weapon: unavailable");
 	FString StanceStatus = TEXT("Stance: unavailable");
 
@@ -41,6 +45,7 @@ struct PROXIMA_API FProximaRaidHUDStatus
 	FString RaidText() const;
 	FString ExtractionText() const;
 	FString ExtractionHintText() const;
+	FString ExtractionSettlementText() const;
 	FString HealthText() const;
 	FString WeaponText() const { return WeaponStatus; }
 	FString StanceText() const { return StanceStatus; }
@@ -94,6 +99,9 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Proxima|Settings")
 	TObjectPtr<UProximaGraphicsSettingsMenu> GraphicsSettingsMenu;
 
+	UPROPERTY(VisibleAnywhere, Category = "Proxima|Accessibility")
+	TObjectPtr<UProximaCaptionsComponent> Captions;
+
 	UPROPERTY(VisibleAnywhere, Category = "Proxima|UI")
 	TObjectPtr<UProximaFrontendIconRegistry> FrontendIconRegistry;
 
@@ -102,6 +110,8 @@ private:
 	TWeakObjectPtr<APlayerController> PrimaryMenuInputOwner;
 	FProximaFrontendViewModel Frontend;
 	FProximaFrontendLayout FrontendLayout;
+	FProximaSocialView SocialView;
+	TWeakObjectPtr<UProximaSocialSubsystem> SocialViewOwner;
 	bool bFrontendPreviousMouseCursor = false;
 	TWeakObjectPtr<UProximaThreatWarningComponent> BoundThreatWarning;
 	bool bThreatWarningActive = false;
@@ -152,6 +162,14 @@ private:
 	void RequestFrontendData();
 	void RequestFrontendCatalog();
 	void RequestFrontendSecurityStatus();
+	bool IsSocialContext() const;
+	UProximaSocialSubsystem* GetLocalSocialSubsystem() const;
+	UProximaSocialSubsystem* SynchronizeSocialSession();
+	void RequestSocialView();
+	void ChangeSocialTab(int32 Direction);
+	void AcceptSocialSelection();
+	void RetrySocialMutation();
+	void SubmitSocialMutation(bool bRetry);
 	void SaveFrontendLoadout();
 	void AcceptFrontendMission();
 	void AdjustFrontendSlot(int32 Direction);

@@ -29,6 +29,7 @@ NATIVE_CLASSES = {
 }
 ASSET_ROOT = "/Game/ShipLayouts/Assets/"
 DOOR_ASSET_ROOT = "/Game/ShipArt/Doors/"
+BOX_DECK_OWNER = "static_mesh_components_with_box_deck"
 
 
 def _selected_area_id():
@@ -56,8 +57,11 @@ def _validate_runtime_contracts(layouts, selected_area_id):
         geometry = layout["runtime_contracts"]["geometry_assets"]
         if not isinstance(geometry, dict) or geometry.get("owner_approved") is not True:
             raise RuntimeError(f"{area_id}: geometry meshes require explicit content-owner approval")
-        if geometry.get("collision_owner") != "static_mesh_components":
-            raise RuntimeError(f"{area_id}: structural collision must belong to static mesh components")
+        if geometry.get("collision_owner") not in ("static_mesh_components", BOX_DECK_OWNER):
+            raise RuntimeError(f"{area_id}: structural collision ownership is unsupported")
+        if (geometry["collision_owner"] == BOX_DECK_OWNER and
+                geometry.get("box_deck_owner_approved") is not True):
+            raise RuntimeError(f"{area_id}: continuous box deck requires explicit owner approval")
         modules = geometry.get("modules")
         if not isinstance(modules, dict):
             raise RuntimeError(f"{area_id}: approved modular geometry contracts are required")
@@ -100,8 +104,11 @@ def _validate_runtime_contracts(layouts, selected_area_id):
             or not door_frame["source_path"].startswith("content/ship-art/doors/")
         ):
             raise RuntimeError(f"{area_id}: an approved frame asset matching the 300x400cm opening is required")
-        if layout["runtime_contracts"]["door_swing_clearance"] != "verified_for_tiled_collision":
-            raise RuntimeError(f"{area_id}: door sweeps against tiled collision must be verified")
+        door_clearance = ("verified_for_box_deck_and_tiled_walls"
+                          if geometry["collision_owner"] == BOX_DECK_OWNER
+                          else "verified_for_tiled_collision")
+        if layout["runtime_contracts"]["door_swing_clearance"] != door_clearance:
+            raise RuntimeError(f"{area_id}: door sweeps against the selected collision layout must be verified")
         endpoints = layout["runtime_contracts"]["extraction_endpoint_ids"]
         marker_names = {m["name"] for m in layout["markers"] if m["kind"] == "extraction"}
         if (not isinstance(endpoints, dict) or set(endpoints) != marker_names
@@ -166,21 +173,79 @@ def _set_contract_properties(actor, properties, label):
             raise RuntimeError(f"{label} contract property {name!r} is unavailable: {error}")
 
 
-def _validate_loaded_geometry_asset(unreal, mesh_asset, name):
+def _validate_mesh_bounds(mesh_asset, name, minimum_expected, maximum_expected):
     bounds = mesh_asset.get_bounding_box()
     minimum = (bounds.min.x, bounds.min.y, bounds.min.z)
     maximum = (bounds.max.x, bounds.max.y, bounds.max.z)
-    size = MODULE_SIZES[name]
     if any(not math.isfinite(v) for v in minimum + maximum) or any(
-        abs(minimum[i] + size[i] / 2) > 0.1 or abs(maximum[i] - size[i] / 2) > 0.1
+        abs(minimum[i] - minimum_expected[i]) > 0.1 or abs(maximum[i] - maximum_expected[i]) > 0.1
         for i in range(3)
     ):
         raise RuntimeError(f"{name} imported bounds/pivot do not match its contract; no map was created.")
+
+
+def _validate_loaded_geometry_asset(unreal, mesh_asset, name):
+    size = MODULE_SIZES[name]
+    _validate_mesh_bounds(mesh_asset, name, [-v / 2 for v in size], [v / 2 for v in size])
     if unreal.EditorStaticMeshLibrary.get_simple_collision_count(mesh_asset) != 1:
         raise RuntimeError(f"{name} needs one verified simple collision box; no map was created.")
+    try:
+        body = mesh_asset.get_editor_property("body_setup")
+        aggregate = body.get_editor_property("agg_geom")
+        boxes = aggregate.get_editor_property("box_elems")
+        if len(boxes) != 1:
+            raise ValueError("expected exactly one box")
+        box = boxes[0]
+        center = box.get_editor_property("center")
+        rotation = box.get_editor_property("rotation")
+        values = (center.x, center.y, center.z, rotation.roll, rotation.pitch, rotation.yaw,
+                  *(box.get_editor_property(axis) for axis in ("x", "y", "z")))
+    except Exception as error:
+        raise RuntimeError(f"{name} collision box cannot be inspected; no map was created.") from error
+    expected = (0, 0, 0, 0, 0, 0, *size)
+    if any(not math.isfinite(actual) or abs(actual - wanted) > 0.1
+           for actual, wanted in zip(values, expected)):
+        raise RuntimeError(f"{name} collision box does not match mesh bounds; no map was created.")
 
 
-def _spawn_geometry(actor_subsystem, meshes, tile, index, area_id):
+def _uses_box_deck(layout):
+    return layout["runtime_contracts"]["geometry_assets"].get("collision_owner") == BOX_DECK_OWNER
+
+
+def _verify_saved_geometry(unreal, layout, tiles):
+    world = unreal.EditorLevelLibrary.get_editor_world()
+    if not world:
+        raise RuntimeError("Reloaded map has no editor world")
+    actors = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.StaticMeshActor)
+    expected = {f"{tile['owner']}_{index:04d}": tile for index, tile in enumerate(tiles)}
+    by_label = {actor.get_actor_label(): actor for actor in actors}
+    if len(actors) != len(expected) or len(by_label) != len(actors) or set(by_label) != set(expected):
+        raise RuntimeError("Reloaded structural actor labels are missing, extra or duplicated")
+    for label, tile in expected.items():
+        actor = by_label[label]
+        component = actor.static_mesh_component
+        mesh = component.get_editor_property("static_mesh")
+        pos, rot, scale = actor.get_actor_location(), actor.get_actor_rotation(), actor.get_actor_scale3d()
+        values = (pos.x, pos.y, pos.z, rot.roll, rot.pitch, rot.yaw, scale.x, scale.y, scale.z)
+        if any(not math.isfinite(value) for value in values):
+            raise RuntimeError("Reloaded structural transform is non-finite: " + label)
+        wanted = tile["center"]
+        yaw_error = (rot.yaw - tile["yaw"] + 180) % 360 - 180
+        expected_path = layout["runtime_contracts"]["geometry_assets"]["modules"][tile["module"]]["asset_path"]
+        visual_deck = _uses_box_deck(layout) and tile["owner"] == "ShipDeck"
+        profile = "NoCollision" if visual_deck else "BlockAll"
+        if (any(abs(values[i] - wanted[i]) > 0.1 for i in range(3))
+                or any(abs(v) > 0.1 for v in (rot.roll, rot.pitch, yaw_error))
+                or any(abs(v - 1) > 0.001 for v in (scale.x, scale.y, scale.z))
+                or not mesh or mesh.get_path_name() != expected_path
+                or str(component.get_collision_profile_name()) != profile
+                or (visual_deck and component.get_collision_enabled() != unreal.CollisionEnabled.NO_COLLISION)
+                or (visual_deck and component.get_editor_property("can_ever_affect_navigation") is not False)
+                or [str(tag) for tag in actor.get_editor_property("tags")] != ["ShipLayout." + layout["area_id"]]):
+            raise RuntimeError("Reloaded structural mesh, transform, tags or collision differs: " + label)
+
+
+def _spawn_geometry(actor_subsystem, meshes, tile, index, area_id, box_deck=False):
     global unreal
     name = f"{tile['owner']}_{index:04d}"
     actor = _spawn_actor(
@@ -189,8 +254,69 @@ def _spawn_geometry(actor_subsystem, meshes, tile, index, area_id):
     component = actor.static_mesh_component
     component.set_static_mesh(meshes[tile["module"]])
     actor.set_actor_scale3d(_vector(unreal, (1, 1, 1)))
-    component.set_collision_profile_name("BlockAll")
+    if box_deck and tile["owner"] == "ShipDeck":
+        component.set_collision_profile_name("NoCollision")
+        component.set_editor_property("can_ever_affect_navigation", False)
+    else:
+        component.set_collision_profile_name("BlockAll")
     return actor
+
+
+def _validate_box_deck(unreal, actor, layout):
+    floor = layout["floor"]
+    box = actor.get_editor_property("root_component")
+    pos, rot, scale = actor.get_actor_location(), actor.get_actor_rotation(), actor.get_actor_scale3d()
+    extent = box.get_unscaled_box_extent() if box else None
+    scaled_extent = box.get_scaled_box_extent() if box else None
+    values = (pos.x, pos.y, pos.z, rot.roll, rot.pitch, rot.yaw, scale.x, scale.y, scale.z)
+    if (any(not math.isfinite(value) for value in values)
+            or any(abs(values[i] - floor["center"][i]) > 0.1 for i in range(3))
+            or any(abs(v) > 0.1 for v in (rot.roll, rot.pitch, rot.yaw))
+            or any(abs(v - 1) > 0.001 for v in (scale.x, scale.y, scale.z))
+            or not box or type(box) is not unreal.BoxComponent
+            or not extent or not scaled_extent
+            or any(not math.isfinite(v) or abs(v - floor["size"][i] / 2) > 0.1
+                   for e in (extent, scaled_extent) for i, v in enumerate((e.x, e.y, e.z)))
+            or box.get_editor_property("mobility") != unreal.ComponentMobility.STATIC
+            or box.get_editor_property("can_ever_affect_navigation") is not True
+            or box.get_editor_property("generate_overlap_events") is not False
+            or box.is_simulating_physics()
+            or box.get_collision_enabled() != unreal.CollisionEnabled.QUERY_AND_PHYSICS
+            or box.get_collision_object_type() != unreal.CollisionChannel.ECC_WORLD_STATIC
+            or str(box.get_collision_profile_name()) != "BlockAll"
+            or box.get_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN) != unreal.CollisionResponseType.ECR_BLOCK
+            or box.get_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY) != unreal.CollisionResponseType.ECR_BLOCK
+            or box.get_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA) != unreal.CollisionResponseType.ECR_BLOCK
+            or not actor.get_actor_enable_collision()
+            or actor.get_editor_property("is_editor_only_actor") is not False
+            or [str(tag) for tag in actor.get_editor_property("tags")] != ["ShipLayout." + layout["area_id"]]):
+        raise RuntimeError("Continuous deck box differs from the layout/collision contract")
+
+
+def _spawn_box_deck(unreal, actor_subsystem, layout):
+    actor = _spawn_actor(actor_subsystem, unreal.TriggerBox, "ShipDeckCollision",
+                         layout["floor"]["center"], area_id=layout["area_id"])
+    box = actor.get_editor_property("root_component")
+    if not box or type(box) is not unreal.BoxComponent:
+        raise RuntimeError("Continuous deck requires an exact UBoxComponent root")
+    actor.set_editor_property("is_editor_only_actor", False)
+    box.set_mobility(unreal.ComponentMobility.STATIC)
+    box.set_box_extent(_vector(unreal, [v / 2 for v in layout["floor"]["size"]]))
+    box.set_collision_profile_name("BlockAll")
+    box.set_editor_property("generate_overlap_events", False)
+    box.set_editor_property("can_ever_affect_navigation", True)
+    _validate_box_deck(unreal, actor, layout)
+    return actor
+
+
+def _verify_saved_box_deck(unreal, layout):
+    world = unreal.EditorLevelLibrary.get_editor_world()
+    if not world:
+        raise RuntimeError("Reloaded map has no editor world")
+    actors = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.TriggerBox)
+    if len(actors) != 1 or actors[0].get_actor_label() != "ShipDeckCollision":
+        raise RuntimeError("Reloaded map needs exactly one continuous deck collision box")
+    _validate_box_deck(unreal, actors[0], layout)
 
 
 def _configure_extraction_zone(unreal, zone, endpoint_id, radius, hold_seconds):
@@ -290,8 +416,11 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
         raise RuntimeError("Could not create " + map_path)
 
     area_id = layout["area_id"]
+    box_deck = _uses_box_deck(layout)
+    if box_deck:
+        _spawn_box_deck(unreal, actor_subsystem, layout)
     for index, tile in enumerate(tiles):
-        _spawn_geometry(actor_subsystem, geometry_meshes, tile, index, area_id)
+        _spawn_geometry(actor_subsystem, geometry_meshes, tile, index, area_id, box_deck)
 
     door_contract = layout["runtime_contracts"]["door_actor"]
     for door in layout["doors"]:
@@ -353,9 +482,12 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
     if not level_subsystem.load_level(map_path):
         raise RuntimeError("Saved level could not be reloaded; quarantine the partial map: " + map_path)
     try:
+        _verify_saved_geometry(unreal, layout, tiles)
+        if box_deck:
+            _verify_saved_box_deck(unreal, layout)
         _verify_saved_extraction_zones(unreal, layout, classes)
     except Exception as error:
-        raise RuntimeError("Saved level failed extraction verification; quarantine the map: " + map_path) from error
+        raise RuntimeError("Saved level failed geometry/extraction verification; quarantine the map: " + map_path) from error
     unreal.log("SHIP_RAID_MAP_SAVED: " + map_path)
 
 
@@ -386,10 +518,13 @@ def main():
         frame = unreal.load_asset(door_contracts["door_frame_asset"]["asset_path"])
         if leaf is None or frame is None:
             raise RuntimeError("Approved door leaf/frame asset is unavailable; no map was created.")
-        for contract in (door_contracts["door_mesh_asset"], door_contracts["door_frame_asset"]):
+        for mesh, contract in ((leaf, door_contracts["door_mesh_asset"]),
+                               (frame, door_contracts["door_frame_asset"])):
             source_path = ROOT / contract["source_path"]
             if not source_path.is_file():
                 raise RuntimeError("Source-controlled door mesh source is missing: " + str(source_path))
+            _validate_mesh_bounds(mesh, contract["asset_path"],
+                                  contract["bounds_min_cm"], contract["bounds_max_cm"])
         assets_by_area[layout["area_id"]] = {"leaf": leaf, "frame": frame}
         tiles = plan_layout(layout)
         geometry_meshes = {}

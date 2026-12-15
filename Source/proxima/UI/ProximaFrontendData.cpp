@@ -441,6 +441,45 @@ bool FProximaFrontendMissions::Read(const TSharedPtr<FJsonObject>& Body)
 		{
 			return false;
 		}
+		const TSharedPtr<FJsonValue>* AvailabilityValue = Object->Values.Find(TEXT("available"));
+		if (AvailabilityValue)
+		{
+			bool bAvailable = false;
+			if (!(*AvailabilityValue).IsValid() || !(*AvailabilityValue)->TryGetBool(bAvailable))
+			{
+				return false;
+			}
+			Mission.Availability = bAvailable
+				? EProximaMissionAvailability::Available
+				: EProximaMissionAvailability::Unavailable;
+		}
+		const TSharedPtr<FJsonValue>* ReasonValue = Object->Values.Find(TEXT("unavailable_reason"));
+		if (ReasonValue)
+		{
+			if (!(*ReasonValue).IsValid())
+			{
+				return false;
+			}
+			if ((*ReasonValue)->Type == EJson::Null)
+			{
+				Mission.UnavailableReason.Reset();
+			}
+			else if (!Object->TryGetStringField(TEXT("unavailable_reason"), Mission.UnavailableReason) ||
+				Mission.UnavailableReason.TrimStartAndEnd().IsEmpty() || Mission.UnavailableReason.Len() > 128)
+			{
+				return false;
+			}
+		}
+		if (Mission.Availability == EProximaMissionAvailability::Unavailable &&
+			Mission.UnavailableReason.IsEmpty())
+		{
+			Mission.UnavailableReason = TEXT("PROVIDER_UNAVAILABLE_REASON_UNSPECIFIED");
+		}
+		if (Mission.Availability == EProximaMissionAvailability::Unknown)
+		{
+			Mission.UnavailableReason = Mission.UnavailableReason.IsEmpty()
+				? TEXT("AVAILABILITY_UNKNOWN") : Mission.UnavailableReason;
+		}
 		MissionIds.Add(Mission.MissionId);
 		for (const TSharedPtr<FJsonValue>& Objective : *Objectives)
 		{

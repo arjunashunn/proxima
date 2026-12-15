@@ -274,6 +274,25 @@ export function createAllocationService(ctx, queue, servers, state = createAlloc
       return view(a);
     },
 
+    // Authenticated server disconnect/release boundary. It never accepts a
+    // caller-supplied lease as authority: the credential and current lease
+    // are checked by the server registry before the assignment is released.
+    releaseAllocationForServer({ allocationId, serverId, leaseVersion, credential, reason, idempotencyKey }) {
+      nonEmptyString(allocationId, 'allocationId');
+      nonEmptyString(serverId, 'serverId');
+      nonEmptyString(idempotencyKey, 'idempotencyKey');
+      servers.internal.authenticate({ serverId, credential, leaseVersion });
+      const a = get(allocationId);
+      const sa = a.serverAssignment;
+      if (sa.serverId !== serverId || sa.leaseVersion !== leaseVersion) {
+        fail('SERVER_MISMATCH', 'not the assigned server or lease');
+      }
+      if (!live(a)) return view(a);
+      const reconciliation = a.state === 'ACTIVE' ? 'RECONCILIATION_REQUIRED' : 'SERVER_UNAVAILABLE';
+      finalize(a, 'RELEASED', reconciliation);
+      return view(a);
+    },
+
     expireAllocation({ allocationId, reason, idempotencyKey }) {
       nonEmptyString(idempotencyKey, 'idempotencyKey');
       const a = get(allocationId);

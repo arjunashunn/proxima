@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 export const MARKETPLACE_SCHEMA_VERSION = '1';
 
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
+const MAX_EXPIRY_BATCH_SIZE = 100;
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validId = (value) => typeof value === 'string' && ID.test(value);
@@ -68,6 +69,13 @@ function parseTransitionRequest(input) {
     || !validId(input.idempotency_key) || !validId(input.listing_id)
     || !Number.isSafeInteger(input.state_revision) || input.state_revision < 1) return null;
   return { ...input };
+}
+
+function parseExpirySweepRequest(input) {
+  if (!exactObject(input, ['schema_version', 'limit'])
+    || input.schema_version !== MARKETPLACE_SCHEMA_VERSION
+    || !Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > MAX_EXPIRY_BATCH_SIZE) return null;
+  return { schema_version: input.schema_version, limit: input.limit };
 }
 
 function utcNow(clock) {
@@ -254,47 +262,15 @@ export function createMarketplaceService({
   }
 
   async function finishRelease(operation, kind) {
-    const listing = store.read().getListing(operation.listing_id);
+    const listing = kind === 'expire' && typeof store.getExpiryListing === 'function'
+      ? store.getExpiryListing(operation.listing_id) : store.read().getListing(operation.listing_id);
     const pendingState = kind === 'cancel' ? 'PENDING_CANCELLATION' : 'PENDING_EXPIRY';
-    const terminalState = kind === 'cancel' ? 'CANCELLED' : 'EXPIRED';
     if (!listing || listing.state !== pendingState) return operation;
-    if (!inventory || typeof inventory.releaseMarketplaceCustody !== 'function'
-      || typeof inventory.verifyReleaseReceipt !== 'function') return operation;
-    let result;
+    if (typeof store.completeCustodyRelease !== 'function') return operation;
     try {
-      result = await inventory.releaseMarketplaceCustody({
-        operation_id: operation.operation_id,
-        idempotency_key: `${operation.operation_id}:release`,
-        listing_id: listing.listing_id,
-        custody_id: listing.custody_id,
-        seller_account_id: listing.seller_account_id,
-        quantity: listing.quantity,
-      });
+      await store.completeCustodyRelease(operation.operation_id);
     } catch { return operation; }
-    const expected = {
-      operation_id: operation.operation_id, listing_id: listing.listing_id,
-      custody_id: listing.custody_id, seller_account_id: listing.seller_account_id,
-      quantity: listing.quantity,
-    };
-    let verified = false;
-    try { verified = await inventory.verifyReleaseReceipt(clone(result), clone(expected)); }
-    catch { return operation; }
-    if (verified !== true || !exactObject(result, [
-      'status', 'operation_id', 'listing_id', 'custody_id', 'seller_account_id', 'quantity',
-    ]) || result.status !== 'COMMITTED' || result.operation_id !== expected.operation_id
-      || result.listing_id !== expected.listing_id || result.custody_id !== expected.custody_id
-      || result.seller_account_id !== expected.seller_account_id || result.quantity !== expected.quantity) return operation;
-
-    return store.transaction((tx) => {
-      const current = tx.getOperation(operation.idempotency_key);
-      const currentListing = tx.getListing(operation.listing_id);
-      if (!current || !currentListing || current.status !== pendingState
-        || currentListing.state !== pendingState) return current ?? operation;
-      const at = utcNow(clock);
-      const nextListing = { ...currentListing, state: terminalState, state_revision: currentListing.state_revision + 1 };
-      return saveTransition(tx, { ...current, status: terminalState, code: null },
-        nextListing, `MARKETPLACE_LISTING_${terminalState}`, at);
-    });
+    return store.read().getOperation(operation.idempotency_key) ?? operation;
   }
 
   async function finishSettlement(operation) {
@@ -483,6 +459,61 @@ export function createMarketplaceService({
     return transitionListing(credential, input, 'expire');
   }
 
+  async function expireDueListings(credential, input) {
+    const auth = await principalFor(credential);
+    if (auth.error) return { ok: false, code: auth.error, outcomes: [] };
+    const request = parseExpirySweepRequest(input);
+    if (!request) return { ok: false, code: 'INVALID_EXPIRY_SWEEP', outcomes: [] };
+    if (!await authorized(auth.principal, 'marketplace.expire.sweep', request)) {
+      return { ok: false, code: 'FORBIDDEN', outcomes: [] };
+    }
+    if (typeof store.readExpirySweepPage !== 'function'
+      || typeof store.advanceExpirySweepCursor !== 'function') {
+      return { ok: false, code: 'EXPIRY_SWEEP_UNAVAILABLE', outcomes: [] };
+    }
+
+    const now = Date.parse(utcNow(clock));
+    const page = store.readExpirySweepPage(auth.principal.id, request.limit);
+    if (!page || !Array.isArray(page.listings) || page.listings.length > request.limit
+      || page.listings.some((listing) => !validId(listing?.listing_id))) {
+      return { ok: false, code: 'EXPIRY_SWEEP_UNAVAILABLE', outcomes: [] };
+    }
+    if (page.listings.length) {
+      store.advanceExpirySweepCursor(
+        auth.principal.id, page.listings.at(-1).listing_id, utcNow(clock),
+      );
+    }
+    const candidates = [];
+    for (const listing of page.listings) {
+      if (!listing.expires_at || Date.parse(listing.expires_at) > now) continue;
+      let stateRevision;
+      if (listing.state === 'ACTIVE') {
+        stateRevision = listing.state_revision;
+      } else if (listing.state === 'PENDING_EXPIRY') {
+        stateRevision = listing.state_revision - 1;
+      } else {
+        continue;
+      }
+
+      const idempotencyKey = `expiry-${sha256(
+        `${auth.principal.id}|${listing.listing_id}|${stateRevision}`,
+      ).slice(0, 40)}`;
+      const transition = {
+        schema_version: MARKETPLACE_SCHEMA_VERSION,
+        idempotency_key: idempotencyKey,
+        listing_id: listing.listing_id,
+        state_revision: stateRevision,
+      };
+      candidates.push(transition);
+    }
+
+    const outcomes = [];
+    for (const transition of candidates) {
+      outcomes.push(await expireListing(credential, transition));
+    }
+    return { ok: outcomes.every((outcome) => outcome.ok), outcomes };
+  }
+
   async function transitionListing(credential, input, kind) {
     const auth = await principalFor(credential);
     if (auth.error) return { ok: false, code: auth.error };
@@ -491,12 +522,16 @@ export function createMarketplaceService({
     if (!request) return { ok: false, code: 'INVALID_LISTING_TRANSITION' };
     const action = kind === 'cancel' ? 'marketplace.cancel' : 'marketplace.expire';
     if (!await authorized(principal, action, request)) return { ok: false, code: 'FORBIDDEN' };
-    const initial = store.read().getListing(request.listing_id);
+    const getListing = kind === 'expire' && typeof store.getExpiryListing === 'function'
+      ? store.getExpiryListing.bind(store) : (id) => store.read().getListing(id);
+    const initial = getListing(request.listing_id);
     if (!initial) return { ok: false, code: 'LISTING_NOT_FOUND' };
     const payload = { ...request, authority_id: principal.id, kind };
     const digest = sha256(canonical(payload));
     const ids = operationIdentity(kind === 'cancel' ? 'LISTING_CANCEL' : 'LISTING_EXPIRE', request.idempotency_key, digest);
-    let operation = store.transaction((tx) => {
+    const transact = kind === 'expire' && typeof store.expiryTransaction === 'function'
+      ? store.expiryTransaction.bind(store) : store.transaction.bind(store);
+    let operation = transact((tx) => {
       const type = kind === 'cancel' ? 'LISTING_CANCEL' : 'LISTING_EXPIRE';
       const prior = priorOperation(tx, request.idempotency_key, digest, type);
       if (prior) return prior;
@@ -534,7 +569,7 @@ export function createMarketplaceService({
       const replayed = operation.replayed === true;
       operation = { ...await finishRelease(operation, kind), ...(replayed ? { replayed: true } : {}) };
     }
-    return response(operation, store.read().getListing(operation.listing_id));
+    return response(operation, getListing(operation.listing_id));
   }
 
   async function search(credential) {
@@ -598,5 +633,8 @@ export function createMarketplaceService({
       : expireListing(credential, request);
   }
 
-  return Object.freeze({ createListing, purchase, cancelListing, expireListing, search, getOperation, retryPending });
+  return Object.freeze({
+    createListing, purchase, cancelListing, expireListing, expireDueListings,
+    search, getOperation, retryPending,
+  });
 }

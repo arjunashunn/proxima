@@ -31,6 +31,31 @@ struct PROXIMA_API FProximaInventoryItem
 
 class UProximaInventoryContainerComponent;
 class AProximaLootSource;
+class UProximaWeaponComponent;
+namespace ProximaWeaponAmmoAuthority { struct FSnapshot; }
+
+enum class EProximaInventoryAmmoProjectionPhase : uint8
+{
+    Unavailable,
+    Prepared,
+    Applied,
+    RolledBack
+};
+
+// Server-local point-in-time pair, not a replicated object or a service receipt.
+struct PROXIMA_API FProximaInventoryJointAmmoView
+{
+    FGuid OperationId;
+    FGuid RaidInstanceId;
+    FString ParticipantId;
+    FGuid WeaponInstanceId;
+    int32 LoadedRounds = 0;
+    int64 MagazineRevision = 0;
+    int64 LeaseEpoch = 0;
+    int64 CustodyRevision = 0;
+    FString SnapshotDigest;
+    TArray<FProximaInventoryItem> Items;
+};
 
 // Batch bookkeeping shared by an inventory and its open batches; plain C++ state, never replicated.
 struct FProximaInventoryNotificationState
@@ -102,6 +127,47 @@ DECLARE_DELEGATE_RetVal_TwoParams(EProximaInventoryDurableTransferStatus,
 	FProximaInventoryDurableTransferReceipt&);
 DECLARE_DELEGATE_ThreeParams(FProximaInventoryDurableTransferCompletionHandler,
 	EProximaInventoryDurableTransferStatus, const FProximaInventoryDurableTransferReceipt&, FName);
+
+// Server-local proposal; the service and coordinator must authenticate every field.
+struct PROXIMA_API FProximaInventoryMedicalOperation
+{
+    FGuid ActionId;
+    FGuid ReservationId;
+    FString RaidId;
+    FGuid RaidInstanceId;
+    FString ParticipantId;
+    FString AccountId;
+    FString CharacterId;
+    FGuid ItemInstanceId;
+    FName ItemDefinitionId;
+    FName EffectDefinitionId;
+    FName EffectVersion;
+    float HealthRecovery = 0.0f;
+    float DurationSeconds = 0.0f;
+    int32 ExpectedItemQuantity = 0;
+    int64 LeaseEpoch = 0;
+    int64 ExpectedCustodyRevision = 0;
+    FString BeforeSnapshotDigest;
+
+    bool operator==(const FProximaInventoryMedicalOperation& Other) const;
+};
+
+struct PROXIMA_API FProximaInventoryMedicalReceipt
+{
+    FProximaInventoryMedicalOperation Operation;
+    FGuid ReceiptId;
+    int64 CommittedCustodyRevision = 0;
+    int32 RemainingItemQuantity = 0;
+    FString PayloadDigest;
+    FString AfterSnapshotDigest;
+
+    bool operator==(const FProximaInventoryMedicalReceipt& Other) const;
+};
+
+// Must independently authenticate an immutable durable receipt, full operation, current lease,
+// exact request and complete service postimage; never a client-supplied boolean.
+DECLARE_DELEGATE_RetVal_TwoParams(bool, FProximaInventoryMedicalReceiptVerifier,
+    const FProximaInventoryMedicalReceipt&, const TArray<uint8>&);
 
 // Kept on the participant actor independently of the inventory component while a local fence is held.
 UCLASS(NotBlueprintable, Transient)
@@ -228,7 +294,8 @@ public:
     bool RegisterContainer(UProximaInventoryContainerComponent* Container);
     // Point-in-time server snapshot only; caller must separately freeze and durably settle custody.
     bool GatherAllCarriedItemsOnServer(TArray<FProximaInventoryItem>& OutItems, FName& OutReason) const;
-    // Local fence only. Mark submitted before dispatch; submitted fences cannot be locally cancelled.
+    // Local fence only. Exact retries return the immutable original preimage even after projection.
+    // Mark submitted before dispatch; submitted fences cannot be locally cancelled.
     // A durable journal, service epoch and verified terminal reconciliation are still required.
     bool BeginInventoryMutationFenceOnServer(const FGuid& OperationId, TArray<FProximaInventoryItem>& OutPreimage, FName& OutReason);
     // Opaque exact bytes, not proof of identity, preimage correctness, journaling or service submission.
@@ -236,9 +303,36 @@ public:
     bool CopyInventoryMutationFenceRequestOnServer(const FGuid& OperationId, TArray<uint8>& OutRequestBytes) const;
     bool MarkInventoryMutationFenceSubmittedOnServer(const FGuid& OperationId);
     bool CancelUnsubmittedInventoryMutationFenceOnServer(const FGuid& OperationId);
-    // A recovery hint, not a durable journal or evidence of any service outcome.
+    // A recovery hint, not a durable journal or evidence of any service outcome. After projection,
+    // bOutPreimageIntact checks the latest local checkpoint, not equality with the original preimage.
     bool InspectInventoryMutationFenceOnServer(FGuid& OutOperationId, bool& bOutSubmitted, bool& bOutPreimageIntact) const;
     bool HasInventoryMutationFenceOnServer() const { return InventoryFenceOperationId.IsValid(); }
+    // See Inventory/README.md: these methods mutate only inventory, never the weapon or service.
+    bool PrepareAmmoProjectionOnServer(const FGuid& OperationId,
+        const ProximaWeaponAmmoAuthority::FSnapshot& Before,
+        const ProximaWeaponAmmoAuthority::FSnapshot& After,
+        const FGuid& WeaponInstanceId, FName& OutReason);
+    bool CommitAmmoProjectionOnServer(const FGuid& OperationId, FName& OutReason);
+    bool RollbackAmmoProjectionOnServer(const FGuid& OperationId, FName& OutReason);
+    // Point-in-time local postimage only, not service verification or joint weapon proof.
+    bool CopyAppliedAmmoProjectionItemsOnServer(const FGuid& OperationId,
+        TArray<FProximaInventoryItem>& OutItems, FName& OutReason) const;
+    // Both are local hints only. Neither authenticates service state, provides durable recovery,
+    // or fences other readers or replication.
+    bool InspectAmmoProjectionPhaseOnServer(const FGuid& OperationId,
+        EProximaInventoryAmmoProjectionPhase& OutPhase, FName& OutReason) const;
+    bool ReadCoherentAmmoProjectionOnServer(const FGuid& OperationId,
+        const ProximaWeaponAmmoAuthority::FSnapshot& ExpectedSnapshot,
+        const UProximaWeaponComponent* Weapon, FProximaInventoryJointAmmoView& OutView, FName& OutReason) const;
+    // Server-only local fence/projection; see README for mandatory durable authority and recovery.
+    bool SetMedicalReceiptVerifierOnServer(FProximaInventoryMedicalReceiptVerifier Verifier);
+    bool ReserveMedicalItemOnServer(const FProximaInventoryMedicalOperation& Operation, FName& OutReason);
+    bool IsMedicalReservationCurrentOnServer(const FProximaInventoryMedicalOperation& Operation) const;
+    bool MarkMedicalConsumptionSubmittedOnServer(const FProximaInventoryMedicalOperation& Operation,
+        const TArray<uint8>& ExactRequestBytes, FName& OutReason);
+    bool CancelUnsubmittedMedicalReservationOnServer(const FProximaInventoryMedicalOperation& Operation, FName& OutReason);
+    bool ApplyMedicalConsumptionReceiptOnServer(const FProximaInventoryMedicalReceipt& Receipt, FName& OutReason);
+    bool IsMedicalConsumptionReceiptCurrentOnServer(const FProximaInventoryMedicalReceipt& Receipt);
     // Actor-level gate also observes orphaned process-local records. It does not survive actor replacement or restart.
     // Invalid/non-authoritative callers fail closed.
     static bool IsActorInventoryMutationFencedOnServer(const AActor* Actor);
@@ -359,6 +453,25 @@ private:
     FGuid InventoryFenceDestinationId;
     FString InventoryFenceParticipantId;
     TArray<FFencedContainerPreimage> InventoryFencePreimages;
+    TArray<FProximaInventoryItem> InventoryFenceOriginalItems;
+    enum class EAmmoProjectionState : uint8 { None, Prepared, Applied, RolledBack };
+    EAmmoProjectionState AmmoProjectionState = EAmmoProjectionState::None;
+    TSharedPtr<bool> AmmoProjectionTransition;
+    TArray<TArray<FProximaInventoryItem>> AmmoProjectionOriginalItems;
+    TArray<TArray<FProximaInventoryItem>> AmmoProjectionTargetItems;
+    TSharedPtr<ProximaWeaponAmmoAuthority::FSnapshot> AmmoProjectionBeforeSnapshot;
+    TSharedPtr<ProximaWeaponAmmoAuthority::FSnapshot> AmmoProjectionAfterSnapshot;
+    FGuid AmmoProjectionWeaponId;
+    bool ApplyAmmoProjectionItemsOnServer(const TArray<TArray<FProximaInventoryItem>>& Items,
+        bool bReserveRollbackRevision, FName& OutReason);
+    enum class EMedicalReservationState : uint8 { None, Reserved, Submitted, Applied, Cancelled };
+    EMedicalReservationState MedicalReservationState = EMedicalReservationState::None;
+    FProximaInventoryMedicalOperation MedicalOperation;
+    FProximaInventoryMedicalReceipt MedicalReceipt;
+    FProximaInventoryMedicalReceiptVerifier MedicalReceiptVerifier;
+    TSharedPtr<bool> MedicalTransition;
+    TSet<FGuid> UsedMedicalActionIds;
+    TSet<FGuid> UsedMedicalReservationIds;
     TSet<FGuid> CancelledInventoryFenceOperations;
     bool HasUnregisteredOwnedContainers() const;
     bool IsInventoryFencePreimageIntact() const;

@@ -7,6 +7,7 @@ export {
 } from './local-missions.js';
 export { loadShipboardCatalog } from './shipboard-catalog.js';
 export { createLocalPlayerStore, LocalPlayerStore } from './local-player-store.js';
+export { LocalCombatLedger } from './local-combat-ledger.js';
 export {
   createLocalRaidAdmissionProvider,
   loadLocalRaidConfigs,

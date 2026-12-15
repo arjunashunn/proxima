@@ -301,6 +301,10 @@ export function applyStandingFact(state, factInput, ruleInput, { target: targetI
       if (settlement.status === 'settled' && prior.settlementRef !== settlement.settlementRef) {
         throw new IdempotencyConflictError();
       }
+      if (rule.settlementRequirement === 'terminal_raid' &&
+          settlement.status === 'rejected' && prior.status === 'committed') {
+        throw new IdempotencyConflictError();
+      }
       return { state, receipt: prior };
     }
   }

@@ -49,6 +49,7 @@ public:
     bool ConfigureRoutine(const FProximaCivilianRoutineConfig& Config, USphereComponent* InCollision,
         FProximaCivilianRoutineEligibility InEligibility);
     bool IsOperational() const { return bConfigured && !bMovementFailed && IsActive(); }
+    static bool IsTransientPawnObstacleHit(const FHitResult& Hit);
     bool PauseForViolenceOnServer(float Duration);
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
     virtual void Deactivate() override;

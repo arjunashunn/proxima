@@ -38,6 +38,34 @@ function trustedPrincipal(value) {
   catch { return null; }
 }
 
+function bindPendingIntent(intent, state, principal) {
+  if (!isRecord(intent) || intent.subjectId !== principal.subjectId
+    || intent.scopeId !== principal.scopeId
+    || typeof intent.entitlementId !== 'string' || !intent.entitlementId
+    || typeof intent.reference !== 'string' || !intent.reference
+    || typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey
+    || intent.status !== 'Pending' || intent.receiptRef !== null
+    || !isRecord(state) || state.subjectId !== principal.subjectId || state.scopeId !== principal.scopeId
+    || !isRecord(state.goals)) return null;
+
+  const owners = Object.entries(state.goals).flatMap(([goalId, goal]) => {
+    const entitlement = goal?.entitlements?.[intent.entitlementId];
+    return entitlement ? [{ goalId, goal, entitlement }] : [];
+  });
+  if (owners.length !== 1) return null;
+  const [{ goalId, goal, entitlement }] = owners;
+  if (goal.status !== 'Completed' || typeof goal.completionId !== 'string' || !goal.completionId
+    || entitlement.entitlementId !== intent.entitlementId
+    || entitlement.reference !== intent.reference
+    || entitlement.idempotencyKey !== intent.idempotencyKey
+    || entitlement.status !== 'Pending' || entitlement.receiptRef !== null
+    || (entitlement.goalId !== undefined && entitlement.goalId !== goalId)
+    || (entitlement.completionId !== undefined && entitlement.completionId !== goal.completionId)
+    || (intent.goalId !== undefined && intent.goalId !== goalId)
+    || (intent.completionId !== undefined && intent.completionId !== goal.completionId)) return null;
+  return { ...intent, goalId, completionId: goal.completionId };
+}
+
 const trustDenials = new Set([
   'Unauthorized',
   'UntrustedEvidence',
@@ -228,12 +256,20 @@ export function createProgressionService({ store, authenticator, policy, catalog
         context: undefined,
       })) return { ok: false, code: 'FORBIDDEN' };
       try {
-        const pending = store.read()
-          .listPendingOutbox(principal.subjectId, principal.scopeId);
-        return { ok: true, intents: clone(pending) };
+        const view = store.read();
+        const state = view.getState(principal.subjectId, principal.scopeId);
+        const pending = view.listPendingOutbox(principal.subjectId, principal.scopeId);
+        const intents = pending.map((intent) => bindPendingIntent(intent, state, principal));
+        if (intents.some((intent) => intent === null)) {
+          return { ok: false, code: 'PERSISTENCE_UNAVAILABLE' };
+        }
+        return { ok: true, intents: clone(intents) };
       } catch {
         return { ok: false, code: 'PERSISTENCE_UNAVAILABLE' };
       }
     },
   });
 }
+
+export { bindQuestRewardReferences, createQuestRewardCatalog } from './reward-catalog.js';
+export { createQuestRewardFulfillmentService } from './reward-fulfillment.js';

@@ -179,6 +179,81 @@ def _segment_hits_wall(start, end, wall, padding):
     return True
 
 
+def _grid_access(layout, closed_door_names=()):
+    floor = layout["floor"]
+    center, size = floor["center"], floor["size"]
+    step, clearance = layout["grid_cm"], layout["clearance_cm"]
+    xmin, xmax = center[0] - size[0] / 2, center[0] + size[0] / 2
+    ymin, ymax = center[1] - size[1] / 2, center[1] + size[1] / 2
+    nx, ny = int(size[0] / step), int(size[1] / step)
+    walls = layout.get("walls", [])
+    closed_doors = [
+        door for door in layout.get("doors", [])
+        if door.get("name") in closed_door_names
+        and door.get("axis") in ("x", "y")
+        and len(door.get("center", [])) == 3
+        and isinstance(door.get("clear_width_cm"), (int, float))
+        and door["clear_width_cm"] > 0
+    ]
+
+    def cell(pos):
+        return int((pos[0] - xmin) // step), int((pos[1] - ymin) // step)
+
+    def blocked(x, y):
+        if any(abs(x - wall["center"][0]) < wall["size"][0] / 2 + clearance and
+               abs(y - wall["center"][1]) < wall["size"][1] / 2 + clearance for wall in walls):
+            return True
+        for door in closed_doors:
+            width = door["clear_width_cm"]
+            door_size = (50, width) if door["axis"] == "x" else (width, 50)
+            if (abs(x - door["center"][0]) < door_size[0] / 2 + clearance and
+                    abs(y - door["center"][1]) < door_size[1] / 2 + clearance):
+                return True
+        return False
+
+    def traversable(grid_cell):
+        if not (0 <= grid_cell[0] < nx and 0 <= grid_cell[1] < ny):
+            return False
+        x, y = xmin + (grid_cell[0] + 0.5) * step, ymin + (grid_cell[1] + 0.5) * step
+        return (xmin + clearance <= x <= xmax - clearance and
+                ymin + clearance <= y <= ymax - clearance and not blocked(x, y))
+
+    start = next(marker["position"] for marker in layout["markers"] if marker["name"] == "PlayerStart")
+    start_cell = cell(start)
+    if not traversable(start_cell):
+        return cell, traversable, set()
+    queue = deque([start_cell])
+    reachable = {start_cell}
+    while queue:
+        current = queue.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            neighbor = current[0] + dx, current[1] + dy
+            if neighbor not in reachable and traversable(neighbor):
+                reachable.add(neighbor)
+                queue.append(neighbor)
+    return cell, traversable, reachable
+
+
+def analyze_door_closures(layout):
+    """Return objective markers disconnected by sealing each aperture individually."""
+    objectives = [
+        marker["name"] for marker in layout.get("markers", [])
+        if marker.get("kind") in ("loot", "extraction")
+    ]
+    report = {}
+    for door in layout.get("doors", []):
+        name = door.get("name")
+        if not isinstance(name, str) or not name:
+            continue
+        cell, _, reachable = _grid_access(layout, {name})
+        report[name] = [
+            marker_name for marker_name in objectives
+            if cell(next(marker["position"] for marker in layout["markers"]
+                        if marker["name"] == marker_name)) not in reachable
+        ]
+    return report
+
+
 def validate_layout(layout):
     errors = []
     area_id = layout.get("area_id", "<unknown>")
@@ -316,37 +391,7 @@ def validate_layout(layout):
         errors.append(f"{area_id}: nav center must be finite and nav extents positive")
         return errors
 
-    def blocked(x, y, padding):
-        return any(abs(x - wall["center"][0]) < wall["size"][0] / 2 + padding and
-                   abs(y - wall["center"][1]) < wall["size"][1] / 2 + padding for wall in walls)
-
-    def cell(pos):
-        return int((pos[0] - xmin) // step), int((pos[1] - ymin) // step)
-
-    def cell_center(grid_cell):
-        return xmin + (grid_cell[0] + 0.5) * step, ymin + (grid_cell[1] + 0.5) * step
-
-    def traversable(grid_cell):
-        if not (0 <= grid_cell[0] < nx and 0 <= grid_cell[1] < ny):
-            return False
-        x, y = cell_center(grid_cell)
-        return (xmin + clearance <= x <= xmax - clearance and
-                ymin + clearance <= y <= ymax - clearance and not blocked(x, y, clearance))
-
-    def reachable_from_start():
-        start = cell(marker_by_name["PlayerStart"]["position"])
-        if not traversable(start):
-            return set()
-        queue = deque([start])
-        seen = {start}
-        while queue:
-            current = queue.popleft()
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                next_cell = current[0] + dx, current[1] + dy
-                if next_cell not in seen and traversable(next_cell):
-                    seen.add(next_cell)
-                    queue.append(next_cell)
-        return seen
+    cell, traversable, reachable = _grid_access(layout)
 
     for marker in markers:
         pos = marker["position"]
@@ -360,7 +405,6 @@ def validate_layout(layout):
         if any(_segment_hits_wall(start, end, wall, clearance) for wall in walls):
             errors.append(f"{area_id}: civilian route segment intersects padded geometry: {start_name} -> {end_name}")
 
-    reachable = reachable_from_start()
     for marker in markers:
         if marker["name"] != "PlayerStart" and cell(marker["position"]) not in reachable:
             errors.append(f"{area_id}: marker is unreachable from PlayerStart: {marker['name']}")
@@ -428,3 +472,22 @@ def validate_all(layouts=None, catalog=None):
     if len(footprints) != 3:
         errors.append("the three areas must have meaningfully distinct floor footprints")
     return errors
+
+
+def main():
+    layouts = load_layouts()
+    errors = validate_all(layouts)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    print("Static single-door closure study; this is not Unreal navigation or gameplay validation.")
+    for layout in layouts.values():
+        print(f"{layout['area_id']}:")
+        for door_name, disconnected in analyze_door_closures(layout).items():
+            result = ", ".join(disconnected) if disconnected else "all loot/extraction markers stay connected"
+            print(f"  {door_name}: {result}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

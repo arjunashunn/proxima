@@ -194,6 +194,16 @@ void AProximaGameMode::BeginPlay()
 	}
 }
 
+void AProximaGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (HasAuthority() && bLocalRaidStartupFlowStarted && !bLocalRaidStartupFinished)
+	{
+		FinishLocalRaidStartup(false, ServiceAdmittedParticipantId,
+			TEXT("Raid world ended during startup; admission and custody may require authoritative recovery."));
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void AProximaGameMode::Logout(AController* Exiting)
 {
 	if (HasAuthority())
@@ -229,7 +239,10 @@ bool AProximaGameMode::TransitionRaidPhase(EProximaRaidPhase NewPhase)
 		return BeginRaidClosing();
 	}
 
-	if (NewPhase == EProximaRaidPhase::Active && (!bServiceWeaponStateVerified || !HasEligibleParticipant()))
+	if (NewPhase == EProximaRaidPhase::Active &&
+		(bLocalRaidStartupTimedOut ||
+			(bLocalRaidStartupFlowStarted && !CanContinueLocalRaidStartup()) ||
+			!bServiceWeaponStateVerified || !HasEligibleParticipant()))
 	{
 		return false;
 	}
@@ -320,6 +333,10 @@ bool AProximaGameMode::AbortRaid()
 
 	AProximaGameState* RaidGameState = GetProximaGameState();
 	if (!RaidGameState || RaidGameState->RaidPhase == EProximaRaidPhase::Complete || RaidGameState->RaidPhase == EProximaRaidPhase::Aborted)
+	{
+		return false;
+	}
+	if (bLocalRaidStartupFlowStarted && RaidGameState->RaidPhase == EProximaRaidPhase::WaitingPlayers)
 	{
 		return false;
 	}
@@ -421,11 +438,15 @@ bool AProximaGameMode::RequestReturnToLocalFrontend()
 		return false;
 	}
 
+	const bool bClearResolvedContext = RaidGameState->FrontendMode == EProximaFrontendMode::Results;
 	if (!World->ServerTravel(StartupMap.LongPackageName))
 	{
 		return false;
 	}
-	Api->ClearLocalRaidTravelContext();
+	// A rejected startup may still have committed admission or custody in flight.
+	// Keep its original identity for authoritative discovery/replay.
+	if (bClearResolvedContext)
+		Api->ClearLocalRaidTravelContext();
 	return true;
 }
 
@@ -464,15 +485,18 @@ bool AProximaGameMode::RequestLocalRaidAdmission(
 	if (!LoadRuntimeCatalog(OutFailureReason)) return false;
 
 	TWeakObjectPtr<AProximaGameMode> WeakGameMode(this);
+	const TSharedRef<bool> bResponseHandled = MakeShared<bool>(false);
 	const bool bQueued = Api->RequestRaidAdmission(
 		MapId.ToString(),
 		AdmissionIdempotencyKey,
 		FProximaGameApiCompletion::CreateLambda(
-			[WeakGameMode, MapId, AdmissionIdempotencyKey,
+			[WeakGameMode, MapId, AdmissionIdempotencyKey, bResponseHandled,
 				Completion = MoveTemp(Completion)](const FProximaGameApiResponse& Response) mutable
 			{
+				if (*bResponseHandled) return;
+				*bResponseHandled = true;
 				AProximaGameMode* GameMode = WeakGameMode.Get();
-				if (!GameMode || !GameMode->HasAuthority())
+				if (!GameMode || !GameMode->CanContinueLocalRaidStartup())
 				{
 					return;
 				}
@@ -659,7 +683,12 @@ bool AProximaGameMode::RequestLocalRaidAdmission(
 					Completion.Execute(ParticipantId, FailureReason);
 				}
 			}),
-		OutFailureReason);
+		OutFailureReason,
+		[WeakGameMode]()
+		{
+			const AProximaGameMode* GameMode = WeakGameMode.Get();
+			return GameMode && GameMode->CanContinueLocalRaidStartup();
+		});
 	return bQueued;
 }
 
@@ -1617,16 +1646,16 @@ void AProximaGameMode::UpdateRaidCompletionState()
 void AProximaGameMode::HandleLocalStartupTimeout()
 {
 	AProximaGameState* RaidGameState = GetProximaGameState();
-	if (!HasAuthority() || bLocalRaidStartupFlowStarted || !RaidGameState ||
+	if (!HasAuthority() || !RaidGameState ||
 		RaidGameState->FrontendMode != EProximaFrontendMode::AdmissionPending)
 	{
 		return;
 	}
 
-	RaidGameState->SetAuthoritativeFrontendMode(
-		EProximaFrontendMode::Rejected,
-		TEXT("Authenticated admission and server-side participant bootstrap did not complete in time. No active raid was started."));
-	GetWorld()->GetTimerManager().ClearTimer(LocalPossessionTimer);
+	bLocalRaidStartupTimedOut = true;
+	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(LocalPossessionTimer);
+	FinishLocalRaidStartup(false, ServiceAdmittedParticipantId,
+		TEXT("Authenticated admission and server-side participant bootstrap timed out. No active raid was started; admission and custody may require authoritative recovery."));
 }
 
 bool AProximaGameMode::FinalizeUnresolvedParticipants(EProximaRaidOutcome Outcome, const FString& Reason)

@@ -7,6 +7,9 @@
 #include "GameFramework/Pawn.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
+#include "Weapons/ProximaWeaponAmmoAuthority.h"
+#include "Weapons/ProximaWeaponComponent.h"
+#include "UObject/StrongObjectPtr.h"
 
 namespace
 {
@@ -65,6 +68,74 @@ namespace
 			Left.Quantity == Right.Quantity && Left.RaidInstanceId == Right.RaidInstanceId &&
 			Left.ProvenanceSource == Right.ProvenanceSource && Left.TransferHistory == Right.TransferHistory;
 	}
+
+    bool IsMedicalDigest(const FString& Value)
+    {
+        if (Value.Len() != 64) return false;
+        for (const TCHAR Character : Value)
+        {
+            if (!((Character >= TEXT('0') && Character <= TEXT('9')) ||
+                (Character >= TEXT('a') && Character <= TEXT('f')))) return false;
+        }
+        return true;
+    }
+
+    bool AreAmmoSnapshotsEqual(const ProximaWeaponAmmoAuthority::FSnapshot& Left,
+        const ProximaWeaponAmmoAuthority::FSnapshot& Right)
+    {
+        if (Left.RaidId != Right.RaidId || Left.RaidInstanceId != Right.RaidInstanceId ||
+            Left.ParticipantId != Right.ParticipantId || Left.AccountId != Right.AccountId ||
+            Left.CharacterId != Right.CharacterId || Left.LeaseEpoch != Right.LeaseEpoch ||
+            Left.CustodyRevision != Right.CustodyRevision || Left.Digest != Right.Digest ||
+            Left.PendingEffectOperationIds != Right.PendingEffectOperationIds ||
+            Left.PendingLootOperationIds != Right.PendingLootOperationIds ||
+            Left.PendingProjectionOperationIds != Right.PendingProjectionOperationIds ||
+            Left.Items.Num() != Right.Items.Num() || Left.Magazines.Num() != Right.Magazines.Num())
+        {
+            return false;
+        }
+        for (int32 Index = 0; Index < Left.Items.Num(); ++Index)
+        {
+            const auto& A = Left.Items[Index];
+            const auto& B = Right.Items[Index];
+            if (A.InstanceId != B.InstanceId || A.DefinitionId != B.DefinitionId || A.Quantity != B.Quantity)
+            {
+                return false;
+            }
+        }
+        for (int32 Index = 0; Index < Left.Magazines.Num(); ++Index)
+        {
+            const auto& A = Left.Magazines[Index];
+            const auto& B = Right.Magazines[Index];
+            if (A.WeaponInstanceId != B.WeaponInstanceId || A.AmmoDefinitionId != B.AmmoDefinitionId ||
+                A.Capacity != B.Capacity || A.LoadedRounds != B.LoadedRounds || A.Revision != B.Revision)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+bool FProximaInventoryMedicalOperation::operator==(const FProximaInventoryMedicalOperation& Other) const
+{
+    return ActionId == Other.ActionId && ReservationId == Other.ReservationId &&
+        RaidId == Other.RaidId && RaidInstanceId == Other.RaidInstanceId &&
+        ParticipantId == Other.ParticipantId && AccountId == Other.AccountId &&
+        CharacterId == Other.CharacterId && ItemInstanceId == Other.ItemInstanceId &&
+        ItemDefinitionId == Other.ItemDefinitionId && EffectDefinitionId == Other.EffectDefinitionId &&
+        EffectVersion == Other.EffectVersion && HealthRecovery == Other.HealthRecovery &&
+        DurationSeconds == Other.DurationSeconds && ExpectedItemQuantity == Other.ExpectedItemQuantity &&
+        LeaseEpoch == Other.LeaseEpoch && ExpectedCustodyRevision == Other.ExpectedCustodyRevision &&
+        BeforeSnapshotDigest == Other.BeforeSnapshotDigest;
+}
+
+bool FProximaInventoryMedicalReceipt::operator==(const FProximaInventoryMedicalReceipt& Other) const
+{
+    return Operation == Other.Operation && ReceiptId == Other.ReceiptId &&
+        CommittedCustodyRevision == Other.CommittedCustodyRevision &&
+        RemainingItemQuantity == Other.RemainingItemQuantity &&
+        PayloadDigest == Other.PayloadDigest && AfterSnapshotDigest == Other.AfterSnapshotDigest;
 }
 
 UProximaInventoryContainerComponent::UProximaInventoryContainerComponent()
@@ -464,10 +535,7 @@ bool UProximaInventoryComponent::BeginInventoryMutationFenceOnServer(
         {
             return false;
         }
-        for (const FFencedContainerPreimage& Saved : InventoryFencePreimages)
-        {
-            OutPreimage.Append(Saved.Items);
-        }
+        OutPreimage = InventoryFenceOriginalItems;
         OutReason = NAME_None;
         return true;
     }
@@ -544,6 +612,7 @@ bool UProximaInventoryComponent::BeginInventoryMutationFenceOnServer(
     InventoryFenceDestinationId = PrimaryDestinationContainerId;
     InventoryFenceParticipantId = AuthenticatedParticipantId.Value;
     InventoryFencePreimages = MoveTemp(SavedContainers);
+    InventoryFenceOriginalItems = OutPreimage;
     bInventoryFenceSubmitted = false;
     FActorInventoryFenceRecord& Record = ActorInventoryFences.Add(TWeakObjectPtr<AActor>(GetOwner()));
     Record.OperationId = OperationId;
@@ -671,6 +740,7 @@ bool UProximaInventoryComponent::CancelUnsubmittedInventoryMutationFenceOnServer
     ActorInventoryFences.Remove(TWeakObjectPtr<AActor>(GetOwner()));
     CancelledInventoryFenceOperations.Add(OperationId);
     InventoryFencePreimages.Reset();
+    InventoryFenceOriginalItems.Reset();
     InventoryFenceOperationId.Invalidate();
     InventoryFenceGuard.Reset();
     InventoryFenceOwner.Reset();
@@ -678,6 +748,614 @@ bool UProximaInventoryComponent::CancelUnsubmittedInventoryMutationFenceOnServer
     InventoryFenceDestinationId.Invalidate();
     InventoryFenceParticipantId.Reset();
     return true;
+}
+
+bool UProximaInventoryComponent::PrepareAmmoProjectionOnServer(
+    const FGuid& OperationId, const ProximaWeaponAmmoAuthority::FSnapshot& Before,
+    const ProximaWeaponAmmoAuthority::FSnapshot& After, const FGuid& WeaponInstanceId, FName& OutReason)
+{
+    using namespace ProximaWeaponAmmoAuthority;
+    OutReason = FName(TEXT("AmmoProjectionInvalid"));
+    constexpr int64 MaxSafeInteger = 9007199254740991LL;
+    const FString Op = OperationId.ToString(EGuidFormats::DigitsLower);
+    const FString Weapon = WeaponInstanceId.ToString(EGuidFormats::DigitsLower);
+    const FMagazine* OldMagazine = Before.FindMagazine(Weapon);
+    const FMagazine* NewMagazine = After.FindMagazine(Weapon);
+    if (IsInGameThread() && OperationId.IsValid() && OperationId == InventoryFenceOperationId &&
+        bInventoryFenceSubmitted && AmmoProjectionState == EAmmoProjectionState::Prepared &&
+        AmmoProjectionTransition.IsValid() && !*AmmoProjectionTransition &&
+        AmmoProjectionBeforeSnapshot.IsValid() && AmmoProjectionAfterSnapshot.IsValid() &&
+        AmmoProjectionWeaponId == WeaponInstanceId && IsInventoryFencePreimageIntact() &&
+        AreAmmoSnapshotsEqual(*AmmoProjectionBeforeSnapshot, Before) &&
+        AreAmmoSnapshotsEqual(*AmmoProjectionAfterSnapshot, After))
+    {
+        OutReason = NAME_None;
+        return true;
+    }
+    if (!IsInGameThread() || !OperationId.IsValid() || !WeaponInstanceId.IsValid() ||
+        OperationId != InventoryFenceOperationId || !bInventoryFenceSubmitted ||
+        TransferOperations.Contains(OperationId) || RetryableTransferOperations.Contains(OperationId) ||
+        PendingDurableTransfers.Contains(OperationId) || AmmoReservations.Contains(OperationId) ||
+        (MedicalReservationState != EMedicalReservationState::None &&
+         MedicalReservationState != EMedicalReservationState::Cancelled) ||
+        AmmoProjectionState != EAmmoProjectionState::None || !IsInventoryFencePreimageIntact() ||
+        Before.RaidInstanceId != RaidInstanceId.ToString(EGuidFormats::DigitsLower) ||
+        Before.ParticipantId != AuthenticatedParticipantId.Value ||
+        Before.RaidId.IsEmpty() || Before.AccountId.IsEmpty() || Before.CharacterId.IsEmpty() ||
+        Before.RaidId != After.RaidId || Before.RaidInstanceId != After.RaidInstanceId ||
+        Before.ParticipantId != After.ParticipantId || Before.AccountId != After.AccountId ||
+        Before.CharacterId != After.CharacterId || Before.LeaseEpoch < 1 ||
+        Before.LeaseEpoch > MaxSafeInteger || Before.LeaseEpoch != After.LeaseEpoch ||
+        Before.CustodyRevision < 0 || Before.CustodyRevision >= MaxSafeInteger ||
+        After.CustodyRevision != Before.CustodyRevision + 1 ||
+        Before.Digest.IsEmpty() || After.Digest.IsEmpty() || Before.Digest == After.Digest ||
+        !Before.CanStartOperation() || !After.PendingLootOperationIds.IsEmpty() ||
+        After.PendingProjectionOperationIds.Num() != 1 || After.PendingProjectionOperationIds[0] != Op ||
+        !OldMagazine || !NewMagazine || Before.Magazines.Num() != After.Magazines.Num() ||
+        OldMagazine->Revision < 1 || OldMagazine->Revision >= MaxSafeInteger ||
+        NewMagazine->Revision != OldMagazine->Revision + 1 ||
+        OldMagazine->AmmoDefinitionId.IsEmpty() || OldMagazine->AmmoDefinitionId != NewMagazine->AmmoDefinitionId ||
+        OldMagazine->Capacity <= 0 || OldMagazine->Capacity != NewMagazine->Capacity ||
+        OldMagazine->LoadedRounds < 0 || OldMagazine->LoadedRounds > OldMagazine->Capacity ||
+        NewMagazine->LoadedRounds < 0 || NewMagazine->LoadedRounds > NewMagazine->Capacity)
+    {
+        return false;
+    }
+    TSet<FString> MagazineIds;
+    for (const FMagazine& Magazine : Before.Magazines)
+    {
+        const FMagazine* Current = After.FindMagazine(Magazine.WeaponInstanceId);
+        if (MagazineIds.Contains(Magazine.WeaponInstanceId) || !Current ||
+            (Magazine.WeaponInstanceId != Weapon &&
+                (Magazine.AmmoDefinitionId != Current->AmmoDefinitionId || Magazine.Capacity != Current->Capacity ||
+                 Magazine.LoadedRounds != Current->LoadedRounds || Magazine.Revision != Current->Revision)))
+        {
+            return false;
+        }
+        MagazineIds.Add(Magazine.WeaponInstanceId);
+    }
+    TSet<FString> AfterMagazineIds;
+    for (const FMagazine& Magazine : After.Magazines)
+    {
+        if (AfterMagazineIds.Contains(Magazine.WeaponInstanceId) || !MagazineIds.Contains(Magazine.WeaponInstanceId))
+        {
+            return false;
+        }
+        AfterMagazineIds.Add(Magazine.WeaponInstanceId);
+    }
+    const int32 LoadedDelta = NewMagazine->LoadedRounds - OldMagazine->LoadedRounds;
+    if ((LoadedDelta > 0 && !After.PendingEffectOperationIds.IsEmpty()) ||
+        (LoadedDelta == -1 && (After.PendingEffectOperationIds.Num() != 1 || After.PendingEffectOperationIds[0] != Op)) ||
+        (LoadedDelta <= 0 && LoadedDelta != -1))
+    {
+        return false;
+    }
+    TMap<FString, const FAmmoItem*> OldItems;
+    TMap<FString, const FAmmoItem*> NewItems;
+    for (const FAmmoItem& Item : Before.Items)
+    {
+        FGuid Id;
+        if (!FGuid::ParseExact(Item.InstanceId, EGuidFormats::DigitsLower, Id) || !Id.IsValid() ||
+            Id.ToString(EGuidFormats::DigitsLower) != Item.InstanceId || Item.DefinitionId.IsEmpty() ||
+            Item.Quantity < 1 || Item.Quantity > MAX_int32 || OldItems.Contains(Item.InstanceId))
+        {
+            return false;
+        }
+        OldItems.Add(Item.InstanceId, &Item);
+    }
+    for (const FAmmoItem& Item : After.Items)
+    {
+        const FAmmoItem* const* Old = OldItems.Find(Item.InstanceId);
+        if (!Old || NewItems.Contains(Item.InstanceId) || Item.DefinitionId != (*Old)->DefinitionId ||
+            Item.Quantity < 1 || Item.Quantity > (*Old)->Quantity)
+        {
+            return false;
+        }
+        NewItems.Add(Item.InstanceId, &Item);
+    }
+    const FAmmoItem* const* OldWeapon = OldItems.Find(Weapon);
+    const FAmmoItem* const* NewWeapon = NewItems.Find(Weapon);
+    if (!OldWeapon || !NewWeapon || (*OldWeapon)->Quantity != 1 || (*NewWeapon)->Quantity != 1 ||
+        (*OldWeapon)->DefinitionId == OldMagazine->AmmoDefinitionId)
+    {
+        return false;
+    }
+    TArray<TArray<FProximaInventoryItem>> Original, Target;
+    TSet<FString> LocalIds;
+    int64 Debited = 0;
+    for (const FFencedContainerPreimage& Saved : InventoryFencePreimages)
+    {
+        Original.Add(Saved.Items);
+        TArray<FProximaInventoryItem>& TargetItems = Target.AddDefaulted_GetRef();
+        for (const FProximaInventoryItem& Local : Saved.Items)
+        {
+            const FString Id = Local.InstanceId.ToString(EGuidFormats::DigitsLower);
+            const FAmmoItem* const* Old = OldItems.Find(Id);
+            const FAmmoItem* const* New = NewItems.Find(Id);
+            if (LocalIds.Contains(Id) || !Old || (*Old)->DefinitionId != Local.DefinitionId.ToString() ||
+                (*Old)->Quantity != Local.Quantity)
+            {
+                return false;
+            }
+            LocalIds.Add(Id);
+            const int64 NewQuantity = New ? (*New)->Quantity : 0;
+            const int64 Difference = Local.Quantity - NewQuantity;
+            if (Difference && (LoadedDelta <= 0 || (*Old)->DefinitionId != OldMagazine->AmmoDefinitionId))
+            {
+                return false;
+            }
+            Debited += Difference;
+            if (NewQuantity > 0)
+            {
+                FProximaInventoryItem Updated = Local;
+                Updated.Quantity = static_cast<int32>(NewQuantity);
+                TargetItems.Add(MoveTemp(Updated));
+            }
+        }
+    }
+    if (LocalIds.Num() != OldItems.Num() || Debited != (LoadedDelta > 0 ? LoadedDelta : 0))
+    {
+        return false;
+    }
+    AmmoProjectionOriginalItems = MoveTemp(Original);
+    AmmoProjectionTargetItems = MoveTemp(Target);
+    AmmoProjectionBeforeSnapshot = MakeShared<FSnapshot>(Before);
+    AmmoProjectionAfterSnapshot = MakeShared<FSnapshot>(After);
+    AmmoProjectionWeaponId = WeaponInstanceId;
+    AmmoProjectionTransition = MakeShared<bool>(false);
+    AmmoProjectionState = EAmmoProjectionState::Prepared;
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::ApplyAmmoProjectionItemsOnServer(
+    const TArray<TArray<FProximaInventoryItem>>& Items, bool bReserveRollbackRevision, FName& OutReason)
+{
+    if (!IsInventoryFencePreimageIntact() || Items.Num() != InventoryFencePreimages.Num())
+    {
+        OutReason = FName(TEXT("AmmoProjectionFenceChanged"));
+        return false;
+    }
+    TArray<int32> Changed;
+    for (int32 Index = 0; Index < Items.Num(); ++Index)
+    {
+        const FFencedContainerPreimage& Saved = InventoryFencePreimages[Index];
+        bool bChanged = Items[Index].Num() != Saved.Items.Num();
+        for (int32 ItemIndex = 0; !bChanged && ItemIndex < Items[Index].Num(); ++ItemIndex)
+        {
+            bChanged = !AreProximaInventoryItemsEqual(Items[Index][ItemIndex], Saved.Items[ItemIndex]);
+        }
+        if (bChanged)
+        {
+            if (Saved.Revision == MAX_uint64 || Saved.StateVersion == MAX_int64 ||
+                (bReserveRollbackRevision &&
+                    (Saved.Revision == MAX_uint64 - 1 || Saved.StateVersion == MAX_int64 - 1)))
+            {
+                OutReason = FName(TEXT("AmmoProjectionRevisionExhausted"));
+                return false;
+            }
+            Changed.Add(Index);
+        }
+    }
+    FProximaInventoryNotificationBatch Batch(this);
+    for (int32 Index : Changed)
+    {
+        FFencedContainerPreimage& Saved = InventoryFencePreimages[Index];
+        UProximaInventoryContainerComponent* Container = Saved.Container.Get();
+        Container->Items = Items[Index];
+        ++Container->StateVersion;
+        Container->MarkContentMutated();
+        Saved.StateVersion = Container->StateVersion;
+        Saved.Revision = Container->GetContentRevision();
+        Saved.Items = Container->Items;
+        Container->GetOwner()->ForceNetUpdate();
+        PublishOrDefer(Container);
+    }
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::CommitAmmoProjectionOnServer(const FGuid& OperationId, FName& OutReason)
+{
+    OutReason = FName(TEXT("AmmoProjectionUnavailable"));
+    if (!IsInGameThread() || !OperationId.IsValid() || OperationId != InventoryFenceOperationId ||
+        !bInventoryFenceSubmitted || !AmmoProjectionTransition.IsValid() || *AmmoProjectionTransition ||
+        !IsInventoryFencePreimageIntact())
+    {
+        return false;
+    }
+    if (AmmoProjectionState == EAmmoProjectionState::Applied)
+    {
+        OutReason = NAME_None;
+        return true;
+    }
+    if (AmmoProjectionState != EAmmoProjectionState::Prepared)
+    {
+        return false;
+    }
+    TSharedPtr<bool> Transition = AmmoProjectionTransition;
+    TGuardValue<bool> TransitionGuard(*Transition, true);
+    // Set state before notifications can re-enter; a failed preflight reverts it.
+    AmmoProjectionState = EAmmoProjectionState::Applied;
+    if (!ApplyAmmoProjectionItemsOnServer(AmmoProjectionTargetItems, true, OutReason))
+    {
+        AmmoProjectionState = EAmmoProjectionState::Prepared;
+        return false;
+    }
+    return true;
+}
+
+bool UProximaInventoryComponent::RollbackAmmoProjectionOnServer(const FGuid& OperationId, FName& OutReason)
+{
+    OutReason = FName(TEXT("AmmoProjectionUnavailable"));
+    if (!IsInGameThread() || !OperationId.IsValid() || OperationId != InventoryFenceOperationId ||
+        !bInventoryFenceSubmitted || !AmmoProjectionTransition.IsValid() || *AmmoProjectionTransition ||
+        !IsInventoryFencePreimageIntact())
+    {
+        return false;
+    }
+    if (AmmoProjectionState == EAmmoProjectionState::RolledBack)
+    {
+        OutReason = NAME_None;
+        return true;
+    }
+    if (AmmoProjectionState == EAmmoProjectionState::Prepared)
+    {
+        AmmoProjectionState = EAmmoProjectionState::RolledBack;
+        OutReason = NAME_None;
+        return true;
+    }
+    if (AmmoProjectionState != EAmmoProjectionState::Applied)
+    {
+        return false;
+    }
+    TSharedPtr<bool> Transition = AmmoProjectionTransition;
+    TGuardValue<bool> TransitionGuard(*Transition, true);
+    AmmoProjectionState = EAmmoProjectionState::RolledBack;
+    if (!ApplyAmmoProjectionItemsOnServer(AmmoProjectionOriginalItems, false, OutReason))
+    {
+        AmmoProjectionState = EAmmoProjectionState::Applied;
+        return false;
+    }
+    return true;
+}
+
+bool UProximaInventoryComponent::CopyAppliedAmmoProjectionItemsOnServer(
+    const FGuid& OperationId, TArray<FProximaInventoryItem>& OutItems, FName& OutReason) const
+{
+    OutItems.Reset();
+    OutReason = FName(TEXT("AmmoProjectionUnavailable"));
+    if (!IsInGameThread() || !IsValid(this) || !IsRegistered() || !IsValid(GetOwner()) ||
+        !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() ||
+        !OperationId.IsValid() || OperationId != InventoryFenceOperationId || !bInventoryFenceSubmitted ||
+        AmmoProjectionState != EAmmoProjectionState::Applied ||
+        !AmmoProjectionTransition.IsValid() || *AmmoProjectionTransition || !IsInventoryFencePreimageIntact())
+    {
+        return false;
+    }
+    for (const FFencedContainerPreimage& Saved : InventoryFencePreimages)
+    {
+        OutItems.Append(Saved.Items);
+    }
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::InspectAmmoProjectionPhaseOnServer(
+    const FGuid& OperationId, EProximaInventoryAmmoProjectionPhase& OutPhase, FName& OutReason) const
+{
+    OutPhase = EProximaInventoryAmmoProjectionPhase::Unavailable;
+    OutReason = FName(TEXT("AmmoProjectionUnavailable"));
+    if (!IsInGameThread() || !IsValid(this) || !IsRegistered() || !IsValid(GetOwner()) ||
+        !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() ||
+        !OperationId.IsValid() || OperationId != InventoryFenceOperationId || !bInventoryFenceSubmitted ||
+        !AmmoProjectionTransition.IsValid() || *AmmoProjectionTransition || !IsInventoryFencePreimageIntact())
+    {
+        return false;
+    }
+    switch (AmmoProjectionState)
+    {
+        case EAmmoProjectionState::Prepared: OutPhase = EProximaInventoryAmmoProjectionPhase::Prepared; break;
+        case EAmmoProjectionState::Applied: OutPhase = EProximaInventoryAmmoProjectionPhase::Applied; break;
+        case EAmmoProjectionState::RolledBack: OutPhase = EProximaInventoryAmmoProjectionPhase::RolledBack; break;
+        default: return false;
+    }
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::ReadCoherentAmmoProjectionOnServer(
+    const FGuid& OperationId, const ProximaWeaponAmmoAuthority::FSnapshot& ExpectedSnapshot,
+    const UProximaWeaponComponent* Weapon, FProximaInventoryJointAmmoView& OutView, FName& OutReason) const
+{
+    OutView = FProximaInventoryJointAmmoView();
+    OutReason = FName(TEXT("JointAmmoViewUnavailable"));
+    if (!IsInGameThread() || !IsValid(this) || !IsRegistered() || !IsValid(GetOwner()) ||
+        !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() || !AmmoProjectionAfterSnapshot.IsValid() ||
+        !AreAmmoSnapshotsEqual(*AmmoProjectionAfterSnapshot, ExpectedSnapshot) ||
+        !IsValid(Weapon) || Weapon->GetOwner() != GetOwner() ||
+        !Weapon->MatchesConfiguration(RaidInstanceId, AmmoProjectionWeaponId))
+    {
+        return false;
+    }
+    TArray<FProximaInventoryItem> Items;
+    FName LocalReason;
+    if (!CopyAppliedAmmoProjectionItemsOnServer(OperationId, Items, LocalReason) ||
+        Items.Num() != ExpectedSnapshot.Items.Num())
+    {
+        return false;
+    }
+    for (const FProximaInventoryItem& Item : Items)
+    {
+        const ProximaWeaponAmmoAuthority::FAmmoItem* Expected =
+            ExpectedSnapshot.FindItem(Item.InstanceId.ToString(EGuidFormats::DigitsLower));
+        if (!Expected || Expected->DefinitionId != Item.DefinitionId.ToString() || Expected->Quantity != Item.Quantity)
+        {
+            return false;
+        }
+    }
+    const ProximaWeaponAmmoAuthority::FMagazine* Magazine =
+        ExpectedSnapshot.FindMagazine(AmmoProjectionWeaponId.ToString(EGuidFormats::DigitsLower));
+    int32 LoadedRounds = 0;
+    int64 Revision = 0;
+    if (!Magazine || !Weapon->InspectPublishedMagazineProjectionOnServer(OperationId, LoadedRounds, Revision) ||
+        LoadedRounds != Magazine->LoadedRounds || Revision != Magazine->Revision ||
+        !IsInventoryFencePreimageIntact())
+    {
+        return false;
+    }
+    FProximaInventoryJointAmmoView View;
+    View.OperationId = OperationId;
+    View.RaidInstanceId = RaidInstanceId;
+    View.ParticipantId = AuthenticatedParticipantId.Value;
+    View.WeaponInstanceId = AmmoProjectionWeaponId;
+    View.LoadedRounds = LoadedRounds;
+    View.MagazineRevision = Revision;
+    View.LeaseEpoch = ExpectedSnapshot.LeaseEpoch;
+    View.CustodyRevision = ExpectedSnapshot.CustodyRevision;
+    View.SnapshotDigest = ExpectedSnapshot.Digest;
+    View.Items = MoveTemp(Items);
+    OutView = MoveTemp(View);
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::SetMedicalReceiptVerifierOnServer(FProximaInventoryMedicalReceiptVerifier Verifier)
+{
+    if (!IsInGameThread() || !IsValid(this) || !IsRegistered() || !IsValid(GetOwner()) ||
+        !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() ||
+        !RaidInstanceId.IsValid() || !AuthenticatedParticipantId.IsValid() ||
+        HasOwnedInventoryFence(GetOwner()) || MedicalReceiptVerifier.IsBound() || !Verifier.IsBound())
+    {
+        return false;
+    }
+    MedicalReceiptVerifier = MoveTemp(Verifier);
+    return true;
+}
+
+bool UProximaInventoryComponent::IsMedicalReservationCurrentOnServer(
+    const FProximaInventoryMedicalOperation& Operation) const
+{
+    return IsInGameThread() && IsValid(this) && IsRegistered() && IsValid(GetOwner()) && GetOwner()->HasAuthority() &&
+        !GetOwner()->IsActorBeingDestroyed() &&
+        (!MedicalTransition.IsValid() || !*MedicalTransition) &&
+        (MedicalReservationState == EMedicalReservationState::Reserved ||
+         MedicalReservationState == EMedicalReservationState::Submitted) &&
+        MedicalOperation == Operation && Operation.ReservationId == InventoryFenceOperationId &&
+        IsInventoryFencePreimageIntact();
+}
+
+bool UProximaInventoryComponent::ReserveMedicalItemOnServer(
+    const FProximaInventoryMedicalOperation& Operation, FName& OutReason)
+{
+    OutReason = FName(TEXT("MedicalReservationUnavailable"));
+    constexpr int64 MaxSafeInteger = 9007199254740991LL;
+    if (!IsInGameThread() || !IsValid(this) || !IsRegistered() || !IsValid(GetOwner()) ||
+        !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() ||
+        !MedicalReceiptVerifier.IsBound() || (MedicalTransition.IsValid() && *MedicalTransition))
+    {
+        return false;
+    }
+    if (MedicalReservationState == EMedicalReservationState::Reserved ||
+        MedicalReservationState == EMedicalReservationState::Submitted)
+    {
+        if (IsMedicalReservationCurrentOnServer(Operation))
+        {
+            OutReason = NAME_None;
+            return true;
+        }
+        return false;
+    }
+    if (MedicalReservationState == EMedicalReservationState::Applied)
+    {
+        return false;
+    }
+    if (!Operation.ActionId.IsValid() || !Operation.ReservationId.IsValid() ||
+        Operation.ActionId == Operation.ReservationId || Operation.RaidId.IsEmpty() ||
+        Operation.RaidInstanceId != RaidInstanceId || Operation.ParticipantId != AuthenticatedParticipantId.Value ||
+        Operation.AccountId.IsEmpty() || Operation.CharacterId.IsEmpty() ||
+        !AuthenticatedParticipantId.IsValid() || !Operation.ItemInstanceId.IsValid() ||
+        Operation.ItemDefinitionId.IsNone() || Operation.EffectDefinitionId.IsNone() ||
+        Operation.EffectVersion.IsNone() || !FMath::IsFinite(Operation.HealthRecovery) ||
+        Operation.HealthRecovery <= 0.0f || !FMath::IsFinite(Operation.DurationSeconds) ||
+        Operation.DurationSeconds < 0.0f || Operation.ExpectedItemQuantity <= 0 ||
+        Operation.LeaseEpoch < 1 || Operation.LeaseEpoch > MaxSafeInteger ||
+        Operation.ExpectedCustodyRevision < 0 || Operation.ExpectedCustodyRevision >= MaxSafeInteger ||
+        !IsMedicalDigest(Operation.BeforeSnapshotDigest) ||
+        UsedMedicalActionIds.Contains(Operation.ActionId) || UsedMedicalReservationIds.Contains(Operation.ActionId) ||
+        UsedMedicalActionIds.Contains(Operation.ReservationId) || UsedMedicalReservationIds.Contains(Operation.ReservationId) ||
+        TransferOperations.Contains(Operation.ActionId) || RetryableTransferOperations.Contains(Operation.ActionId) ||
+        PendingDurableTransfers.Contains(Operation.ActionId) || AmmoReservations.Contains(Operation.ActionId) ||
+        CancelledInventoryFenceOperations.Contains(Operation.ActionId) ||
+        TransferOperations.Contains(Operation.ReservationId) || RetryableTransferOperations.Contains(Operation.ReservationId) ||
+        PendingDurableTransfers.Contains(Operation.ReservationId) || AmmoReservations.Contains(Operation.ReservationId))
+    {
+        return false;
+    }
+    TArray<FProximaInventoryItem> Preimage;
+    if (!GatherAllCarriedItemsOnServer(Preimage, OutReason))
+    {
+        return false;
+    }
+    const FProximaInventoryItem* Item = Preimage.FindByPredicate([&Operation](const FProximaInventoryItem& Candidate)
+    {
+        return Candidate.InstanceId == Operation.ItemInstanceId;
+    });
+    if (!Item || Item->DefinitionId != Operation.ItemDefinitionId || Item->Quantity != Operation.ExpectedItemQuantity)
+    {
+        OutReason = FName(TEXT("MedicalItemPreimageMismatch"));
+        return false;
+    }
+    if (!BeginInventoryMutationFenceOnServer(Operation.ReservationId, Preimage, OutReason))
+    {
+        return false;
+    }
+    Item = Preimage.FindByPredicate([&Operation](const FProximaInventoryItem& Candidate)
+    {
+        return Candidate.InstanceId == Operation.ItemInstanceId;
+    });
+    if (!Item || Item->DefinitionId != Operation.ItemDefinitionId || Item->Quantity != Operation.ExpectedItemQuantity)
+    {
+        CancelUnsubmittedInventoryMutationFenceOnServer(Operation.ReservationId);
+        OutReason = FName(TEXT("MedicalItemPreimageMismatch"));
+        return false;
+    }
+    MedicalOperation = Operation;
+    MedicalTransition = MakeShared<bool>(false);
+    MedicalReservationState = EMedicalReservationState::Reserved;
+    UsedMedicalActionIds.Add(Operation.ActionId);
+    UsedMedicalReservationIds.Add(Operation.ReservationId);
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::MarkMedicalConsumptionSubmittedOnServer(
+    const FProximaInventoryMedicalOperation& Operation, const TArray<uint8>& ExactRequestBytes, FName& OutReason)
+{
+    OutReason = FName(TEXT("MedicalSubmissionUnavailable"));
+    if (!IsMedicalReservationCurrentOnServer(Operation) ||
+        !BindInventoryMutationFenceRequestOnServer(Operation.ReservationId, ExactRequestBytes) ||
+        !MarkInventoryMutationFenceSubmittedOnServer(Operation.ReservationId))
+    {
+        return false;
+    }
+    MedicalReservationState = EMedicalReservationState::Submitted;
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::CancelUnsubmittedMedicalReservationOnServer(
+    const FProximaInventoryMedicalOperation& Operation, FName& OutReason)
+{
+    OutReason = FName(TEXT("MedicalCancellationUnavailable"));
+    if (!IsInGameThread() || !IsValid(this) || !IsRegistered() || !IsValid(GetOwner()) ||
+        !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() ||
+        (MedicalTransition.IsValid() && *MedicalTransition) || !(MedicalOperation == Operation))
+    {
+        return false;
+    }
+    if (MedicalReservationState == EMedicalReservationState::Cancelled)
+    {
+        OutReason = NAME_None;
+        return true;
+    }
+    if (MedicalReservationState != EMedicalReservationState::Reserved ||
+        !CancelUnsubmittedInventoryMutationFenceOnServer(Operation.ReservationId))
+    {
+        return false;
+    }
+    MedicalReservationState = EMedicalReservationState::Cancelled;
+    OutReason = NAME_None;
+    return true;
+}
+
+bool UProximaInventoryComponent::ApplyMedicalConsumptionReceiptOnServer(
+    const FProximaInventoryMedicalReceipt& Receipt, FName& OutReason)
+{
+    OutReason = FName(TEXT("MedicalReceiptUnavailable"));
+    if (!IsInGameThread() || !IsValid(this) || !IsRegistered() || !IsValid(GetOwner()) ||
+        !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() ||
+        !MedicalTransition.IsValid() || *MedicalTransition || !MedicalReceiptVerifier.IsBound() ||
+        !(MedicalOperation == Receipt.Operation) || !Receipt.ReceiptId.IsValid() ||
+        Receipt.CommittedCustodyRevision != MedicalOperation.ExpectedCustodyRevision + 1 ||
+        Receipt.RemainingItemQuantity != MedicalOperation.ExpectedItemQuantity - 1 ||
+        !IsMedicalDigest(Receipt.PayloadDigest) || !IsMedicalDigest(Receipt.AfterSnapshotDigest) ||
+        Receipt.AfterSnapshotDigest == MedicalOperation.BeforeSnapshotDigest ||
+        Receipt.Operation.ReservationId != InventoryFenceOperationId || !bInventoryFenceSubmitted ||
+        !IsInventoryFencePreimageIntact())
+    {
+        return false;
+    }
+    if (MedicalReservationState == EMedicalReservationState::Applied && !(MedicalReceipt == Receipt))
+    {
+        return false;
+    }
+    if (MedicalReservationState != EMedicalReservationState::Submitted &&
+        MedicalReservationState != EMedicalReservationState::Applied)
+    {
+        return false;
+    }
+    TStrongObjectPtr<UProximaInventoryComponent> KeepAlive(this);
+    TStrongObjectPtr<AActor> KeepOwnerAlive(GetOwner());
+    TSharedPtr<bool> Transition = MedicalTransition;
+    TGuardValue<bool> TransitionGuard(*Transition, true);
+    const TArray<uint8> BoundBytes = InventoryFenceGuard->BoundRequestBytes;
+    if (!MedicalReceiptVerifier.Execute(Receipt, BoundBytes) || !IsValid(this) || !IsRegistered() ||
+        !IsValid(GetOwner()) || !GetOwner()->HasAuthority() || GetOwner()->IsActorBeingDestroyed() ||
+        !IsInventoryFencePreimageIntact())
+    {
+        OutReason = FName(TEXT("MedicalReceiptUnverified"));
+        return false;
+    }
+    if (MedicalReservationState == EMedicalReservationState::Applied)
+    {
+        OutReason = NAME_None;
+        return true;
+    }
+    TArray<TArray<FProximaInventoryItem>> Target;
+    int32 Matches = 0;
+    for (const FFencedContainerPreimage& Saved : InventoryFencePreimages)
+    {
+        TArray<FProximaInventoryItem>& Items = Target.AddDefaulted_GetRef();
+        for (const FProximaInventoryItem& Item : Saved.Items)
+        {
+            if (Item.InstanceId != MedicalOperation.ItemInstanceId)
+            {
+                Items.Add(Item);
+                continue;
+            }
+            if (Item.DefinitionId != MedicalOperation.ItemDefinitionId ||
+                Item.Quantity != MedicalOperation.ExpectedItemQuantity)
+            {
+                return false;
+            }
+            ++Matches;
+            if (Receipt.RemainingItemQuantity > 0)
+            {
+                FProximaInventoryItem Updated = Item;
+                Updated.Quantity = Receipt.RemainingItemQuantity;
+                Items.Add(MoveTemp(Updated));
+            }
+        }
+    }
+    if (Matches != 1) return false;
+    MedicalReceipt = Receipt;
+    MedicalReservationState = EMedicalReservationState::Applied;
+    if (!ApplyAmmoProjectionItemsOnServer(Target, false, OutReason))
+    {
+        MedicalReservationState = EMedicalReservationState::Submitted;
+        MedicalReceipt = FProximaInventoryMedicalReceipt();
+        return false;
+    }
+    return true;
+}
+
+bool UProximaInventoryComponent::IsMedicalConsumptionReceiptCurrentOnServer(
+    const FProximaInventoryMedicalReceipt& Receipt)
+{
+    FName Reason;
+    return IsInGameThread() && MedicalReservationState == EMedicalReservationState::Applied &&
+        ApplyMedicalConsumptionReceiptOnServer(Receipt, Reason);
 }
 
 bool UProximaInventoryComponent::IsRegisterableContainer(const UProximaInventoryContainerComponent* Container) const

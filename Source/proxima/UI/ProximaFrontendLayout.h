@@ -24,8 +24,15 @@ enum class EProximaFrontendHitAction : uint8
 	ObjectivePrevious,
 	ObjectiveNext,
 	MissionAccept,
+	MissionRetry,
 	RaidOption,
 	RaidLaunch,
+	SocialPreviousTab,
+	SocialNextTab,
+	SocialPreviousEntry,
+	SocialNextEntry,
+	SocialAccept,
+	SocialRetry,
 	ReturnToTitle,
 	ExitWhileWaiting
 };

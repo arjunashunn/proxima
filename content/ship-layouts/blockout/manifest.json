@@ -1,0 +1,26 @@
+{
+  "areas": {
+    "ship_maintenance_bay": {
+      "layout_sha256": "af7ed004105685e2a5e2e7132d7635fab04fbff87eb6a4c5c97267dc55411064",
+      "obj": "ship_maintenance_bay_blockout.obj",
+      "obj_sha256": "deee2dff1280bb72855ca3a6b23cbef2d3c9bfcca037fe4a15db090ba76759f8",
+      "tile_count": 456
+    },
+    "ship_reclamation_plant": {
+      "layout_sha256": "ca9ce47aa5b6dafddbb07c6eb64ef9d327720a2030207706e2303b3c799ab139",
+      "obj": "ship_reclamation_plant_blockout.obj",
+      "obj_sha256": "fd5579244a63d53c6cb6d9f11f79ae085a71c1bc89f1d98703adf016e4397f66",
+      "tile_count": 686
+    },
+    "ship_transit_concourse": {
+      "layout_sha256": "61de76dd07ef37da020a4d63b3789ff3f55e5468a6fca281dc89b42178eb0d05",
+      "obj": "ship_transit_concourse_blockout.obj",
+      "obj_sha256": "b4dbb4e5a6a23b30cb901c046c50015194e58539f12adcef473fa57c3cfcbe10",
+      "tile_count": 682
+    }
+  },
+  "catalog_sha256": "8660c883c4d037ec3f83175889f007200f51209b51fbf93ed459804b4fc56c88",
+  "coordinate_system": "layout centimetres, Z up; no Unreal import-axis conversion",
+  "format": "proxima.source-blockout.v1",
+  "status": "placeholder_not_playable"
+}

@@ -59,6 +59,24 @@ export function saleConfig(stores, overrides = {}) {
   };
 }
 
+export function custodyReleaseConfig() {
+  return {
+    credential: 'release-service', clock,
+    authority: {
+      authenticate: (credential) => credential === 'release-service'
+        ? { trusted: true, id: credential, kind: 'service', permissions: ['marketplace.release'] } : null,
+      authorize: ({ principal, action, operation, listing }) => ({
+        allowed: principal.id === 'release-service' && action === 'marketplace.release'
+          && operation.listing_id === listing.listing_id && listing.seller_account_id === 'seller'
+          && ((operation.operation_type === 'LISTING_CANCEL' && operation.status === 'PENDING_CANCELLATION'
+            && operation.authority_id === listing.seller_account_id && listing.state === 'PENDING_CANCELLATION')
+            || (operation.operation_type === 'LISTING_EXPIRE' && operation.status === 'PENDING_EXPIRY'
+              && listing.state === 'PENDING_EXPIRY')),
+      }),
+    },
+  };
+}
+
 export function compose(stores, ports = {}) {
   const inventory = createInventoryService({
     store: stores.inventory, clock,
@@ -119,7 +137,9 @@ export function saleFixture(t) {
   return {
     filename, legacyFiles, closeAll,
     open(overrides = {}, migration = false) {
-      const bundle = track(createLocalAtomicSaleStore(filename, migration ? { legacyFiles } : {}));
+      const bundle = track(createLocalAtomicSaleStore(filename, {
+        custodyRelease: custodyReleaseConfig(), ...(migration ? { legacyFiles } : {}),
+      }));
       const ports = bundle.createSettlementAdapter(saleConfig(bundle.stores, overrides));
       return { bundle, ports, ...compose(bundle.stores, ports) };
     },
