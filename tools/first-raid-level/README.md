@@ -50,6 +50,24 @@ run in Unreal; they do not prove physics or door behavior. The current
 native module is unavailable, so no actual zone or saved gameplay map has been
 authored or validated.
 
+## Build and generate the level
+
+Run these PowerShell commands from the project root after preparing the pinned
+engine as described in the project README. The integrated gameplay build and
+authoring script have not yet been verified. Do not run concurrent builds
+against the same engine checkout.
+
+```powershell
+$Engine = Join-Path (Get-Location) 'UnrealEngine'
+$Project = Join-Path (Get-Location) 'proxima.uproject'
+$Script = Join-Path (Get-Location) 'tools\first-raid-level\author_level.py'
+& "$Engine\Engine\Build\BatchFiles\Build.bat" proximaEditor Win64 Development "-Project=$Project" -NoUBA -MaxParallelActions=2 -WaitMutex
+if ($LASTEXITCODE -ne 0) { throw 'Editor target build failed; do not generate the map.' }
+& "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$Project" "-ExecutePythonScript=$Script" -ScriptErrorsAreFatal -unattended -nop4 -nosplash -NullRHI -NoSound -stdout -FullStdOutLogOutput
+if ($LASTEXITCODE -ne 0) { throw 'Editor authoring failed; inspect the log and partial map.' }
+
+## Build verification
+
 The generic Engine reflection probe in `editor-sandbox\reflection-api-4`
 verified the relevant built-in sphere getters, channel/response enum names,
 and positive/negative interface queries with stock Engine objects only. It
