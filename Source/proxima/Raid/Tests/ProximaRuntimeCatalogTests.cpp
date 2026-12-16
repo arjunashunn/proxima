@@ -3,6 +3,7 @@
 #include "Core/ProximaGameApiSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "Engine/GameInstance.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/AutomationTest.h"
@@ -260,11 +261,12 @@ bool FProximaLootClaimJournalTest::RunTest(const FString& Parameters)
 	Request->SetStringField(TEXT("source_container_id"), Source.ToString(EGuidFormats::DigitsLower));
 	Request->SetStringField(TEXT("destination_container_id"), Destination.ToString(EGuidFormats::DigitsLower));
 	Request->SetObjectField(TEXT("item"), ItemJson(FGuid::NewGuid(), TEXT("test.salvage"), Raid, Operation));
-	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>();
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>(GameInstance);
 	FString Path, RetryPath, Failure;
 	if (!TestTrue(TEXT("Exact request persists before any HTTP submission"), Api->PrepareLootClaimJournal(
 		TEXT("ship_maintenance_bay"), TEXT("loot-custodies"), Custody.ToString(EGuidFormats::DigitsLower), Request, Path, Failure))) return false;
-	UProximaGameApiSubsystem* Restarted = NewObject<UProximaGameApiSubsystem>();
+	UProximaGameApiSubsystem* Restarted = NewObject<UProximaGameApiSubsystem>(GameInstance);
 	TestTrue(TEXT("Recreated subsystem preserves the original operation and exact payload"), Restarted->PrepareLootClaimJournal(
 		TEXT("ship_maintenance_bay"), TEXT("loot-custodies"), Custody.ToString(EGuidFormats::DigitsLower), Clone(Request), RetryPath, Failure));
 	TestEqual(TEXT("Restart reuses the same journal identity"), RetryPath, Path);

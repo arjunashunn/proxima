@@ -4,6 +4,14 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "ProximaRaidMapCatalog.generated.h"
 
+UENUM(BlueprintType)
+enum class EProximaRaidProgressionTier : uint8
+{
+	Beginning,
+	MidGame,
+	EndGame
+};
+
 USTRUCT(BlueprintType)
 struct PROXIMA_API FProximaRaidMapOption
 {
@@ -23,6 +31,18 @@ struct PROXIMA_API FProximaRaidMapOption
 
 	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Raid Map")
 	FText AvailabilityError;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Raid Map")
+	EProximaRaidProgressionTier ProgressionTier = EProximaRaidProgressionTier::Beginning;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Raid Map")
+	FString SizeLabel;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Raid Map")
+	int32 StoryCount = 3;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Raid Map")
+	int32 RecommendedLevel = 1;
 };
 
 UCLASS()
@@ -42,6 +62,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Proxima|Raid Map")
 	static bool TryGetRaidMapIdForPackage(const FString& LongPackageName, FName& OutMapId);
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Raid Map")
+	static FString GetProgressionTierLabel(EProximaRaidProgressionTier Tier);
 
 	static bool IsRaidMapPackageAvailable(const FString& LongPackageName);
 };

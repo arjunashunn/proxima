@@ -27,7 +27,7 @@ export function loadLocalRaidConfigs(filename) {
   const seen = new Set();
   const raids = new Map();
   for (const raid of document.raids) {
-    if (!raid || Object.keys(raid).length !== 3
+    if (!raid || typeof raid !== 'object' || Array.isArray(raid)
       || !ID.test(raid.raid_id ?? '') || !ID.test(raid.map_id ?? '')
       || !MAP_PACKAGE.test(raid.map_package ?? '') || seen.has(raid.raid_id)) {
       throw new TypeError('local raid configuration contains an invalid or duplicate map binding');
@@ -37,6 +37,12 @@ export function loadLocalRaidConfigs(filename) {
       raid_id: raid.raid_id,
       map_id: raid.map_id,
       map_package: raid.map_package,
+      ...(typeof raid.display_name === 'string' && raid.display_name.trim() ? { display_name: raid.display_name.trim() } : {}),
+      ...(typeof raid.tier === 'string' && raid.tier.trim() ? { tier: raid.tier.trim() } : {}),
+      ...(Number.isSafeInteger(raid.recommended_level) ? { recommended_level: raid.recommended_level } : {}),
+      ...(typeof raid.size_km === 'number' && Number.isFinite(raid.size_km) ? { size_km: raid.size_km } : {}),
+      ...(Number.isSafeInteger(raid.stories) ? { stories: raid.stories } : {}),
+      ...(Number.isSafeInteger(raid.boss_count) ? { boss_count: raid.boss_count } : {}),
     }));
   }
   return raids;
@@ -134,7 +140,12 @@ export async function startLocalListenServerFromEnvironment({
   ] = await Promise.all([
     import('./http-api.js'), import('./local-player-store.js'), import('./http-mission-provider.js'),
   ]);
-  const gameplayCatalog = loadShipboardCatalog(env.PROXIMA_GAMEPLAY_CATALOG_PATH || undefined);
+  const gameplayCatalog = loadShipboardCatalog(
+    env.PROXIMA_GAMEPLAY_CATALOG_PATH || undefined,
+    {
+      raidsConfigPath: env.PROXIMA_LOCAL_RAID_CONFIG_PATH || undefined,
+    },
+  );
   const store = createLocalPlayerStore(env.PROXIMA_LOCAL_DATABASE_PATH, {
     catalog: gameplayCatalog, session: { epoch: leaseEpoch, credential: serverToken },
     securityPolicyPath: env.PROXIMA_SECURITY_PROBATION_POLICY_PATH || undefined,

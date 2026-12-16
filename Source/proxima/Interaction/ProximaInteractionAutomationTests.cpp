@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -26,16 +27,7 @@ namespace
 {
 	struct FScopedInteractionWorldContext
 	{
-		explicit FScopedInteractionWorldContext(UWorld* InWorld) : World(InWorld)
-		{
-			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
-		}
-
-		~FScopedInteractionWorldContext()
-		{
-			GEngine->DestroyWorldContext(World);
-		}
-
+		explicit FScopedInteractionWorldContext(UWorld* InWorld) : World(InWorld) {}
 		UWorld* World;
 	};
 }
@@ -442,6 +434,7 @@ bool FProximaInteractionAcquisitionTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	FScopedInteractionWorldContext WorldContext(World);
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
@@ -454,6 +447,7 @@ bool FProximaInteractionAcquisitionTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	UProximaInteractionComponent* Interaction = Character->GetInteractionComponent();
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
 	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
 	Controller->Possess(Character);
 	UBoxComponent* LootCollision = NewObject<UBoxComponent>(Loot);
@@ -601,6 +595,8 @@ bool FProximaInteractionOwnershipTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	First->Player = NewObject<ULocalPlayer>(GEngine);
+	Second->Player = NewObject<ULocalPlayer>(GEngine);
 	First->PlayerInput = NewObject<UPlayerInput>(First);
 	Second->PlayerInput = NewObject<UPlayerInput>(Second);
 	First->Possess(Character);
@@ -723,6 +719,8 @@ bool FProximaInteractionTakeResultsTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	First->Player = NewObject<ULocalPlayer>(GEngine);
+	Second->Player = NewObject<ULocalPlayer>(GEngine);
 	First->PlayerInput = NewObject<UPlayerInput>(First);
 	Second->PlayerInput = NewObject<UPlayerInput>(Second);
 	First->Possess(Character);
@@ -853,6 +851,7 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	FScopedInteractionWorldContext WorldContext(World);
 	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
@@ -867,6 +866,7 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
 	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
 	Controller->InitPlayerState();
 	Controller->Possess(Character);
@@ -893,8 +893,11 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 		Interaction->QueueLootRecoveryUpdateOnServer(Operation, Item, static_cast<EProximaLootRecoveryStatus>(255), NAME_None));
 	TestTrue(TEXT("Server queues recovery for active participant"),
 		Interaction->QueueLootRecoveryUpdateOnServer(Operation, Item, EProximaLootRecoveryStatus::Pending, NAME_None));
-	TestTrue(TEXT("Update waits until owner acknowledges session"),
-		Interaction->QueuedLootRecoveryUpdates.FindChecked(Operation).bNeedsDelivery);
+	if (const UProximaInteractionComponent::FQueuedLootRecoveryUpdate* Queued = Interaction->QueuedLootRecoveryUpdates.Find(Operation);
+		TestNotNull(TEXT("Queued recovery entry exists"), Queued))
+	{
+		TestTrue(TEXT("Update waits until owner acknowledges session"), Queued->bNeedsDelivery);
+	}
 	TestFalse(TEXT("Same operation cannot be rebound to another item"),
 		Interaction->QueueLootRecoveryUpdateOnServer(Operation, FGuid::NewGuid(), EProximaLootRecoveryStatus::Pending, NAME_None));
 	Interaction->ClientLootRecoveryUpdate_Implementation(OldSession, Operation, Item,
@@ -905,11 +908,18 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Wrong session cannot acknowledge delivery"), Interaction->bRecoveryClientReady);
 	Interaction->ServerAcknowledgeRecoverySession_Implementation(OldSession);
 	TestTrue(TEXT("Current session is acknowledged"), Interaction->bRecoveryClientReady);
-	TestFalse(TEXT("Acknowledged update is sent"), Interaction->QueuedLootRecoveryUpdates.FindChecked(Operation).bNeedsDelivery);
+	if (const UProximaInteractionComponent::FQueuedLootRecoveryUpdate* Queued = Interaction->QueuedLootRecoveryUpdates.Find(Operation);
+		TestNotNull(TEXT("Acknowledged recovery entry exists"), Queued))
+	{
+		TestFalse(TEXT("Acknowledged update is sent"), Queued->bNeedsDelivery);
+	}
 	TestTrue(TEXT("Identical recovery update is idempotent"),
 		Interaction->QueueLootRecoveryUpdateOnServer(Operation, Item, EProximaLootRecoveryStatus::Pending, NAME_None));
-	TestFalse(TEXT("Repeated identical update is not resent"),
-		Interaction->QueuedLootRecoveryUpdates.FindChecked(Operation).bNeedsDelivery);
+	if (const UProximaInteractionComponent::FQueuedLootRecoveryUpdate* Queued = Interaction->QueuedLootRecoveryUpdates.Find(Operation);
+		TestNotNull(TEXT("Idempotent recovery entry exists"), Queued))
+	{
+		TestFalse(TEXT("Repeated identical update is not resent"), Queued->bNeedsDelivery);
+	}
 	TArray<FProximaLootRecoveryUpdate> LateBindingUpdates;
 	Interaction->GetCurrentLootRecoveryUpdates(LateBindingUpdates);
 	TestEqual(TEXT("Late-bound UI can read the current owner-scoped update"), LateBindingUpdates.Num(), 1);
@@ -928,8 +938,12 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Verified terminal recovery releases original pending take"), Interaction->PendingLootTakes.Contains(1));
 	Interaction->ClientLootRecoveryUpdate_Implementation(OldSession, Operation, Item,
 		EProximaLootRecoveryStatus::Rejected, TEXT("Conflicting"));
-	TestEqual(TEXT("Conflicting terminal update cannot overwrite committed result"),
-		Interaction->CurrentLootRecoveryUpdates.FindChecked(Operation).Status, EProximaLootRecoveryStatus::Committed);
+	if (const FProximaLootRecoveryUpdate* Current = Interaction->CurrentLootRecoveryUpdates.Find(Operation);
+		TestNotNull(TEXT("Current recovery update exists"), Current))
+	{
+		TestEqual(TEXT("Conflicting terminal update cannot overwrite committed result"),
+			Current->Status, EProximaLootRecoveryStatus::Committed);
+	}
 	const uint32 NextBeforeConflict = Interaction->NextLootRequestId;
 	Interaction->RequestLootTake(FGuid::NewGuid(), Operation);
 	TestEqual(TEXT("Reusing a recovered operation for another item does not send a request"),
@@ -957,6 +971,7 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 	APlayerController* Other = World->SpawnActor<APlayerController>();
 	if (TestNotNull(TEXT("Second controller created"), Other))
 	{
+		Other->Player = NewObject<ULocalPlayer>(GEngine);
 		Other->PlayerInput = NewObject<UPlayerInput>(Other);
 		Other->Possess(Character);
 		Interaction->SynchronizeAuthoritySession();

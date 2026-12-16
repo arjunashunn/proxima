@@ -70,10 +70,10 @@ function createRewardStoreAdapter(store, failInventoryCommit) {
 test('real local services reconcile a committed inventory grant after reward-ledger failure and restart', async (t) => {
   const suffix = randomUUID();
   const files = {
-    progression: join('services', 'progression', 'test', `.reward-progression-${suffix}.sqlite`),
-    reward: join('services', 'progression', 'test', `.reward-owner-${suffix}.sqlite`),
-    economy: join('services', 'progression', 'test', `.reward-economy-${suffix}.sqlite`),
-    inventory: join('services', 'progression', 'test', `.reward-inventory-${suffix}.sqlite`),
+    progression: join(testDirectory, `.reward-progression-${suffix}.sqlite`),
+    reward: join(testDirectory, `.reward-owner-${suffix}.sqlite`),
+    economy: join(testDirectory, `.reward-economy-${suffix}.sqlite`),
+    inventory: join(testDirectory, `.reward-inventory-${suffix}.sqlite`),
   };
   const stores = [];
   t.after(() => {

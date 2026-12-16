@@ -10,57 +10,70 @@ HALF_HEIGHT = 96.0
 FOOT_GAP = 1.0
 
 
+from validate_ship_layouts import _door_deck, _grid_model, _marker_deck
+
+
 def plan_paths(layout):
-    """Use padded 2D layout geometry only to propose routes, not certify them."""
+    """Use padded multi-deck layout geometry only to propose routes, not certify them."""
     floor = layout["floor"]
     step = layout["grid_cm"]
-    clearance = layout["clearance_cm"]
     xmin = floor["center"][0] - floor["size"][0] / 2
     ymin = floor["center"][1] - floor["size"][1] / 2
-    nx, ny = (int(floor["size"][i] / step) for i in (0, 1))
+    story_h = (layout.get("verticality") or {}).get("story_height_cm", 450)
 
-    def cell(pos):
-        return int((pos[0] - xmin) // step), int((pos[1] - ymin) // step)
+    cell, walkable, _door_cells, ramp_edges, origin, nx, ny, plane = _grid_model(layout)
+    if origin < 0 or not walkable[origin]:
+        raise ValueError("PlayerStart has no proposed clearance cell")
 
-    def center(c):
-        return (xmin + (c[0] + .5) * step, ymin + (c[1] + .5) * step)
-
-    def free(c):
-        if not (0 <= c[0] < nx and 0 <= c[1] < ny):
-            return False
-        x, y = center(c)
-        if not (xmin + clearance <= x <= xmin + nx * step - clearance and
-                ymin + clearance <= y <= ymin + ny * step - clearance):
-            return False
-        return not any(abs(x - w["center"][0]) < w["size"][0] / 2 + clearance and
-                       abs(y - w["center"][1]) < w["size"][1] / 2 + clearance
-                       for w in layout["walls"])
+    def center_xy(idx):
+        rem = idx % plane
+        gx, gy = divmod(rem, ny)
+        return (xmin + (gx + 0.5) * step, ymin + (gy + 0.5) * step)
 
     markers = {m["name"]: m for m in layout["markers"]}
     start = markers["PlayerStart"]["position"]
-    origin = cell(start)
-    if not free(origin):
-        raise ValueError("PlayerStart has no proposed clearance cell")
     parents = {origin: None}
     pending = deque([origin])
     while pending:
-        current = pending.popleft()
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nxt = current[0] + dx, current[1] + dy
-            if nxt not in parents and free(nxt):
-                parents[nxt] = current
-                pending.append(nxt)
+        idx = pending.popleft()
+        rem = idx % plane
+        gx, gy = divmod(rem, ny)
+        if gx + 1 < nx:
+            n = idx + ny
+            if walkable[n] and n not in parents:
+                parents[n] = idx
+                pending.append(n)
+        if gx > 0:
+            n = idx - ny
+            if walkable[n] and n not in parents:
+                parents[n] = idx
+                pending.append(n)
+        if gy + 1 < ny:
+            n = idx + 1
+            if walkable[n] and n not in parents:
+                parents[n] = idx
+                pending.append(n)
+        if gy > 0:
+            n = idx - 1
+            if walkable[n] and n not in parents:
+                parents[n] = idx
+                pending.append(n)
+        if idx in ramp_edges:
+            for linked in ramp_edges[idx]:
+                if walkable[linked] and linked not in parents:
+                    parents[linked] = idx
+                    pending.append(linked)
 
-    def path_to(pos):
-        goal = cell(pos)
+    def path_to(pos, deck):
+        goal = cell(pos, deck)
         if goal not in parents:
             raise ValueError("Target has no proposed padded route: " + repr(pos))
-        cells = []
+        nodes = []
         while goal is not None:
-            cells.append(goal)
+            nodes.append(goal)
             goal = parents[goal]
-        cells.reverse()
-        points = [tuple(start[:2])] + [center(c) for c in cells] + [tuple(pos[:2])]
+        nodes.reverse()
+        points = [tuple(start[:2])] + [center_xy(n) for n in nodes] + [tuple(pos[:2])]
         compact = [points[0]]
         for point in points[1:]:
             if point == compact[-1]:
@@ -77,8 +90,14 @@ def plan_paths(layout):
         return compact
 
     return {
-        "marker_routes": {name: path_to(marker["position"]) for name, marker in markers.items()},
-        "door_routes": {door["name"]: path_to(door["center"]) for door in layout["doors"]},
+        "marker_routes": {
+            name: path_to(marker["position"], _marker_deck(marker, story_h))
+            for name, marker in markers.items()
+        },
+        "door_routes": {
+            door["name"]: path_to(door["center"], _door_deck(door, story_h))
+            for door in layout["doors"]
+        },
     }
 
 

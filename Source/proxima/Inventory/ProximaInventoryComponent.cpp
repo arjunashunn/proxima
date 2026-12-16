@@ -1983,13 +1983,6 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
         {
             Record.Reason = FName(TEXT("ContentRevisionExhausted"));
         }
-        else if (Containers.ContainsByPredicate([&Item, Source](const UProximaInventoryContainerComponent* Other)
-        {
-            return Other != Source && IsValid(Other) && Other->Items.ContainsByPredicate([&Item](const FProximaInventoryItem& ExistingItem) { return ExistingItem.InstanceId == Item.InstanceId; });
-        }))
-        {
-            Record.Reason = FName(TEXT("DuplicateItemInstance"));
-        }
         else if (!IsValid(Participant) || !IsValid(Source) || !IsValid(Destination) ||
             !IsValid(Source->GetOwner()) || !IsValid(Destination->GetOwner()) ||
             Source->StateVersion != SourceVersion || Destination->StateVersion != DestinationVersion ||
@@ -1997,6 +1990,13 @@ bool UProximaInventoryComponent::TransferItemOnServer(const FGuid& SourceContain
             !Destination->CanFitItemOnServer(Item))
         {
             Record.Reason = FName(TEXT("TransferStateChanged"));
+        }
+        else if (Containers.ContainsByPredicate([&Item, Source](const UProximaInventoryContainerComponent* Other)
+        {
+            return Other != Source && IsValid(Other) && Other->Items.ContainsByPredicate([&Item](const FProximaInventoryItem& ExistingItem) { return ExistingItem.InstanceId == Item.InstanceId; });
+        }))
+        {
+            Record.Reason = FName(TEXT("DuplicateItemInstance"));
         }
         else
         {

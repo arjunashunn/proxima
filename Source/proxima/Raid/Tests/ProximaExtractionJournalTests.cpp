@@ -2,6 +2,7 @@
 
 #include "Core/ProximaGameApiSubsystem.h"
 #include "Dom/JsonObject.h"
+#include "Engine/GameInstance.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/AutomationTest.h"
@@ -38,7 +39,8 @@ bool FProximaExtractionJournalTest::RunTest(const FString& Parameters)
 	FTCHARToUTF8 Utf8(*Payload);
 	TArray<uint8> Bytes;
 	Bytes.Append(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());
-	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>();
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>(GameInstance);
 	FString Failure;
 	TestTrue(TEXT("Original request is durably journaled"), Api->PrepareExtractionJournal(Map, Operation, Bytes, Failure));
 	TestTrue(TEXT("Identical bytes are idempotent"), Api->PrepareExtractionJournal(Map, Operation, Bytes, Failure));
@@ -47,7 +49,7 @@ bool FProximaExtractionJournalTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Changed bytes cannot replace request"), Api->PrepareExtractionJournal(Map, Operation, Changed, Failure));
 	TArray<uint8> Loaded;
 	TestTrue(TEXT("Original bytes survive subsystem recreation"),
-		NewObject<UProximaGameApiSubsystem>()->LoadExtractionJournal(Map, Operation, Loaded, Failure));
+		NewObject<UProximaGameApiSubsystem>(GameInstance)->LoadExtractionJournal(Map, Operation, Loaded, Failure));
 	TestTrue(TEXT("Exact bytes are retained"), Loaded == Bytes);
 	TArray<FGuid> Operations;
 	TestTrue(TEXT("Journal is discoverable"), Api->GetExtractionJournalOperations(Map, Operations, Failure));

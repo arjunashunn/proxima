@@ -78,6 +78,7 @@ public:
 
 	bool CanInteractWithZoneOnServer(const AProximaExtractionZone* Zone) const;
 	bool InteractWithZoneOnServer(AProximaExtractionZone* Zone);
+	bool InstallExtractionEligibilityPolicyOnServer(FProximaExtractionEligibilityCheck Policy);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -98,7 +99,6 @@ private:
 	bool bRequiresInjectedExtractionPolicy = false;
 
 	bool SetFinalizedResultOnServer(const FProximaRaidResult& Result);
-	bool InstallExtractionEligibilityPolicyOnServer(FProximaExtractionEligibilityCheck Policy);
 	bool BeginExtractionOnServer(AProximaExtractionZone* Zone);
 	bool IsEligibleOnServer(const AProximaExtractionZone* Zone) const;
 	void AdvanceOnServer();

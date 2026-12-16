@@ -11,30 +11,56 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FProximaRaidMapCatalogContractTest::RunTest(const FString& Parameters)
 {
 	const TArray<FProximaRaidMapOption> Options = UProximaRaidMapCatalog::GetRaidMapOptions();
-	TestEqual(TEXT("Exactly three approved ship interior maps are exposed"), Options.Num(), 3);
-	if (Options.Num() != 3)
+	TestEqual(TEXT("Exactly twelve approved generation-ship interior maps are exposed"), Options.Num(), 12);
+	if (Options.Num() != 12)
 	{
 		return false;
 	}
 
-	const TPair<FName, FString> ExpectedMaps[] =
+	struct FExpectedMap
 	{
-		{ FName(TEXT("ship_maintenance_bay")), TEXT("/Game/ShipLayouts/Maps/L_MaintenanceBayRaid") },
-		{ FName(TEXT("ship_transit_concourse")), TEXT("/Game/ShipLayouts/Maps/L_TransitConcourseRaid") },
-		{ FName(TEXT("ship_reclamation_plant")), TEXT("/Game/ShipLayouts/Maps/L_ReclamationPlantRaid") }
+		FName MapId;
+		FString PackageName;
+		EProximaRaidProgressionTier Tier;
+		int32 Stories;
+		int32 Level;
 	};
 
-	for (const TPair<FName, FString>& Expected : ExpectedMaps)
+	const FExpectedMap ExpectedMaps[] =
+	{
+		{ FName(TEXT("ship_maintenance_bay")),   TEXT("/Game/ShipLayouts/Maps/L_MaintenanceBayRaid"),   EProximaRaidProgressionTier::Beginning, 3, 1 },
+		{ FName(TEXT("ship_transit_concourse")), TEXT("/Game/ShipLayouts/Maps/L_TransitConcourseRaid"), EProximaRaidProgressionTier::Beginning, 3, 3 },
+		{ FName(TEXT("ship_reclamation_plant")), TEXT("/Game/ShipLayouts/Maps/L_ReclamationPlantRaid"), EProximaRaidProgressionTier::Beginning, 3, 5 },
+		{ FName(TEXT("ship_hydroponics_ring")),  TEXT("/Game/ShipLayouts/Maps/L_HydroponicsRingRaid"),  EProximaRaidProgressionTier::Beginning, 3, 8 },
+		{ FName(TEXT("ship_cargo_spine")),       TEXT("/Game/ShipLayouts/Maps/L_CargoSpineRaid"),       EProximaRaidProgressionTier::MidGame,   4, 14 },
+		{ FName(TEXT("ship_hab_terrace")),       TEXT("/Game/ShipLayouts/Maps/L_HabTerraceRaid"),       EProximaRaidProgressionTier::MidGame,   4, 18 },
+		{ FName(TEXT("ship_medbay_quarantine")), TEXT("/Game/ShipLayouts/Maps/L_MedbayQuarantineRaid"), EProximaRaidProgressionTier::MidGame,   3, 22 },
+		{ FName(TEXT("ship_agronomy_vault")),    TEXT("/Game/ShipLayouts/Maps/L_AgronomyVaultRaid"),    EProximaRaidProgressionTier::MidGame,   3, 26 },
+		{ FName(TEXT("ship_reactor_annulus")),   TEXT("/Game/ShipLayouts/Maps/L_ReactorAnnulusRaid"),   EProximaRaidProgressionTier::EndGame,   4, 34 },
+		{ FName(TEXT("ship_security_citadel")),  TEXT("/Game/ShipLayouts/Maps/L_SecurityCitadelRaid"),  EProximaRaidProgressionTier::EndGame,   4, 40 },
+		{ FName(TEXT("ship_cryo_vaults")),       TEXT("/Game/ShipLayouts/Maps/L_CryoVaultsRaid"),       EProximaRaidProgressionTier::EndGame,   3, 46 },
+		{ FName(TEXT("ship_command_deck")),      TEXT("/Game/ShipLayouts/Maps/L_CommandDeckRaid"),      EProximaRaidProgressionTier::EndGame,   4, 52 }
+	};
+
+	for (const FExpectedMap& Expected : ExpectedMaps)
 	{
 		FProximaRaidMapOption Option;
-		TestTrue(FString::Printf(TEXT("Map ID %s is known"), *Expected.Key.ToString()),
-			UProximaRaidMapCatalog::TryGetRaidMapOption(Expected.Key, Option));
-		TestEqual(FString::Printf(TEXT("Map ID %s resolves to its approved package"), *Expected.Key.ToString()),
-			Option.LongPackageName, Expected.Value);
-		TestTrue(FString::Printf(TEXT("Map ID %s is included in map selection"), *Expected.Key.ToString()),
+		TestTrue(FString::Printf(TEXT("Map ID %s is known"), *Expected.MapId.ToString()),
+			UProximaRaidMapCatalog::TryGetRaidMapOption(Expected.MapId, Option));
+		TestEqual(FString::Printf(TEXT("Map ID %s resolves to its approved package"), *Expected.MapId.ToString()),
+			Option.LongPackageName, Expected.PackageName);
+		TestEqual(FString::Printf(TEXT("Map ID %s has expected tier"), *Expected.MapId.ToString()),
+			Option.ProgressionTier, Expected.Tier);
+		TestEqual(FString::Printf(TEXT("Map ID %s has expected story count"), *Expected.MapId.ToString()),
+			Option.StoryCount, Expected.Stories);
+		TestEqual(FString::Printf(TEXT("Map ID %s has expected recommended level"), *Expected.MapId.ToString()),
+			Option.RecommendedLevel, Expected.Level);
+		TestFalse(FString::Printf(TEXT("Map ID %s exposes a non-empty size label"), *Expected.MapId.ToString()),
+			Option.SizeLabel.IsEmpty());
+		TestTrue(FString::Printf(TEXT("Map ID %s is included in map selection"), *Expected.MapId.ToString()),
 			Options.ContainsByPredicate([&Expected](const FProximaRaidMapOption& Entry)
 			{
-				return Entry.MapId == Expected.Key;
+				return Entry.MapId == Expected.MapId;
 			}));
 	}
 

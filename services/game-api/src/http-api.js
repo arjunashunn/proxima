@@ -4,6 +4,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import { raidCoreResultDigest, raidCoreSnapshotDigest } from '../../settlement/src/index.js';
 import { isLocalMissionProviderForStore } from './local-missions.js';
 import { loadIconProjection } from './icon-projection.js';
+import { createLocalBetaSystems } from './local-beta-systems.js';
 import { normalizeShotCompletionRequest } from './local-player-store.js';
 
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
@@ -178,6 +179,15 @@ async function readJson(request) {
   } catch {
     throw new ApiError(400, 'INVALID_JSON', 'Request body is not valid JSON.');
   }
+}
+
+async function readOptionalJson(request) {
+  const hasContentType = /^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '');
+  const contentLength = Number(request.headers['content-length'] ?? 0);
+  if (!hasContentType && (!request.headers['transfer-encoding'] && contentLength === 0)) {
+    return {};
+  }
+  return readJson(request);
 }
 
 function exactKeys(value, keys) {
@@ -617,7 +627,10 @@ function statusFor(code) {
   if (['FORBIDDEN', 'IDENTITY_MISMATCH'].includes(code)) return 403;
   if (['RAID_NOT_CONFIGURED', 'MISSION_NOT_FOUND', 'CORPSE_CUSTODY_NOT_FOUND',
     'WORLD_LOOT_SOURCE_NOT_FOUND', 'WORLD_LOOT_CUSTODY_NOT_FOUND',
-    'LOOT_OPERATION_NOT_FOUND', 'ADMISSION_NOT_FOUND'].includes(code)) return 404;
+    'LOOT_OPERATION_NOT_FOUND', 'ADMISSION_NOT_FOUND',
+    'ITEM_NOT_FOUND', 'LISTING_NOT_FOUND', 'STATION_NOT_FOUND',
+    'RECIPE_NOT_FOUND', 'QUEST_NOT_FOUND', 'TICKET_NOT_FOUND',
+    'NOT_FOUND_OR_HIDDEN'].includes(code)) return 404;
   if (['RAID_BINDING_DENIED', 'ATTESTATION_INVALID', 'ATTESTATION_REQUIRED',
     'BINDING_DENIED', 'PARTICIPANT_NOT_ADMITTED'].includes(code)) return 403;
   if (['MISSION_PROVIDER_REJECTED', 'INVALID_PROVIDER_RESPONSE', 'INVALID_ADMISSION_RESPONSE'].includes(code)) return 502;
@@ -645,7 +658,13 @@ function statusFor(code) {
     'CATALOG_VERSION_CONFLICT', 'STASH_CAPACITY_EXCEEDED', 'STARTER_GRANT_CONFLICT',
     'SECURITY_PROBATION_ACTIVE',
     'NPC_EQUIPMENT_NOT_APPROVED', 'ITEM_DEFINITION_NOT_APPROVED',
-    'ITEM_CUSTODY_NOT_FOUND'].includes(code)) return 409;
+    'ITEM_CUSTODY_NOT_FOUND',
+    'INSUFFICIENT_CREDITS', 'INSUFFICIENT_MATERIALS', 'INSUFFICIENT_QUANTITY',
+    'INSUFFICIENT_FACTION_STANDING', 'MAX_STACK_EXCEEDED', 'ITEM_NOT_IN_STASH',
+    'LISTING_NOT_ACTIVE', 'CANNOT_BUY_OWN_LISTING', 'STATION_MAX_LEVEL',
+    'STATION_LEVEL_TOO_LOW', 'ITEM_ALREADY_INSURED', 'NO_CLAIMABLE_INSURANCE',
+    'QUEST_NOT_ACTIVE', 'QUEST_NOT_COMPLETED', 'QUEST_ALREADY_CLAIMED',
+    'CANNOT_ADD_SELF', 'GUILD_NAME_TAKEN'].includes(code)) return 409;
   if (['MISSION_PROVIDER_UNAVAILABLE', 'ADMISSION_PROVIDER_UNAVAILABLE',
     'SETTLEMENT_PROVIDER_UNAVAILABLE', 'AUTHENTICATION_UNAVAILABLE',
     'BINDING_AUTHORIZATION_UNAVAILABLE', 'SERVER_UNAVAILABLE',
@@ -653,7 +672,8 @@ function statusFor(code) {
   'WORLD_LOOT_AUTHORITY_UNAVAILABLE', 'WORLD_LOOT_CUSTODY_UNAVAILABLE',
   'WORLD_LOOT_CLAIM_UNAVAILABLE', 'CURRENT_RAID_INVENTORY_UNAVAILABLE',
   'LOOT_OPERATION_STATUS_UNAVAILABLE', 'GAMEPLAY_CATALOG_UNAVAILABLE',
-  'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE',
+  'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE', 'BETA_SYSTEMS_UNAVAILABLE',
+  'MATCHMAKING_UNAVAILABLE',
   'STARTER_GRANT_INVALID', 'WORLD_LOOT_CONTENT_INVALID'].includes(code)) return 503;
   return 500;
 }
@@ -674,6 +694,7 @@ export function createGameApiServer(options) {
     settlementService = null, resultAttestor = null, deathAuthority = null,
     lootCustodyAuthority = null, lossAuthority = null, gameplayCatalog = null, tls = null,
     securityConsequenceAuthority = null,
+    betaSystems = null,
     iconManifestPath = undefined,
     combatLedger = null, combatRecoveryAnchor = null,
     reportShotCompletionError = (error, correlationId) => console.error(
@@ -735,6 +756,37 @@ export function createGameApiServer(options) {
     tls,
   });
 
+  const resolvedBetaSystems = betaSystems ?? (mode === 'local-listen-server'
+    && typeof store?.runBetaRead === 'function'
+    && typeof store?.runBetaTransaction === 'function'
+    ? createLocalBetaSystems({ store, gameplayCatalog })
+    : null);
+
+  function requireBetaSystems() {
+    if (!resolvedBetaSystems) {
+      throw new ApiError(503, 'BETA_SYSTEMS_UNAVAILABLE', 'Live-service beta subsystems are not configured.', true);
+    }
+    return resolvedBetaSystems;
+  }
+
+  function requireAccountPrincipal(request, allowedKinds = ['local_player', 'game_player']) {
+    const { principal } = principalFor(request, authenticator);
+    requirePrincipalKind(principal, allowedKinds, mode);
+    if (typeof principal.accountId !== 'string' || !ID.test(principal.accountId)) {
+      throw new ApiError(401, 'PRINCIPAL_ACCOUNT_MISSING', 'Authenticated account identity is unavailable.');
+    }
+    return principal;
+  }
+
+  function sendBetaResult(response, result, correlationId, statusOnSuccess = 200) {
+    if (result?.ok !== true) {
+      const code = result?.code ?? 'BETA_SYSTEMS_UNAVAILABLE';
+      const status = statusFor(code);
+      throw new ApiError(status, code, 'The live-service operation could not be completed.', status >= 500);
+    }
+    send(response, statusOnSuccess, result, correlationId);
+  }
+
   const handler = async (request, response) => {
     const suppliedId = request.headers['x-correlation-id'];
     const correlationId = typeof suppliedId === 'string' && ID.test(suppliedId) ? suppliedId : randomUUID();
@@ -771,8 +823,21 @@ export function createGameApiServer(options) {
           extraction_settlement: mode === 'local-listen-server'
             ? typeof store?.settleExtraction === 'function'
             : typeof settlementService?.settleExtractedRaid === 'function',
+          beta_systems: Boolean(resolvedBetaSystems),
+          economy: Boolean(resolvedBetaSystems),
+          marketplace: Boolean(resolvedBetaSystems),
+          hideout: Boolean(resolvedBetaSystems),
+          crafting: Boolean(resolvedBetaSystems),
+          insurance: Boolean(resolvedBetaSystems),
+          factions: Boolean(resolvedBetaSystems),
+          quests: Boolean(resolvedBetaSystems),
+          matchmaking: Boolean(resolvedBetaSystems),
+          social: Boolean(resolvedBetaSystems),
+          voice: Boolean(resolvedBetaSystems),
+          world_catalog: Boolean(resolvedBetaSystems),
+          telemetry: Boolean(resolvedBetaSystems),
         };
-        send(response, 200, { ok: true, mode, capabilities }, correlationId);
+        send(response, 200, { ok: true, mode, beta_systems: Boolean(resolvedBetaSystems), capabilities }, correlationId);
         return;
       }
 
@@ -1223,17 +1288,36 @@ export function createGameApiServer(options) {
         if (!gameplayCatalog?.document || !(gameplayCatalog.raidConfigs instanceof Map)) {
           throw new ApiError(503, 'GAMEPLAY_CATALOG_UNAVAILABLE', 'The validated gameplay catalog is not configured.', true);
         }
-        const missions = gameplayCatalog.document.missions;
-        if (!Array.isArray(missions) || missions.length !== gameplayCatalog.raidConfigs.size
-          || new Set(missions.map((entry) => entry?.map_id)).size !== missions.length
-          || missions.some((entry) => !ID.test(entry?.map_id ?? '') || !gameplayCatalog.raidConfigs.has(entry.map_id)
-            || typeof entry.title !== 'string' || !entry.title.trim() || entry.title.length > 256)) {
+        const sourceMaps = Array.isArray(gameplayCatalog.raidMaps) && gameplayCatalog.raidMaps.length > 0
+          ? gameplayCatalog.raidMaps
+          : (gameplayCatalog.document.missions ?? []).map((entry) => ({
+            map_id: entry?.map_id,
+            display_name: entry?.title,
+            tier: 'Beginning',
+            recommended_level: 1,
+            size_km: 1.5,
+            stories: 3,
+            boss_count: 1,
+          }));
+        if (!Array.isArray(sourceMaps) || sourceMaps.length === 0
+          || new Set(sourceMaps.map((entry) => entry?.map_id)).size !== sourceMaps.length
+          || sourceMaps.some((entry) => !ID.test(entry?.map_id ?? '') || !gameplayCatalog.raidConfigs.has(entry.map_id)
+            || typeof entry.display_name !== 'string' || !entry.display_name.trim() || entry.display_name.length > 256)) {
           throw new ApiError(503, 'GAMEPLAY_CATALOG_UNAVAILABLE', 'The validated raid catalog is incomplete.', true);
         }
         send(response, 200, {
           ok: true, account_id: principal.accountId,
           catalog_id: gameplayCatalog.catalogId, catalog_version: gameplayCatalog.catalogVersion,
-          maps: missions.map((entry) => ({ map_id: entry.map_id, display_name: entry.title })),
+          total_maps: sourceMaps.length,
+          maps: sourceMaps.map((entry) => ({
+            map_id: entry.map_id,
+            display_name: entry.display_name,
+            tier: entry.tier,
+            recommended_level: entry.recommended_level,
+            size_km: entry.size_km,
+            stories: entry.stories,
+            boss_count: entry.boss_count,
+          })),
         }, correlationId);
         return;
       }
@@ -2080,6 +2164,276 @@ export function createGameApiServer(options) {
           throw new ApiError(status, receipt?.code, 'Extraction was not retained.', status >= 500);
         }
         send(response, 200, receipt, correlationId);
+        return;
+      }
+
+      // ---------------- AAA Beta Live-Service Routes ----------------
+      const queryObj = Object.fromEntries(url.searchParams.entries());
+
+      // Economy & Traders
+      if (request.method === 'GET' && url.pathname === '/v1/economy/wallet') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getWallet(principal.accountId), correlationId);
+        return;
+      }
+      if (request.method === 'GET' && (url.pathname === '/v1/economy/traders' || url.pathname === '/v1/traders/catalog')) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getTraders(principal.accountId, queryObj), correlationId);
+        return;
+      }
+      const traderCatalogMatch = /^\/v1\/traders\/([A-Za-z0-9_.:-]{1,128})\/catalog$/.exec(url.pathname);
+      if (request.method === 'GET' && traderCatalogMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getTraders(principal.accountId, {
+          ...queryObj,
+          faction: traderCatalogMatch[1].replace(/^trader\./, ''),
+        }), correlationId);
+        return;
+      }
+      const traderBuyMatch = /^\/v1\/traders\/([A-Za-z0-9_.:-]{1,128})\/buy$/.exec(url.pathname);
+      if (request.method === 'POST' && (url.pathname === '/v1/economy/buy' || traderBuyMatch)) {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        const normalizedBody = body.definition_id ? body : { ...body, definition_id: body.offer_id };
+        sendBetaResult(response, requireBetaSystems().buyItem(principal.accountId, normalizedBody), correlationId);
+        return;
+      }
+      const traderSellMatch = /^\/v1\/traders\/([A-Za-z0-9_.:-]{1,128})\/sell$/.exec(url.pathname);
+      if (request.method === 'POST' && (url.pathname === '/v1/economy/sell' || traderSellMatch)) {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        sendBetaResult(response, requireBetaSystems().sellItem(principal.accountId, body), correlationId);
+        return;
+      }
+
+      // Player Marketplace
+      if (request.method === 'GET' && url.pathname === '/v1/marketplace/listings') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().listMarketplaceListings(principal.accountId, queryObj), correlationId);
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/marketplace/listings') {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        sendBetaResult(response, requireBetaSystems().createMarketplaceListing(principal.accountId, body), correlationId, 201);
+        return;
+      }
+      const marketPurchaseMatch = /^\/v1\/marketplace\/listings\/([A-Za-z0-9_.:-]{1,128})\/(purchase|buy)$/.exec(url.pathname);
+      if (request.method === 'POST' && marketPurchaseMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().purchaseMarketplaceListing(principal.accountId, marketPurchaseMatch[1]), correlationId);
+        return;
+      }
+      const marketCancelMatch = /^\/v1\/marketplace\/listings\/([A-Za-z0-9_.:-]{1,128})\/cancel$/.exec(url.pathname);
+      if (request.method === 'POST' && marketCancelMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().cancelMarketplaceListing(principal.accountId, marketCancelMatch[1]), correlationId);
+        return;
+      }
+      const marketListingMatch = /^\/v1\/marketplace\/listings\/([A-Za-z0-9_.:-]{1,128})$/.exec(url.pathname);
+      if (request.method === 'DELETE' && marketListingMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().cancelMarketplaceListing(principal.accountId, marketListingMatch[1]), correlationId);
+        return;
+      }
+
+      // Hideout & Crafting
+      if (request.method === 'GET' && url.pathname === '/v1/hideout/state') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getHideoutState(principal.accountId), correlationId);
+        return;
+      }
+      const hideoutUpgradeMatch = /^\/v1\/hideout\/stations\/([A-Za-z0-9_.:-]{1,128})\/upgrade$/.exec(url.pathname);
+      if (request.method === 'POST' && hideoutUpgradeMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().upgradeHideoutStation(principal.accountId, hideoutUpgradeMatch[1]), correlationId);
+        return;
+      }
+      if (request.method === 'GET' && url.pathname === '/v1/crafting/recipes') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getCraftingRecipes(principal.accountId, queryObj), correlationId);
+        return;
+      }
+      const craftRecipeMatch = /^\/v1\/crafting\/recipes\/([A-Za-z0-9_.:-]{1,128})\/craft$/.exec(url.pathname);
+      if (request.method === 'POST' && (url.pathname === '/v1/crafting/execute' || craftRecipeMatch)) {
+        const principal = requireAccountPrincipal(request);
+        const body = craftRecipeMatch ? await readOptionalJson(request) : await readJson(request);
+        const payload = craftRecipeMatch ? { ...body, recipe_id: craftRecipeMatch[1] } : body;
+        sendBetaResult(response, requireBetaSystems().executeCraft(principal.accountId, payload), correlationId);
+        return;
+      }
+
+      // Insurance
+      if (request.method === 'GET' && url.pathname === '/v1/insurance/policies') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getInsurancePolicies(principal.accountId), correlationId);
+        return;
+      }
+      if (request.method === 'POST' && (url.pathname === '/v1/insurance/insure' || url.pathname === '/v1/insurance/policies')) {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        const normalizedBody = Array.isArray(body.instance_ids)
+          ? body
+          : Array.isArray(body.item_instance_ids)
+            ? { instance_ids: body.item_instance_ids }
+            : typeof body.instance_id === 'string'
+              ? { instance_ids: [body.instance_id] }
+              : body;
+        sendBetaResult(response, requireBetaSystems().insureItems(principal.accountId, normalizedBody), correlationId);
+        return;
+      }
+      const insurancePolicyClaimMatch = /^\/v1\/insurance\/policies\/([A-Za-z0-9_.:-]{1,128})\/claim$/.exec(url.pathname);
+      if (request.method === 'POST' && (url.pathname === '/v1/insurance/claim' || insurancePolicyClaimMatch)) {
+        const principal = requireAccountPrincipal(request);
+        const body = await readOptionalJson(request);
+        const payload = insurancePolicyClaimMatch ? { policy_ids: [insurancePolicyClaimMatch[1]] } : body;
+        sendBetaResult(response, requireBetaSystems().claimInsurance(principal.accountId, payload), correlationId);
+        return;
+      }
+
+      // Faction Standing & Quests
+      if (request.method === 'GET' && (url.pathname === '/v1/factions/standing' || url.pathname === '/v1/factions/standings')) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getFactionStanding(principal.accountId), correlationId);
+        return;
+      }
+      if (request.method === 'GET' && (url.pathname === '/v1/quests/catalog' || url.pathname === '/v1/quests')) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getQuestCatalog(principal.accountId, queryObj), correlationId);
+        return;
+      }
+      const questAcceptMatch = /^\/v1\/quests\/([A-Za-z0-9_.:-]{1,128})\/accept$/.exec(url.pathname);
+      if (request.method === 'POST' && questAcceptMatch) {
+        const principal = requireAccountPrincipal(request);
+        await readOptionalJson(request);
+        sendBetaResult(response, requireBetaSystems().acceptQuest(principal.accountId, questAcceptMatch[1]), correlationId);
+        return;
+      }
+      const questProgressMatch = /^\/v1\/quests\/([A-Za-z0-9_.:-]{1,128})\/progress$/.exec(url.pathname);
+      if (request.method === 'POST' && questProgressMatch) {
+        const principal = requireAccountPrincipal(request, mode === 'local-listen-server'
+          ? ['local_player', 'local_listen_server']
+          : ['game_player', 'dedicated_server']);
+        const body = await readOptionalJson(request);
+        sendBetaResult(response, requireBetaSystems().progressQuest(principal.accountId, questProgressMatch[1], body), correlationId);
+        return;
+      }
+      const questClaimMatch = /^\/v1\/quests\/([A-Za-z0-9_.:-]{1,128})\/claim$/.exec(url.pathname);
+      if (request.method === 'POST' && questClaimMatch) {
+        const principal = requireAccountPrincipal(request);
+        await readOptionalJson(request);
+        sendBetaResult(response, requireBetaSystems().claimQuest(principal.accountId, questClaimMatch[1]), correlationId);
+        return;
+      }
+
+      // Matchmaking & Dedicated Server Allocation
+      if (request.method === 'GET' && url.pathname === '/v1/matchmaking/queue') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().listMatchmakingTickets(principal.accountId), correlationId);
+        return;
+      }
+      if (request.method === 'POST' && (url.pathname === '/v1/matchmaking/queue' || url.pathname === '/v1/matchmaking/tickets')) {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        sendBetaResult(
+          response,
+          requireBetaSystems().enqueueMatchmaking(principal.accountId, principal.characterId ?? principal.accountId, body),
+          correlationId,
+          201,
+        );
+        return;
+      }
+      const mmWithdrawMatch = /^\/v1\/matchmaking\/tickets\/([A-Za-z0-9_.:-]{1,128})\/withdraw$/.exec(url.pathname);
+      if (request.method === 'POST' && mmWithdrawMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().cancelMatchmakingTicket(principal.accountId, mmWithdrawMatch[1]), correlationId);
+        return;
+      }
+      const mmTicketMatch = /^\/v1\/matchmaking\/tickets\/([A-Za-z0-9_.:-]{1,128})$/.exec(url.pathname);
+      if (request.method === 'GET' && mmTicketMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getMatchmakingTicket(principal.accountId, mmTicketMatch[1]), correlationId);
+        return;
+      }
+      if (request.method === 'DELETE' && mmTicketMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().cancelMatchmakingTicket(principal.accountId, mmTicketMatch[1]), correlationId);
+        return;
+      }
+
+      // Friends & Guilds (Social)
+      if (request.method === 'GET' && url.pathname === '/v1/social/overview') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getSocialOverview(principal.accountId), correlationId);
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/social/friends') {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        sendBetaResult(response, requireBetaSystems().addFriend(principal.accountId, body), correlationId, 201);
+        return;
+      }
+      const socialFriendMatch = /^\/v1\/social\/friends\/([A-Za-z0-9_.:-]{1,128})$/.exec(url.pathname);
+      if (request.method === 'DELETE' && socialFriendMatch) {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().removeFriend(principal.accountId, socialFriendMatch[1]), correlationId);
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/social/guilds') {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        sendBetaResult(response, requireBetaSystems().createGuild(principal.accountId, body), correlationId, 201);
+        return;
+      }
+      const socialGuildMemberMatch = /^\/v1\/social\/guilds\/([A-Za-z0-9_.:-]{1,128})\/members$/.exec(url.pathname);
+      if (request.method === 'POST' && socialGuildMemberMatch) {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        sendBetaResult(response, requireBetaSystems().addGuildMember(principal.accountId, socialGuildMemberMatch[1], body), correlationId);
+        return;
+      }
+
+      // Voice Channels
+      if (request.method === 'GET' && url.pathname === '/v1/voice/session') {
+        const principal = requireAccountPrincipal(request);
+        sendBetaResult(response, requireBetaSystems().getVoiceSession(principal.accountId), correlationId);
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/voice/channel') {
+        const principal = requireAccountPrincipal(request);
+        const body = await readJson(request);
+        sendBetaResult(response, requireBetaSystems().updateVoiceChannel(principal.accountId, body), correlationId);
+        return;
+      }
+
+      // World Bosses, Dynamic Events & Telemetry
+      if (request.method === 'GET' && url.pathname === '/v1/world/bosses') {
+        requireAccountPrincipal(request, mode === 'local-listen-server'
+          ? ['local_player', 'local_listen_server']
+          : ['game_player', 'dedicated_server']);
+        sendBetaResult(response, requireBetaSystems().getWorldBosses(queryObj), correlationId);
+        return;
+      }
+      if (request.method === 'GET' && url.pathname === '/v1/world/events') {
+        requireAccountPrincipal(request, mode === 'local-listen-server'
+          ? ['local_player', 'local_listen_server']
+          : ['game_player', 'dedicated_server']);
+        sendBetaResult(response, requireBetaSystems().getWorldEvents(queryObj), correlationId);
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/telemetry/events') {
+        const principal = requireAccountPrincipal(request, mode === 'local-listen-server'
+          ? ['local_player', 'local_listen_server']
+          : ['game_player', 'dedicated_server']);
+        const body = await readJson(request);
+        sendBetaResult(response, requireBetaSystems().ingestTelemetryEvents(principal.accountId, body), correlationId, 201);
+        return;
+      }
+      if (request.method === 'GET' && url.pathname === '/v1/telemetry/summary') {
+        const principal = requireAccountPrincipal(request, mode === 'local-listen-server'
+          ? ['local_player', 'local_listen_server']
+          : ['game_player', 'dedicated_server']);
+        sendBetaResult(response, requireBetaSystems().getTelemetrySummary(principal.accountId, queryObj), correlationId);
         return;
       }
 

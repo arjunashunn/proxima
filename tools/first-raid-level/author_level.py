@@ -20,8 +20,8 @@ from validate_ship_layouts import (  # noqa: E402
     runtime_contract_gaps,
     validate_all,
 )
-from tile_ship_geometry import MODULE_SIZES, plan_layout  # noqa: E402
-from runtime_contracts import CATALOG, GEOMETRY_ROOT, validate_drafts  # noqa: E402
+from tile_ship_geometry import MACRO_MODULES, MODULE_SIZES, VERTICALITY_SIZES, plan_layout  # noqa: E402
+from runtime_contracts import CATALOG, GEOMETRY_ROOT, VERTICALITY_ROOT, validate_drafts  # noqa: E402
 
 
 NATIVE_CLASSES = {
@@ -60,128 +60,194 @@ MATERIAL_CANDIDATES = {
     ),
 }
 
-SECTOR_MATERIAL_ROLES = {
-    "ship_maintenance_bay": {
+STYLE_MATERIAL_ROLES = {
+    "industrial": {
         "deck": "Deck",
         "overhead": "Metal",
         "hull": "Hull",
         "wall": "Hull",
         "cover": "Safety",
+        "ramp": "Deck",
+        "gantry": "Metal",
+        "scaffolding": "Safety",
+        "vent": "Metal",
+        "column": "Metal",
     },
-    "ship_transit_concourse": {
+    "clean": {
         "deck": "Deck",
         "overhead": "Metal",
         "hull": "Hull",
         "wall": "Transit",
         "cover": "Transit",
+        "ramp": "Deck",
+        "gantry": "Transit",
+        "scaffolding": "Metal",
+        "vent": "Metal",
+        "column": "Transit",
     },
-    "ship_reclamation_plant": {
+    "organic": {
         "deck": "Deck",
         "overhead": "Metal",
         "hull": "Hull",
         "wall": "Reclamation",
-        "cover": "Safety",
+        "cover": "Reclamation",
+        "ramp": "Deck",
+        "gantry": "Metal",
+        "scaffolding": "Metal",
+        "vent": "Reclamation",
+        "column": "Reclamation",
+    },
+}
+
+SECTOR_STYLE_MAP = {
+    "ship_maintenance_bay": "industrial",
+    "ship_transit_concourse": "clean",
+    "ship_reclamation_plant": "industrial",
+    "ship_hydroponics_ring": "organic",
+    "ship_cargo_spine": "industrial",
+    "ship_hab_terrace": "clean",
+    "ship_medbay_quarantine": "clean",
+    "ship_agronomy_vault": "organic",
+    "ship_reactor_annulus": "industrial",
+    "ship_security_citadel": "clean",
+    "ship_cryo_vaults": "organic",
+    "ship_command_deck": "clean",
+}
+
+SECTOR_MATERIAL_ROLES = {
+    area_id: dict(STYLE_MATERIAL_ROLES[style])
+    for area_id, style in SECTOR_STYLE_MAP.items()
+}
+SECTOR_MATERIAL_ROLES["ship_reclamation_plant"]["wall"] = "Reclamation"
+
+STYLE_LIGHTING_PROFILES = {
+    "industrial": {
+        "overhead_color": (1.0, 0.89, 0.75),
+        "overhead_temp_k": 4100.0,
+        "overhead_intensity": 650000.0,
+        "overhead_radius": 9500.0,
+        "accent_color": (1.0, 0.65, 0.28),
+        "accent_temp_k": 3000.0,
+        "accent_intensity": 160000.0,
+        "accent_radius": 4200.0,
+        "fill_color": (0.94, 0.88, 0.82),
+        "fill_intensity": 8.5,
+        "fill_radius": 9000.0,
+        "fog_density": 0.00018,
+        "fog_color": (0.14, 0.13, 0.11),
+    },
+    "clean": {
+        "overhead_color": (0.86, 0.95, 1.0),
+        "overhead_temp_k": 6000.0,
+        "overhead_intensity": 700000.0,
+        "overhead_radius": 9800.0,
+        "accent_color": (0.30, 0.74, 1.0),
+        "accent_temp_k": 7200.0,
+        "accent_intensity": 150000.0,
+        "accent_radius": 4200.0,
+        "fill_color": (0.88, 0.95, 1.0),
+        "fill_intensity": 9.0,
+        "fill_radius": 9200.0,
+        "fog_density": 0.00012,
+        "fog_color": (0.10, 0.14, 0.17),
+    },
+    "organic": {
+        "overhead_color": (0.92, 1.0, 0.88),
+        "overhead_temp_k": 5000.0,
+        "overhead_intensity": 660000.0,
+        "overhead_radius": 9500.0,
+        "accent_color": (0.28, 0.94, 0.54),
+        "accent_temp_k": 4800.0,
+        "accent_intensity": 155000.0,
+        "accent_radius": 4200.0,
+        "fill_color": (0.88, 0.96, 0.86),
+        "fill_intensity": 8.8,
+        "fill_radius": 9000.0,
+        "fog_density": 0.00022,
+        "fog_color": (0.10, 0.15, 0.11),
     },
 }
 
 SECTOR_LIGHTING_PROFILES = {
-    "ship_maintenance_bay": {
-        "overhead_color": (1.0, 0.90, 0.78),
-        "overhead_temp_k": 4200.0,
-        "overhead_intensity": 90000.0,
-        "overhead_radius": 1800.0,
-        "accent_color": (1.0, 0.68, 0.30),
-        "accent_temp_k": 3000.0,
-        "accent_intensity": 32000.0,
-        "accent_radius": 1100.0,
-        "accent_points": [
-            (850, 900, 440),
-            (3200, 900, 440),
-            (3200, 2100, 440),
-            (3700, 900, 380),
-            (3700, 2200, 380),
-        ],
-        "fill_color": (0.94, 0.90, 0.86),
-        "fill_intensity": 9.0,
-        "fill_radius": 2000.0,
-        "fill_points": [
-            (425, 900, 320),
-            (650, 1100, 320),
-            (1500, 1200, 340),
-            (2400, 1200, 340),
-            (1100, 2400, 320),
-            (2500, 2450, 320),
-            (3750, 1500, 320),
-        ],
-        "fog_density": 0.00025,
-        "fog_color": (0.14, 0.13, 0.12),
-    },
-    "ship_transit_concourse": {
-        "overhead_color": (0.84, 0.94, 1.0),
-        "overhead_temp_k": 6000.0,
-        "overhead_intensity": 98000.0,
-        "overhead_radius": 1900.0,
-        "accent_color": (0.28, 0.72, 1.0),
-        "accent_temp_k": 7200.0,
-        "accent_intensity": 30000.0,
-        "accent_radius": 1100.0,
-        "accent_points": [
-            (950, 240, 280),
-            (1820, 1275, 360),
-            (3500, 240, 280),
-            (3960, 1850, 360),
-            (5350, 900, 380),
-            (5500, 2250, 360),
-        ],
-        "fill_color": (0.86, 0.94, 1.0),
-        "fill_intensity": 9.5,
-        "fill_radius": 2100.0,
-        "fill_points": [
-            (550, 1300, 320),
-            (1550, 1300, 320),
-            (2650, 1050, 340),
-            (3750, 1050, 340),
-            (5250, 1050, 340),
-            (2700, 2260, 320),
-            (4000, 2260, 320),
-            (5400, 2260, 320),
-        ],
-        "fog_density": 0.00020,
-        "fog_color": (0.10, 0.14, 0.17),
-    },
-    "ship_reclamation_plant": {
-        "overhead_color": (1.0, 0.78, 0.54),
-        "overhead_temp_k": 3400.0,
-        "overhead_intensity": 88000.0,
-        "overhead_radius": 1800.0,
-        "accent_color": (0.25, 0.92, 0.52),
-        "accent_temp_k": 5200.0,
-        "accent_intensity": 32000.0,
-        "accent_radius": 1100.0,
-        "accent_points": [
-            (1500, 260, 240),
-            (2100, 280, 260),
-            (2700, 260, 240),
-            (3920, 2550, 260),
-            (2100, 4550, 360),
-            (3700, 3150, 360),
-        ],
-        "fill_color": (0.94, 0.84, 0.74),
-        "fill_intensity": 9.0,
-        "fill_radius": 2000.0,
-        "fill_points": [
-            (525, 950, 320),
-            (700, 2150, 320),
-            (2100, 950, 340),
-            (2100, 2650, 340),
-            (3650, 950, 320),
-            (3650, 2650, 320),
-            (2100, 4350, 340),
-            (450, 4350, 320),
-        ],
-        "fog_density": 0.00030,
-        "fog_color": (0.11, 0.14, 0.11),
-    },
+    area_id: dict(STYLE_LIGHTING_PROFILES[style])
+    for area_id, style in SECTOR_STYLE_MAP.items()
+}
+SECTOR_LIGHTING_PROFILES["ship_reclamation_plant"].update({
+    "overhead_color": (1.0, 0.78, 0.54),
+    "overhead_temp_k": 3400.0,
+    "accent_color": (0.25, 0.92, 0.52),
+    "accent_temp_k": 5200.0,
+    "fog_color": (0.11, 0.14, 0.11),
+})
+
+HISM_MESH_FALLBACKS = {
+    "SM_ShipDeckSpan_1200x1200": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipDeckSpan_1200x1200.SM_ShipDeckSpan_1200x1200",
+            "/Game/ShipLayouts/Geometry/SM_ShipDeckSpan_1200x1200.SM_ShipDeckSpan_1200x1200",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300", (4.0, 4.0, 0.5)),
+    ),
+    "SM_ShipBulkheadSpan_1200x60x450": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipBulkheadSpan_1200x60x450.SM_ShipBulkheadSpan_1200x60x450",
+            "/Game/ShipLayouts/Geometry/SM_ShipBulkheadSpan_1200x60x450.SM_ShipBulkheadSpan_1200x60x450",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Bulkhead_300x600.SM_Bulkhead_300x600", (1.2, 4.0, 0.75)),
+    ),
+    "SM_ShipDoorwayWall_1200x60x450": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipDoorwayWall_1200x60x450.SM_ShipDoorwayWall_1200x60x450",
+            "/Game/ShipLayouts/Geometry/SM_ShipDoorwayWall_1200x60x450.SM_ShipDoorwayWall_1200x60x450",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Bulkhead_300x600.SM_Bulkhead_300x600", (1.2, 1.5, 0.75)),
+    ),
+    "SM_ShipRamp_900x300x450": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipRamp_900x300x450.SM_ShipRamp_900x300x450",
+            "/Game/ShipLayouts/Geometry/SM_ShipRamp_900x300x450.SM_ShipRamp_900x300x450",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300", (3.0, 1.0, 0.3)),
+    ),
+    "SM_ShipGantry_600x300": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipGantry_600x300.SM_ShipGantry_600x300",
+            "/Game/ShipLayouts/Geometry/SM_ShipGantry_600x300.SM_ShipGantry_600x300",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300", (2.0, 1.0, 0.3)),
+    ),
+    "SM_ShipGantryOpen_600x300": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipGantryOpen_600x300.SM_ShipGantryOpen_600x300",
+            "/Game/ShipLayouts/Geometry/SM_ShipGantryOpen_600x300.SM_ShipGantryOpen_600x300",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300", (2.0, 1.0, 0.25)),
+    ),
+    "SM_ShipScaffolding_300x300x450": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipScaffolding_300x300x450.SM_ShipScaffolding_300x300x450",
+            "/Game/ShipLayouts/Geometry/SM_ShipScaffolding_300x300x450.SM_ShipScaffolding_300x300x450",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Bulkhead_50x600.SM_Bulkhead_50x600", (2.0, 2.0, 0.75)),
+    ),
+    "SM_ShipVentConduit_600x180x160": (
+        (
+            "/Game/ShipArt/Verticality/SM_ShipVentConduit_600x180x160.SM_ShipVentConduit_600x180x160",
+            "/Game/ShipLayouts/Geometry/SM_ShipVentConduit_600x180x160.SM_ShipVentConduit_600x180x160",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Cover_300.SM_Cover_300", (3.6, 2.0, 0.8)),
+    ),
+    "SM_Cover_300": (
+        ("/Game/ShipLayouts/Geometry/SM_Cover_300.SM_Cover_300",),
+        ("/Game/ShipLayouts/Geometry/SM_Cover_300.SM_Cover_300", (1.0, 1.0, 1.0)),
+    ),
+    "SM_ShipColumn": (
+        (
+            "/Game/ShipArt/Styles/Industrial/SM_Industrial_Beam.SM_Industrial_Beam",
+            "/Game/ShipLayouts/Geometry/SM_Bulkhead_50x600.SM_Bulkhead_50x600",
+        ),
+        ("/Game/ShipLayouts/Geometry/SM_Bulkhead_50x600.SM_Bulkhead_50x600", (1.2, 1.2, 0.75)),
+    ),
 }
 
 EXTRACTION_BEACON_COLOR = (0.15, 1.0, 0.78)
@@ -254,13 +320,20 @@ def _validate_runtime_contracts(layouts, selected_area_id):
             raise RuntimeError(f"{area_id}: approved modular geometry contracts are required")
         for name in {tile["module"] for tile in plan_layout(layout)}:
             mesh = modules.get(name)
+            expected_root = VERTICALITY_ROOT if name in MACRO_MODULES else ASSET_ROOT
+            expected_src = (
+                "content/ship-art/verticality/" + name + ".fbx"
+                if name in MACRO_MODULES
+                else "content/ship-art/kit/" + name + ".obj"
+            )
+            src_ok = True if name in MACRO_MODULES else (ROOT / expected_src).is_file()
             if (
                 not isinstance(mesh, dict)
-                or mesh.get("asset_path") != ASSET_ROOT + name + "." + name
+                or mesh.get("asset_path") != expected_root + name + "." + name
                 or mesh.get("owner_approved") is not True
                 or mesh.get("collision_box_matches_bounds") is not True
-                or mesh.get("source_path") != "content/ship-art/kit/" + name + ".obj"
-                or not (ROOT / mesh["source_path"]).is_file()
+                or mesh.get("source_path") != expected_src
+                or not src_ok
             ):
                 raise RuntimeError(f"{area_id}: approved centered {name} mesh and simple-box collision contract required")
             if mesh.get("base_size_cm") != list(MODULE_SIZES[name]):
@@ -430,6 +503,9 @@ def _apply_tile_material(component, material):
 
 def _catalog_marker_tag(layout, marker):
     kind, name = marker["kind"], marker["name"]
+    if kind == "boss":
+        boss_id = marker.get("boss_id") or layout.get("catalog_bindings", {}).get("boss_encounters", {}).get(name)
+        return "ShipCatalog.Boss." + boss_id if boss_id else None
     binding_type = {
         "guard": ("guard_encounters", "Encounter"),
         "loot": ("loot_sources", "Loot"),
@@ -798,6 +874,13 @@ def _spawn_environmental_props(unreal_mod, actor_subsystem, layout):
     return spawned
 
 
+def _marker_deck_z(layout, marker):
+    story_h = (layout.get("verticality") or {}).get("story_height_cm", 450)
+    if "deck" in marker:
+        return int(marker["deck"]) * story_h
+    return max(0, int(marker["position"][2] // story_h)) * story_h
+
+
 def _extraction_terminal_offset(layout, marker):
     floor = layout["floor"]
     xmin = floor["center"][0] - floor["size"][0] / 2 + 120
@@ -809,17 +892,17 @@ def _extraction_terminal_offset(layout, marker):
     dy = -110 if abs(y - ymin) < abs(y - ymax) else 110
     tx = max(xmin, min(xmax, x + dx))
     ty = max(ymin, min(ymax, y + dy))
-    return [tx, ty, 0]
+    return [tx, ty, _marker_deck_z(layout, marker)]
 
 
 def _spawn_gameplay_visual_props(unreal_mod, actor_subsystem, layout):
-    """Place non-blocking visual props for loot crates and extraction terminals."""
+    """Place non-blocking visual props for loot crates and extraction terminals grounded on their deck Z."""
     area_id = layout["area_id"]
     loot_mesh = _load_first_available_asset(unreal_mod, LOOT_CRATE_CANDIDATES)
     terminal_mesh = _load_first_available_asset(unreal_mod, EXTRACTION_TERMINAL_CANDIDATES)
     for marker in layout["markers"]:
         if marker["kind"] == "loot" and loot_mesh is not None:
-            pos = [marker["position"][0], marker["position"][1], 0]
+            pos = [marker["position"][0], marker["position"][1], _marker_deck_z(layout, marker)]
             _spawn_prop_actor(
                 actor_subsystem, loot_mesh, "LootVisual_" + marker["name"], pos, 0.0, area_id,
             )
@@ -827,6 +910,382 @@ def _spawn_gameplay_visual_props(unreal_mod, actor_subsystem, layout):
             pos = _extraction_terminal_offset(layout, marker)
             _spawn_prop_actor(
                 actor_subsystem, terminal_mesh, "ExtractionTerminal_" + marker["name"], pos, 0.0, area_id,
+            )
+
+
+def _is_multi_story_hism_layout(layout):
+    return isinstance(layout.get("verticality"), dict) and layout["floor"]["size"][2] == 50
+
+
+def build_hism_plan(layout):
+    """Build deterministic HISM actor batches for a large-scale multi-story ship layout.
+
+    Returns an ordered list of batch dicts:
+      label, mesh_key, asset_path, instances=[(pos, yaw), ...],
+      collision_profile, affect_navigation, cast_shadow, material_role
+    """
+    tiles = plan_layout(layout)
+    vert = layout.get("verticality") or {}
+    story_h = vert.get("story_height_cm", 450)
+    stories = vert.get("stories", 3)
+
+    doorway_jamb_owners = {
+        wall["name"] for wall in layout.get("walls", [])
+        if wall.get("mesh_role") == "doorway_jamb"
+    }
+
+    decks = []
+    ceilings = []
+    bulkheads = []
+    covers = []
+    for tile in tiles:
+        owner = tile["owner"]
+        if owner == "ShipOverhead":
+            ceilings.append((list(tile["center"]), tile["yaw"]))
+        elif owner == "ShipDeck" or owner.startswith("Deck"):
+            decks.append((list(tile["center"]), tile["yaw"]))
+        elif tile["module"].startswith("SM_Cover_"):
+            covers.append((list(tile["center"]), tile["yaw"]))
+        elif owner in doorway_jamb_owners:
+            # Replaced by exact SM_ShipDoorwayWall_1200x60x450 bay spans below
+            continue
+        else:
+            bulkheads.append((list(tile["center"]), tile["yaw"]))
+
+    doorway_walls = []
+    for door in layout.get("doors", []):
+        dd = int(door.get("deck", 0))
+        x, y, _ = door["center"]
+        yaw = 0 if door["axis"] == "x" else 90
+        doorway_walls.append(([x, y, dd * story_h + story_h / 2], yaw))
+
+    ramps = [
+        (list(r["center"]), r.get("yaw", 0))
+        for r in vert.get("ramps", [])
+    ]
+    gantries_closed = [
+        (list(g["center"]), g.get("yaw", 0))
+        for g in vert.get("gantries", [])
+        if g.get("asset") == "SM_ShipGantry_600x300"
+    ]
+    gantries_open = [
+        (list(g["center"]), g.get("yaw", 0))
+        for g in vert.get("gantries", [])
+        if g.get("asset") == "SM_ShipGantryOpen_600x300"
+    ]
+    scaffolding = [
+        (list(s["center"]), s.get("yaw", 0))
+        for s in vert.get("scaffolding", [])
+    ]
+    vents = [
+        (list(v["center"]), v.get("yaw", 0))
+        for v in vert.get("vents_conduits", [])
+    ]
+
+    # Structural columns at mezzanine slab corners supporting upper decks
+    columns = []
+    seen_col_xy = set()
+    for deck_info in vert.get("decks", []):
+        if deck_info.get("deck_index") != 1:
+            continue
+        for slab in deck_info.get("slabs", []):
+            cx, cy, _ = slab["center"]
+            sx, sy, _ = slab["size"]
+            for dx in (-sx / 2 + 150, sx / 2 - 150):
+                for dy in (-sy / 2 + 150, sy / 2 - 150):
+                    key = (round(cx + dx), round(cy + dy))
+                    if key in seen_col_xy:
+                        continue
+                    seen_col_xy.add(key)
+                    for st in range(stories):
+                        columns.append(([key[0], key[1], st * story_h + story_h / 2], 0))
+
+    batches = [
+        {
+            "label": "ShipDecks_HISM",
+            "mesh_key": "SM_ShipDeckSpan_1200x1200",
+            "asset_path": None,
+            "instances": decks,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "deck",
+        },
+        {
+            "label": "ShipCeilings_HISM",
+            "mesh_key": "SM_ShipDeckSpan_1200x1200",
+            "asset_path": None,
+            "instances": ceilings,
+            "collision_profile": "BlockAll",
+            "affect_navigation": False,
+            "cast_shadow": True,
+            "material_role": "overhead",
+        },
+        {
+            "label": "ShipBulkheads_HISM",
+            "mesh_key": "SM_ShipBulkheadSpan_1200x60x450",
+            "asset_path": None,
+            "instances": bulkheads,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "wall",
+        },
+        {
+            "label": "ShipDoorwayWalls_HISM",
+            "mesh_key": "SM_ShipDoorwayWall_1200x60x450",
+            "asset_path": None,
+            "instances": doorway_walls,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "wall",
+        },
+        {
+            "label": "ShipCover_HISM",
+            "mesh_key": "SM_Cover_300",
+            "asset_path": None,
+            "instances": covers,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "cover",
+        },
+        {
+            "label": "ShipRamps_HISM",
+            "mesh_key": "SM_ShipRamp_900x300x450",
+            "asset_path": None,
+            "instances": ramps,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "ramp",
+        },
+        {
+            "label": "ShipGantries_HISM",
+            "mesh_key": "SM_ShipGantry_600x300",
+            "asset_path": None,
+            "instances": gantries_closed,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "gantry",
+        },
+        {
+            "label": "ShipGantriesOpen_HISM",
+            "mesh_key": "SM_ShipGantryOpen_600x300",
+            "asset_path": None,
+            "instances": gantries_open,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "gantry",
+        },
+        {
+            "label": "ShipScaffolding_HISM",
+            "mesh_key": "SM_ShipScaffolding_300x300x450",
+            "asset_path": None,
+            "instances": scaffolding,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "scaffolding",
+        },
+        {
+            "label": "ShipVents_HISM",
+            "mesh_key": "SM_ShipVentConduit_600x180x160",
+            "asset_path": None,
+            "instances": vents,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "vent",
+        },
+        {
+            "label": "ShipColumns_HISM",
+            "mesh_key": "SM_ShipColumn",
+            "asset_path": None,
+            "instances": columns,
+            "collision_profile": "BlockAll",
+            "affect_navigation": True,
+            "cast_shadow": True,
+            "material_role": "column",
+        },
+    ]
+
+    # Group environmental props & luminaires by unique asset path into HISM batches
+    bindings = layout["runtime_contracts"]["environmental_object_bindings"]["bindings"]
+    prop_groups = {}
+    luminaire_groups = {}
+    for binding in bindings:
+        ap = binding["asset_path"]
+        entry = (list(binding["position"]), binding.get("yaw", 0))
+        if binding.get("category") == "luminaire":
+            luminaire_groups.setdefault(ap, []).append(entry)
+        else:
+            prop_groups.setdefault(ap, []).append((entry, binding.get("category", "prop")))
+
+    for idx, (ap, items) in enumerate(sorted(prop_groups.items())):
+        mesh_name = ap.split(".")[-1]
+        is_signage = all(cat == "signage" for _, cat in items)
+        batches.append({
+            "label": f"ShipProps_HISM_{idx:02d}_{mesh_name}",
+            "mesh_key": mesh_name,
+            "asset_path": ap,
+            "instances": [inst for inst, _ in items],
+            "collision_profile": "NoCollision" if is_signage else "BlockAll",
+            "affect_navigation": not is_signage,
+            "cast_shadow": not is_signage,
+            "material_role": None,
+        })
+
+    for idx, (ap, items) in enumerate(sorted(luminaire_groups.items())):
+        mesh_name = ap.split(".")[-1]
+        label = "ShipLuminaires_HISM" if idx == 0 else f"ShipLuminaires_HISM_{idx:02d}"
+        batches.append({
+            "label": label,
+            "mesh_key": mesh_name,
+            "asset_path": ap,
+            "instances": items,
+            "collision_profile": "NoCollision",
+            "affect_navigation": False,
+            "cast_shadow": False,
+            "material_role": None,
+        })
+
+    return [b for b in batches if b["instances"]]
+
+
+def _load_hism_mesh(unreal_mod, mesh_key, explicit_asset_path=None):
+    """Load target HISM StaticMesh asset; returns (mesh_asset, scale_xyz)."""
+    if explicit_asset_path:
+        mesh = _load_first_available_asset(unreal_mod, _prop_candidate_paths(explicit_asset_path))
+        if mesh is not None:
+            return mesh, (1.0, 1.0, 1.0)
+        if "Light" in mesh_key or "Luminaire" in mesh_key:
+            fallback = _load_first_available_asset(
+                unreal_mod, ("/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",)
+            )
+            if fallback is not None:
+                return fallback, (1.0, 1.0, 1.0)
+        return None, (1.0, 1.0, 1.0)
+
+    spec = HISM_MESH_FALLBACKS.get(mesh_key)
+    if spec is None:
+        mesh = _load_first_available_asset(unreal_mod, _prop_candidate_paths(mesh_key))
+        return mesh, (1.0, 1.0, 1.0)
+
+    primary_paths, (fallback_path, fallback_scale) = spec
+    mesh = _load_first_available_asset(unreal_mod, primary_paths)
+    if mesh is not None:
+        return mesh, (1.0, 1.0, 1.0)
+    fallback_mesh = _load_first_available_asset(unreal_mod, (fallback_path,))
+    if fallback_mesh is not None:
+        unreal_mod.log_warning(
+            f"Using owned ship-kit fallback {fallback_path} (scale {fallback_scale}) for {mesh_key}"
+        )
+        return fallback_mesh, fallback_scale
+    return None, (1.0, 1.0, 1.0)
+
+
+def _attach_hism_component(unreal_mod, actor):
+    """Create and attach a serialized HierarchicalInstancedStaticMeshComponent on actor."""
+    comp_class = getattr(
+        unreal_mod,
+        "HierarchicalInstancedStaticMeshComponent",
+        getattr(unreal_mod, "InstancedStaticMeshComponent", None),
+    )
+    if comp_class is None:
+        raise RuntimeError("Neither HierarchicalInstancedStaticMeshComponent nor InstancedStaticMeshComponent is available")
+
+    subsys = None
+    if hasattr(unreal_mod, "get_engine_subsystem") and hasattr(unreal_mod, "SubobjectDataSubsystem"):
+        subsys = unreal_mod.get_engine_subsystem(unreal_mod.SubobjectDataSubsystem)
+    if subsys is not None:
+        handles = subsys.k2_gather_subobject_data_for_instance(actor)
+        if handles:
+            params = unreal_mod.AddNewSubobjectParams(
+                parent_handle=handles[0],
+                new_class=comp_class,
+            )
+            new_handle, _fail_reason = subsys.add_new_subobject(params)
+            if hasattr(unreal_mod, "SubobjectDataBlueprintFunctionLibrary"):
+                lib = unreal_mod.SubobjectDataBlueprintFunctionLibrary
+                data = lib.get_data(new_handle)
+                comp = lib.get_associated_object(data)
+                if comp is not None:
+                    return comp
+        comp = actor.get_component_by_class(comp_class)
+        if comp is not None:
+            return comp
+    raise RuntimeError("Could not attach serialized HISM component to actor: " + actor.get_actor_label())
+
+
+def _spawn_hism_actor(unreal_mod, actor_subsystem, batch, mesh_asset, scale_xyz, area_id, materials=None):
+    actor = _spawn_actor(
+        actor_subsystem,
+        unreal_mod.Actor,
+        batch["label"],
+        [0.0, 0.0, 0.0],
+        yaw=0.0,
+        area_id=area_id,
+        extra_tags=("ShipHISM." + batch["label"],),
+    )
+    hism = _attach_hism_component(unreal_mod, actor)
+    _try_set_property(hism, "mobility", unreal_mod.ComponentMobility.STATIC)
+    hism.set_static_mesh(mesh_asset)
+    hism.set_collision_profile_name(batch["collision_profile"])
+    _try_set_property(hism, "can_ever_affect_navigation", bool(batch["affect_navigation"]))
+    _try_set_property(hism, "cast_shadow", bool(batch["cast_shadow"]))
+
+    role = batch.get("material_role")
+    if role and materials:
+        mat_key = SECTOR_MATERIAL_ROLES.get(area_id, {}).get(role)
+        if mat_key and mat_key in materials:
+            _apply_tile_material(hism, materials[mat_key])
+
+    scale_vec = _vector(unreal_mod, scale_xyz)
+    transforms = [
+        unreal_mod.Transform(
+            location=_vector(unreal_mod, pos),
+            rotation=unreal_mod.Rotator(pitch=0.0, yaw=float(yaw), roll=0.0),
+            scale=scale_vec,
+        )
+        for pos, yaw in batch["instances"]
+    ]
+    if hasattr(hism, "add_instances"):
+        hism.add_instances(transforms, False, True, bool(batch["affect_navigation"]))
+    else:
+        for transform in transforms:
+            hism.add_instance(transform, True)
+    return actor, hism
+
+
+def _verify_saved_hism_actors(unreal_mod, layout, expected_counts):
+    world = unreal_mod.EditorLevelLibrary.get_editor_world()
+    if not world:
+        raise RuntimeError("Reloaded map has no editor world")
+    actors = unreal_mod.GameplayStatics.get_all_actors_of_class(world, unreal_mod.Actor)
+    found = {}
+    hism_cls = getattr(
+        unreal_mod,
+        "HierarchicalInstancedStaticMeshComponent",
+        getattr(unreal_mod, "InstancedStaticMeshComponent", None),
+    )
+    for actor in actors:
+        tags = [str(tag) for tag in actor.get_editor_property("tags")]
+        hism_tags = [t[len("ShipHISM."):] for t in tags if t.startswith("ShipHISM.")]
+        if not hism_tags:
+            continue
+        label = hism_tags[0]
+        comp = actor.get_component_by_class(hism_cls) if hism_cls else None
+        if comp is None:
+            raise RuntimeError("Reloaded HISM actor is missing its HISM component: " + label)
+        found[label] = comp.get_instance_count()
+    for label, wanted_count in expected_counts.items():
+        if found.get(label) != wanted_count:
+            raise RuntimeError(
+                f"Reloaded HISM batch {label} instance count mismatch: expected {wanted_count}, got {found.get(label)}"
             )
 
 
@@ -857,7 +1316,8 @@ def _configure_light_component(unreal_mod, component, color, intensity, radius, 
     _try_set_property(component, "volumetric_scattering_intensity", 0.25 if cast_shadows else 0.05)
 
 
-def _spawn_rect_light(unreal_mod, actor_subsystem, name, position, yaw, color, intensity, radius, area_id, temp_k):
+def _spawn_rect_light(unreal_mod, actor_subsystem, name, position, yaw, color, intensity, radius, area_id, temp_k,
+                      source_width=600.0, source_height=300.0):
     actor = _spawn_actor(
         actor_subsystem, unreal_mod.RectLight, name, position,
         yaw=yaw, pitch=-90.0, area_id=area_id,
@@ -865,9 +1325,9 @@ def _spawn_rect_light(unreal_mod, actor_subsystem, name, position, yaw, color, i
     component = actor.get_component_by_class(unreal_mod.RectLightComponent)
     if component:
         _configure_light_component(unreal_mod, component, color, intensity, radius, cast_shadows=True, temp_k=temp_k)
-        _try_set_property(component, "source_width", 180.0)
-        _try_set_property(component, "source_height", 40.0)
-        _try_set_property(component, "barn_door_angle", 82.0)
+        _try_set_property(component, "source_width", float(source_width))
+        _try_set_property(component, "source_height", float(source_height))
+        _try_set_property(component, "barn_door_angle", 85.0)
     return actor
 
 
@@ -882,15 +1342,16 @@ def _spawn_point_light(unreal_mod, actor_subsystem, name, position, color, inten
             unreal_mod, component, color, intensity, radius, cast_shadows=cast_shadows,
             temp_k=temp_k, inverse_squared=inverse_squared,
         )
-        _try_set_property(component, "source_radius", 24.0)
+        _try_set_property(component, "source_radius", 36.0)
     return actor
 
 
 def _spawn_post_process_volume(unreal_mod, actor_subsystem, layout):
     floor_center = layout["floor"]["center"]
+    total_h = (layout.get("verticality") or {}).get("total_height_cm", 600)
     actor = _spawn_actor(
         actor_subsystem, unreal_mod.PostProcessVolume, "ShipPostProcessVolume",
-        [floor_center[0], floor_center[1], 300], area_id=layout["area_id"],
+        [floor_center[0], floor_center[1], total_h / 2], area_id=layout["area_id"],
     )
     _try_set_property(actor, ("unbound", "infinite_extent"), True)
     try:
@@ -916,13 +1377,13 @@ def _spawn_ship_fog(unreal_mod, actor_subsystem, layout, profile):
     floor_center = layout["floor"]["center"]
     actor = _spawn_actor(
         actor_subsystem, unreal_mod.ExponentialHeightFog, "ShipAtmosphericFog",
-        [floor_center[0], floor_center[1], 50], area_id=layout["area_id"],
+        [floor_center[0], floor_center[1], 120], area_id=layout["area_id"],
     )
     component = actor.get_component_by_class(unreal_mod.ExponentialHeightFogComponent)
     if component:
         _try_set_property(component, "fog_density", float(profile["fog_density"]))
-        _try_set_property(component, "fog_height_falloff", 0.12)
-        _try_set_property(component, "start_distance", 250.0)
+        _try_set_property(component, "fog_height_falloff", 0.08)
+        _try_set_property(component, "start_distance", 450.0)
         _try_set_property(component, "fog_inscattering_color", unreal_mod.LinearColor(*profile["fog_color"], 1.0))
         _try_set_property(component, ("volumetric_fog", "enable_volumetric_fog"), True)
         _try_set_property(component, "volumetric_fog_scattering_distribution", 0.25)
@@ -931,37 +1392,71 @@ def _spawn_ship_fog(unreal_mod, actor_subsystem, layout, profile):
 
 def _spawn_lighting_and_atmosphere(unreal_mod, actor_subsystem, layout):
     area_id = layout["area_id"]
-    profile = SECTOR_LIGHTING_PROFILES[area_id]
-    bindings = layout["runtime_contracts"]["environmental_object_bindings"]["bindings"]
-    luminaires = [b for b in bindings if b.get("category") == "luminaire"]
-    for idx, luminaire in enumerate(luminaires):
-        lx, ly, lz = luminaire["position"]
-        _spawn_rect_light(
-            unreal_mod, actor_subsystem, f"OverheadLight_{idx:02d}",
-            [lx, ly, max(500, lz - 40)], luminaire["yaw"],
-            profile["overhead_color"], profile["overhead_intensity"], profile["overhead_radius"],
-            area_id, profile["overhead_temp_k"],
-        )
-    for idx, pos in enumerate(profile["accent_points"]):
+    style = layout.get("style") or SECTOR_STYLE_MAP.get(area_id, "industrial")
+    profile = SECTOR_LIGHTING_PROFILES.get(area_id) or STYLE_LIGHTING_PROFILES[style]
+    w, d, _ = layout["floor"]["size"]
+    vert = layout.get("verticality") or {}
+    stories = vert.get("stories", 3)
+    story_h = vert.get("story_height_cm", 450)
+    total_h = vert.get("total_height_cm", stories * story_h)
+
+    # 4x4 grid of MOVABLE overhead bay RectLights illuminating the soaring multi-story volume
+    rect_idx = 0
+    for ix in range(4):
+        lx = w * (ix + 0.5) / 4.0
+        for iy in range(4):
+            ly = d * (iy + 0.5) / 4.0
+            _spawn_rect_light(
+                unreal_mod, actor_subsystem, f"OverheadLight_{rect_idx:02d}",
+                [lx, ly, total_h - 80.0], 0.0 if rect_idx % 2 == 0 else 90.0,
+                profile["overhead_color"], profile["overhead_intensity"], profile["overhead_radius"],
+                area_id, profile["overhead_temp_k"],
+            )
+            rect_idx += 1
+
+    # Upper mezzanine (Deck 1) and overhead gantry (Deck 2/3) accent PointLights
+    accent_positions = []
+    for ix in (0.18, 0.50, 0.82):
+        for iy in (0.22, 0.78):
+            accent_positions.append([w * ix, d * iy, story_h + 320.0])  # Deck 1 mezzanine
+    for ix in (0.30, 0.70):
+        for iy in (0.35, 0.65):
+            accent_positions.append([w * ix, d * iy, story_h * 2 + 280.0])  # Deck 2 gantries
+    if stories >= 4:
+        accent_positions.append([w * 0.38, d * 0.50, story_h * 3 + 260.0])  # Deck 3 crown
+        accent_positions.append([w * 0.62, d * 0.50, story_h * 3 + 260.0])
+
+    for idx, pos in enumerate(accent_positions):
         _spawn_point_light(
             unreal_mod, actor_subsystem, f"SectorAccentLight_{idx:02d}", pos,
             profile["accent_color"], profile["accent_intensity"], profile["accent_radius"],
             area_id, cast_shadows=False, temp_k=profile["accent_temp_k"],
         )
-    for idx, pos in enumerate(profile["fill_points"]):
-        _spawn_point_light(
-            unreal_mod, actor_subsystem, f"CorridorFillLight_{idx:02d}", pos,
-            profile["fill_color"], profile["fill_intensity"], profile["fill_radius"],
-            area_id, cast_shadows=False, inverse_squared=False,
-        )
+
+    # Soft non-inverse-square GI bounce fill PointLights on Deck 0 & Deck 1
+    fill_idx = 0
+    for z_fill in (280.0, story_h + 260.0):
+        for ix in (0.20, 0.50, 0.80):
+            for iy in (0.25, 0.75):
+                _spawn_point_light(
+                    unreal_mod, actor_subsystem, f"CorridorFillLight_{fill_idx:02d}",
+                    [w * ix, d * iy, z_fill],
+                    profile["fill_color"], profile["fill_intensity"], profile["fill_radius"],
+                    area_id, cast_shadows=False, inverse_squared=False,
+                )
+                fill_idx += 1
+
+    # Emerald extraction beacons at every extraction zone
     for marker in layout["markers"]:
         if marker["kind"] == "extraction":
             ex, ey, _ = marker["position"]
+            ez = _marker_deck_z(layout, marker) + 240.0
             _spawn_point_light(
                 unreal_mod, actor_subsystem, "ExtractionBeaconLight_" + marker["name"],
-                [ex, ey, 220], EXTRACTION_BEACON_COLOR, 48000.0, 920.0,
+                [ex, ey, ez], EXTRACTION_BEACON_COLOR, 95000.0, 1800.0,
                 area_id, cast_shadows=False,
             )
+
     _spawn_post_process_volume(unreal_mod, actor_subsystem, layout)
     _spawn_ship_fog(unreal_mod, actor_subsystem, layout, profile)
 
@@ -982,7 +1477,124 @@ def _rebuild_navigation(unreal_mod):
         pass
 
 
+def _spawn_gameplay_actors_and_nav(actor_subsystem, layout, door_assets, classes):
+    area_id = layout["area_id"]
+    door_contract = layout["runtime_contracts"]["door_actor"]
+    for door in layout["doors"]:
+        yaw = 0.0 if door["axis"] == "x" else 90.0
+        x, y, z = door["center"]
+        half_width = door["clear_width_cm"] / 2
+        actor_position = [x, y - half_width, z - door["clear_height_cm"] / 2] if door["axis"] == "x" else [
+            x + half_width, y, z - door["clear_height_cm"] / 2
+        ]
+        actor = _spawn_actor(
+            actor_subsystem, classes["door"], door["name"], actor_position, yaw, area_id, door["name"]
+        )
+        _configure_door_actor(actor, door_assets, door_contract, door["name"])
+
+    extraction_markers = [marker for marker in layout["markers"] if marker["kind"] == "extraction"]
+    for marker in extraction_markers:
+        _spawn_extraction_zone(actor_subsystem, classes["extraction"], classes["interactable"], layout, marker)
+
+    for marker in layout["markers"]:
+        kind, name, position = marker["kind"], marker["name"], marker["position"]
+        catalog_tag = _catalog_marker_tag(layout, marker)
+        if kind == "spawn":
+            _spawn_actor(actor_subsystem, unreal.PlayerStart, name, position, area_id=area_id, marker_name=name)
+        elif kind == "guard":
+            _spawn_actor(
+                actor_subsystem, classes["guard"], name, position, area_id=area_id,
+                marker_name=name, catalog_tag=catalog_tag,
+            )
+        elif kind == "boss":
+            boss_id = marker.get("boss_id", "")
+            # Spawn uniquely tagged ATargetPoint anchor + combat AProximaGuardActor at every Boss post
+            _spawn_actor(
+                actor_subsystem, unreal.TargetPoint, name + "_Anchor", position, area_id=area_id,
+                marker_name=name, catalog_tag=catalog_tag,
+            )
+            extra = ("ShipBoss." + boss_id, "ShipBossMarker." + name) if boss_id else ("ShipBossMarker." + name,)
+            _spawn_actor(
+                actor_subsystem, classes["guard"], name, position, area_id=area_id,
+                extra_tags=extra,
+            )
+        elif kind == "loot":
+            # ProximaRaidWorldLootComposition locates the uniquely tagged ATargetPoint
+            # and spawns AProximaLootSource on server admission.
+            _spawn_actor(
+                actor_subsystem, unreal.TargetPoint, name, position, area_id=area_id,
+                marker_name=name, catalog_tag=catalog_tag,
+            )
+        elif kind in ("observation", "route", "patrol", "civilian_post_anchor", "civilian_waypoint"):
+            _spawn_actor(
+                actor_subsystem, unreal.TargetPoint, name, position, area_id=area_id,
+                marker_name=name, catalog_tag=catalog_tag,
+            )
+
+    nav = _spawn_actor(
+        actor_subsystem, unreal.NavMeshBoundsVolume, "ShipNavigationBounds", layout["nav"]["center"]
+    )
+    _, default_extent = nav.get_actor_bounds(False)
+    if min(default_extent.x, default_extent.y, default_extent.z) <= 0:
+        raise RuntimeError("Nav bounds volume has no brush extent; map was not saved.")
+    desired = layout["nav"]["extent"]
+    nav.set_actor_scale3d(
+        unreal.Vector(
+            desired[0] / default_extent.x,
+            desired[1] / default_extent.y,
+            desired[2] / default_extent.z,
+        )
+    )
+
+
+def _author_hism_layout(layout, door_assets, classes, materials=None):
+    map_path = layout["map"]
+    if map_path != EXPECTED_MAPS[layout["area_id"]]:
+        raise RuntimeError("Map path changed after validation: " + map_path)
+
+    level_subsystem = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    actor_subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if unreal.EditorAssetLibrary.does_asset_exist(map_path):
+        unreal.EditorAssetLibrary.delete_asset(map_path)
+    if not level_subsystem.new_level(map_path):
+        raise RuntimeError("Could not create " + map_path)
+
+    area_id = layout["area_id"]
+    hism_batches = build_hism_plan(layout)
+    expected_counts = {}
+    for batch in hism_batches:
+        mesh_asset, scale_xyz = _load_hism_mesh(unreal, batch["mesh_key"], batch["asset_path"])
+        if mesh_asset is None:
+            unreal.log_warning(f"Skipping HISM batch {batch['label']}: mesh unavailable ({batch['mesh_key']})")
+            continue
+        _spawn_hism_actor(unreal, actor_subsystem, batch, mesh_asset, scale_xyz, area_id, materials=materials)
+        expected_counts[batch["label"]] = len(batch["instances"])
+
+    _spawn_gameplay_visual_props(unreal, actor_subsystem, layout)
+    _spawn_lighting_and_atmosphere(unreal, actor_subsystem, layout)
+    _spawn_gameplay_actors_and_nav(actor_subsystem, layout, door_assets, classes)
+
+    _rebuild_navigation(unreal)
+    if not level_subsystem.save_current_level():
+        raise RuntimeError("Level save failed; inspect editor log and partial map.")
+    if not level_subsystem.load_level(map_path):
+        raise RuntimeError("Saved level could not be reloaded; quarantine the partial map: " + map_path)
+    try:
+        _verify_saved_hism_actors(unreal, layout, expected_counts)
+        _verify_saved_doors(unreal, layout, classes)
+        _verify_saved_extraction_zones(unreal, layout, classes)
+    except Exception as error:
+        raise RuntimeError("Saved level failed HISM/door/extraction verification; quarantine the map: " + map_path) from error
+    unreal.log(
+        f"SHIP_RAID_MAP_SAVED: {map_path} "
+        f"(HISM batches={len(expected_counts)}, total instances={sum(expected_counts.values())})"
+    )
+
+
 def _author_layout(layout, geometry_meshes, door_assets, classes, tiles, materials=None):
+    if _is_multi_story_hism_layout(layout):
+        return _author_hism_layout(layout, door_assets, classes, materials=materials)
+
     map_path = layout["map"]
     if map_path != EXPECTED_MAPS[layout["area_id"]]:
         raise RuntimeError("Map path changed after validation: " + map_path)
@@ -1004,58 +1616,8 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles, materia
     _spawn_environmental_props(unreal, actor_subsystem, layout)
     _spawn_gameplay_visual_props(unreal, actor_subsystem, layout)
     _spawn_lighting_and_atmosphere(unreal, actor_subsystem, layout)
+    _spawn_gameplay_actors_and_nav(actor_subsystem, layout, door_assets, classes)
 
-    door_contract = layout["runtime_contracts"]["door_actor"]
-    for door in layout["doors"]:
-        yaw = 0.0 if door["axis"] == "x" else 90.0
-        x, y, z = door["center"]
-        half_width = door["clear_width_cm"] / 2
-        actor_position = [x, y - half_width, z - door["clear_height_cm"] / 2] if door["axis"] == "x" else [
-            x + half_width, y, z - door["clear_height_cm"] / 2
-        ]
-        actor = _spawn_actor(
-            actor_subsystem, classes["door"], door["name"], actor_position, yaw, area_id, door["name"]
-        )
-        _configure_door_actor(actor, door_assets, door_contract, door["name"])
-
-    extraction_markers = [marker for marker in layout["markers"] if marker["kind"] == "extraction"]
-    for marker in extraction_markers:
-        _spawn_extraction_zone(actor_subsystem, classes["extraction"], classes["interactable"], layout, marker)
-
-    for marker in layout["markers"]:
-        kind, name, position = marker["kind"], marker["name"], marker["position"]
-        if kind == "spawn":
-            _spawn_actor(actor_subsystem, unreal.PlayerStart, name, position, area_id=area_id, marker_name=name)
-        elif kind == "guard":
-            _spawn_actor(actor_subsystem, classes["guard"], name, position, area_id=area_id,
-                         marker_name=name, catalog_tag=_catalog_marker_tag(layout, marker))
-        elif kind == "loot":
-            # ProximaRaidWorldLootComposition locates the uniquely tagged ATargetPoint
-            # and spawns AProximaLootSource on server admission.
-            _spawn_actor(
-                actor_subsystem, unreal.TargetPoint, name, position, area_id=area_id, marker_name=name,
-                catalog_tag=_catalog_marker_tag(layout, marker)
-            )
-        elif kind in ("observation", "route", "patrol", "civilian_post_anchor", "civilian_waypoint"):
-            _spawn_actor(
-                actor_subsystem, unreal.TargetPoint, name, position, area_id=area_id, marker_name=name,
-                catalog_tag=_catalog_marker_tag(layout, marker)
-            )
-
-    nav = _spawn_actor(
-        actor_subsystem, unreal.NavMeshBoundsVolume, "ShipNavigationBounds", layout["nav"]["center"]
-    )
-    _, default_extent = nav.get_actor_bounds(False)
-    if min(default_extent.x, default_extent.y, default_extent.z) <= 0:
-        raise RuntimeError("Nav bounds volume has no brush extent; map was not saved.")
-    desired = layout["nav"]["extent"]
-    nav.set_actor_scale3d(
-        unreal.Vector(
-            desired[0] / default_extent.x,
-            desired[1] / default_extent.y,
-            desired[2] / default_extent.z,
-        )
-    )
     _rebuild_navigation(unreal)
     if not level_subsystem.save_current_level():
         raise RuntimeError("Level save failed; inspect editor log and partial map.")
@@ -1111,13 +1673,14 @@ def main():
         assets_by_area[layout["area_id"]] = {"leaf": leaf, "frame": frame}
         tiles = plan_layout(layout)
         geometry_meshes = {}
-        for name in {tile["module"] for tile in tiles}:
-            mesh_contract = layout["runtime_contracts"]["geometry_assets"]["modules"][name]
-            mesh_asset = unreal.load_asset(mesh_contract["asset_path"])
-            if mesh_asset is None:
-                raise RuntimeError(f"Approved {name} mesh asset is unavailable; no map was created.")
-            _validate_loaded_geometry_asset(unreal, mesh_asset, name)
-            geometry_meshes[name] = mesh_asset
+        if not _is_multi_story_hism_layout(layout):
+            for name in {tile["module"] for tile in tiles}:
+                mesh_contract = layout["runtime_contracts"]["geometry_assets"]["modules"][name]
+                mesh_asset = unreal.load_asset(mesh_contract["asset_path"])
+                if mesh_asset is None:
+                    raise RuntimeError(f"Approved {name} mesh asset is unavailable; no map was created.")
+                _validate_loaded_geometry_asset(unreal, mesh_asset, name)
+                geometry_meshes[name] = mesh_asset
         geometry_by_area[layout["area_id"]] = geometry_meshes
         tiles_by_area[layout["area_id"]] = tiles
 

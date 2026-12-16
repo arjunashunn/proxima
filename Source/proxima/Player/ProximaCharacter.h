@@ -60,6 +60,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Locomotion")
 	EProximaPlayerGait GetMovementGait() const { return MovementGait; }
 
+	UFUNCTION(BlueprintPure, Category = "Locomotion")
+	int32 GetCurrentDeckIndex() const { return FMath::Max(0, FMath::FloorToInt((GetActorLocation().Z + 50.0f) / 450.0f)); }
+
+	UFUNCTION(BlueprintPure, Category = "Locomotion")
+	FText GetCurrentDeckDisplayName() const;
+
 	// Shared camera, interaction and player-shot origin; does not accept a client-supplied position.
 	bool ResolveTrustedViewOrigin(FVector& OutOrigin) const;
 	// Trusted server pre-activation check; never moves or repairs the pawn.
@@ -185,6 +191,7 @@ protected:
 	void RequestInteraction();
 	void RequestFire();
 	void RequestReload();
+	void RequestGamepadFaceLeft();
 	void RequestRun();
 	void RequestWalk();
 	void RequestCrouchToggle();

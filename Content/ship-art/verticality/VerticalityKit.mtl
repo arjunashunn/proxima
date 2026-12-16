@@ -1,0 +1,22 @@
+# Hard-sci-fi verticality & large-span kit material swatches.
+# Mapped to production PBR UMaterials in /Game/ShipArt/Materials/ during UE import.
+newmtl GantrySteel
+Kd 0.20 0.22 0.24
+Ks 0.35 0.35 0.35
+Ns 48
+newmtl StructMetal
+Kd 0.32 0.35 0.37
+Ks 0.40 0.40 0.40
+Ns 55
+newmtl DeckPlate
+Kd 0.16 0.18 0.19
+Ks 0.14 0.14 0.14
+Ns 24
+newmtl BulkheadHull
+Kd 0.28 0.31 0.30
+Ks 0.18 0.18 0.18
+Ns 32
+newmtl SafetyTrim
+Kd 0.65 0.41 0.11
+Ks 0.20 0.20 0.20
+Ns 34

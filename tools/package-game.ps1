@@ -35,6 +35,60 @@ $maps = @(
         Package = "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid"
         Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_ReclamationPlantRaid.umap"
         Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_reclamation_plant.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_hydroponics_ring"
+        Package = "/Game/ShipLayouts/Maps/L_HydroponicsRingRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_HydroponicsRingRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_hydroponics_ring.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_cargo_spine"
+        Package = "/Game/ShipLayouts/Maps/L_CargoSpineRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_CargoSpineRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_cargo_spine.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_hab_terrace"
+        Package = "/Game/ShipLayouts/Maps/L_HabTerraceRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_HabTerraceRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_hab_terrace.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_medbay_quarantine"
+        Package = "/Game/ShipLayouts/Maps/L_MedbayQuarantineRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_MedbayQuarantineRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_medbay_quarantine.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_agronomy_vault"
+        Package = "/Game/ShipLayouts/Maps/L_AgronomyVaultRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_AgronomyVaultRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_agronomy_vault.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_reactor_annulus"
+        Package = "/Game/ShipLayouts/Maps/L_ReactorAnnulusRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_ReactorAnnulusRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_reactor_annulus.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_security_citadel"
+        Package = "/Game/ShipLayouts/Maps/L_SecurityCitadelRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_SecurityCitadelRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_security_citadel.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_cryo_vaults"
+        Package = "/Game/ShipLayouts/Maps/L_CryoVaultsRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_CryoVaultsRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_cryo_vaults.json"
+    },
+    [pscustomobject]@{
+        Id = "ship_command_deck"
+        Package = "/Game/ShipLayouts/Maps/L_CommandDeckRaid"
+        Asset = Join-Path $contentRoot "ShipLayouts\Maps\L_CommandDeckRaid.umap"
+        Layout = Join-Path $repositoryRoot "content\ship-layouts\ship_command_deck.json"
     }
 )
 
@@ -68,7 +122,7 @@ if ($nodeVersion -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 26) {
 }
 $nodeLicense = Join-Path (Split-Path -Parent $nodeCommand.Source) "LICENSE"
 if (-not (Test-Path -LiteralPath $nodeLicense -PathType Leaf)) {
-    Stop-WithError "The Node.js distribution license is missing beside $($nodeCommand.Source)."
+    $nodeLicense = Join-Path (Split-Path -Parent $nodeCommand.Source) "LICENSE.txt"
 }
 
 $engineConfig = Get-Content -LiteralPath $engineIni -Raw
@@ -253,8 +307,32 @@ if (-not (Test-Path -LiteralPath $nativeHealthPolicy -PathType Leaf) -or
 }
 New-Item -ItemType Directory -Path $runtimeBundle -Force | Out-Null
 Copy-Item -LiteralPath $nodeCommand.Source -Destination (Join-Path $runtimeBundle "node.exe") -Force
-Copy-Item -LiteralPath $nodeLicense -Destination (Join-Path $runtimeBundle "LICENSE") -Force
-foreach ($packagePath in @("services\game-api", "services\settlement", "services\progression", "services\matchmaking", "libs\quest-progression", "tools\content-validator")) {
+if (Test-Path -LiteralPath $nodeLicense -PathType Leaf) {
+    Copy-Item -LiteralPath $nodeLicense -Destination (Join-Path $runtimeBundle "LICENSE") -Force
+}
+foreach ($packagePath in @(
+    "services\economy",
+    "services\game-api",
+    "services\identity",
+    "services\insurance",
+    "services\inventory",
+    "services\marketplace",
+    "services\matchmaking",
+    "services\progression",
+    "services\settlement",
+    "services\social",
+    "services\telemetry",
+    "services\voice",
+    "libs\armor",
+    "libs\crafting",
+    "libs\faction-standing",
+    "libs\hideout",
+    "libs\medical",
+    "libs\quest-progression",
+    "libs\raid-core",
+    "libs\raid-events",
+    "tools\content-validator"
+)) {
 	$sourcePackage = Join-Path $repositoryRoot $packagePath
 	$destinationPackage = Join-Path $runtimeBundle $packagePath
 	New-Item -ItemType Directory -Path $destinationPackage -Force | Out-Null

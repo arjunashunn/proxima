@@ -1,0 +1,1021 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.shipboard.factions",
+  "catalog_version": "1.0.0",
+  "factions": [
+    {
+      "faction_id": "faction.engineering_guild",
+      "display_name": "Engineering Guild",
+      "short_code": "ENG",
+      "home_sector_id": "ship_maintenance_bay",
+      "ethos": "Preserve hull integrity, machine tolerances, and closed-loop fabrication above deck politics.",
+      "trader_name": "Chief Fabricator Marek Solis",
+      "allied_faction_ids": [
+        "faction.reclamation_union",
+        "faction.astrogation_order"
+      ],
+      "rival_faction_ids": [
+        "faction.free_scavengers"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "shipboard.weapon.pressure_rivet_carbine",
+        "proxima.weapon.pneumatic_carbine.keel_works_watchman_10",
+        "proxima.weapon.pneumatic_carbine.keel_works_annulus_rated_22",
+        "proxima.weapon.pneumatic_carbine.keel_works_stabilized_34",
+        "proxima.weapon.pneumatic_carbine.keel_works_carbon_frame_46",
+        "proxima.weapon.pneumatic_carbine.keel_works_night_watch_58",
+        "proxima.armor.eva_helmet.keel_works_annulus_spec_005",
+        "proxima.armor.eva_helmet.keel_works_hull_tech_017",
+        "proxima.armor.eva_helmet.keel_works_riot_response_029",
+        "proxima.armor.eva_helmet.keel_works_salvage_rig_041",
+        "proxima.attachment.optic.keel_works_zero_g_gyro_sight_010",
+        "proxima.attachment.optic.keel_works_holo_grid_optic_022",
+        "proxima.attachment.optic.keel_works_1_4x_variable_lpvo_034",
+        "proxima.attachment.optic.keel_works_ballistic_rangefinder_046",
+        "proxima.attachment.optic.keel_works_wide_fov_collimator_058",
+        "proxima.attachment.optic.keel_works_zero_g_gyro_sight_070"
+      ],
+      "faction_index": 1
+    },
+    {
+      "faction_id": "faction.hull_security_directorate",
+      "display_name": "Hull Security Directorate",
+      "short_code": "HSD",
+      "home_sector_id": "ship_security_citadel",
+      "ethos": "Enforce shipboard martial law, bulkhead curfews, and munitions custody across every ring.",
+      "trader_name": "Armorer Sgt. Kellen Pryce",
+      "allied_faction_ids": [
+        "faction.command_cadre",
+        "faction.transit_authority"
+      ],
+      "rival_faction_ids": [
+        "faction.free_scavengers",
+        "faction.deep_keel_salvagers"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.kestrel_bulkhead_spec_08",
+        "proxima.weapon.pneumatic_carbine.kestrel_recon_20",
+        "proxima.weapon.pneumatic_carbine.kestrel_high_cap_32",
+        "proxima.weapon.pneumatic_carbine.kestrel_militia_cut_44",
+        "proxima.weapon.pneumatic_carbine.kestrel_armory_select_56",
+        "proxima.weapon.rail_rifle.kestrel_mk_iii_03",
+        "proxima.armor.eva_helmet.kestrel_quarantine_003",
+        "proxima.armor.eva_helmet.kestrel_deep_keel_015",
+        "proxima.armor.eva_helmet.kestrel_zero_g_rated_027",
+        "proxima.armor.eva_helmet.kestrel_heavy_bulkhead_039",
+        "proxima.attachment.optic.kestrel_wide_fov_collimator_008",
+        "proxima.attachment.optic.kestrel_zero_g_gyro_sight_020",
+        "proxima.attachment.optic.kestrel_holo_grid_optic_032",
+        "proxima.attachment.optic.kestrel_1_4x_variable_lpvo_044",
+        "proxima.attachment.optic.kestrel_ballistic_rangefinder_056",
+        "proxima.attachment.optic.kestrel_wide_fov_collimator_068"
+      ],
+      "faction_index": 2
+    },
+    {
+      "faction_id": "faction.hydroponics_collective",
+      "display_name": "Hydroponics Collective",
+      "short_code": "HYD",
+      "home_sector_id": "ship_hydroponics_ring",
+      "ethos": "Guard atmospheric oxygenation, cultivar biodiversity, and caloric rationing for the final century of transit.",
+      "trader_name": "Agronomist Lin Chao",
+      "allied_faction_ids": [
+        "faction.medical_corps",
+        "faction.reclamation_union"
+      ],
+      "rival_faction_ids": [
+        "faction.quartermaster_syndicate"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.verve_mk_ii_02",
+        "proxima.weapon.pneumatic_carbine.verve_cqb_short_14",
+        "proxima.weapon.pneumatic_carbine.verve_retrofit_26",
+        "proxima.weapon.pneumatic_carbine.verve_quarantine_38",
+        "proxima.weapon.pneumatic_carbine.verve_modular_50",
+        "proxima.weapon.rail_rifle.verve_breacher_09",
+        "proxima.armor.eva_helmet.verve_heavy_bulkhead_009",
+        "proxima.armor.eva_helmet.verve_cryo_hardened_021",
+        "proxima.armor.eva_helmet.verve_quarantine_033",
+        "proxima.armor.eva_helmet.verve_deep_keel_045",
+        "proxima.attachment.optic.verve_holo_grid_optic_002",
+        "proxima.attachment.optic.verve_1_4x_variable_lpvo_014",
+        "proxima.attachment.optic.verve_ballistic_rangefinder_026",
+        "proxima.attachment.optic.verve_wide_fov_collimator_038",
+        "proxima.attachment.optic.verve_zero_g_gyro_sight_050",
+        "proxima.attachment.optic.verve_holo_grid_optic_062"
+      ],
+      "faction_index": 3
+    },
+    {
+      "faction_id": "faction.transit_authority",
+      "display_name": "Transit Authority",
+      "short_code": "TRN",
+      "home_sector_id": "ship_transit_concourse",
+      "ethos": "Keep mag-rail trams, pressure locks, and cargo manifests moving on strict chronometer schedules.",
+      "trader_name": "Dispatcher Nola Senn",
+      "allied_faction_ids": [
+        "faction.hull_security_directorate",
+        "faction.engineering_guild"
+      ],
+      "rival_faction_ids": [
+        "faction.deep_keel_salvagers"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.torus_zero_g_12",
+        "proxima.weapon.pneumatic_carbine.torus_precision_24",
+        "proxima.weapon.pneumatic_carbine.torus_deep_keel_36",
+        "proxima.weapon.pneumatic_carbine.torus_pulse_tuned_48",
+        "proxima.weapon.rail_rifle.torus_eva_compact_07",
+        "proxima.weapon.rail_rifle.torus_suppressor_ready_19",
+        "proxima.armor.eva_helmet.torus_breacher_007",
+        "proxima.armor.eva_helmet.torus_citadel_guard_019",
+        "proxima.armor.eva_helmet.torus_deck_watch_031",
+        "proxima.armor.eva_helmet.torus_thermal_baffle_043",
+        "proxima.attachment.optic.torus_holo_grid_optic_012",
+        "proxima.attachment.optic.torus_1_4x_variable_lpvo_024",
+        "proxima.attachment.optic.torus_ballistic_rangefinder_036",
+        "proxima.attachment.optic.torus_wide_fov_collimator_048",
+        "proxima.attachment.optic.torus_zero_g_gyro_sight_060",
+        "proxima.attachment.optic.torus_holo_grid_optic_072"
+      ],
+      "faction_index": 4
+    },
+    {
+      "faction_id": "faction.cryo_stewardship",
+      "display_name": "Cryo Stewardship",
+      "short_code": "CRY",
+      "home_sector_id": "ship_cryo_vaults",
+      "ethos": "Protect the 40,000 suspended colonists and pre-launch Terran archives from thermal drift and tampering.",
+      "trader_name": "Curator Elene Maris",
+      "allied_faction_ids": [
+        "faction.medical_corps",
+        "faction.astrogation_order"
+      ],
+      "rival_faction_ids": [
+        "faction.quartermaster_syndicate"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.cairn_mk_iii_03",
+        "proxima.weapon.pneumatic_carbine.cairn_carbine_mod_15",
+        "proxima.weapon.pneumatic_carbine.cairn_prototype_x_27",
+        "proxima.weapon.pneumatic_carbine.cairn_vault_keeper_39",
+        "proxima.weapon.pneumatic_carbine.cairn_compact_b_51",
+        "proxima.weapon.rail_rifle.cairn_watchman_10",
+        "proxima.armor.eva_helmet.cairn_command_issue_010",
+        "proxima.armor.eva_helmet.cairn_breacher_022",
+        "proxima.armor.eva_helmet.cairn_citadel_guard_034",
+        "proxima.armor.eva_helmet.cairn_deck_watch_046",
+        "proxima.attachment.optic.cairn_2x_prism_sight_003",
+        "proxima.attachment.optic.cairn_3_9x_corridor_scope_015",
+        "proxima.attachment.optic.cairn_micro_red_dot_027",
+        "proxima.attachment.optic.cairn_cantilever_6x_scope_039",
+        "proxima.attachment.optic.cairn_reflex_ring_sight_051",
+        "proxima.attachment.optic.cairn_2x_prism_sight_063"
+      ],
+      "faction_index": 5
+    },
+    {
+      "faction_id": "faction.medical_corps",
+      "display_name": "Medical Corps",
+      "short_code": "MED",
+      "home_sector_id": "ship_medbay_quarantine",
+      "ethos": "Contain shipboard pathogens, maintain surgical supply chains, and keep crews radiation-free.",
+      "trader_name": "Dr. Aris Okafor",
+      "allied_faction_ids": [
+        "faction.hydroponics_collective",
+        "faction.cryo_stewardship"
+      ],
+      "rival_faction_ids": [
+        "faction.free_scavengers"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.aegis_med_mk_iv_04",
+        "proxima.weapon.pneumatic_carbine.aegis_med_tactical_16",
+        "proxima.weapon.pneumatic_carbine.aegis_med_deck_ops_28",
+        "proxima.weapon.pneumatic_carbine.aegis_med_transit_escort_40",
+        "proxima.weapon.pneumatic_carbine.aegis_med_sealed_action_52",
+        "proxima.weapon.rail_rifle.aegis_med_deck_sweeper_11",
+        "proxima.armor.eva_helmet.aegis_med_salvage_rig_011",
+        "proxima.armor.eva_helmet.aegis_med_recon_light_023",
+        "proxima.armor.eva_helmet.aegis_med_annulus_spec_035",
+        "proxima.armor.eva_helmet.aegis_med_hull_tech_047",
+        "proxima.attachment.optic.aegis_med_1_4x_variable_lpvo_004",
+        "proxima.attachment.optic.aegis_med_ballistic_rangefinder_016",
+        "proxima.attachment.optic.aegis_med_wide_fov_collimator_028",
+        "proxima.attachment.optic.aegis_med_zero_g_gyro_sight_040",
+        "proxima.attachment.optic.aegis_med_holo_grid_optic_052",
+        "proxima.attachment.optic.aegis_med_1_4x_variable_lpvo_064"
+      ],
+      "faction_index": 6
+    },
+    {
+      "faction_id": "faction.reclamation_union",
+      "display_name": "Reclamation Union",
+      "short_code": "REC",
+      "home_sector_id": "ship_reclamation_plant",
+      "ethos": "Every gram of alloy, lithium, and greywater on the generation ship must cycle back into the hull.",
+      "trader_name": "Steward Toma Vek",
+      "allied_faction_ids": [
+        "faction.engineering_guild",
+        "faction.hydroponics_collective"
+      ],
+      "rival_faction_ids": [
+        "faction.command_cadre"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.sump_forge_mk_i_01",
+        "proxima.weapon.pneumatic_carbine.sump_forge_long_rail_13",
+        "proxima.weapon.pneumatic_carbine.sump_forge_squad_auto_25",
+        "proxima.weapon.pneumatic_carbine.sump_forge_vent_runner_37",
+        "proxima.weapon.pneumatic_carbine.sump_forge_overclocked_49",
+        "proxima.weapon.rail_rifle.sump_forge_bulkhead_spec_08",
+        "proxima.armor.eva_helmet.sump_forge_recon_light_008",
+        "proxima.armor.eva_helmet.sump_forge_annulus_spec_020",
+        "proxima.armor.eva_helmet.sump_forge_hull_tech_032",
+        "proxima.armor.eva_helmet.sump_forge_riot_response_044",
+        "proxima.attachment.optic.sump_forge_reflex_ring_sight_001",
+        "proxima.attachment.optic.sump_forge_2x_prism_sight_013",
+        "proxima.attachment.optic.sump_forge_3_9x_corridor_scope_025",
+        "proxima.attachment.optic.sump_forge_micro_red_dot_037",
+        "proxima.attachment.optic.sump_forge_cantilever_6x_scope_049",
+        "proxima.attachment.optic.sump_forge_reflex_ring_sight_061"
+      ],
+      "faction_index": 7
+    },
+    {
+      "faction_id": "faction.free_scavengers",
+      "display_name": "Free Scavengers",
+      "short_code": "FSC",
+      "home_sector_id": "ship_hab_terrace",
+      "ethos": "Off-manifest salvage and unrationed barter keep the lower terraces alive when Command locks the valves.",
+      "trader_name": "Fixer Sira Kael",
+      "allied_faction_ids": [
+        "faction.deep_keel_salvagers",
+        "faction.quartermaster_syndicate"
+      ],
+      "rival_faction_ids": [
+        "faction.hull_security_directorate",
+        "faction.command_cadre"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.terrace_lab_mk_vi_06",
+        "proxima.weapon.pneumatic_carbine.terrace_lab_heavy_frame_18",
+        "proxima.weapon.pneumatic_carbine.terrace_lab_field_service_30",
+        "proxima.weapon.pneumatic_carbine.terrace_lab_relay_guard_42",
+        "proxima.weapon.pneumatic_carbine.terrace_lab_counter_recoil_54",
+        "proxima.weapon.rail_rifle.terrace_lab_mk_i_01",
+        "proxima.armor.eva_helmet.terrace_lab_deck_watch_001",
+        "proxima.armor.eva_helmet.terrace_lab_thermal_baffle_013",
+        "proxima.armor.eva_helmet.terrace_lab_command_issue_025",
+        "proxima.armor.eva_helmet.terrace_lab_breacher_037",
+        "proxima.attachment.optic.terrace_lab_ballistic_rangefinder_006",
+        "proxima.attachment.optic.terrace_lab_wide_fov_collimator_018",
+        "proxima.attachment.optic.terrace_lab_zero_g_gyro_sight_030",
+        "proxima.attachment.optic.terrace_lab_holo_grid_optic_042",
+        "proxima.attachment.optic.terrace_lab_1_4x_variable_lpvo_054",
+        "proxima.attachment.optic.terrace_lab_ballistic_rangefinder_066"
+      ],
+      "faction_index": 8
+    },
+    {
+      "faction_id": "faction.command_cadre",
+      "display_name": "Command Cadre",
+      "short_code": "CMD",
+      "home_sector_id": "ship_command_deck",
+      "ethos": "Uphold mission continuity to Proxima Centauri b at any human or material cost.",
+      "trader_name": "Adjutant Corvus Hale",
+      "allied_faction_ids": [
+        "faction.hull_security_directorate",
+        "faction.astrogation_order"
+      ],
+      "rival_faction_ids": [
+        "faction.free_scavengers",
+        "faction.reclamation_union"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.vanguard_breacher_09",
+        "proxima.weapon.pneumatic_carbine.vanguard_citadel_guard_21",
+        "proxima.weapon.pneumatic_carbine.vanguard_low_impulse_33",
+        "proxima.weapon.pneumatic_carbine.vanguard_orbital_spec_45",
+        "proxima.weapon.pneumatic_carbine.vanguard_sector_nine_57",
+        "proxima.weapon.rail_rifle.vanguard_mk_iv_04",
+        "proxima.armor.eva_helmet.vanguard_citadel_guard_004",
+        "proxima.armor.eva_helmet.vanguard_deck_watch_016",
+        "proxima.armor.eva_helmet.vanguard_thermal_baffle_028",
+        "proxima.armor.eva_helmet.vanguard_command_issue_040",
+        "proxima.attachment.optic.vanguard_cantilever_6x_scope_009",
+        "proxima.attachment.optic.vanguard_reflex_ring_sight_021",
+        "proxima.attachment.optic.vanguard_2x_prism_sight_033",
+        "proxima.attachment.optic.vanguard_3_9x_corridor_scope_045",
+        "proxima.attachment.optic.vanguard_micro_red_dot_057",
+        "proxima.attachment.optic.vanguard_cantilever_6x_scope_069"
+      ],
+      "faction_index": 9
+    },
+    {
+      "faction_id": "faction.quartermaster_syndicate",
+      "display_name": "Quartermaster Syndicate",
+      "short_code": "QMS",
+      "home_sector_id": "ship_agronomy_vault",
+      "ethos": "Control sealed seed banks, bonded lockers, and inter-deck credit clearinghouses.",
+      "trader_name": "Factor Dorian Bell",
+      "allied_faction_ids": [
+        "faction.free_scavengers",
+        "faction.transit_authority"
+      ],
+      "rival_faction_ids": [
+        "faction.hydroponics_collective",
+        "faction.cryo_stewardship"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.syndic_eva_compact_07",
+        "proxima.weapon.pneumatic_carbine.syndic_suppressor_ready_19",
+        "proxima.weapon.pneumatic_carbine.syndic_thermal_baffle_31",
+        "proxima.weapon.pneumatic_carbine.syndic_salvage_rig_43",
+        "proxima.weapon.pneumatic_carbine.syndic_ballistic_s_55",
+        "proxima.weapon.rail_rifle.syndic_mk_ii_02",
+        "proxima.armor.eva_helmet.syndic_hull_tech_002",
+        "proxima.armor.eva_helmet.syndic_riot_response_014",
+        "proxima.armor.eva_helmet.syndic_salvage_rig_026",
+        "proxima.armor.eva_helmet.syndic_recon_light_038",
+        "proxima.attachment.optic.syndic_micro_red_dot_007",
+        "proxima.attachment.optic.syndic_cantilever_6x_scope_019",
+        "proxima.attachment.optic.syndic_reflex_ring_sight_031",
+        "proxima.attachment.optic.syndic_2x_prism_sight_043",
+        "proxima.attachment.optic.syndic_3_9x_corridor_scope_055",
+        "proxima.attachment.optic.syndic_micro_red_dot_067"
+      ],
+      "faction_index": 10
+    },
+    {
+      "faction_id": "faction.astrogation_order",
+      "display_name": "Astrogation Order",
+      "short_code": "AST",
+      "home_sector_id": "ship_reactor_annulus",
+      "ethos": "Maintain deuterium fusion burn telemetry, relativistic shielding, and deceleration trajectory locks.",
+      "trader_name": "Navigator Vespera Cho",
+      "allied_faction_ids": [
+        "faction.command_cadre",
+        "faction.engineering_guild",
+        "faction.cryo_stewardship"
+      ],
+      "rival_faction_ids": [
+        "faction.deep_keel_salvagers"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.borealis_deck_sweeper_11",
+        "proxima.weapon.pneumatic_carbine.borealis_cryo_hardened_23",
+        "proxima.weapon.pneumatic_carbine.borealis_command_issue_35",
+        "proxima.weapon.pneumatic_carbine.borealis_tungsten_lined_47",
+        "proxima.weapon.pneumatic_carbine.borealis_mag_lock_59",
+        "proxima.weapon.rail_rifle.borealis_mk_vi_06",
+        "proxima.armor.eva_helmet.borealis_cryo_hardened_006",
+        "proxima.armor.eva_helmet.borealis_quarantine_018",
+        "proxima.armor.eva_helmet.borealis_deep_keel_030",
+        "proxima.armor.eva_helmet.borealis_zero_g_rated_042",
+        "proxima.attachment.optic.borealis_reflex_ring_sight_011",
+        "proxima.attachment.optic.borealis_2x_prism_sight_023",
+        "proxima.attachment.optic.borealis_3_9x_corridor_scope_035",
+        "proxima.attachment.optic.borealis_micro_red_dot_047",
+        "proxima.attachment.optic.borealis_cantilever_6x_scope_059",
+        "proxima.attachment.optic.borealis_reflex_ring_sight_071"
+      ],
+      "faction_index": 11
+    },
+    {
+      "faction_id": "faction.deep_keel_salvagers",
+      "display_name": "Deep-Keel Salvagers",
+      "short_code": "DKS",
+      "home_sector_id": "ship_cargo_spine",
+      "ethos": "Cut through collapsed truss sections and zero-g freight containers others refuse to enter.",
+      "trader_name": "Rigger-Lead Garret Hoyle",
+      "allied_faction_ids": [
+        "faction.free_scavengers",
+        "faction.reclamation_union"
+      ],
+      "rival_faction_ids": [
+        "faction.hull_security_directorate",
+        "faction.transit_authority"
+      ],
+      "reputation_formula": {
+        "quest_completion_base": 120,
+        "boss_elimination_bonus": 250,
+        "rival_penalty_ratio": 0.25,
+        "allied_spillover_ratio": 0.15,
+        "min_standing": -1000,
+        "max_standing": 5000
+      },
+      "standing_tiers": [
+        {
+          "tier_id": "hostile",
+          "level": 0,
+          "min_reputation": -1000,
+          "price_discount_pct": -15,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 1
+        },
+        {
+          "tier_id": "neutral",
+          "level": 1,
+          "min_reputation": 0,
+          "price_discount_pct": 0,
+          "insurance_discount_pct": 0,
+          "max_item_tier": 2
+        },
+        {
+          "tier_id": "trusted",
+          "level": 2,
+          "min_reputation": 600,
+          "price_discount_pct": 5,
+          "insurance_discount_pct": 5,
+          "max_item_tier": 3
+        },
+        {
+          "tier_id": "allied",
+          "level": 3,
+          "min_reputation": 1800,
+          "price_discount_pct": 12,
+          "insurance_discount_pct": 12,
+          "max_item_tier": 5
+        },
+        {
+          "tier_id": "quartermaster_cleared",
+          "level": 4,
+          "min_reputation": 3600,
+          "price_discount_pct": 20,
+          "insurance_discount_pct": 20,
+          "max_item_tier": 6
+        }
+      ],
+      "trader_unlock_item_ids": [
+        "proxima.weapon.pneumatic_carbine.rivet_run_mk_v_05",
+        "proxima.weapon.pneumatic_carbine.rivet_run_custom_lathe_17",
+        "proxima.weapon.pneumatic_carbine.rivet_run_hull_defender_29",
+        "proxima.weapon.pneumatic_carbine.rivet_run_spine_hauler_41",
+        "proxima.weapon.pneumatic_carbine.rivet_run_twin_coil_53",
+        "proxima.weapon.rail_rifle.rivet_run_zero_g_12",
+        "proxima.armor.eva_helmet.rivet_run_zero_g_rated_012",
+        "proxima.armor.eva_helmet.rivet_run_heavy_bulkhead_024",
+        "proxima.armor.eva_helmet.rivet_run_cryo_hardened_036",
+        "proxima.armor.eva_helmet.rivet_run_quarantine_048",
+        "proxima.attachment.optic.rivet_run_3_9x_corridor_scope_005",
+        "proxima.attachment.optic.rivet_run_micro_red_dot_017",
+        "proxima.attachment.optic.rivet_run_cantilever_6x_scope_029",
+        "proxima.attachment.optic.rivet_run_reflex_ring_sight_041",
+        "proxima.attachment.optic.rivet_run_2x_prism_sight_053",
+        "proxima.attachment.optic.rivet_run_3_9x_corridor_scope_065"
+      ],
+      "faction_index": 12
+    }
+  ]
+}

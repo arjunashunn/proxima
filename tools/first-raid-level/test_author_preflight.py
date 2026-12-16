@@ -1,3 +1,4 @@
+import math
 import unittest
 from pathlib import Path
 
@@ -12,13 +13,12 @@ class AuthorPreflightTests(unittest.TestCase):
         self.assertEqual(report["layout_validation_errors"], [])
         self.assertEqual(report["catalog_interaction_range_cm"], 250)
         self.assertFalse(report["project_module"]["present"])
+        self.assertEqual(len(report["areas"]), 12)
         self.assertEqual(set(report["areas"]), set(layouts))
-        expected_pairs = {
-            "ship_maintenance_bay": ("PrimaryParcel", "OptionalSalvage", 1300.0),
-            "ship_transit_concourse": ("PrimaryManifest", "OptionalParcel", 1358.3077707206126),
-            "ship_reclamation_plant": ("PrimaryRecovery", "OptionalRecovery", 2126.02916254693),
-        }
         for area_id, area in report["areas"].items():
+            layout = layouts[area_id]
+            loot_markers = [m for m in layout["markers"] if m["kind"] == "loot"]
+            expected_distance = math.dist(loot_markers[0]["position"], loot_markers[1]["position"])
             self.assertGreater(area["tile_count"], 0)
             self.assertEqual(area["missing_contracts"], [])
             self.assertIsNone(area["first_authorer_gate"])
@@ -28,9 +28,8 @@ class AuthorPreflightTests(unittest.TestCase):
                                 for value in area["asset_package_observations"].values()))
             self.assertEqual(len(area["loot_pairs_beyond_twice_interaction_range"]), 1)
             pair = area["loot_pairs_beyond_twice_interaction_range"][0]
-            first, second, distance = expected_pairs[area_id]
-            self.assertEqual(pair["markers"], [first, second])
-            self.assertAlmostEqual(pair["distance_cm"], distance)
+            self.assertEqual(pair["markers"], [loot_markers[0]["name"], loot_markers[1]["name"]])
+            self.assertAlmostEqual(pair["distance_cm"], expected_distance)
         self.assertIn("not permission", report["scope"])
 
     def test_loot_pair_test_only_identifies_mathematically_impossible_range(self):

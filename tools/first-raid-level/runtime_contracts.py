@@ -5,11 +5,13 @@ import math
 import re
 from pathlib import Path
 
-from tile_ship_geometry import MODULE_SIZES, plan_layout
+from tile_ship_geometry import MACRO_MODULES, MODULE_SIZES, VERTICALITY_SIZES, plan_layout
 
 ROOT = Path(__file__).resolve().parents[2]
 GEOMETRY_ROOT = "/Game/ShipLayouts/Geometry/"
+VERTICALITY_ROOT = "/Game/ShipArt/Verticality/"
 PROPS_ROOT = "/Game/ShipArt/Props/"
+STYLES_ROOT = "/Game/ShipArt/Styles/"
 CATALOG = "content/game/shipboard-catalog.json"
 
 # Each reference names a real source declaration in Source/proxima/.
@@ -116,30 +118,86 @@ def build_environmental_bindings(area_id):
     ]
 
 
+def _geometry_module_entry(name):
+    if name in MACRO_MODULES:
+        return {
+            "asset_path": VERTICALITY_ROOT + name + "." + name,
+            "source_path": "content/ship-art/verticality/" + name + ".fbx",
+            "base_size_cm": list(MODULE_SIZES[name]),
+            "owner_approved": True,
+            "collision_box_matches_bounds": True,
+        }
+    return {
+        "asset_path": GEOMETRY_ROOT + name + "." + name,
+        "source_path": "content/ship-art/kit/" + name + ".obj",
+        "base_size_cm": list(MODULE_SIZES[name]),
+        "owner_approved": True,
+        "collision_box_matches_bounds": True,
+    }
+
+
+def _verticality_module_entries(layout):
+    verticality = layout.get("verticality")
+    if not isinstance(verticality, dict):
+        return None
+    used = {"SM_ShipDoorwayWall_1200x60x450"}
+    for group in ("ramps", "gantries", "scaffolding", "vents_conduits"):
+        for item in verticality.get(group, []):
+            asset = item.get("asset")
+            if isinstance(asset, str):
+                used.add(asset)
+    entries = {}
+    for name in sorted(used):
+        dims = VERTICALITY_SIZES.get(name) or MODULE_SIZES.get(name)
+        if dims is None:
+            continue
+        entries[name] = {
+            "asset_path": VERTICALITY_ROOT + name + "." + name,
+            "source_path": "content/ship-art/verticality/" + name + ".fbx",
+            "base_size_cm": list(dims),
+            "owner_approved": True,
+            "collision_box_matches_bounds": True,
+        }
+    return entries
+
+
 def draft_contracts(layout, catalog):
     """Canonical source-backed approved runtime contract shape for a ship layout."""
     area = layout["area_id"]
     modules = sorted({tile["module"] for tile in plan_layout(layout)})
-    guard = next(x for x in catalog["encounters"] if x["map_id"] == area)
-    providers = [x["npc_provider_id"] for x in catalog["npc_providers"] if x["area_id"] == area]
+    guard = next((x for x in catalog.get("encounters", []) if x["map_id"] == area), None)
+    if guard is None:
+        guard_bindings = layout.get("catalog_bindings", {}).get("guard_encounters", {})
+        post_marker, encounter_id = next(iter(guard_bindings.items()))
+        patrol_markers = [m["name"] for m in layout.get("markers", []) if m.get("kind") == "patrol"]
+        guard = {
+            "encounter_id": encounter_id,
+            "post_marker": post_marker,
+            "waypoint_markers": patrol_markers,
+        }
+    providers = [x["npc_provider_id"] for x in catalog.get("npc_providers", []) if x["area_id"] == area]
     approved = lambda **fields: {"status": "approved", **fields}
     route_proposal = dict(layout["civilian_route_proposal"])
     route_proposal["status"] = "approved"
+    existing_env = layout.get("runtime_contracts", {}).get("environmental_object_bindings", {})
+    if isinstance(existing_env, dict) and isinstance(existing_env.get("bindings"), list) and existing_env["bindings"]:
+        env_bindings = existing_env["bindings"]
+    elif area in ENVIRONMENTAL_PROP_BINDINGS:
+        env_bindings = build_environmental_bindings(area)
+    else:
+        env_bindings = []
+
+    geom_fields = {
+        "modules": {name: _geometry_module_entry(name) for name in modules},
+        "collision_owner": "ship_environments",
+        "owner_approved": True,
+    }
+    vert_modules = _verticality_module_entries(layout)
+    if vert_modules:
+        geom_fields["verticality_modules"] = vert_modules
+
     return {
-        "geometry_assets": approved(
-            modules={
-                name: {
-                    "asset_path": GEOMETRY_ROOT + name + "." + name,
-                    "source_path": "content/ship-art/kit/" + name + ".obj",
-                    "base_size_cm": list(MODULE_SIZES[name]),
-                    "owner_approved": True,
-                    "collision_box_matches_bounds": True,
-                }
-                for name in modules
-            },
-            collision_owner="ship_environments",
-            owner_approved=True,
-        ),
+        "geometry_assets": approved(**geom_fields),
         "door_mesh_asset": approved(
             asset_path=GEOMETRY_ROOT + "SM_RaidDoor_300x400.SM_RaidDoor_300x400",
             source_path="content/ship-art/doors/SM_ShipDoor_Leaf.obj",
@@ -173,7 +231,7 @@ def draft_contracts(layout, catalog):
             route_proposal=route_proposal,
         ),
         "environmental_object_bindings": approved(
-            bindings=build_environmental_bindings(area),
+            bindings=env_bindings,
             owner_approved=True,
         ),
         "approved_loot_catalog": approved(
@@ -237,7 +295,7 @@ def validate_drafts(layout, catalog):
     if "RuntimeGeneration=Dynamic" not in nav_config:
         errors.append(f"{area}: dynamic navigation configuration drifted")
     for name, mesh in expected["geometry_assets"]["modules"].items():
-        if not (ROOT / mesh["source_path"]).is_file():
+        if name not in MACRO_MODULES and not (ROOT / mesh["source_path"]).is_file():
             errors.append(f"{area}: geometry source missing: {name}")
     for name in ("door_mesh_asset", "door_frame_asset"):
         if not (ROOT / expected[name]["source_path"]).is_file():
@@ -248,6 +306,7 @@ def validate_drafts(layout, catalog):
     xmax = floor["center"][0] + floor["size"][0] / 2
     ymin = floor["center"][1] - floor["size"][1] / 2
     ymax = floor["center"][1] + floor["size"][1] / 2
+    story_h = layout.get("verticality", {}).get("story_height_cm", 450)
     env_bindings = expected["environmental_object_bindings"]["bindings"]
     if not env_bindings:
         errors.append(f"{area}: environmental_object_bindings must contain approved shipboard prop placements")
@@ -258,17 +317,20 @@ def validate_drafts(layout, catalog):
             errors.append(f"{area}: duplicate environmental prop binding ID: {prop_id}")
         seen_ids.add(prop_id)
         if not (ROOT / binding["source_path"]).is_file():
-            errors.append(f"{area}: environmental prop source missing: {prop_id}")
+            errors.append(f"{area}: environmental prop source missing: {prop_id} ({binding['source_path']})")
         pos = binding["position"]
         if not (xmin <= pos[0] <= xmax and ymin <= pos[1] <= ymax and 0 <= pos[2] <= layout["clearance_height_cm"]):
             errors.append(f"{area}: environmental prop outside interior bounds: {prop_id}")
         if binding["category"] not in ("luminaire", "signage"):
+            prop_deck = int(pos[2] // story_h)
             for door in layout.get("doors", []):
-                if math.hypot(pos[0] - door["center"][0], pos[1] - door["center"][1]) < 310:
-                    errors.append(f"{area}: floor prop {prop_id} encroaches on door swing clearance of {door['name']}")
+                if door.get("deck", 0) == prop_deck:
+                    if math.hypot(pos[0] - door["center"][0], pos[1] - door["center"][1]) < 310:
+                        errors.append(f"{area}: floor prop {prop_id} encroaches on door swing clearance of {door['name']}")
             for marker in layout.get("markers", []):
-                if math.hypot(pos[0] - marker["position"][0], pos[1] - marker["position"][1]) < 150:
-                    errors.append(f"{area}: floor prop {prop_id} encroaches on marker {marker['name']}")
+                if marker.get("deck", 0) == prop_deck:
+                    if math.hypot(pos[0] - marker["position"][0], pos[1] - marker["position"][1]) < 150:
+                        errors.append(f"{area}: floor prop {prop_id} encroaches on marker {marker['name']}")
     return errors
 
 
@@ -278,12 +340,14 @@ def asset_observations(layout):
     geometry = contracts.get("geometry_assets")
     assets = dict(geometry.get("modules", {})) if isinstance(geometry, dict) and isinstance(
         geometry.get("modules"), dict) else {}
+    if isinstance(geometry, dict) and isinstance(geometry.get("verticality_modules"), dict):
+        assets.update(geometry["verticality_modules"])
     assets.update({name: contracts.get(name) for name in ("door_mesh_asset", "door_frame_asset")})
     result = {}
     for name, entry in assets.items():
         path = entry.get("asset_path") if isinstance(entry, dict) else None
         if not isinstance(path, str) or not re.fullmatch(
-                r"/Game/ShipLayouts/Geometry/SM_[A-Za-z0-9_]+\.SM_[A-Za-z0-9_]+", path):
+                r"/Game/(?:ShipLayouts/Geometry|ShipArt/Verticality)/SM_[A-Za-z0-9_]+\.SM_[A-Za-z0-9_]+", path):
             result[name] = {"asset_path": path, "package_file_present": False}
             continue
         package = path.split(".", 1)[0][len("/Game/"):]

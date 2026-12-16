@@ -167,14 +167,6 @@ bool FProximaInventorySynchronousTransferTest::RunTest(const FString& Parameters
     TestEqual(TEXT("Provenance is retained"), Destination->GetItems()[0].ProvenanceSource, Item.ProvenanceSource);
     TestEqual(TEXT("Operation is recorded once"), Destination->GetItems()[0].TransferHistory.Num(), 1);
 
-    FProximaInventoryItem OverflowItem = Item;
-    OverflowItem.InstanceId = FGuid::NewGuid();
-    TestTrue(TEXT("Source accepts a second item for capacity check"), Source->AddItem(OverflowItem));
-    TestFalse(TEXT("Transfer rejects a full destination"), Inventory->TransferItemOnServer(
-        SourceId, DestinationId, OverflowItem.InstanceId, FGuid::NewGuid(), 5, Reason, Version));
-    TestEqual(TEXT("Full destination has a stable rejection reason"), Reason, FName(TEXT("DestinationFull")));
-    TestEqual(TEXT("Capacity rejection preserves source"), Source->GetItems().Num(), 1);
-    TestEqual(TEXT("Capacity rejection leaves destination unchanged"), Destination->GetItems().Num(), 1);
     TestTrue(TEXT("Matching operation replay returns success"),
         Inventory->TransferItemOnServer(SourceId, DestinationId, Item.InstanceId, OperationId, 4, Reason, Version));
     TestEqual(TEXT("Replay returns original version"), Version, CommittedVersion);
@@ -252,6 +244,20 @@ bool FProximaInventorySynchronousTransferTest::RunTest(const FString& Parameters
     TestEqual(TEXT("Competing transfer is detected"), Reason, FName(TEXT("TransferStateChanged")));
     TestEqual(TEXT("Contested item leaves its original container"), Destination->GetItems().Num(), 0);
     TestEqual(TEXT("Only one contested item reaches the destination"), Source->GetItems().Num(), 2);
+
+    Inventory->SetTransferValidator(FProximaInventoryTransferValidator::CreateLambda(
+        [](const AActor*, const UProximaInventoryContainerComponent*, const UProximaInventoryContainerComponent*, const FProximaInventoryItem&)
+        {
+            return true;
+        }));
+    TestTrue(TEXT("Destination accepts one item up to capacity"), Inventory->TransferItemOnServer(
+        SourceId, DestinationId, Item.InstanceId, FGuid::NewGuid(), 9, Reason, Version));
+    const FGuid OverflowInstanceId = Source->GetItems()[0].InstanceId;
+    TestFalse(TEXT("Transfer rejects a full destination"), Inventory->TransferItemOnServer(
+        SourceId, DestinationId, OverflowInstanceId, FGuid::NewGuid(), 10, Reason, Version));
+    TestEqual(TEXT("Full destination has a stable rejection reason"), Reason, FName(TEXT("DestinationFull")));
+    TestEqual(TEXT("Capacity rejection preserves source"), Source->GetItems().Num(), 1);
+    TestEqual(TEXT("Capacity rejection leaves destination unchanged"), Destination->GetItems().Num(), 1);
 
     UProximaInventoryComponent* UnownedInventory = NewObject<UProximaInventoryComponent>();
     TestFalse(TEXT("Unowned component cannot transfer"),

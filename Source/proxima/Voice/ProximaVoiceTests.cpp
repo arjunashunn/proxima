@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Voice/ProximaVoiceSubsystem.h"
+#include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Misc/AutomationTest.h"
 
@@ -9,7 +10,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaVoiceControlsTest, "Proxima.Voice.Local
 
 bool FProximaVoiceControlsTest::RunTest(const FString&)
 {
-	ULocalPlayer* Player = NewObject<ULocalPlayer>();
+	ULocalPlayer* Player = NewObject<ULocalPlayer>(GEngine);
 	UProximaVoiceSubsystem* Voice = NewObject<UProximaVoiceSubsystem>(Player);
 	TestTrue(TEXT("Self muted by default"), Voice->GetVoiceSnapshot().bSelfMuted);
 	Voice->SetSelfMuted(false);

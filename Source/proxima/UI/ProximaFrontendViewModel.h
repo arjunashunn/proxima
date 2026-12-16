@@ -14,6 +14,8 @@ enum class EProximaPrimaryMenuPage : uint8
 	MissionProviders,
 	RaidSelection,
 	Social,
+	TradersMarketplace,
+	HideoutCrafting,
 	Loading
 };
 
@@ -23,6 +25,8 @@ enum class EProximaPrimaryMenuAction : uint8
 	CharacterLoadout,
 	MissionProviders,
 	RaidSelection,
+	TradersMarketplace,
+	HideoutCrafting,
 	OpenGraphicsSettings,
 	Exit,
 	Social
@@ -44,9 +48,14 @@ struct PROXIMA_API FProximaDiscardConfirmation
 
 struct PROXIMA_API FProximaPrimaryMenuState
 {
-	void Move(int32 Direction, int32 OptionCount = 6);
+	static constexpr int32 MainOptionCount = 8;
+	static constexpr int32 HubTabCount = 7;
+
+	void Move(int32 Direction, int32 OptionCount = MainOptionCount);
 	EProximaPrimaryMenuAction Confirm();
 	void Back();
+	int32 GetActiveHubTab() const;
+	EProximaPrimaryMenuAction SelectHubTab(int32 TabIndex);
 
 	EProximaPrimaryMenuPage Page = EProximaPrimaryMenuPage::Main;
 	int32 SelectedOption = 0;

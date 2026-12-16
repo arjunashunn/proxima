@@ -36,14 +36,6 @@ namespace
 		return TEXT("Enclosed shipboard operations sector aboard Generation Ship Proxima.");
 	}
 
-	const TCHAR* GetSectorMissionId(FName MapId)
-	{
-		if (MapId == FName(TEXT("ship_maintenance_bay"))) { return TEXT("shipboard-maintenance-bay-return"); }
-		if (MapId == FName(TEXT("ship_transit_concourse"))) { return TEXT("shipboard-transit-concourse-return"); }
-		if (MapId == FName(TEXT("ship_reclamation_plant"))) { return TEXT("shipboard-reclamation-plant-return"); }
-		return TEXT("");
-	}
-
 	FString FormatUnavailableReason(const FString& Reason)
 	{
 		if (Reason == TEXT("SECURITY_PROBATION_ACTIVE"))
@@ -84,16 +76,16 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 	const float Left = Width * 0.09f;
 	const float Top = Height * 0.12f;
 	const float LineHeight = Font->GetMaxCharHeight() * Scale + 10.0f * Scale;
-	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
+	FLinearColor Primary, Accent, Cyan, Emerald, Danger;
+	ProximaAccessibility::ResolveSemanticColors(
+		ProximaAccessibility::ReadColorblindMode(), ProximaAccessibility::ReadHighContrastUI(),
+		Primary, Accent, Cyan, Emerald, Danger);
 	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
-	const FLinearColor Accent(0.95f, 0.63f, 0.24f, 1.0f);
-	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
-	const FLinearColor Emerald(0.24f, 0.86f, 0.60f, 1.0f);
-	const FLinearColor Danger(0.94f, 0.28f, 0.24f, 1.0f);
 
 	FrontendLayout.Reset();
 	FrontendLayout.CanvasSize = FVector2D(Width, Height);
 	FProximaFrontendLayout::DrawShell(*this, *Canvas, *Font, Scale, bMissionProviderOverlayOpen);
+	DrawFrontendTopNavBar(*Font, Scale);
 
 	float Y = Top + LineHeight * 2.85f;
 	auto DrawLine = [this, Font, Scale, &Y, LineHeight](const FString& Text, const FLinearColor& Color)
@@ -224,14 +216,16 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 	{
 	case EProximaPrimaryMenuPage::Main:
 	{
-		DrawLine(TEXT("OPERATIONS COMMAND"), Cyan);
+		DrawLine(TEXT("SHIPBOARD OPERATIONS HUB"), Cyan);
 		Y += 4.0f;
 		const TCHAR* Options[] = {
-			TEXT("DEPLOY  —  3 SHIP SECTORS"),
+			TEXT("DEPLOY  —  12 SHIP SECTORS"),
 			TEXT("CHARACTER & STASH"),
-			TEXT("MISSIONS & DISPATCH"),
-			TEXT("SETTINGS & CONTROLS"),
-			TEXT("CREW & SOCIAL"),
+			TEXT("TRADERS & MARKETPLACE"),
+			TEXT("HIDEOUT & CRAFTING"),
+			TEXT("FACTIONS & QUESTS  (12 / 500+)"),
+			TEXT("CREW, GUILDS & VOICE"),
+			TEXT("SETTINGS, ACCESSIBILITY & CONTROLS"),
 			TEXT("QUIT")
 		};
 		const float PreferredScale = ProximaAccessibility::ReadMenuTextScale() / 100.0f;
@@ -273,37 +267,66 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 		// Right-hand Shipboard Operations Briefing card (fills the right panel cleanly).
 		const float Rx = Width * 0.610f;
 		const float Rw = Width * 0.300f;
-		float Ry = Height * 0.130f;
-		DrawText(TEXT("VESSEL BRIEFING"), Accent, Rx, Ry, Font, Scale * 0.78f);
-		Ry += LineHeight * 1.15f;
-		DrawRect(FLinearColor(0.032f, 0.052f, 0.064f, 0.95f), Rx, Ry, Rw, Height * 0.125f);
-		DrawRect(Cyan, Rx, Ry, 3.0f, Height * 0.125f);
-		DrawText(TEXT("GENERATION SHIP PROXIMA"), Primary, Rx + 10.0f, Ry + 8.0f, Font, Scale * 0.64f);
-		DrawText(TEXT("3 enclosed operational sectors active."), Muted, Rx + 10.0f, Ry + Height * 0.042f, Font, Scale * 0.54f);
+		DrawFrontendWalletStrip(*Font, Scale, Rx, Height * 0.120f, Rw);
+
+		float Ry = Height * 0.175f;
+		DrawText(TEXT("VESSEL BRIEFING"), Accent, Rx, Ry, Font, Scale * 0.72f);
+		Ry += LineHeight * 1.05f;
+		DrawRect(FLinearColor(0.032f, 0.052f, 0.064f, 0.95f), Rx, Ry, Rw, Height * 0.130f);
+		DrawRect(Cyan, Rx, Ry, 3.0f, Height * 0.130f);
+		DrawText(TEXT("GENERATION SHIP PROXIMA"), Primary, Rx + 10.0f, Ry + 8.0f, Font, Scale * 0.62f);
+		DrawText(TEXT("12 Sectors (Beginning / Mid / End)  |  20 Bosses  |  8 Hideout Stations"),
+			Muted, Rx + 10.0f, Ry + Height * 0.042f, Font, Scale * 0.46f);
 		const EProximaShipboardNpcStatus NpcStatus = FProximaRaidHUDStatus::QueryShipboardNpcStatus(GetWorld());
 		const FString DispatchLine = NpcStatus != EProximaShipboardNpcStatus::Unknown
 			? FProximaRaidHUDStatus::ShipboardNpcStatusText(NpcStatus)
 			: FString(TEXT("Dispatch: Iven Daro — Maintenance Bay Deck 04"));
 		DrawText(DispatchLine, NpcStatus == EProximaShipboardNpcStatus::Eliminated ? Danger : Emerald,
-			Rx + 10.0f, Ry + Height * 0.078f, Font, Scale * 0.50f);
+			Rx + 10.0f, Ry + Height * 0.080f, Font, Scale * 0.48f);
 
-		Ry += Height * 0.150f;
-		DrawText(TEXT("ACTIVE SHIP SECTORS"), Cyan, Rx, Ry, Font, Scale * 0.66f);
-		Ry += LineHeight * 0.95f;
-		const TArray<FProximaRaidMapOption> NativeMaps = UProximaRaidMapCatalog::GetRaidMapOptions();
-		for (const FProximaRaidMapOption& MapOption : NativeMaps)
+		Ry += Height * 0.148f;
+		if (!Beta.WorldEvents.IsEmpty())
 		{
-			DrawRect(FLinearColor(0.034f, 0.054f, 0.066f, 0.94f), Rx, Ry, Rw, Height * 0.088f);
-			DrawRect(MapOption.bAvailable ? Emerald : Accent, Rx, Ry, 3.0f, Height * 0.088f);
-			DrawText(MapOption.DisplayName.ToString().ToUpper(), Primary, Rx + 10.0f, Ry + 6.0f, Font, Scale * 0.60f);
-			DrawText(MapOption.bAvailable ? TEXT("READY") : TEXT("UNPACKED"),
-				MapOption.bAvailable ? Emerald : Muted, Rx + Rw - 72.0f, Ry + 6.0f, Font, Scale * 0.50f);
-			DrawText(FString(GetSectorDescription(MapOption.MapId)).Left(64), Muted,
-				Rx + 10.0f, Ry + Height * 0.042f, Font, Scale * 0.46f);
-			Ry += Height * 0.100f;
+			const FProximaBetaWorldEvent& Ev = Beta.WorldEvents[0];
+			DrawRect(FLinearColor(0.24f, 0.13f, 0.04f, 0.95f), Rx, Ry, Rw, Height * 0.072f);
+			DrawRect(Accent, Rx, Ry, 4.0f, Height * 0.072f);
+			DrawText(FString::Printf(TEXT("ACTIVE EVENT: %s"), *Ev.Title.Left(32)).ToUpper(),
+				Accent, Rx + 10.0f, Ry + 6.0f, Font, Scale * 0.50f);
+			DrawText(FString::Printf(TEXT("%s  |  %ds remaining"), *Ev.SectorId.Left(24), Ev.RemainingSeconds),
+				Primary, Rx + 10.0f, Ry + Height * 0.036f, Font, Scale * 0.44f);
+			Ry += Height * 0.084f;
 		}
-		DrawText(TEXT("Select DEPLOY to launch or CHARACTER & STASH to equip gear."), Muted,
-			Rx, Height * 0.785f, Font, Scale * 0.50f);
+
+		DrawText(TEXT("OPERATIONAL SECTORS"), Cyan, Rx, Ry, Font, Scale * 0.62f);
+		Ry += LineHeight * 0.90f;
+		const TArray<FProximaRaidMapOption> NativeMaps = UProximaRaidMapCatalog::GetRaidMapOptions();
+		const int32 PreviewCount = FMath::Min(3, NativeMaps.Num());
+		for (int32 Idx = 0; Idx < PreviewCount; ++Idx)
+		{
+			const FProximaRaidMapOption& MapOption = NativeMaps[Idx];
+			DrawRect(FLinearColor(0.034f, 0.054f, 0.066f, 0.94f), Rx, Ry, Rw, Height * 0.082f);
+			DrawRect(MapOption.bAvailable ? Emerald : Accent, Rx, Ry, 3.0f, Height * 0.082f);
+			DrawText(MapOption.DisplayName.ToString().ToUpper(), Primary, Rx + 10.0f, Ry + 6.0f, Font, Scale * 0.56f);
+			DrawText(MapOption.bAvailable ? TEXT("READY") : TEXT("UNPACKED"),
+				MapOption.bAvailable ? Emerald : Muted, Rx + Rw - 72.0f, Ry + 6.0f, Font, Scale * 0.48f);
+			DrawText(FString(GetSectorDescription(MapOption.MapId)).Left(64), Muted,
+				Rx + 10.0f, Ry + Height * 0.040f, Font, Scale * 0.44f);
+			Ry += Height * 0.092f;
+		}
+		DrawText(TEXT("[LB/RB or Top Bar] Switch Hub Tabs  |  [Enter] Open Selected"), Muted,
+			Rx, Height * 0.805f, Font, Scale * 0.46f);
+		break;
+	}
+	case EProximaPrimaryMenuPage::TradersMarketplace:
+	{
+		DrawLine(TEXT("TRADERS & PLAYER MARKETPLACE"), Cyan);
+		DrawTradersMarketplacePage(*Font, Scale);
+		break;
+	}
+	case EProximaPrimaryMenuPage::HideoutCrafting:
+	{
+		DrawLine(TEXT("SHIPBOARD HIDEOUT & CRAFTING BENCH"), Cyan);
+		DrawHideoutCraftingPage(*Font, Scale);
 		break;
 	}
 	case EProximaPrimaryMenuPage::CharacterLoadout:
@@ -312,10 +335,11 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 		EnsureFrontendCharacterPreview(PreviewAccount);
 
 		DrawLine(TEXT("CHARACTER & STASH"), Cyan);
+		DrawFrontendWalletStrip(*Font, Scale, Width * 0.100f, Height * 0.232f, Width * 0.425f);
 		if (Frontend.bFrontendProfileEdited)
 		{
-			DrawRect(FLinearColor(0.28f, 0.15f, 0.04f, 0.95f), Width * 0.420f, Height * 0.238f, Width * 0.105f, Height * 0.034f);
-			DrawText(TEXT("UNSAVED EDITS"), Accent, Width * 0.427f, Height * 0.244f, Font, Scale * 0.50f);
+			DrawRect(FLinearColor(0.28f, 0.15f, 0.04f, 0.95f), Width * 0.420f, Height * 0.200f, Width * 0.105f, Height * 0.030f);
+			DrawText(TEXT("UNSAVED EDITS"), Accent, Width * 0.427f, Height * 0.205f, Font, Scale * 0.48f);
 		}
 
 		// Right-hand 3D Operator Mannequin Studio Viewport (portrait ratio 512x768).
@@ -357,13 +381,22 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 				Frontend.FrontendProfile.ItemAvailability(Frontend.PrimaryMenuState.SelectedOption, Frontend.SelectedStashItem)
 					== EProximaFrontendItemAvailability::Compatible;
 
-			DrawSideButton(TEXT("[ EQUIP SELECTED ITEM ]"), EProximaFrontendHitAction::EquipSelected, 0.600f,
+			DrawSideButton(TEXT("[ EQUIP SELECTED ITEM ]"), EProximaFrontendHitAction::EquipSelected, 0.596f,
 				false, !Frontend.bFrontendRequestPending && bCanEquip, bCanEquip);
-			DrawSideButton(TEXT("[ UNEQUIP SLOT ]"), EProximaFrontendHitAction::SlotClear, 0.658f,
+			DrawSideButton(TEXT("[ UNEQUIP SLOT ]"), EProximaFrontendHitAction::SlotClear, 0.650f,
 				false, !Frontend.bFrontendRequestPending && bHasBinding);
-			DrawSideButton(TEXT("[ REFRESH PROFILE ]"), EProximaFrontendHitAction::Refresh, 0.716f,
-				Frontend.PrimaryMenuState.SelectedOption == SlotIds.Num(), !Frontend.bFrontendRequestPending);
-			DrawSideButton(TEXT("[ SAVE LOADOUT ]"), EProximaFrontendHitAction::Save, 0.774f,
+			if (Beta.Insurance.ClaimableCount > 0)
+			{
+				const FString ClaimLabel = FString::Printf(TEXT("[ CLAIM INSURED GEAR (%d) ]"), Beta.Insurance.ClaimableCount);
+				DrawSideButton(*ClaimLabel, EProximaFrontendHitAction::InsuranceClaim, 0.704f,
+					false, !Beta.bBusy, true);
+			}
+			else
+			{
+				DrawSideButton(TEXT("[ REFRESH PROFILE ]"), EProximaFrontendHitAction::Refresh, 0.704f,
+					Frontend.PrimaryMenuState.SelectedOption == SlotIds.Num(), !Frontend.bFrontendRequestPending);
+			}
+			DrawSideButton(TEXT("[ SAVE LOADOUT ]"), EProximaFrontendHitAction::Save, 0.758f,
 				Frontend.PrimaryMenuState.SelectedOption == SlotIds.Num() + 1,
 				!Frontend.bFrontendRequestPending && Frontend.bFrontendProfileEdited, Frontend.bFrontendProfileEdited);
 
@@ -418,7 +451,29 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 		}
 		else
 		{
-			DrawLine(TEXT("MISSIONS & SHIPBOARD DISPATCH"), Cyan);
+			DrawLine(TEXT("FACTIONS & QUESTS  (12 FACTIONS / 500+ QUESTS)"), Cyan);
+			const float SubX = Width * 0.100f;
+			const float SubY = Height * 0.232f;
+			const float SubH = Height * 0.036f;
+			const float SubW = (Width * 0.425f - 10.0f) / 3.0f;
+			static const TCHAR* SubTabs[] = { TEXT("[1] DISPATCH"), TEXT("[2] QUESTS (500+)"), TEXT("[3] FACTIONS (12)") };
+			for (int32 T = 0; T < 3; ++T)
+			{
+				const float Tx = SubX + T * (SubW + 5.0f);
+				const bool bAct = (Beta.FactionsQuestsSubTab == T);
+				DrawRect(bAct ? FLinearColor(0.22f, 0.14f, 0.05f, 0.98f) : FLinearColor(0.045f, 0.072f, 0.088f, 0.95f),
+					Tx, SubY, SubW, SubH);
+				DrawRect(bAct ? Accent : Cyan, Tx, SubY + SubH - 2.0f, SubW, 2.0f);
+				DrawText(SubTabs[T], bAct ? Accent : Primary, Tx + 6.0f, SubY + 6.0f, Font, Scale * 0.48f);
+				FrontendLayout.Add(FBox2D(FVector2D(Tx, SubY), FVector2D(Tx + SubW, SubY + SubH)),
+					EProximaFrontendHitAction::FactionsSubTab, T);
+			}
+			Y = SubY + SubH + 10.0f;
+			if (Beta.FactionsQuestsSubTab == 1 || Beta.FactionsQuestsSubTab == 2)
+			{
+				DrawFactionsQuestsSubPage(*Font, Scale);
+				break;
+			}
 		}
 
 		// Prominent Security Probation banner on the main pane when active.
@@ -568,23 +623,26 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 	case EProximaPrimaryMenuPage::Social:
 	{
 		UProximaSocialSubsystem* Social = SynchronizeSocialSession();
-		DrawLine(TEXT("CREW & SOCIAL"), Cyan);
+		DrawLine(TEXT("CREW, GUILDS & VOICE COMMS"), Cyan);
 		DrawLine(SocialView.TabText(), Accent);
-		DrawSideButton(TEXT("Previous list"), EProximaFrontendHitAction::SocialPreviousTab, 0.24f, false, !SocialView.bPending);
-		DrawSideButton(TEXT("Next list"), EProximaFrontendHitAction::SocialNextTab, 0.31f, false, !SocialView.bPending);
-		DrawSideButton(TEXT("Previous entry"), EProximaFrontendHitAction::SocialPreviousEntry, 0.38f, false,
+		DrawSideButton(TEXT("Previous list"), EProximaFrontendHitAction::SocialPreviousTab, 0.125f, false, !SocialView.bPending);
+		DrawSideButton(TEXT("Next list"), EProximaFrontendHitAction::SocialNextTab, 0.185f, false, !SocialView.bPending);
+		DrawSideButton(TEXT("Previous entry"), EProximaFrontendHitAction::SocialPreviousEntry, 0.245f, false,
 			!SocialView.bPending && SocialView.Selected > 0);
-		DrawSideButton(TEXT("Next entry"), EProximaFrontendHitAction::SocialNextEntry, 0.45f, false,
+		DrawSideButton(TEXT("Next entry"), EProximaFrontendHitAction::SocialNextEntry, 0.305f, false,
 			!SocialView.bPending && SocialView.Selected + 1 < SocialView.Entries.Num());
 		EProximaSocialMutation Operation;
 		FString SelectedId;
 		const bool bCanAccept = Social && Social->IsAuthenticated() && !Social->IsBusy() &&
 			!Social->HasPendingMutation() && !Social->IsJournalBlocked() &&
 			SocialView.SelectedAcceptOperation(Operation, SelectedId);
-		DrawSideButton(TEXT("Accept (confirm twice)"), EProximaFrontendHitAction::SocialAccept, 0.54f, false, bCanAccept);
-		DrawSideButton(TEXT("Refresh list"), EProximaFrontendHitAction::Refresh, 0.61f, false, !SocialView.bPending);
-		DrawSideButton(TEXT("Retry pending operation"), EProximaFrontendHitAction::SocialRetry, 0.68f, false,
+		DrawSideButton(TEXT("Accept (confirm twice)"), EProximaFrontendHitAction::SocialAccept, 0.375f, false, bCanAccept);
+		DrawSideButton(TEXT("Refresh crew & voice"), EProximaFrontendHitAction::Refresh, 0.435f, false, !SocialView.bPending);
+		DrawSideButton(TEXT("[ + ADD SHIPBOARD FRIEND ]"), EProximaFrontendHitAction::SocialAddFriend, 0.495f, false, !Beta.bBusy);
+		DrawSideButton(TEXT("[ + CREATE SHIPBOARD GUILD ]"), EProximaFrontendHitAction::SocialCreateGuild, 0.555f, false, !Beta.bBusy);
+		DrawSideButton(TEXT("Retry pending operation"), EProximaFrontendHitAction::SocialRetry, 0.615f, false,
 			Social && Social->IsAuthenticated() && Social->HasPendingMutation() && !Social->IsBusy() && !SocialView.bPending);
+		DrawVoiceCommsSidePanel(*Font, Scale);
 		if (!Social || !Social->IsAuthenticated())
 		{
 			DrawLine(TEXT("Authenticated social session unavailable."), Muted);
@@ -659,119 +717,143 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 	}
 	case EProximaPrimaryMenuPage::RaidSelection:
 	{
-		DrawLine(TEXT("DEPLOY  —  SELECT SHIP SECTOR"), Cyan);
+		DrawLine(TEXT("DEPLOY  —  12 SHIP SECTORS (BEGINNING / MID / END)"), Cyan);
 		const bool bLocalModeRequested = FParse::Param(FCommandLine::Get(), TEXT("ProximaLocalRaid"));
 		const bool bUnresolvedTravel = HasUnresolvedLocalRaidTravel();
+
+		// Tier-grouped selector pills (ALL / BEGINNING 1-4 / MID GAME 5-8 / END GAME 9-12)
+		const float TierX = Width * 0.100f;
+		const float TierY = Height * 0.232f;
+		const float TierH = Height * 0.034f;
+		const float TierW = (Width * 0.425f - 12.0f) / 4.0f;
+		static const TCHAR* TierNames[] = { TEXT("ALL (12)"), TEXT("BEGIN (1-4)"), TEXT("MID (5-8)"), TEXT("END (9-12)") };
+		for (int32 T = 0; T < 4; ++T)
+		{
+			const float Tx = TierX + T * (TierW + 4.0f);
+			const bool bAct = (Beta.SectorTierFilter == T);
+			DrawRect(bAct ? FLinearColor(0.22f, 0.14f, 0.05f, 0.98f) : FLinearColor(0.045f, 0.072f, 0.088f, 0.95f),
+				Tx, TierY, TierW, TierH);
+			DrawRect(bAct ? Accent : Cyan, Tx, TierY + TierH - 2.0f, TierW, 2.0f);
+			DrawText(TierNames[T], bAct ? Accent : Primary, Tx + 6.0f, TierY + 5.0f, Font, Scale * 0.44f);
+			FrontendLayout.Add(FBox2D(FVector2D(Tx, TierY), FVector2D(Tx + TierW, TierY + TierH)),
+				EProximaFrontendHitAction::SectorTierFilter, T);
+		}
+		Y = TierY + TierH + 8.0f;
+
+		const TArray<FProximaBetaSectorInfo> FilteredSectors = Beta.GetFilteredSectors();
 		const TArray<FProximaFrontendRaidMapChoice>& Options = Frontend.FrontendRaidMaps.Maps;
+		const bool bUsingBetaSectors = !FilteredSectors.IsEmpty();
+		const int32 TotalSectorRows = bUsingBetaSectors ? FilteredSectors.Num() : Options.Num();
+
+		FName SelectedMapId = NAME_None;
+		if (bUsingBetaSectors && FilteredSectors.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
+		{
+			SelectedMapId = FilteredSectors[Frontend.PrimaryMenuState.SelectedOption].MapId;
+		}
+		else if (Options.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
+		{
+			SelectedMapId = Options[Frontend.PrimaryMenuState.SelectedOption].MapId;
+		}
+
 		FProximaRaidMapOption SelectedNative;
-		const bool bSelectedKnown = Frontend.bFrontendRaidMapsAvailable &&
-			Options.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption) &&
-			UProximaRaidMapCatalog::TryGetRaidMapOption(Options[Frontend.PrimaryMenuState.SelectedOption].MapId, SelectedNative);
+		const bool bSelectedKnown = Frontend.bFrontendRaidMapsAvailable && !SelectedMapId.IsNone() &&
+			UProximaRaidMapCatalog::TryGetRaidMapOption(SelectedMapId, SelectedNative);
 		const bool bCanLaunch = bLocalModeRequested && !bUnresolvedTravel && bSelectedKnown && SelectedNative.bAvailable;
 
 		if (bUnresolvedTravel)
 		{
 			DrawLine(TEXT("A previous local raid request remains unresolved; another launch is unavailable."), Accent);
 		}
-		else if (!bLocalModeRequested)
-		{
-			DrawLine(TEXT("Local deployment requires -ProximaLocalRaid. Online admission unavailable."), Muted);
-		}
 
-		if (!Frontend.bFrontendRaidMapsAvailable)
+		if (!Frontend.bFrontendRaidMapsAvailable && !bUsingBetaSectors)
 		{
 			DrawLine(Frontend.bFrontendRequestPending ? TEXT("Loading authenticated ship sectors...")
 				: TEXT("Authenticated ship sectors unavailable. Enter / F5 retries."), Muted);
 		}
-		else if (Options.IsEmpty())
+		else if (TotalSectorRows == 0)
 		{
-			DrawLine(TEXT("No shipboard raid sectors available in catalog."), Muted);
+			DrawLine(TEXT("No shipboard raid sectors available for this tier filter."), Muted);
 		}
 		else
 		{
 			const float CardX = Width * 0.100f;
 			const float CardW = Width * 0.425f;
-			const float CardH = Height * 0.130f;
-			for (int32 Index = 0; Index < Options.Num() && Y + CardH <= Height * 0.835f; ++Index)
+			const float CardH = Height * 0.118f;
+			const int32 MaxVisible = 4;
+			Beta.SectorScrollOffset = FMath::Clamp(Beta.SectorScrollOffset, 0, FMath::Max(0, TotalSectorRows - MaxVisible));
+			const int32 EndRow = FMath::Min(Beta.SectorScrollOffset + MaxVisible, TotalSectorRows);
+
+			for (int32 Index = Beta.SectorScrollOffset; Index < EndRow && Y + CardH <= Height * 0.835f; ++Index)
 			{
-				const FProximaFrontendRaidMapChoice& Option = Options[Index];
+				const FName MapId = bUsingBetaSectors ? FilteredSectors[Index].MapId : Options[Index].MapId;
+				const FString DisplayName = bUsingBetaSectors ? FilteredSectors[Index].DisplayName : Options[Index].DisplayName;
 				FProximaRaidMapOption NativeOption;
-				const bool bKnown = UProximaRaidMapCatalog::TryGetRaidMapOption(Option.MapId, NativeOption);
+				const bool bKnown = UProximaRaidMapCatalog::TryGetRaidMapOption(MapId, NativeOption);
 				const bool bSelected = Frontend.PrimaryMenuState.SelectedOption == Index;
 				const bool bReady = bLocalModeRequested && bKnown && NativeOption.bAvailable && !bUnresolvedTravel;
-
-				// Check if player has an active/available mission for this sector.
-				const FString SectorMissionId(GetSectorMissionId(Option.MapId));
-				const FProximaFrontendMission* MatchingMission = !SectorMissionId.IsEmpty()
-					? Frontend.FrontendMissions.Missions.FindByPredicate([&SectorMissionId](const FProximaFrontendMission& M)
-					{
-						return M.MissionId == SectorMissionId;
-					}) : nullptr;
-				const bool bMissionActive = MatchingMission &&
-					(MatchingMission->Status.Equals(TEXT("Active"), ESearchCase::IgnoreCase) ||
-						MatchingMission->Status.Equals(TEXT("InProgress"), ESearchCase::IgnoreCase));
-				const bool bMissionAvailable = MatchingMission &&
-					MatchingMission->Availability == EProximaMissionAvailability::Available;
 
 				DrawRect(bSelected ? FLinearColor(0.20f, 0.13f, 0.05f, 0.98f) : FLinearColor(0.045f, 0.072f, 0.086f, 0.95f),
 					CardX, Y, CardW, CardH);
 				DrawRect(bSelected ? Accent : (bReady ? Cyan : Muted), CardX, Y, 4.0f, CardH);
 
-				const FString SectorName = (bKnown ? NativeOption.DisplayName.ToString() : Option.DisplayName).ToUpper();
-				DrawText(FString::Printf(TEXT("%s %s"), bSelected ? TEXT(">") : TEXT(" "), *SectorName),
-					bSelected ? Accent : Primary, CardX + 10.0f, Y + 8.0f, Font, Scale * 0.72f);
+				const FString SectorName = (bKnown ? NativeOption.DisplayName.ToString() : DisplayName).ToUpper();
+				const int32 SecNum = bUsingBetaSectors ? FilteredSectors[Index].SectorNumber : (Index + 1);
+				const FString TierTag = bUsingBetaSectors ? FilteredSectors[Index].Tier.ToUpper() : TEXT("BEGINNING");
+				DrawText(FString::Printf(TEXT("%s S%02d [%s] %s"), bSelected ? TEXT(">") : TEXT(" "), SecNum, *TierTag.Left(5), *SectorName.Left(26)),
+					bSelected ? Accent : Primary, CardX + 10.0f, Y + 6.0f, Font, Scale * 0.62f);
 
-				const TCHAR* ReadyBadge = !bLocalModeRequested ? TEXT("LOCAL MODE")
-					: (bKnown && NativeOption.bAvailable ? TEXT("SECTOR READY") : TEXT("ASSET MISSING"));
-				const FLinearColor BadgeColor = bReady ? Emerald : (!bLocalModeRequested ? Muted : Danger);
-				DrawText(ReadyBadge, BadgeColor, CardX + CardW - 125.0f, Y + 10.0f, Font, Scale * 0.50f);
+				const TCHAR* ReadyBadge = !bLocalModeRequested ? TEXT("QUEUE/LOCAL")
+					: (bKnown && NativeOption.bAvailable ? TEXT("SECTOR READY") : TEXT("SERVER MAP"));
+				const FLinearColor BadgeColor = bReady ? Emerald : (!bLocalModeRequested ? Cyan : Accent);
+				DrawText(ReadyBadge, BadgeColor, CardX + CardW - 118.0f, Y + 8.0f, Font, Scale * 0.46f);
 
-				DrawText(GetSectorDescription(Option.MapId), Muted,
-					CardX + 10.0f, Y + CardH * 0.36f, Font, Scale * 0.48f);
+				const float AreaKm2 = bUsingBetaSectors ? FilteredSectors[Index].AreaKm2 : 0.28f;
+				const FString VertLabel = bUsingBetaSectors ? FilteredSectors[Index].VerticalityLabel
+					: FString(TEXT("3 Decks / Ramps / Gantries / Vents"));
+				const int32 BossCount = bUsingBetaSectors ? FilteredSectors[Index].BossCount : 1;
+				const int32 ActiveQuests = bUsingBetaSectors ? FilteredSectors[Index].ActiveQuestCount : 0;
 
-				if (bMissionActive)
-				{
-					DrawText(TEXT("DISPATCH: ACTIVE MISSION IN THIS SECTOR"), Emerald,
-						CardX + 10.0f, Y + CardH * 0.68f, Font, Scale * 0.50f);
-				}
-				else if (bMissionAvailable)
-				{
-					DrawText(TEXT("DISPATCH: MISSION AVAILABLE FROM IVEN DARO"), Cyan,
-						CardX + 10.0f, Y + CardH * 0.68f, Font, Scale * 0.50f);
-				}
-				else if (bKnown && !NativeOption.bAvailable && !NativeOption.AvailabilityError.IsEmpty())
-				{
-					DrawText(NativeOption.AvailabilityError.ToString().Left(78), Danger,
-						CardX + 10.0f, Y + CardH * 0.68f, Font, Scale * 0.46f);
-				}
+				DrawText(FString::Printf(TEXT("%.2f km2  |  %s"), AreaKm2, *VertLabel.Left(42)),
+					Cyan, CardX + 10.0f, Y + CardH * 0.36f, Font, Scale * 0.45f);
+				DrawText(FString::Printf(TEXT("Bosses: %d  |  Active Quests: %d  |  %s"),
+					BossCount, ActiveQuests,
+					bUsingBetaSectors && !FilteredSectors[Index].Description.IsEmpty()
+						? *FilteredSectors[Index].Description.Left(36)
+						: GetSectorDescription(MapId)),
+					Muted, CardX + 10.0f, Y + CardH * 0.66f, Font, Scale * 0.43f);
 
 				FrontendLayout.Add(FBox2D(FVector2D(CardX, Y), FVector2D(CardX + CardW, Y + CardH)),
 					EProximaFrontendHitAction::RaidOption, Index);
-				Y += CardH + Height * 0.014f;
+				Y += CardH + Height * 0.010f;
 			}
+			DrawText(FString::Printf(TEXT("SHOWING %d-%d OF %d SECTORS  (Up/Down: Scroll  |  Left/Right: Tier)"),
+				Beta.SectorScrollOffset + 1, EndRow, TotalSectorRows),
+				Muted, CardX, Height * 0.812f, Font, Scale * 0.44f);
 		}
 
-		// Right-hand Deployment Readiness & Loadout Staging Panel.
+		// Right-hand Deployment Readiness, Wallet, Insurance & Matchmaking Panel.
 		const float StageX = Width * 0.610f;
 		const float StageW = Width * 0.300f;
-		float StageY = Height * 0.125f;
-		DrawText(TEXT("LOADOUT READINESS CHECK"), Accent, StageX, StageY, Font, Scale * 0.70f);
-		StageY += Height * 0.042f;
+		DrawFrontendWalletStrip(*Font, Scale, StageX, Height * 0.120f, StageW);
+
+		float StageY = Height * 0.174f;
+		DrawText(TEXT("DEPLOYMENT STAGING & COVERAGE"), Accent, StageX, StageY, Font, Scale * 0.62f);
+		StageY += Height * 0.036f;
 
 		if (Frontend.bFrontendDataAvailable)
 		{
 			const bool bHasWeapon = Frontend.FrontendProfile.Slots.ContainsByPredicate(
 				[](const FProximaFrontendSlot& Slot) { return Slot.SlotId == TEXT("weapon_primary"); });
 			DrawRect(bHasWeapon ? FLinearColor(0.05f, 0.18f, 0.14f, 0.95f) : FLinearColor(0.24f, 0.13f, 0.05f, 0.95f),
-				StageX, StageY, StageW, Height * 0.048f);
-			DrawRect(bHasWeapon ? Emerald : Accent, StageX, StageY, 4.0f, Height * 0.048f);
+				StageX, StageY, StageW, Height * 0.042f);
+			DrawRect(bHasWeapon ? Emerald : Accent, StageX, StageY, 4.0f, Height * 0.042f);
 			DrawText(bHasWeapon ? TEXT("OPERATOR ARMED & READY") : TEXT("UNARMED — EQUIP WEAPON IN STASH"),
-				bHasWeapon ? Emerald : Accent, StageX + 10.0f, StageY + 8.0f, Font, Scale * 0.56f);
-			StageY += Height * 0.060f;
+				bHasWeapon ? Emerald : Accent, StageX + 10.0f, StageY + 7.0f, Font, Scale * 0.50f);
+			StageY += Height * 0.050f;
 
 			const TArray<FString> SlotIds = Frontend.FrontendProfile.EditableSlotIds();
-			const int32 ShownSlots = FMath::Min(4, SlotIds.Num());
-			const float RowH = Height * 0.062f;
+			const int32 ShownSlots = FMath::Min(3, SlotIds.Num());
+			const float RowH = Height * 0.054f;
 			for (int32 SlotIdx = 0; SlotIdx < ShownSlots; ++SlotIdx)
 			{
 				const FString& SlotId = SlotIds[SlotIdx];
@@ -787,7 +869,7 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 						[Binding](const FProximaFrontendItem& C) { return C.InstanceId == Binding->InstanceId; });
 				}
 				DrawRect(FLinearColor(0.032f, 0.052f, 0.064f, 0.94f), StageX, StageY, StageW, RowH);
-				const float IconSz = RowH - 10.0f;
+				const float IconSz = RowH - 8.0f;
 				if (Item)
 				{
 					UTexture2D* Icon = FrontendIconRegistry
@@ -798,43 +880,45 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 					}
 					const FString* Category = Frontend.FrontendProfile.ItemCategories.Find(Item->DefinitionId);
 					UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, *Font, Icon, Item->DefinitionId,
-						Category ? *Category : FString(), StageX + 6.0f, StageY + 5.0f, IconSz);
+						Category ? *Category : FString(), StageX + 6.0f, StageY + 4.0f, IconSz);
 				}
 				else
 				{
-					DrawRect(FLinearColor(0.022f, 0.034f, 0.042f, 0.9f), StageX + 6.0f, StageY + 5.0f, IconSz, IconSz);
+					DrawRect(FLinearColor(0.022f, 0.034f, 0.042f, 0.9f), StageX + 6.0f, StageY + 4.0f, IconSz, IconSz);
 				}
 				const float TextX = StageX + IconSz + 14.0f;
-				DrawText((Supported ? Supported->DisplayName : SlotId).ToUpper(), Cyan, TextX, StageY + 5.0f, Font, Scale * 0.46f);
+				DrawText((Supported ? Supported->DisplayName : SlotId).ToUpper(), Cyan, TextX, StageY + 4.0f, Font, Scale * 0.44f);
 				const FString NameText = Item ? Frontend.FrontendProfile.ItemDisplayName(Item->DefinitionId) : TEXT("Empty");
-				DrawText(NameText.Left(32), Item ? Primary : Muted, TextX, StageY + RowH * 0.46f, Font, Scale * 0.52f);
-				StageY += RowH + 6.0f;
-			}
-
-			if (Frontend.SecurityStatus.Probation == EProximaFrontendProbation::Active)
-			{
-				DrawText(TEXT("PROBATION ACTIVE: Extract cleanly to clear."), Danger,
-					StageX, Height * 0.610f, Font, Scale * 0.48f);
-			}
-			else if (Frontend.FrontendProfile.bHasStashCapacity)
-			{
-				DrawText(FString::Printf(TEXT("Stash: %d / %d slots  |  Rev %lld"),
-					Frontend.FrontendProfile.Stash.Num(), Frontend.FrontendProfile.StashCapacitySlots,
-					static_cast<long long>(Frontend.FrontendProfile.Revision)),
-					Muted, StageX, Height * 0.610f, Font, Scale * 0.48f);
+				DrawText(NameText.Left(30), Item ? Primary : Muted, TextX, StageY + RowH * 0.46f, Font, Scale * 0.48f);
+				StageY += RowH + 5.0f;
 			}
 		}
-		else
-		{
-			DrawText(Frontend.bFrontendRequestPending
-				? TEXT("Loading authenticated operator loadout...")
-				: TEXT("Saved profile unavailable."), Muted, StageX, StageY, Font, Scale * 0.54f);
-		}
 
-		DrawSideButton(TEXT("[ DEPLOY TO SECTOR ]"), EProximaFrontendHitAction::RaidLaunch, 0.665f, false, bCanLaunch, true);
-		DrawSideButton(TEXT("[ REFRESH SECTORS ]"), EProximaFrontendHitAction::Refresh, 0.735f, false, !Frontend.bFrontendRequestPending);
-		DrawText(TEXT("Select sector and press Enter or click DEPLOY TO SECTOR."), Muted,
-			StageX, Height * 0.805f, Font, Scale * 0.46f);
+		// Insurance Coverage card + toggle ([I] INSURE LOADOUT)
+		const float InsY = Height * 0.458f;
+		DrawRect(FLinearColor(0.026f, 0.044f, 0.056f, 0.96f), StageX, InsY, StageW, Height * 0.088f);
+		DrawRect(Beta.Insurance.bLoadoutInsured ? Emerald : Accent, StageX, InsY, 4.0f, Height * 0.088f);
+		const FString InsHeader = Beta.Insurance.bLoadoutInsured
+			? FString::Printf(TEXT("INSURANCE: ACTIVE (%d POLICIES)"), Beta.Insurance.ActivePolicyCount)
+			: FString::Printf(TEXT("INSURANCE: UNINSURED  (Est. %lld Scrip)"), static_cast<long long>(Beta.Insurance.EstimatedPremiumCredits));
+		DrawText(InsHeader, Beta.Insurance.bLoadoutInsured ? Emerald : Accent, StageX + 10.0f, InsY + 6.0f, Font, Scale * 0.46f);
+		DrawText(Beta.Insurance.bLoaded
+			? FString::Printf(TEXT("Recoverable: %d  |  Press [I] to insure loadout"), Beta.Insurance.ClaimableCount)
+			: TEXT("Syncing /v1/insurance/policies..."), Muted, StageX + 10.0f, InsY + Height * 0.042f, Font, Scale * 0.43f);
+
+		DrawSideButton(Beta.Insurance.bLoadoutInsured ? TEXT("[I] LOADOUT INSURED (REFRESH)") : TEXT("[I] INSURE LOADOUT"),
+			EProximaFrontendHitAction::InsuranceToggle, 0.556f, Beta.Insurance.bLoadoutInsured, !Beta.bBusy, !Beta.Insurance.bLoadoutInsured);
+
+		// Matchmaking Queue status + button ([M] QUEUE / DEPLOY)
+		const FString MmLabel = Beta.Matchmaking.bInQueue
+			? FString::Printf(TEXT("[M] IN QUEUE: %s (%d) — CANCEL"), *Beta.Matchmaking.Status.Left(10), Beta.Matchmaking.PlayersQueued)
+			: TEXT("[M] MATCHMAKING QUEUE / DEPLOY");
+		DrawSideButton(*MmLabel, EProximaFrontendHitAction::MatchmakingToggle, 0.620f, Beta.Matchmaking.bInQueue, !Beta.bBusy, Beta.Matchmaking.bInQueue);
+
+		DrawSideButton(TEXT("[ DEPLOY LOCAL SECTOR ]"), EProximaFrontendHitAction::RaidLaunch, 0.684f, false, bCanLaunch, true);
+		DrawSideButton(TEXT("[ REFRESH SECTORS (F5) ]"), EProximaFrontendHitAction::Refresh, 0.748f, false, !Frontend.bFrontendRequestPending);
+		DrawText(TEXT("[Enter] Local Deploy  |  [M] Matchmaking  |  [I] Insure"), Muted,
+			StageX, Height * 0.812f, Font, Scale * 0.44f);
 		break;
 	}
 	case EProximaPrimaryMenuPage::Loading:
@@ -896,10 +980,10 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 		}
 	}
 	DrawText(Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading
-		? TEXT("Enter / South or Esc / East: exit game (confirm twice)    F1: settings & controls")
+		? TEXT("Enter / A or Esc / B: exit game (confirm twice)    F1 / Start: settings & controls")
 		: bMissionProviderOverlayOpen
-		? TEXT("Up / Down: mission    Left / Right: objectives    Enter: accept    F5: refresh    Esc / E: close")
-		: TEXT("Up / Down: select    Enter: confirm    Esc: back    F1: settings & controls"),
-		Muted, Left, Height * 0.952f, Font, Scale * 0.56f);
+		? TEXT("Up / Down: mission    Left / Right: objectives    Enter / A: accept    F5 / Y: refresh    Esc / B / E: close")
+		: TEXT("Up/Down: Select   Enter / A: Confirm   Esc / B: Back   [ / ] or LB/RB: Hub Tabs   Tab / LT/RT: Sub-Tabs   F1 / Start: Settings"),
+		Muted, Left, Height * 0.952f, Font, Scale * 0.50f);
 }
 

@@ -42,25 +42,37 @@ class TileGeometryTests(unittest.TestCase):
                 self.assertEqual(tile["size"], expected)
 
             floor = layout["floor"]
-            top = floor["center"][2] + floor["size"][2] / 2
+            slab_h = floor["size"][2]
+            top = floor["center"][2] + slab_h / 2
             parents = {
                 "ShipDeck": bounds(floor["center"], floor["size"]),
                 "ShipOverhead": bounds(
-                    [floor["center"][0], floor["center"][1], top + layout["clearance_height_cm"] + 50],
-                    [floor["size"][0], floor["size"][1], 100],
+                    [floor["center"][0], floor["center"][1], top + layout["clearance_height_cm"] + slab_h / 2],
+                    [floor["size"][0], floor["size"][1], slab_h],
                 ),
             }
+            for deck in (layout.get("verticality") or {}).get("decks", []):
+                if deck.get("deck_index", 0) > 0:
+                    for slab in deck.get("slabs", []):
+                        parents[slab["name"]] = bounds(slab["center"], slab["size"])
             parents.update({wall["name"]: bounds(wall["center"], wall["size"])
                             for wall in layout["walls"]})
             self.assertEqual(set(groups), set(parents))
             for name, tiles in groups.items():
                 with self.subTest(area=layout["area_id"], parent=name):
-                    boxes = [bounds(tile["center"], tile["size"]) for tile in tiles]
+                    boxes = sorted(
+                        (bounds(tile["center"], tile["size"]) for tile in tiles),
+                        key=lambda b: (b[0][0], b[1][0], b[2][0]),
+                    )
                     parent = parents[name]
                     self.assertTrue(all(intersection(box, parent) == volume(box) for box in boxes))
                     self.assertEqual(sum(volume(box) for box in boxes), volume(parent))
                     for index, box in enumerate(boxes):
-                        self.assertTrue(all(intersection(box, other) == 0 for other in boxes[index + 1:]))
+                        hi_x = box[0][1]
+                        for other in boxes[index + 1:]:
+                            if other[0][0] >= hi_x:
+                                break
+                            self.assertEqual(intersection(box, other), 0)
 
     def test_existing_corner_overlaps_are_preserved_not_multiplied(self):
         for layout in self.layouts.values():
@@ -563,12 +575,24 @@ class TileGeometryTests(unittest.TestCase):
         for key in ("door_mesh_asset", "door_frame_asset"):
             contracts[key] = {"test": "test only"}
         contracts["loot_target"] = {"test": "test only"}
+        from tile_ship_geometry import MACRO_MODULES
         names = {tile["module"] for tile in plan_layout(layout)}
         modules = {
-            name: {"asset_path": f"/Game/ShipLayouts/Geometry/{name}.{name}",
-                   "source_path": f"content/ship-art/kit/{name}.obj",
-                   "base_size_cm": list(MODULE_SIZES[name]), "owner_approved": True,
-                   "collision_box_matches_bounds": True}
+            name: {
+                "asset_path": (
+                    f"/Game/ShipArt/Verticality/{name}.{name}"
+                    if name in MACRO_MODULES
+                    else f"/Game/ShipLayouts/Geometry/{name}.{name}"
+                ),
+                "source_path": (
+                    f"content/ship-art/verticality/{name}.fbx"
+                    if name in MACRO_MODULES
+                    else f"content/ship-art/kit/{name}.obj"
+                ),
+                "base_size_cm": list(MODULE_SIZES[name]),
+                "owner_approved": True,
+                "collision_box_matches_bounds": True,
+            }
             for name in names
         }
         contracts["geometry_assets"] = {"owner_approved": True,
@@ -738,6 +762,98 @@ class TileGeometryTests(unittest.TestCase):
                     abs(x - wx) < wsx / 2 + 20 and abs(y - wy) < wsy / 2 + 20,
                     f"{view['id']} camera overlaps wall {wall['name']}",
                 )
+
+
+    def test_hism_plan_and_actor_spawner_batch_multi_story_geometry(self):
+        class FakeHISM:
+            def __init__(self):
+                self.mesh = None
+                self.profile = None
+                self.props = {}
+                self.instances = []
+
+            def set_static_mesh(self, mesh):
+                self.mesh = mesh
+
+            def set_collision_profile_name(self, profile):
+                self.profile = profile
+
+            def set_editor_property(self, key, value):
+                self.props[key] = value
+
+            def add_instances(self, transforms, _ret, _world, _nav):
+                self.instances.extend(transforms)
+
+            def get_instance_count(self):
+                return len(self.instances)
+
+        class FakeActor:
+            def __init__(self):
+                self.label = ""
+                self.tags = []
+                self.hism = FakeHISM()
+
+            def set_actor_label(self, label):
+                self.label = label
+
+            def get_actor_label(self):
+                return self.label
+
+            def set_editor_property(self, key, value):
+                if key == "tags":
+                    self.tags = value
+
+            def get_editor_property(self, key):
+                return self.tags if key == "tags" else None
+
+            def get_component_by_class(self, _cls):
+                return self.hism
+
+        spawned = []
+
+        class FakeActors:
+            def spawn_actor_from_class(self, _cls, _pos, _rot):
+                actor = FakeActor()
+                spawned.append(actor)
+                return actor
+
+        class FakeSubsys:
+            def k2_gather_subobject_data_for_instance(self, actor):
+                return [actor]
+
+            def add_new_subobject(self, params):
+                return params.parent_handle, ""
+
+        fake = SimpleNamespace(
+            Actor=FakeActor,
+            HierarchicalInstancedStaticMeshComponent=FakeHISM,
+            SubobjectDataSubsystem=FakeSubsys,
+            AddNewSubobjectParams=lambda **kw: SimpleNamespace(**kw),
+            get_engine_subsystem=lambda _cls: FakeSubsys(),
+            ComponentMobility=SimpleNamespace(STATIC="static"),
+            Vector=lambda *v: v,
+            Rotator=lambda **kw: kw,
+            Transform=lambda **kw: kw,
+            Name=lambda s: s,
+            EditorLevelLibrary=SimpleNamespace(get_editor_world=lambda: "world"),
+            GameplayStatics=SimpleNamespace(get_all_actors_of_class=lambda _w, _c: spawned),
+        )
+        layout = self.layouts["ship_command_deck"]
+        batches = author_level.build_hism_plan(layout)
+        self.assertGreaterEqual(len(batches), 12)
+        self.assertLessEqual(len(batches), 30)
+        expected_counts = {}
+        with patch.object(author_level, "unreal", fake, create=True):
+            for batch in batches:
+                author_level._spawn_hism_actor(
+                    fake, FakeActors(), batch, "MESH_" + batch["mesh_key"], (1.0, 1.0, 1.0), layout["area_id"],
+                )
+                expected_counts[batch["label"]] = len(batch["instances"])
+            author_level._verify_saved_hism_actors(fake, layout, expected_counts)
+            # Confirm mismatch detection fails loudly
+            spawned[0].hism.instances.pop()
+            with self.assertRaisesRegex(RuntimeError, "instance count mismatch"):
+                author_level._verify_saved_hism_actors(fake, layout, expected_counts)
 
 
 if __name__ == "__main__":

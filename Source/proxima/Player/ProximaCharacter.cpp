@@ -1042,7 +1042,7 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	{
 		if (!InstallNativeInputMappings())
 		{
-			UE_LOG(LogProximaPlayer, Error, TEXT("%s requires a local player input object to install native defaults."), *GetName());
+			UE_LOG(LogProximaPlayer, Warning, TEXT("%s requires a local player input object to install native defaults."), *GetName());
 			return;
 		}
 		PlayerInputComponent->BindAxis(NativeForwardAxis, this, &AProximaCharacter::NativeMoveForward);
@@ -1054,14 +1054,17 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 		PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &AProximaCharacter::RequestInteraction);
 		PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AProximaCharacter::RequestFire);
 		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AProximaCharacter::RequestReload);
-		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &AProximaCharacter::RequestInteraction);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &AProximaCharacter::RequestGamepadFaceLeft);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_RightTrigger, IE_Pressed, this, &AProximaCharacter::RequestFire);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_LeftTrigger, IE_Pressed, this, &AProximaCharacter::RequestWalk);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AProximaCharacter::RequestReload);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AProximaCharacter::RequestRun);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Released, this, &AProximaCharacter::RequestWalk);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &AProximaCharacter::RequestProneToggle);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &AProximaCharacter::RequestCrouchToggle);
 		PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &AProximaCharacter::RequestStand);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AProximaCharacter::RequestToggleHandlamp);
+		PlayerInputComponent->BindKey(EKeys::Gamepad_DPad_Down, IE_Pressed, this, &AProximaCharacter::RequestUseMedicalItem);
 		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AProximaCharacter::RequestRun);
 		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Released, this, &AProximaCharacter::RequestWalk);
 		PlayerInputComponent->BindKey(EKeys::LeftAlt, IE_Pressed, this, &AProximaCharacter::RequestWalk);
@@ -1311,12 +1314,39 @@ void AProximaCharacter::Look(const FInputActionValue& Value)
 	AddControllerPitchInput(LookAxis.Y * Sensitivity);
 }
 
+FText AProximaCharacter::GetCurrentDeckDisplayName() const
+{
+	switch (GetCurrentDeckIndex())
+	{
+	case 0:
+		return NSLOCTEXT("ProximaDeck", "Deck0", "DECK 0 — CONDUIT");
+	case 1:
+		return NSLOCTEXT("ProximaDeck", "Deck1", "DECK 1 — MAIN");
+	case 2:
+		return NSLOCTEXT("ProximaDeck", "Deck2", "DECK 2 — GANTRY");
+	case 3:
+		return NSLOCTEXT("ProximaDeck", "Deck3", "DECK 3 — OVERHEAD");
+	default:
+		return FText::FromString(FString::Printf(TEXT("DECK %d — UPPER"), GetCurrentDeckIndex()));
+	}
+}
+
 void AProximaCharacter::RequestInteraction()
 {
 	if (InteractionComponent)
 	{
 		InteractionComponent->RequestAutomaticInteraction();
 	}
+}
+
+void AProximaCharacter::RequestGamepadFaceLeft()
+{
+	if (InteractionComponent && !InteractionComponent->GetInteractionPrompt().IsEmpty())
+	{
+		RequestInteraction();
+		return;
+	}
+	RequestReload();
 }
 
 void AProximaCharacter::RequestFire()

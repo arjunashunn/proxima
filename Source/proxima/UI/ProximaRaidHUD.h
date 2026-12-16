@@ -8,6 +8,7 @@
 #include "Raid/ProximaGameState.h"
 #include "UI/ProximaFrontendViewModel.h"
 #include "UI/ProximaFrontendLayout.h"
+#include "UI/ProximaFrontendBetaApi.h"
 #include "UI/ProximaSocialView.h"
 #include "ProximaRaidHUD.generated.h"
 
@@ -30,6 +31,15 @@ enum class EProximaShipboardNpcStatus : uint8
 	Unknown,
 	OnStation,
 	Eliminated
+};
+
+struct PROXIMA_API FProximaRaidBossStatus
+{
+	bool bActive = false;
+	FString BossName;
+	float Health = 0.0f;
+	float MaxHealth = 100.0f;
+	int32 Phase = 1;
 };
 
 // A local presentation snapshot, never a source of gameplay decisions.
@@ -63,6 +73,10 @@ struct PROXIMA_API FProximaRaidHUDStatus
 	static FString ProviderReadinessText(const AProximaGameState* State);
 	static EProximaShipboardNpcStatus QueryShipboardNpcStatus(const UWorld* World, const FString& ExpectedProviderId = FString());
 	static FString ShipboardNpcStatusText(EProximaShipboardNpcStatus Status);
+	static FString FormatDeckIndicator(float PawnZ);
+	static FString FormatBossPhase(float HealthRatio);
+	static FProximaRaidBossStatus QueryActiveBossStatus(const UWorld* World, const FVector& ViewerLocation);
+	static FString ResolveCurrentSectorName(const UWorld* World);
 };
 
 UCLASS()
@@ -103,6 +117,7 @@ public:
 	void MovePauseMenu(int32 Direction);
 	void AcceptPauseMenuSelection();
 	void HandlePauseMenuClick();
+	void CycleInRaidVoiceChannel();
 
 private:
 	friend class UProximaGraphicsSettingsMenu;
@@ -127,6 +142,7 @@ private:
 	TWeakObjectPtr<APlayerController> PrimaryMenuInputOwner;
 	FProximaFrontendViewModel Frontend;
 	FProximaFrontendLayout FrontendLayout;
+	FProximaFrontendBetaState Beta;
 	FProximaSocialView SocialView;
 	TWeakObjectPtr<UProximaSocialSubsystem> SocialViewOwner;
 	bool bFrontendPreviousMouseCursor = false;
@@ -193,6 +209,12 @@ private:
 	void DrawPauseMenu(UCanvas& InCanvas);
 	void DrawLoadingFallbackBanner(UCanvas& InCanvas);
 	void DrawPrimaryMenu();
+	void DrawFrontendTopNavBar(UFont& Font, float Scale);
+	void DrawFrontendWalletStrip(UFont& Font, float Scale, float X, float Y, float W);
+	void DrawTradersMarketplacePage(UFont& Font, float Scale);
+	void DrawHideoutCraftingPage(UFont& Font, float Scale);
+	void DrawFactionsQuestsSubPage(UFont& Font, float Scale);
+	void DrawVoiceCommsSidePanel(UFont& Font, float Scale);
 	void RefreshPrimaryMenuInput();
 	void RemovePrimaryMenuInput();
 	void MovePrimaryMenu(int32 Direction);
@@ -246,6 +268,46 @@ private:
 	void PrimaryMenuAccept();
 	void PrimaryMenuBack();
 	void PrimaryMenuSettings();
+	void PrimaryMenuPrevHubTab();
+	void PrimaryMenuNextHubTab();
+	void PrimaryMenuPrevSubTab();
+	void PrimaryMenuNextSubTab();
+	void PrimaryMenuInsureHotkey();
+	void PrimaryMenuMatchmakeHotkey();
+	void PrimaryMenuVoiceHotkey();
+
+	void SwitchFrontendHubTab(int32 TabIndex);
+	void CycleFrontendHubTab(int32 Direction);
+	void CycleFrontendSubTab(int32 Direction);
+	void RequestBetaWallet();
+	void RequestBetaSectors();
+	void RequestBetaWorldEvents();
+	void RequestBetaInsurance();
+	void ToggleLoadoutInsurance();
+	void ClaimInsuranceRecovery();
+	void RequestBetaMatchmakingStatus();
+	void ToggleMatchmakingQueue();
+	void RequestBetaTraders();
+	void BuySelectedTraderItem();
+	void SellSelectedStashToTrader();
+	void RequestBetaMarketplace();
+	void BuySelectedMarketListing();
+	void ListSelectedStashOnMarket();
+	void CancelSelectedMarketListing();
+	void RequestBetaHideout();
+	void UpgradeSelectedHideoutStation();
+	void RequestBetaCraftingRecipes();
+	void ExecuteSelectedCraftingRecipe();
+	void RequestBetaFactions();
+	void RequestBetaQuests();
+	void AcceptSelectedBetaQuest();
+	void ClaimSelectedBetaQuest();
+	void RequestBetaSocialOverview();
+	void QuickAddBetaFriend();
+	void QuickCreateBetaGuild();
+	void RequestBetaVoiceSession();
+	void CycleVoiceChannel();
+	void ToggleVoicePtt();
 
 protected:
 	bool IsMissionProviderOverlayOpen() const { return bMissionProviderOverlayOpen; }

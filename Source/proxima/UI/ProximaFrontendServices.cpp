@@ -9,6 +9,7 @@ void AProximaRaidHUD::ClearFrontendData()
 {
 	FrontendLayout.Reset();
 	Frontend.ClearData();
+	Beta.InvalidateRequests();
 	SocialView.Reset();
 	SocialViewOwner.Reset();
 }
@@ -65,18 +66,38 @@ void AProximaRaidHUD::RequestFrontendRaidMaps()
 				Choices.AccountId = Profile.AccountId;
 				Choices.CatalogId = Profile.CatalogId;
 				Choices.CatalogVersion = Profile.CatalogVersion;
+				TArray<FProximaBetaSectorInfo> NativeSectors;
+				int32 SectorNum = 1;
 				for (const FProximaRaidMapOption& Option : UProximaRaidMapCatalog::GetRaidMapOptions())
 				{
 					FProximaFrontendRaidMapChoice Choice;
 					Choice.MapId = Option.MapId;
 					Choice.DisplayName = Option.DisplayName.ToString();
 					Choices.Maps.Add(MoveTemp(Choice));
+
+					FProximaBetaSectorInfo Sec;
+					Sec.MapId = Option.MapId;
+					Sec.DisplayName = Option.DisplayName.ToString();
+					Sec.SectorNumber = SectorNum++;
+					Sec.Tier = Option.ProgressionTier == EProximaRaidProgressionTier::EndGame ? TEXT("end")
+						: Option.ProgressionTier == EProximaRaidProgressionTier::MidGame ? TEXT("mid")
+						: TEXT("beginning");
+					Sec.AreaKm2 = Option.SizeLabel.IsEmpty() ? (0.26f + 0.015f * (Sec.SectorNumber - 1)) : FCString::Atof(*Option.SizeLabel);
+					if (Sec.AreaKm2 <= 0.01f) { Sec.AreaKm2 = 0.26f + 0.015f * (Sec.SectorNumber - 1); }
+					Sec.VerticalityLabel = FString::Printf(TEXT("%d Decks / Ramps / Gantries / Vents"), FMath::Max(3, Option.StoryCount));
+					Sec.BossCount = Option.ProgressionTier == EProximaRaidProgressionTier::Beginning ? 1 : 2;
+					NativeSectors.Add(MoveTemp(Sec));
 				}
 				HUD->Frontend.FrontendRaidMaps = MoveTemp(Choices);
 				HUD->Frontend.bFrontendRaidMapsAvailable = !HUD->Frontend.FrontendRaidMaps.Maps.IsEmpty();
+				if (HUD->Beta.Sectors.IsEmpty())
+				{
+					HUD->Beta.Sectors = MoveTemp(NativeSectors);
+				}
 				HUD->Frontend.PrimaryMenuState.SelectedOption = 0;
-				HUD->Frontend.PrimaryMenuFeedback =
-					TEXT("Authenticated profile & 3 shipboard sectors ready. Select a sector to deploy.");
+				HUD->Frontend.PrimaryMenuFeedback = FString::Printf(
+					TEXT("Authenticated profile & %d shipboard sectors ready. Select a sector to deploy."),
+					HUD->Frontend.FrontendRaidMaps.Maps.Num());
 			}
 			else
 			{
@@ -85,6 +106,11 @@ void AProximaRaidHUD::RequestFrontendRaidMaps()
 
 			HUD->RequestFrontendCatalog();
 			HUD->RequestFrontendDeployMissions();
+			HUD->RequestBetaWallet();
+			HUD->RequestBetaSectors();
+			HUD->RequestBetaInsurance();
+			HUD->RequestBetaMatchmakingStatus();
+			HUD->RequestBetaWorldEvents();
 		}), Failure);
 	Frontend.HandleDispatchFailure(bQueued, Generation,
 		FString::Printf(TEXT("%s Enter retries the raid catalog."), *Failure.Left(160)));
@@ -209,10 +235,17 @@ void AProximaRaidHUD::HandleFrontendDataResponse(
 	{
 		EnsureFrontendCharacterPreview(Frontend.FrontendProfile.AccountId);
 		RequestFrontendCatalog();
+		RequestBetaWallet();
+		RequestBetaInsurance();
 	}
 	if (!bProfile && Response.bSucceeded && Frontend.bFrontendDataAvailable)
 	{
 		RequestFrontendSecurityStatus();
+		if (!bMissionProviderOverlayOpen)
+		{
+			RequestBetaFactions();
+			RequestBetaQuests();
+		}
 	}
 }
 

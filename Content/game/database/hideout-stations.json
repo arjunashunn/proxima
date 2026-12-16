@@ -1,0 +1,1343 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.shipboard.hideout_stations",
+  "catalog_version": "1.0.0",
+  "stations": [
+    {
+      "station_id": "station.workbench",
+      "display_name": "Fabrication Workbench",
+      "description": "Machining bench for repairing gear, converting ammunition, and fabricating weapon parts.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 4500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.tools.precision_hydraulic_bolt_cutter_006",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.salvaged_silicone_sealant_tube_008",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.mil_spec_lidar_range_module_010",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "craft_speed_bonus_pct": 8,
+            "energy_draw_kw": 2
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 18000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.workbench",
+              "level": 1
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.tools.precision_cryo_line_crimper_011",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.intact_braided_copper_loom_015",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.shielded_solid_state_flight_recorder_019",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "craft_speed_bonus_pct": 16,
+            "energy_draw_kw": 4
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 40500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.workbench",
+              "level": 2
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.tools.heavy_duty_vacuum_seal_tester_016",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.intact_tungsten_filament_spool_022",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.shielded_capacitor_bank_module_028",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "craft_speed_bonus_pct": 24,
+            "energy_draw_kw": 6
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 72000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.workbench",
+              "level": 3
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.tools.heavy_duty_pneumatic_rivet_press_021",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_a_hepa_filter_element_029",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.dual_redundant_thermal_sensor_array_037",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "craft_speed_bonus_pct": 32,
+            "energy_draw_kw": 8
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 112500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.workbench",
+              "level": 4
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.tools.compact_laser_micrometer_026",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_a_kevlar_patch_roll_036",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.hardened_optical_fiber_coupler_046",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "craft_speed_bonus_pct": 40,
+            "energy_draw_kw": 10
+          }
+        }
+      ]
+    },
+    {
+      "station_id": "station.medbay",
+      "display_name": "Triage Medbay",
+      "description": "Sterile recovery bay that synthesizes trauma injectors and accelerates post-raid healing.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 5500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.medical.sterile_pneumatic_splint_sleeve_019",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_a_braided_copper_loom_027",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.shielded_encrypted_comms_chip_021",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "health_regen_bonus_pct": 12,
+            "energy_draw_kw": 2
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 19000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.medbay",
+              "level": 1
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.medical.sterile_burn_hydrogel_dressing_024",
+              "quantity": 3
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_a_tungsten_filament_spool_034",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.dual_redundant_mems_gyro_accelerometer_030",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "health_regen_bonus_pct": 24,
+            "energy_draw_kw": 4
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 41500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.medbay",
+              "level": 2
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.medical.field_grade_cryo_recovery_stimulant_029",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_b_hepa_filter_element_041",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.dual_redundant_servo_feedback_pcb_039",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "health_regen_bonus_pct": 36,
+            "energy_draw_kw": 6
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 73000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.medbay",
+              "level": 3
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.medical.field_grade_plasma_volume_expander_034",
+              "quantity": 5
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_b_kevlar_patch_roll_048",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.hardened_atomic_clock_module_048",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "health_regen_bonus_pct": 48,
+            "energy_draw_kw": 8
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 113500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.medbay",
+              "level": 4
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.medical.quarantine_pressure_seal_patch_kit_039",
+              "quantity": 5
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.reclaimed_carbon_fiber_plate_scrap_055",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.recycled_can_bus_transceiver_057",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "health_regen_bonus_pct": 60,
+            "energy_draw_kw": 10
+          }
+        }
+      ]
+    },
+    {
+      "station_id": "station.air_scrubber",
+      "display_name": "Closed-Loop Air Scrubber",
+      "description": "High-capacity HEPA and chemical scrubber improving oxygen endurance and filter recycling.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 6500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_a_silicone_sealant_tube_032",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_b_tungsten_filament_spool_046",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.dual_redundant_optical_fiber_coupler_032",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "stamina_recovery_bonus_pct": 10,
+            "energy_draw_kw": 2
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 20000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.air_scrubber",
+              "level": 1
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_b_ceramic_fastener_pack_037",
+              "quantity": 3
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.reclaimed_hepa_filter_element_053",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.dual_redundant_bulkhead_logic_gate_041",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "stamina_recovery_bonus_pct": 20,
+            "energy_draw_kw": 4
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 42500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.air_scrubber",
+              "level": 2
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_b_reclaimed_lithium_cell_042",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.reclaimed_kevlar_patch_roll_060",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.hardened_power_bus_controller_050",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "stamina_recovery_bonus_pct": 30,
+            "energy_draw_kw": 6
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 74000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.air_scrubber",
+              "level": 3
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.grade_b_aluminum_heat_sink_block_047",
+              "quantity": 5
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.sealed_carbon_fiber_plate_scrap_067",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.recycled_telemetry_relay_board_059",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "stamina_recovery_bonus_pct": 40,
+            "energy_draw_kw": 8
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 114500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.air_scrubber",
+              "level": 4
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.reclaimed_viton_polymer_gasket_052",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.cleaned_titanium_truss_strut_074",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.recycled_radiation_hardened_fpga_068",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "stamina_recovery_bonus_pct": 50,
+            "energy_draw_kw": 10
+          }
+        }
+      ]
+    },
+    {
+      "station_id": "station.power_tap",
+      "display_name": "Auxiliary Power Tap",
+      "description": "Ship-bus transformer tap powering all hideout modules and recharging capacitor cells.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 7500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.reactor_parts.high_flux_thermal_heat_exchanger_fin_045",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.sealed_hepa_filter_element_065",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.hardened_can_bus_transceiver_043",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "power_efficiency_bonus_pct": 10,
+            "energy_draw_kw": -15
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 21000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.reactor_parts.borated_magnetic_diverter_coil_050",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.sealed_kevlar_patch_roll_072",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.hardened_lidar_range_module_052",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "power_efficiency_bonus_pct": 20,
+            "energy_draw_kw": -30
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 43500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.reactor_parts.borated_deuterium_cryo_seal_055",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.cleaned_carbon_fiber_plate_scrap_079",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.recycled_solid_state_flight_recorder_061",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "power_efficiency_bonus_pct": 30,
+            "energy_draw_kw": -45
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 75000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.reactor_parts.borated_fusion_ignition_sensor_060",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.tested_titanium_truss_strut_086",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.recycled_capacitor_bank_module_070",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "power_efficiency_bonus_pct": 40,
+            "energy_draw_kw": -60
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 115500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.reactor_parts.precision_milled_plasma_regulator_valve_065",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.tested_stainless_pressure_fitting_093",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_thermal_sensor_array_079",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "power_efficiency_bonus_pct": 50,
+            "energy_draw_kw": -75
+          }
+        }
+      ]
+    },
+    {
+      "station_id": "station.stash_rack",
+      "display_name": "Modular Stash Rack",
+      "description": "Bulkhead-bolted high-density storage lockers expanding durable stash slot capacity.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 8500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.reclaimed_tungsten_filament_spool_058",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.cleaned_kevlar_patch_roll_084",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.hardened_radiation_hardened_fpga_054",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "extra_stash_slots": 24,
+            "energy_draw_kw": 2
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 22000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.stash_rack",
+              "level": 1
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.sealed_braided_copper_loom_063",
+              "quantity": 3
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.tested_carbon_fiber_plate_scrap_091",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.recycled_encrypted_comms_chip_063",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "extra_stash_slots": 48,
+            "energy_draw_kw": 4
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 44500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.stash_rack",
+              "level": 2
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.sealed_silicone_sealant_tube_068",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.spool_wound_titanium_truss_strut_098",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_mems_gyro_accelerometer_072",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "extra_stash_slots": 72,
+            "energy_draw_kw": 6
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 76000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.stash_rack",
+              "level": 3
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.cleaned_ceramic_fastener_pack_073",
+              "quantity": 5
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.spool_wound_stainless_pressure_fitting_105",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_servo_feedback_pcb_081",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "extra_stash_slots": 96,
+            "energy_draw_kw": 8
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 116500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.stash_rack",
+              "level": 4
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.barter_salvage.cleaned_reclaimed_lithium_cell_078",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.bundled_viton_polymer_gasket_112",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.low_draw_atomic_clock_module_090",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "extra_stash_slots": 120,
+            "energy_draw_kw": 10
+          }
+        }
+      ]
+    },
+    {
+      "station_id": "station.armory_lathe",
+      "display_name": "Precision Armory Lathe",
+      "description": "CNC gunsmithing lathe for machining optics mounts, barrels, and custom firearms.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 9500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_can_bus_transceiver_071",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.spool_wound_carbon_fiber_plate_scrap_103",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.recycled_thermal_sensor_array_065",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "weapon_repair_efficiency_pct": 9,
+            "energy_draw_kw": 2
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 23000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.armory_lathe",
+              "level": 1
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_atomic_clock_module_076",
+              "quantity": 3
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.bundled_titanium_truss_strut_110",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_optical_fiber_coupler_074",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "weapon_repair_efficiency_pct": 18,
+            "energy_draw_kw": 4
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 45500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.armory_lathe",
+              "level": 2
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_servo_feedback_pcb_081",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.bundled_stainless_pressure_fitting_117",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_bulkhead_logic_gate_083",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "weapon_repair_efficiency_pct": 27,
+            "energy_draw_kw": 6
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 77000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.armory_lathe",
+              "level": 3
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.low_draw_mems_gyro_accelerometer_086",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.surplus_viton_polymer_gasket_124",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.low_draw_power_bus_controller_092",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "weapon_repair_efficiency_pct": 36,
+            "energy_draw_kw": 8
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 117500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.armory_lathe",
+              "level": 4
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.low_draw_encrypted_comms_chip_091",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.surplus_aluminum_heat_sink_block_131",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.diagnostic_telemetry_relay_board_101",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "weapon_repair_efficiency_pct": 45,
+            "energy_draw_kw": 10
+          }
+        }
+      ]
+    },
+    {
+      "station_id": "station.hydro_synth",
+      "display_name": "Micro Hydro-Synth Bay",
+      "description": "Compact aeroponic rack growing rations, botanicals, and biochemical precursors.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 10500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.hydroponics_specimens.low_light_oxygen_moss_mat_084",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.surplus_titanium_truss_strut_122",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.high_bandwidth_atomic_clock_module_076",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "ration_yield_bonus_pct": 15,
+            "energy_draw_kw": 2
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 24000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.hydro_synth",
+              "level": 1
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.hydroponics_specimens.bio_engineered_pollination_micro_drone_089",
+              "quantity": 3
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.surplus_stainless_pressure_fitting_129",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.low_draw_can_bus_transceiver_085",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "ration_yield_bonus_pct": 30,
+            "energy_draw_kw": 4
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 46500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.hydro_synth",
+              "level": 2
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.hydroponics_specimens.bio_engineered_genomic_sample_ampoule_094",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.bulkhead_viton_polymer_gasket_136",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.low_draw_lidar_range_module_094",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "ration_yield_bonus_pct": 45,
+            "energy_draw_kw": 6
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 78000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.hydro_synth",
+              "level": 3
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.hydroponics_specimens.pure_strain_spirulina_bioreactor_vial_099",
+              "quantity": 5
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.bulkhead_aluminum_heat_sink_block_143",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.diagnostic_solid_state_flight_recorder_103",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "ration_yield_bonus_pct": 60,
+            "energy_draw_kw": 8
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 118500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.hydro_synth",
+              "level": 4
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.hydroponics_specimens.pure_strain_chlorophyll_growth_lamp_104",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.structural_reclaimed_lithium_cell_150",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.diagnostic_capacitor_bank_module_112",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "ration_yield_bonus_pct": 75,
+            "energy_draw_kw": 10
+          }
+        }
+      ]
+    },
+    {
+      "station_id": "station.comms_relay",
+      "display_name": "Deck Comms & Intel Relay",
+      "description": "Encrypted telemetry terminal decoding keycards, reducing insurance returns, and boosting quest XP.",
+      "max_level": 5,
+      "levels": [
+        {
+          "level": 1,
+          "required_player_level": 1,
+          "upgrade_cost_credits": 11500,
+          "upgrade_time_minutes": 20,
+          "prerequisite_stations": [],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.low_draw_bulkhead_logic_gate_097",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.bulkhead_stainless_pressure_fitting_141",
+              "quantity": 2
+            },
+            {
+              "definition_id": "proxima.item.electronics.low_draw_telemetry_relay_board_087",
+              "quantity": 1
+            }
+          ],
+          "passive_bonuses": {
+            "quest_xp_bonus_pct": 6,
+            "energy_draw_kw": 2
+          }
+        },
+        {
+          "level": 2,
+          "required_player_level": 11,
+          "upgrade_cost_credits": 25000,
+          "upgrade_time_minutes": 40,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.comms_relay",
+              "level": 1
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 1
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.diagnostic_optical_fiber_coupler_102",
+              "quantity": 3
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.structural_viton_polymer_gasket_148",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.electronics.low_draw_radiation_hardened_fpga_096",
+              "quantity": 2
+            }
+          ],
+          "passive_bonuses": {
+            "quest_xp_bonus_pct": 12,
+            "energy_draw_kw": 4
+          }
+        },
+        {
+          "level": 3,
+          "required_player_level": 21,
+          "upgrade_cost_credits": 47500,
+          "upgrade_time_minutes": 60,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.comms_relay",
+              "level": 2
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 2
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.diagnostic_thermal_sensor_array_107",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.structural_aluminum_heat_sink_block_155",
+              "quantity": 6
+            },
+            {
+              "definition_id": "proxima.item.electronics.diagnostic_encrypted_comms_chip_105",
+              "quantity": 3
+            }
+          ],
+          "passive_bonuses": {
+            "quest_xp_bonus_pct": 18,
+            "energy_draw_kw": 6
+          }
+        },
+        {
+          "level": 4,
+          "required_player_level": 31,
+          "upgrade_cost_credits": 79000,
+          "upgrade_time_minutes": 80,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.comms_relay",
+              "level": 3
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 3
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.diagnostic_capacitor_bank_module_112",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.industrial_reclaimed_lithium_cell_162",
+              "quantity": 8
+            },
+            {
+              "definition_id": "proxima.item.electronics.calibration_mems_gyro_accelerometer_114",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "quest_xp_bonus_pct": 24,
+            "energy_draw_kw": 8
+          }
+        },
+        {
+          "level": 5,
+          "required_player_level": 41,
+          "upgrade_cost_credits": 119500,
+          "upgrade_time_minutes": 100,
+          "prerequisite_stations": [
+            {
+              "station_id": "station.comms_relay",
+              "level": 4
+            },
+            {
+              "station_id": "station.power_tap",
+              "level": 4
+            }
+          ],
+          "required_items": [
+            {
+              "definition_id": "proxima.item.electronics.calibration_solid_state_flight_recorder_117",
+              "quantity": 4
+            },
+            {
+              "definition_id": "proxima.item.barter_salvage.thermal_rated_ceramic_fastener_pack_169",
+              "quantity": 10
+            },
+            {
+              "definition_id": "proxima.item.electronics.calibration_servo_feedback_pcb_123",
+              "quantity": 4
+            }
+          ],
+          "passive_bonuses": {
+            "quest_xp_bonus_pct": 30,
+            "energy_draw_kw": 10
+          }
+        }
+      ]
+    }
+  ]
+}

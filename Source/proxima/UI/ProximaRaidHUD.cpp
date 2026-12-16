@@ -169,7 +169,18 @@ namespace
 			{ TEXT("committed"), TEXT("hud.loot.recovery.committed") },
 			{ TEXT("rejected"), TEXT("hud.loot.recovery.rejected") },
 			{ TEXT("conflict; reconciliation required"), TEXT("hud.loot.recovery.conflict") },
-			{ TEXT("no reason supplied"), TEXT("hud.loot.recovery.no_reason") }
+			{ TEXT("no reason supplied"), TEXT("hud.loot.recovery.no_reason") },
+			{ TEXT("DECK 0 — LOWER CONDUIT"), TEXT("hud.deck.0") },
+			{ TEXT("DECK 1 — MAIN WORKFLOOR"), TEXT("hud.deck.1") },
+			{ TEXT("DECK 2 — UPPER GANTRY"), TEXT("hud.deck.2") },
+			{ TEXT("DECK 3 — OVERHEAD SCAFFOLDING"), TEXT("hud.deck.3") },
+			{ TEXT("PHASE I"), TEXT("hud.boss.phase_1") },
+			{ TEXT("PHASE II"), TEXT("hud.boss.phase_2") },
+			{ TEXT("PHASE III"), TEXT("hud.boss.phase_3") },
+			{ TEXT("VOICE: PROXIMITY [V]"), TEXT("hud.voice.proximity") },
+			{ TEXT("VOICE: SQUAD [V]"), TEXT("hud.voice.squad") },
+			{ TEXT("VOICE: GUILD [V]"), TEXT("hud.voice.guild") },
+			{ TEXT("VOICE: MUTED [V]"), TEXT("hud.voice.muted") }
 		};
 
 		const FString* Key = SourceKeys.Find(SourceText);
@@ -293,6 +304,21 @@ namespace
 				Arguments.Add(TEXT("Count"), FCString::Atoi(*Count));
 				return FormatLocalizedHudText(Context, TEXT("hud.loot.recovery_range"),
 					TEXT("RECOVERY {First}-{Last} / {Count}  (Left/Right: page)"), Arguments);
+			}
+		}
+		if (SourceText.StartsWith(TEXT("SHIPBOARD EVENT: ")))
+		{
+			const FString Prefix = TEXT("SHIPBOARD EVENT: ");
+			FString TitlePart;
+			FString RestPart;
+			if (SourceText.RightChop(Prefix.Len()).Split(TEXT(" ("), &TitlePart, &RestPart) && RestPart.EndsWith(TEXT("s)")))
+			{
+				const FString SecText = RestPart.LeftChop(2);
+				FFormatNamedArguments Arguments;
+				Arguments.Add(TEXT("Title"), FText::FromString(TitlePart));
+				Arguments.Add(TEXT("Seconds"), FText::FromString(SecText));
+				return FormatLocalizedHudText(Context, TEXT("hud.event.active"),
+					TEXT("SHIPBOARD EVENT: {Title} ({Seconds}s)"), Arguments);
 			}
 		}
 		return SourceText;
@@ -552,6 +578,115 @@ FString FProximaRaidHUDStatus::ShipboardNpcStatusText(EProximaShipboardNpcStatus
 	default:
 		return TEXT("Shipboard Dispatch: Iven Daro (Maintenance Bay)");
 	}
+}
+
+FString FProximaRaidHUDStatus::FormatDeckIndicator(float PawnZ)
+{
+	if (PawnZ < 100.0f)
+	{
+		return TEXT("DECK 0 — LOWER CONDUIT");
+	}
+	if (PawnZ < 450.0f)
+	{
+		return TEXT("DECK 1 — MAIN WORKFLOOR");
+	}
+	if (PawnZ < 800.0f)
+	{
+		return TEXT("DECK 2 — UPPER GANTRY");
+	}
+	return TEXT("DECK 3 — OVERHEAD SCAFFOLDING");
+}
+
+FString FProximaRaidHUDStatus::FormatBossPhase(float HealthRatio)
+{
+	if (HealthRatio <= 0.33f)
+	{
+		return TEXT("PHASE III");
+	}
+	if (HealthRatio <= 0.66f)
+	{
+		return TEXT("PHASE II");
+	}
+	return TEXT("PHASE I");
+}
+
+FProximaRaidBossStatus FProximaRaidHUDStatus::QueryActiveBossStatus(const UWorld* World, const FVector& ViewerLocation)
+{
+	FProximaRaidBossStatus Boss;
+	if (!IsValid(World))
+	{
+		return Boss;
+	}
+	float BestDistSq = FMath::Square(4500.0f);
+	for (TActorIterator<AActor> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		const AActor* Actor = *It;
+		if (!IsValid(Actor))
+		{
+			continue;
+		}
+		const bool bTaggedBoss = Actor->Tags.Contains(FName(TEXT("ProximaBoss"))) ||
+			Actor->Tags.Contains(FName(TEXT("Boss"))) ||
+			Actor->GetName().Contains(TEXT("Boss"), ESearchCase::IgnoreCase) ||
+			Actor->GetName().Contains(TEXT("HVT"), ESearchCase::IgnoreCase);
+		if (!bTaggedBoss)
+		{
+			continue;
+		}
+		const UProximaHealthComponent* Health = Actor->FindComponentByClass<UProximaHealthComponent>();
+		if (!IsValid(Health) || Health->IsEliminated() || Health->GetMaxHealth() <= 0.0f)
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared(ViewerLocation, Actor->GetActorLocation());
+		const bool bDamaged = Health->GetHealth() < Health->GetMaxHealth();
+		if (DistSq <= BestDistSq || bDamaged)
+		{
+			if (DistSq < BestDistSq || !Boss.bActive)
+			{
+				BestDistSq = FMath::Min(BestDistSq, DistSq);
+				Boss.bActive = true;
+				Boss.Health = Health->GetHealth();
+				Boss.MaxHealth = Health->GetMaxHealth();
+				const float Ratio = FMath::Clamp(Boss.Health / Boss.MaxHealth, 0.0f, 1.0f);
+				Boss.Phase = Ratio <= 0.33f ? 3 : Ratio <= 0.66f ? 2 : 1;
+				Boss.BossName = Actor->GetName().Replace(TEXT("_"), TEXT(" "));
+				for (const FName& Tag : Actor->Tags)
+				{
+					const FString TagStr = Tag.ToString();
+					if (TagStr.StartsWith(TEXT("BossName:")))
+					{
+						Boss.BossName = TagStr.RightChop(9);
+						break;
+					}
+				}
+			}
+		}
+	}
+	return Boss;
+}
+
+FString FProximaRaidHUDStatus::ResolveCurrentSectorName(const UWorld* World)
+{
+	if (!IsValid(World))
+	{
+		return TEXT("SHIPBOARD SECTOR");
+	}
+	const FString PackageName = World->GetOutermost() ? World->GetOutermost()->GetName() : World->GetMapName();
+	FName MapId = NAME_None;
+	FProximaRaidMapOption Option;
+	if (UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(PackageName, MapId) &&
+		UProximaRaidMapCatalog::TryGetRaidMapOption(MapId, Option))
+	{
+		return Option.DisplayName.ToString().ToUpper();
+	}
+	FString ShortName = World->GetMapName();
+	ShortName.RemoveFromStart(World->StreamingLevelsPrefix);
+	ShortName.RemoveFromStart(TEXT("L_"));
+	ShortName.ReplaceInline(TEXT("Raid"), TEXT(""));
+	ShortName.ReplaceInline(TEXT("_"), TEXT(" "));
+	ShortName.TrimStartAndEndInline();
+	return ShortName.IsEmpty() ? FString(TEXT("SHIPBOARD SECTOR")) : ShortName.ToUpper();
 }
 
 AProximaRaidHUD::AProximaRaidHUD()
@@ -1253,7 +1388,35 @@ void AProximaRaidHUD::RefreshRaidScopedStatus(float DeltaSeconds)
 		HitConfirmTimer = 0.0f;
 		ReloadElapsedSeconds = 0.0f;
 		bWasWeaponReloading = false;
+		Beta.WorldEventsPollElapsed = 999.0f;
 		ClosePauseMenu();
+		if (World && World->IsGameWorld())
+		{
+			RequestBetaVoiceSession();
+			RequestBetaWorldEvents();
+		}
+	}
+
+	if (DeltaSeconds > 0.0f && World && World->IsGameWorld())
+	{
+		const int32 PrevSecond = FMath::FloorToInt(Beta.WorldEventsPollElapsed);
+		Beta.WorldEventsPollElapsed += DeltaSeconds;
+		const int32 CurSecond = FMath::FloorToInt(Beta.WorldEventsPollElapsed);
+		const int32 WholeSecondsElapsed = FMath::Max(0, CurSecond - PrevSecond);
+		if (WholeSecondsElapsed > 0)
+		{
+			for (FProximaBetaWorldEvent& Ev : Beta.WorldEvents)
+			{
+				if (Ev.RemainingSeconds > 0)
+				{
+					Ev.RemainingSeconds = FMath::Max(0, Ev.RemainingSeconds - WholeSecondsElapsed);
+				}
+			}
+		}
+		if (Beta.WorldEventsPollElapsed >= 15.0f)
+		{
+			RequestBetaWorldEvents();
+		}
 	}
 
 	if (!IsPrimaryMenuContext() && World)
@@ -1633,12 +1796,17 @@ void AProximaRaidHUD::DrawTacticalRaidHud(UCanvas& InCanvas, const FProximaRaidH
 	const float H = InCanvas.SizeY;
 	const float Scale = FMath::Clamp(H / 900.0f, 0.70f, 1.20f);
 	const FLinearColor PanelBg(0.016f, 0.026f, 0.034f, 0.86f);
-	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
+	FLinearColor Primary, Amber, Cyan, Emerald, Danger;
+	ProximaAccessibility::ResolveSemanticColors(
+		ProximaAccessibility::ReadColorblindMode(), ProximaAccessibility::ReadHighContrastUI(),
+		Primary, Amber, Cyan, Emerald, Danger);
 	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
-	const FLinearColor Amber(0.95f, 0.63f, 0.24f, 1.0f);
-	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
-	const FLinearColor Emerald(0.24f, 0.86f, 0.60f, 1.0f);
-	const FLinearColor Danger(0.94f, 0.26f, 0.22f, 1.0f);
+
+	auto DrawLocalizedHudText = [this](const FString& Text, const FLinearColor& Color, float X, float Y, UFont* InFont, float InScale)
+	{
+		const FString Localized = LocalizeRaidHudText(this, Text);
+		DrawText(Localized, Color, X, Y, InFont, InScale);
+	};
 
 	const AProximaCharacter* Character = IsValid(PlayerOwner) ? Cast<AProximaCharacter>(PlayerOwner->GetPawn()) : nullptr;
 
@@ -1706,7 +1874,86 @@ void AProximaRaidHUD::DrawTacticalRaidHud(UCanvas& InCanvas, const FProximaRaidH
 		TopCenterY += AlertH + 8.0f;
 	}
 
-	// ---- TOP-LEFT: COMPACT TELEMETRY & DISPATCH STATUS ----
+	// ---- TOP-CENTER: ACTIVE BOSS / HVT HEALTH BAR ----
+	{
+		FProximaRaidBossStatus Boss;
+		const AProximaGameState* RaidGameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+		if (RaidGameState && RaidGameState->HasActiveBoss())
+		{
+			const FProximaActiveBossStatus PrimaryBoss = RaidGameState->GetPrimaryActiveBoss();
+			if (PrimaryBoss.bAlive && PrimaryBoss.MaxHealth > 0.0f)
+			{
+				Boss.bActive = true;
+				Boss.BossName = PrimaryBoss.Title.IsEmpty()
+					? PrimaryBoss.DisplayName
+					: FString::Printf(TEXT("%s — %s"), *PrimaryBoss.DisplayName, *PrimaryBoss.Title);
+				Boss.Health = PrimaryBoss.Health;
+				Boss.MaxHealth = PrimaryBoss.MaxHealth;
+				const float Ratio = FMath::Clamp(Boss.Health / Boss.MaxHealth, 0.0f, 1.0f);
+				Boss.Phase = Ratio <= 0.33f ? 3 : Ratio <= 0.66f ? 2 : 1;
+			}
+		}
+		if (!Boss.bActive && Character)
+		{
+			Boss = FProximaRaidHUDStatus::QueryActiveBossStatus(GetWorld(), Character->GetActorLocation());
+		}
+		if (Boss.bActive && Boss.MaxHealth > 0.0f)
+		{
+			const float BossRatio = FMath::Clamp(Boss.Health / Boss.MaxHealth, 0.0f, 1.0f);
+			const float BossW = FMath::Clamp(W * 0.38f, 340.0f, 540.0f);
+			const float BossH = 54.0f * Scale;
+			const float BossX = (W - BossW) * 0.5f;
+			DrawRect(FLinearColor(0.038f, 0.016f, 0.018f, 0.94f), BossX, TopCenterY, BossW, BossH);
+			DrawRect(Danger, BossX, TopCenterY, BossW, 3.0f);
+			DrawText(Boss.BossName.ToUpper().Left(36), Primary, BossX + 14.0f, TopCenterY + 7.0f * Scale, MedFont, Scale * 0.66f);
+			const FString PhaseText = FProximaRaidHUDStatus::FormatBossPhase(BossRatio);
+			DrawLocalizedHudText(PhaseText, Amber, BossX + BossW - 148.0f * Scale, TopCenterY + 9.0f * Scale, SmallFont, Scale * 0.90f);
+			DrawText(FString::Printf(TEXT("%d / %d"), FMath::RoundToInt(Boss.Health), FMath::RoundToInt(Boss.MaxHealth)),
+				Danger, BossX + BossW - 76.0f * Scale, TopCenterY + 9.0f * Scale, SmallFont, Scale * 0.88f);
+
+			const float BarX = BossX + 14.0f;
+			const float BarY = TopCenterY + 34.0f * Scale;
+			const float BarW = BossW - 28.0f;
+			const float BarH = 11.0f * Scale;
+			DrawRect(FLinearColor(0.10f, 0.04f, 0.04f, 1.0f), BarX, BarY, BarW, BarH);
+			DrawRect(BossRatio > 0.33f ? Amber : Danger, BarX, BarY, BarW * BossRatio, BarH);
+			DrawRect(Danger, BarX, BarY, BarW * FMath::Min(BossRatio, 0.33f), BarH);
+			TopCenterY += BossH + 8.0f;
+		}
+	}
+
+	// ---- TOP-CENTER: DYNAMIC SHIPBOARD EVENT TICKER ----
+	{
+		FString ActiveEventTitle;
+		int32 ActiveEventSeconds = 0;
+		const AProximaGameState* RaidGameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+		if (RaidGameState && RaidGameState->GetActiveDynamicEvent().bActive &&
+			!RaidGameState->GetActiveDynamicEvent().DisplayName.IsEmpty())
+		{
+			ActiveEventTitle = RaidGameState->GetActiveDynamicEvent().DisplayName;
+			ActiveEventSeconds = FMath::Max(0, FMath::RoundToInt(RaidGameState->GetActiveDynamicEvent().RemainingSeconds));
+		}
+		else if (!Beta.WorldEvents.IsEmpty())
+		{
+			ActiveEventTitle = Beta.WorldEvents[0].Title;
+			ActiveEventSeconds = Beta.WorldEvents[0].RemainingSeconds;
+		}
+		if (!ActiveEventTitle.IsEmpty())
+		{
+			const float EvW = FMath::Clamp(W * 0.42f, 340.0f, 600.0f);
+			const float EvH = 30.0f * Scale;
+			const float EvX = (W - EvW) * 0.5f;
+			DrawRect(FLinearColor(0.020f, 0.036f, 0.048f, 0.90f), EvX, TopCenterY, EvW, EvH);
+			DrawRect(Amber, EvX, TopCenterY, 4.0f, EvH);
+			DrawRect(Cyan, EvX + EvW - 3.0f, TopCenterY, 3.0f, EvH);
+			const FString EventLine = FString::Printf(TEXT("SHIPBOARD EVENT: %s (%ds)"),
+				*ActiveEventTitle.Left(42), ActiveEventSeconds);
+			DrawLocalizedHudText(EventLine, Amber, EvX + 12.0f, TopCenterY + 7.0f * Scale, SmallFont, Scale * 0.88f);
+			TopCenterY += EvH + 6.0f;
+		}
+	}
+
+	// ---- TOP-LEFT: COMPACT TELEMETRY, VERTICALITY DECK INDICATOR & DISPATCH STATUS ----
 	{
 		const float Tx = 20.0f;
 		float Ty = 18.0f;
@@ -1715,54 +1962,80 @@ void AProximaRaidHUD::DrawTacticalRaidHud(UCanvas& InCanvas, const FProximaRaidH
 			? FProximaRaidHUDStatus::ShipboardNpcStatusText(NpcStatus)
 			: FProximaRaidHUDStatus::ProviderReadinessText(GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr);
 
-		const float BoxW = 340.0f * Scale;
+		const float BoxW = 352.0f * Scale;
 		const float BoxH = 44.0f * Scale;
 		DrawRect(PanelBg, Tx, Ty, BoxW, BoxH);
 		DrawRect(NpcStatus == EProximaShipboardNpcStatus::Eliminated ? Danger : Cyan, Tx, Ty, 3.0f, BoxH);
-		DrawText(LocalizeRaidHudText(this, Status.RaidText()).ToUpper(), Primary, Tx + 10.0f, Ty + 5.0f * Scale, SmallFont, Scale * 0.90f);
+		DrawLocalizedHudText(Status.RaidText(), Primary, Tx + 10.0f, Ty + 5.0f * Scale, SmallFont, Scale * 0.90f);
 		DrawText(DispatchStatus, NpcStatus == EProximaShipboardNpcStatus::Eliminated ? Danger : Emerald,
 			Tx + 10.0f, Ty + 22.0f * Scale, SmallFont, Scale * 0.85f);
-		Ty += BoxH + 6.0f;
+		Ty += BoxH + 5.0f;
+
+		// Verticality / Deck Indicator badge (computed directly from player pawn Z + current sector name).
+		const FString SectorName = FProximaRaidHUDStatus::ResolveCurrentSectorName(GetWorld());
+		const float PawnZ = Character ? Character->GetActorLocation().Z : 0.0f;
+		const FString DeckLabel = FProximaRaidHUDStatus::FormatDeckIndicator(PawnZ);
+		const float DeckH = 38.0f * Scale;
+		DrawRect(PanelBg, Tx, Ty, BoxW, DeckH);
+		DrawRect(Amber, Tx, Ty, 3.0f, DeckH);
+		DrawText(FString::Printf(TEXT("SECTOR: %s"), *SectorName.Left(30)), Cyan, Tx + 10.0f, Ty + 4.0f * Scale, SmallFont, Scale * 0.84f);
+		DrawLocalizedHudText(DeckLabel, Amber, Tx + 10.0f, Ty + 19.0f * Scale, SmallFont, Scale * 0.86f);
+		Ty += DeckH + 6.0f;
 
 		if (Status.bLocalViewUnavailable)
 		{
 			DrawRect(FLinearColor(0.30f, 0.14f, 0.04f, 0.92f), Tx, Ty, BoxW, 22.0f * Scale);
-			DrawText(LocalizeRaidHudText(this, TEXT("Local view unavailable. Move clear; interaction or firing may be blocked.")),
+			DrawLocalizedHudText(TEXT("Local view unavailable. Move clear; interaction or firing may be blocked."),
 				Amber, Tx + 8.0f, Ty + 3.0f * Scale, SmallFont, Scale * 0.85f);
 			Ty += 26.0f * Scale;
 		}
 		if (!Status.ReloadResolutionText().IsEmpty())
 		{
-			DrawText(LocalizeRaidHudText(this, Status.ReloadResolutionText()), Amber, Tx + 4.0f, Ty, SmallFont, Scale * 0.86f);
+			DrawLocalizedHudText(Status.ReloadResolutionText(), Amber, Tx + 4.0f, Ty, SmallFont, Scale * 0.86f);
 			Ty += 18.0f * Scale;
 		}
 		if (!Status.ExtractionSettlementText().IsEmpty())
 		{
-			DrawText(LocalizeRaidHudText(this, Status.ExtractionSettlementText()), Cyan, Tx + 4.0f, Ty, SmallFont, Scale * 0.86f);
+			DrawLocalizedHudText(Status.ExtractionSettlementText(), Cyan, Tx + 4.0f, Ty, SmallFont, Scale * 0.86f);
 			Ty += 18.0f * Scale;
 		}
 		if (!LastInteractionFeedback.IsEmpty())
 		{
-			DrawText(LocalizeRaidHudText(this, LastInteractionFeedback), Muted, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
+			DrawLocalizedHudText(LastInteractionFeedback, Muted, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
 			Ty += 17.0f * Scale;
 		}
 		if (!LastWeaponFeedback.IsEmpty())
 		{
-			DrawText(LocalizeRaidHudText(this, LastWeaponFeedback), Muted, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
+			DrawLocalizedHudText(LastWeaponFeedback, Muted, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
 			Ty += 17.0f * Scale;
 		}
 		if (!LastLootFeedback.IsEmpty())
 		{
-			DrawText(LocalizeRaidHudText(this, LastLootFeedback), Cyan, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
+			DrawLocalizedHudText(LastLootFeedback, Cyan, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
 		}
 	}
 
-	// ---- BOTTOM-LEFT: VITAL PANEL (HEALTH BAR + STANCE BADGE + THREAT) ----
+	// ---- BOTTOM-LEFT: VOICE CHANNEL BADGE + VITAL PANEL (HEALTH BAR + STANCE BADGE + THREAT) ----
 	{
 		const float Vw = 270.0f * Scale;
 		const float Vh = 90.0f * Scale;
 		const float Vx = 24.0f;
 		const float Vy = H - Vh - 24.0f;
+
+		// Compact Voice Channel Indicator badge directly above the vital panel.
+		const float VoiceH = 24.0f * Scale;
+		const float VoiceY = Vy - VoiceH - 6.0f;
+		const bool bVoiceMuted = Beta.Voice.Channel.Equals(TEXT("muted"), ESearchCase::IgnoreCase) ||
+			Beta.Voice.Channel.Equals(TEXT("mute"), ESearchCase::IgnoreCase);
+		const FString VoiceBadge = bVoiceMuted ? TEXT("VOICE: MUTED [V]")
+			: Beta.Voice.Channel.Equals(TEXT("squad"), ESearchCase::IgnoreCase) ? TEXT("VOICE: SQUAD [V]")
+			: Beta.Voice.Channel.Equals(TEXT("guild"), ESearchCase::IgnoreCase) ? TEXT("VOICE: GUILD [V]")
+			: TEXT("VOICE: PROXIMITY [V]");
+		DrawRect(PanelBg, Vx, VoiceY, Vw, VoiceH);
+		DrawRect(bVoiceMuted ? Danger : Emerald, Vx, VoiceY, 4.0f, VoiceH);
+		DrawLocalizedHudText(VoiceBadge, bVoiceMuted ? Danger : Emerald, Vx + 12.0f, VoiceY + 5.0f * Scale, SmallFont, Scale * 0.84f);
+		DrawText(Beta.Voice.bPushToTalk ? TEXT("PTT") : TEXT("OPEN"), Muted, Vx + Vw - 42.0f * Scale, VoiceY + 5.0f * Scale, SmallFont, Scale * 0.78f);
+
 		DrawRect(PanelBg, Vx, Vy, Vw, Vh);
 
 		const float HealthRatio = (Status.bHasHealth && !Status.bEliminated && Status.MaxHealth > 0.0f)
@@ -1987,19 +2260,20 @@ void AProximaRaidHUD::DrawPauseMenu(UCanvas& InCanvas)
 		DrawRect(Cyan, CtrlX, CardY, CtrlW, 3.0f);
 		DrawText(TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 18.0f, CardY + 18.0f * Scale, Font, Scale * 0.78f);
 		const TCHAR* BindLines[] = {
-			TEXT("WASD  —  Move      |    Mouse  —  Look / Aim"),
-			TEXT("Shift  —  Run      |    Alt  —  Walk"),
-			TEXT("C  —  Crouch       |    Z / Ctrl  —  Prone / Crawl"),
-			TEXT("Space  —  Stand    |    E  —  Interact / Doors / Talk"),
-			TEXT("LMB  —  Fire       |    R  —  Reload"),
-			TEXT("L  —  Handlamp     |    H  —  Seal Patch"),
-			TEXT("F / Tab  —  Loot   |    F1  —  Settings   |   Esc  —  Pause")
+			TEXT("WASD / L-Stick  —  Move   |   Mouse / R-Stick  —  Look"),
+			TEXT("Shift / L3  —  Run        |   Alt  —  Walk"),
+			TEXT("C / B  —  Crouch          |   Z / Ctrl  —  Prone / Crawl"),
+			TEXT("Space / A  —  Stand       |   E / X  —  Interact / Talk"),
+			TEXT("LMB / RT  —  Fire         |   R / Hold X  —  Reload"),
+			TEXT("L / D-Up  —  Handlamp     |   H / D-Down  —  Seal Patch"),
+			TEXT("V  —  Voice Channel       |   Tab / View  —  Loot"),
+			TEXT("F1 / Start  —  Settings   |   Esc / B  —  Pause / Back")
 		};
-		float Cy = CardY + 66.0f * Scale;
+		float Cy = CardY + 62.0f * Scale;
 		for (const TCHAR* Line : BindLines)
 		{
-			DrawText(Line, Primary, CtrlX + 18.0f, Cy, SmallFont, Scale * 0.92f);
-			Cy += 34.0f * Scale;
+			DrawText(Line, Primary, CtrlX + 18.0f, Cy, SmallFont, Scale * 0.88f);
+			Cy += 30.0f * Scale;
 		}
 	}
 }
@@ -2059,22 +2333,27 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 	DrawRect(Amber, PanelX, PanelY, PanelW, 3.0f);
 
 	float Cy = PanelY + 12.0f * Scale;
-	DrawText(LocalizeRaidHudText(this, TEXT("LOOT - LAST SERVER VIEW")), Amber, PanelX + 14.0f, Cy, MedFont, Scale * 0.76f);
+	auto DrawLocalizedLootLine = [this](FString Line, const FLinearColor& Color, float X, float YPos, UFont* InFont, float InScale)
+	{
+		Line = LocalizeRaidHudText(this, Line);
+		DrawText(Line, Color, X, YPos, InFont, InScale);
+	};
+	DrawLocalizedLootLine(TEXT("LOOT - LAST SERVER VIEW"), Amber, PanelX + 14.0f, Cy, MedFont, Scale * 0.76f);
 	Cy += 28.0f * Scale;
-	DrawText(TEXT("[Up/Down] Select   [Enter] Take   [Tab / Esc] Close"), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.85f);
+	DrawText(TEXT("[Up/Down / D-Pad] Select   [Enter / A] Take   [Tab / Esc / B] Close"), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.84f);
 	Cy += 24.0f * Scale;
 
 	TArray<FProximaLootViewItem> Items;
 	if (!GetLootSnapshot(Items))
 	{
 		SelectedLootItemId.Invalidate();
-		DrawText(LocalizeRaidHudText(this, TEXT("No current view. Close and search again.")), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
+		DrawLocalizedLootLine(TEXT("No current view. Close and search again."), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
 		Cy += 28.0f * Scale;
 	}
 	else if (Items.IsEmpty())
 	{
 		SelectedLootItemId.Invalidate();
-		DrawText(LocalizeRaidHudText(this, TEXT("No items in the last server view.")), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
+		DrawLocalizedLootLine(TEXT("No items in the last server view."), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
 		Cy += 28.0f * Scale;
 	}
 	else
@@ -2082,7 +2361,7 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 		const int32 SelectedIndex = Items.IndexOfByPredicate([this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; });
 		const int32 First = SelectedIndex == INDEX_NONE ? 0 : (SelectedIndex / 6) * 6;
 		const int32 End = FMath::Min(First + 6, Items.Num());
-		DrawText(LocalizeRaidHudText(this, FString::Printf(TEXT("Items %d-%d of %d"), First + 1, End, Items.Num())),
+		DrawLocalizedLootLine(FString::Printf(TEXT("Items %d-%d of %d"), First + 1, End, Items.Num()),
 			Cyan, PanelX + 14.0f, Cy, Font, Scale * 0.90f);
 		Cy += 22.0f * Scale;
 

@@ -45,21 +45,38 @@ function validatePresentation(presentation, enabled, path, projectRoot, add) {
   }
 }
 
+export const CANONICAL_SHIP_MAPS = Object.freeze([
+  { areaId: 'ship_maintenance_bay', filename: 'ship_maintenance_bay.json', mapPackage: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid', displayName: 'Maintenance Bay', phase: 'beginning', coreLayout: true },
+  { areaId: 'ship_transit_concourse', filename: 'ship_transit_concourse.json', mapPackage: '/Game/ShipLayouts/Maps/L_TransitConcourseRaid', displayName: 'Transit Concourse', phase: 'beginning', coreLayout: true },
+  { areaId: 'ship_reclamation_plant', filename: 'ship_reclamation_plant.json', mapPackage: '/Game/ShipLayouts/Maps/L_ReclamationPlantRaid', displayName: 'Reclamation Plant', phase: 'beginning', coreLayout: true },
+  { areaId: 'ship_hydroponics_ring', filename: 'ship_hydroponics_ring.json', mapPackage: '/Game/ShipLayouts/Maps/L_HydroponicsRingRaid', displayName: 'Hydroponics Ring', phase: 'beginning', coreLayout: false },
+  { areaId: 'ship_cargo_spine', filename: 'ship_cargo_spine.json', mapPackage: '/Game/ShipLayouts/Maps/L_CargoSpineRaid', displayName: 'Cargo Spine', phase: 'mid_game', coreLayout: false },
+  { areaId: 'ship_hab_terrace', filename: 'ship_hab_terrace.json', mapPackage: '/Game/ShipLayouts/Maps/L_HabTerraceRaid', displayName: 'Habitat Terrace', phase: 'mid_game', coreLayout: false },
+  { areaId: 'ship_medbay_quarantine', filename: 'ship_medbay_quarantine.json', mapPackage: '/Game/ShipLayouts/Maps/L_MedbayQuarantineRaid', displayName: 'Medbay Quarantine', phase: 'mid_game', coreLayout: false },
+  { areaId: 'ship_agronomy_vault', filename: 'ship_agronomy_vault.json', mapPackage: '/Game/ShipLayouts/Maps/L_AgronomyVaultRaid', displayName: 'Agronomy Vault', phase: 'mid_game', coreLayout: false },
+  { areaId: 'ship_reactor_annulus', filename: 'ship_reactor_annulus.json', mapPackage: '/Game/ShipLayouts/Maps/L_ReactorAnnulusRaid', displayName: 'Reactor Annulus', phase: 'end_game', coreLayout: false },
+  { areaId: 'ship_security_citadel', filename: 'ship_security_citadel.json', mapPackage: '/Game/ShipLayouts/Maps/L_SecurityCitadelRaid', displayName: 'Security Citadel', phase: 'end_game', coreLayout: false },
+  { areaId: 'ship_cryo_vaults', filename: 'ship_cryo_vaults.json', mapPackage: '/Game/ShipLayouts/Maps/L_CryoVaultsRaid', displayName: 'Cryo Vaults', phase: 'end_game', coreLayout: false },
+  { areaId: 'ship_command_deck', filename: 'ship_command_deck.json', mapPackage: '/Game/ShipLayouts/Maps/L_CommandDeckRaid', displayName: 'Command Deck', phase: 'end_game', coreLayout: false },
+]);
+
+const CANONICAL_MAP_BY_ID = new Map(CANONICAL_SHIP_MAPS.map((entry) => [entry.areaId, entry]));
+
 function loadLayouts(layoutsDir, add) {
   const layouts = new Map();
-  for (const [areaId, filename, mapPackage] of [
-    ['ship_maintenance_bay', 'ship_maintenance_bay.json', '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid'],
-    ['ship_transit_concourse', 'ship_transit_concourse.json', '/Game/ShipLayouts/Maps/L_TransitConcourseRaid'],
-    ['ship_reclamation_plant', 'ship_reclamation_plant.json', '/Game/ShipLayouts/Maps/L_ReclamationPlantRaid'],
-  ]) {
+  for (const { areaId, filename, mapPackage, coreLayout } of CANONICAL_SHIP_MAPS) {
+    const filePath = join(layoutsDir, filename);
+    if (!coreLayout && !existsSync(filePath)) {
+      continue;
+    }
     try {
-      const layout = JSON.parse(readFileSync(join(layoutsDir, filename), 'utf8'));
+      const layout = JSON.parse(readFileSync(filePath, 'utf8'));
       if (layout.schema_version !== 1 || layout.area_id !== areaId || !Array.isArray(layout.markers)) {
         add(`layouts.${filename}`, 'layout.invalid', 'ship layout schema, area id, or markers are invalid');
         continue;
       }
       if (layout.map !== mapPackage) {
-        add(`layouts.${filename}`, 'layout.map_allowlist', 'layout package must match the exact first-playable ship map allowlist');
+        add(`layouts.${filename}`, 'layout.map_allowlist', 'layout package must match the exact canonical ship map allowlist');
       }
       layouts.set(areaId, layout);
     } catch (error) {
@@ -118,11 +135,24 @@ export function validateShipboardCatalog(document, {
   const goalById = new Map((document.goals ?? []).map((goal) => [goal?.goal_id, goal]));
   const layouts = loadLayouts(layoutsDir, add);
 
+  for (const canonicalMap of CANONICAL_SHIP_MAPS) {
+    const areaId = canonicalMap.areaId;
+    if (!(document.missions ?? []).some((mission) => mission?.map_id === areaId)) {
+      add(`maps.${areaId}`, 'mission.coverage_missing', 'each canonical ship area must have an offered safe-return mission');
+    }
+    if ((document.loot_sources ?? []).filter((source) => source?.map_id === areaId).length < 2) {
+      add(`maps.${areaId}`, 'loot.coverage_missing', 'each canonical ship area must define at least two loot sources');
+    }
+    if (!(document.encounters ?? []).some((encounter) => encounter?.map_id === areaId)) {
+      add(`maps.${areaId}`, 'encounter.coverage_missing', 'each canonical ship area must define at least one guard encounter');
+    }
+    if ((document.extractions ?? []).filter((entry) => entry?.map_id === areaId).length !== 2) {
+      add(`maps.${areaId}`, 'extraction.map_coverage', 'each canonical ship area must define exactly two extraction endpoints');
+    }
+  }
+
   for (const [areaId, layout] of layouts) {
     const file = `layouts.${areaId}`;
-    if (!(document.missions ?? []).some((mission) => mission?.map_id === areaId)) {
-      add(file, 'mission.coverage_missing', 'each first-playable ship area must have an offered safe-return mission');
-    }
     if (layout.catalog_reference?.path !== 'content/game/shipboard-catalog.json'
       || layout.catalog_reference?.catalog_id !== document.catalog_id
       || layout.catalog_reference?.catalog_version !== document.catalog_version) {
@@ -268,10 +298,11 @@ export function validateShipboardCatalog(document, {
   }
 
   for (const [index, source] of (document.loot_sources ?? []).entries()) {
+    const canonicalMap = CANONICAL_MAP_BY_ID.get(source?.map_id);
     const layout = layouts.get(source?.map_id);
     const marker = layout?.markers?.find((candidate) => candidate.name === source?.marker_id);
-    if (!layout) add(`$.loot_sources[${index}].map_id`, 'ref.unresolved', `unknown authored map ${source?.map_id}`);
-    else if (marker?.kind !== 'loot') add(`$.loot_sources[${index}].marker_id`, 'marker.invalid', 'loot source must bind to an authored loot marker');
+    if (!canonicalMap) add(`$.loot_sources[${index}].map_id`, 'ref.unresolved', `unknown authored map ${source?.map_id}`);
+    else if (layout && marker?.kind !== 'loot') add(`$.loot_sources[${index}].marker_id`, 'marker.invalid', 'loot source must bind to an authored loot marker');
     for (const [itemIndex, lootItem] of (source?.items ?? []).entries()) {
       const item = itemById.get(lootItem?.definition_id);
       if (!item) add(`$.loot_sources[${index}].items[${itemIndex}].definition_id`, 'ref.unresolved', `unknown item ${lootItem?.definition_id}`);
@@ -283,14 +314,15 @@ export function validateShipboardCatalog(document, {
 
   for (const [index, encounter] of (document.encounters ?? []).entries()) {
     if (!isRecord(encounter)) continue;
+    const canonicalMap = CANONICAL_MAP_BY_ID.get(encounter.map_id);
     const layout = layouts.get(encounter.map_id);
     const markers = new Map((layout?.markers ?? []).map((marker) => [marker.name, marker]));
-    if (!layout) add(`$.encounters[${index}].map_id`, 'ref.unresolved', `unknown authored map ${encounter.map_id}`);
-    if (markers.get(encounter.post_marker)?.kind !== 'guard') {
+    if (!canonicalMap) add(`$.encounters[${index}].map_id`, 'ref.unresolved', `unknown authored map ${encounter.map_id}`);
+    if (layout && markers.get(encounter.post_marker)?.kind !== 'guard') {
       add(`$.encounters[${index}].post_marker`, 'marker.invalid', 'guard post must bind to an authored guard marker');
     }
     for (const [waypointIndex, markerId] of (encounter.waypoint_markers ?? []).entries()) {
-      if (markers.get(markerId)?.kind !== 'patrol') {
+      if (layout && markers.get(markerId)?.kind !== 'patrol') {
         add(`$.encounters[${index}].waypoint_markers[${waypointIndex}]`, 'marker.invalid', 'guard waypoint must bind to an authored patrol marker');
       }
     }
@@ -361,25 +393,30 @@ export function validateShipboardCatalog(document, {
 
   const extractionIds = new Set();
   for (const [index, extraction] of (document.extractions ?? []).entries()) {
+    const canonicalMap = CANONICAL_MAP_BY_ID.get(extraction?.map_id);
     const layout = layouts.get(extraction?.map_id);
     const marker = layout?.markers?.find((candidate) => candidate.name === extraction?.marker_id);
     const expectedId = layout?.runtime_contracts?.extraction_endpoint_ids?.[extraction?.marker_id];
-    if (!layout) add(`$.extractions[${index}].map_id`, 'ref.unresolved', `unknown authored map ${extraction?.map_id}`);
-    else if (marker?.kind !== 'extraction' || expectedId !== extraction.endpoint_id) {
+    if (!canonicalMap) add(`$.extractions[${index}].map_id`, 'ref.unresolved', `unknown authored map ${extraction?.map_id}`);
+    else if (layout && (marker?.kind !== 'extraction' || expectedId !== extraction.endpoint_id)) {
       add(`$.extractions[${index}]`, 'extraction.marker_binding', 'endpoint id and marker must match the source ship layout');
     }
-    if (extraction?.radius_cm !== layout?.runtime_contracts?.extraction_radius_cm
-      || extraction?.hold_seconds !== layout?.runtime_contracts?.extraction_hold_seconds) {
+    const expectedRadius = layout?.runtime_contracts?.extraction_radius_cm ?? 250;
+    const expectedHold = layout?.runtime_contracts?.extraction_hold_seconds ?? 8;
+    if (extraction?.radius_cm !== expectedRadius || extraction?.hold_seconds !== expectedHold) {
       add(`$.extractions[${index}]`, 'extraction.tuning_mismatch', 'endpoint tuning must match the source ship layout');
     }
     extractionIds.add(extraction?.endpoint_id);
   }
-  if (extractionIds.size !== 6) add('$.extractions', 'extraction.count', 'the three authored maps must provide six unique extraction endpoints');
+  if (extractionIds.size !== CANONICAL_SHIP_MAPS.length * 2) {
+    add('$.extractions', 'extraction.count', `the ${CANONICAL_SHIP_MAPS.length} canonical maps must provide ${CANONICAL_SHIP_MAPS.length * 2} unique extraction endpoints`);
+  }
 
   for (const [index, mission] of (document.missions ?? []).entries()) {
     if (!isRecord(mission)) continue;
     const goal = goalById.get(mission.goal_id);
     const provider = providerById.get(mission.npc_provider_id);
+    const canonicalMap = CANONICAL_MAP_BY_ID.get(mission.area_id);
     const layout = layouts.get(mission.area_id);
     if (!goal || goal.objective_id !== mission.objective_id || goal.event_type !== mission.event_type) {
       add(`$.missions[${index}].goal_id`, 'mission.goal_binding', 'mission objective and event must match a source-controlled quest goal');
@@ -387,7 +424,8 @@ export function validateShipboardCatalog(document, {
     if (!provider || provider.provider_id !== document.provider_id || !provider.mission_ids?.includes(mission.mission_id)) {
       add(`$.missions[${index}].npc_provider_id`, 'mission.provider_binding', 'mission must be offered by its authored NPC provider');
     }
-    if (!layout || mission.map_id !== mission.area_id || mission.map_package !== layout.map) {
+    if (!canonicalMap || mission.map_id !== mission.area_id
+      || (layout ? mission.map_package !== layout.map : mission.map_package !== canonicalMap.mapPackage)) {
       add(`$.missions[${index}].map_package`, 'mission.map_binding', 'mission must match an authored ship layout and package');
     }
     const expectedEvent = typeof mission.map_id === 'string' && mission.map_id.startsWith('ship_')

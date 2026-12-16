@@ -1,7 +1,17 @@
 {
   "schema_version": 1,
   "area_id": "ship_transit_concourse",
+  "display_name": "Transit Concourse",
   "map": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
+  "style": "clean",
+  "tier": "beginning",
+  "bosses": [
+    "boss.marshal_orlov"
+  ],
+  "dimensions_km": [
+    0.312,
+    0.264
+  ],
   "catalog_reference": {
     "path": "content/game/shipboard-catalog.json",
     "catalog_id": "proxima.shipboard.first_playable",
@@ -11,226 +21,3110 @@
     "guard_encounters": {
       "GuardPost": "shipboard.encounter.transit_watch"
     },
+    "boss_encounters": {
+      "BossPost": "boss.marshal_orlov"
+    },
     "loot_sources": {
       "PrimaryManifest": "shipboard.loot.transit_primary_manifest",
       "OptionalParcel": "shipboard.loot.transit_optional_parcel"
     },
     "npc_providers": {}
   },
-  "description": "Enclosed transfer concourse with a broad public route, screened parallel service passage, and offset cargo alcoves.",
+  "description": "Three-story enclosed passenger transfer concourse (0.312 x 0.264 km) with a grand public spine, screened parallel luggage corridors, upper boarding mezzanines, signal catwalks, and crouchable utility conduits.",
   "floor": {
     "center": [
-      3200,
-      1300,
-      -50
+      15600,
+      13200,
+      -25
     ],
     "size": [
-      6400,
-      2600,
-      100
+      31200,
+      26400,
+      50
+    ]
+  },
+  "verticality": {
+    "stories": 3,
+    "story_height_cm": 450,
+    "total_height_cm": 1350,
+    "decks": [
+      {
+        "deck_index": 0,
+        "name": "Deck0_MainFloor",
+        "z_cm": 0,
+        "slabs": [
+          {
+            "name": "ShipDeck",
+            "center": [
+              15600,
+              13200,
+              -25
+            ],
+            "size": [
+              31200,
+              26400,
+              50
+            ]
+          }
+        ]
+      },
+      {
+        "deck_index": 1,
+        "name": "Deck1_Mezzanine",
+        "z_cm": 450,
+        "slabs": [
+          {
+            "name": "Deck1_WestMezzanine",
+            "center": [
+              4200,
+              13200,
+              425
+            ],
+            "size": [
+              6000,
+              14400,
+              50
+            ]
+          },
+          {
+            "name": "Deck1_EastMezzanine",
+            "center": [
+              27000,
+              13200,
+              425
+            ],
+            "size": [
+              6000,
+              14400,
+              50
+            ]
+          },
+          {
+            "name": "Deck1_NorthBalcony",
+            "center": [
+              15600,
+              19200,
+              425
+            ],
+            "size": [
+              16800,
+              2400,
+              50
+            ]
+          },
+          {
+            "name": "Deck1_SouthBalcony",
+            "center": [
+              15600,
+              7200,
+              425
+            ],
+            "size": [
+              16800,
+              2400,
+              50
+            ]
+          }
+        ]
+      },
+      {
+        "deck_index": 2,
+        "name": "Deck2_OverheadGantries",
+        "z_cm": 900,
+        "slabs": []
+      }
+    ],
+    "ramps": [
+      {
+        "name": "Ramp_D0_D1_SouthWest",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          10200,
+          8850,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 270,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D0_D1_SouthEast",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          21000,
+          8850,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 270,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D0_D1_NorthWest",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          10200,
+          17550,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 90,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D0_D1_NorthEast",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          21000,
+          17550,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 90,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_NorthWest",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          9000,
+          19200,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 0,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_NorthEast",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          22200,
+          19200,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 180,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_SouthWest",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          9000,
+          7200,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 0,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_SouthEast",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          22200,
+          7200,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 180,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      }
+    ],
+    "gantries": [
+      {
+        "name": "Gantry_D2_NorthSpan_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9900,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          10500,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11100,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11700,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12300,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_10",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          15900,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_11",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          16500,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18300,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18900,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_19",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          21300,
+          19200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9900,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          10500,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11100,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11700,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12300,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_10",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          15900,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_11",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          16500,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18300,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18900,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_19",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          21300,
+          7200,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9900,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          10500,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11100,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11700,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12300,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_10",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          15900,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_11",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          16500,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18300,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18900,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_19",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          21300,
+          13800,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          7500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          8100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          8700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          11700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          12300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          12900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_10",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          13500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_11",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          14100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          14700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          15300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          15900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          16500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          17100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          17700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          18300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_19",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          18900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          21600,
+          7500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          8100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          8700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          11700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          12300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          12900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_10",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          21600,
+          13500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_11",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          21600,
+          14100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          14700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          15300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          15900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          16500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          17100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          17700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21600,
+          18300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_19",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          21600,
+          18900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          16200,
+          7500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          8100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          8700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          11700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          12300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          12900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_10",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          16200,
+          13500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_11",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          16200,
+          14100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          14700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          15300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          15900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          16500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          17100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          17700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16200,
+          18300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_19",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          16200,
+          18900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      }
+    ],
+    "scaffolding": [
+      {
+        "name": "Scaffold_NW_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          18900,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NW_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          18900,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NE_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          21300,
+          18900,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NE_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          21300,
+          18900,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SW_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          7500,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SW_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          7500,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SE_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          21300,
+          7500,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SE_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          21300,
+          7500,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidNorth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          16200,
+          18900,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidNorth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          16200,
+          18900,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidSouth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          16200,
+          7500,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidSouth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          16200,
+          7500,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      }
+    ],
+    "vents_conduits": [
+      {
+        "name": "Vent_D0_WestFlank_South",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          7200,
+          11400,
+          80
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          6850,
+          11400,
+          0
+        ],
+        "exit_point": [
+          7550,
+          11400,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D0_EastFlank_South",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          24000,
+          11400,
+          80
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          23650,
+          11400,
+          0
+        ],
+        "exit_point": [
+          24350,
+          11400,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D0_NorthService_Mid",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          16200,
+          20400,
+          80
+        ],
+        "yaw": 90,
+        "size": [
+          180,
+          600,
+          160
+        ],
+        "entry_point": [
+          16200,
+          20050,
+          0
+        ],
+        "exit_point": [
+          16200,
+          20750,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D0_SouthBay_Mid",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          16200,
+          6000,
+          80
+        ],
+        "yaw": 90,
+        "size": [
+          180,
+          600,
+          160
+        ],
+        "entry_point": [
+          16200,
+          5650,
+          0
+        ],
+        "exit_point": [
+          16200,
+          6350,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D1_WestMezzanine_Bypass",
+        "deck": 1,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          6000,
+          13800,
+          530
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          5650,
+          13800,
+          450
+        ],
+        "exit_point": [
+          6350,
+          13800,
+          450
+        ]
+      },
+      {
+        "name": "Vent_D1_EastMezzanine_Bypass",
+        "deck": 1,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          25200,
+          13800,
+          530
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          24850,
+          13800,
+          450
+        ],
+        "exit_point": [
+          25550,
+          13800,
+          450
+        ]
+      }
     ]
   },
   "walls": [
     {
       "name": "HullSouth",
       "center": [
-        3200,
-        25,
-        300
+        15600,
+        30,
+        675
       ],
       "size": [
-        6400,
-        50,
-        600
-      ]
+        31200,
+        60,
+        1350
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
     },
     {
       "name": "HullNorth",
       "center": [
-        3200,
-        2575,
-        300
+        15600,
+        26370,
+        675
       ],
       "size": [
-        6400,
-        50,
-        600
-      ]
+        31200,
+        60,
+        1350
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
     },
     {
       "name": "HullWest",
       "center": [
-        25,
-        1300,
-        300
+        30,
+        13200,
+        675
       ],
       "size": [
-        50,
-        2600,
-        600
-      ]
+        60,
+        26400,
+        1350
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
     },
     {
       "name": "HullEast",
       "center": [
-        6375,
-        1300,
-        300
+        31170,
+        13200,
+        675
       ],
       "size": [
-        50,
-        2600,
-        600
-      ]
+        60,
+        26400,
+        1350
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
     },
     {
-      "name": "WestDividerSouth",
+      "name": "WestEntryBulkhead_Seg00",
       "center": [
-        1900,
-        350,
-        300
+        7200,
+        2400,
+        225
       ],
       "size": [
-        50,
-        700,
-        600
-      ]
+        60,
+        2400,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
     },
     {
-      "name": "WestDividerCenter",
+      "name": "WestEntryBulkhead_Seg01",
       "center": [
-        1900,
-        1275,
-        300
+        7200,
+        6600,
+        225
       ],
       "size": [
-        50,
-        550,
-        600
-      ]
+        60,
+        3600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
     },
     {
-      "name": "WestDividerNorth",
+      "name": "EntryDoorSouth_JambA",
       "center": [
-        1900,
-        2250,
-        300
+        7200,
+        8625,
+        225
       ],
       "size": [
-        50,
-        700,
-        600
-      ]
-    },
-    {
-      "name": "ServiceScreenWest",
-      "center": [
-        1487.5,
-        1950,
-        300
-      ],
-      "size": [
-        2975,
-        50,
-        600
-      ]
-    },
-    {
-      "name": "ServiceScreenMiddle",
-      "center": [
-        3962.5,
-        1950,
-        300
-      ],
-      "size": [
-        1375,
-        50,
-        600
-      ]
-    },
-    {
-      "name": "ServiceScreenEastLower",
-      "center": [
-        5200,
-        1950,
-        300
-      ],
-      "size": [
-        500,
-        50,
-        600
-      ]
-    },
-    {
-      "name": "ServiceScreenEastUpper",
-      "center": [
-        6075,
-        1950,
-        300
-      ],
-      "size": [
-        650,
-        50,
-        600
-      ]
-    },
-    {
-      "name": "CargoNookSouthLower",
-      "center": [
-        4400,
-        225,
-        300
-      ],
-      "size": [
-        50,
+        60,
         450,
-        600
-      ]
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorSouth"
     },
     {
-      "name": "CargoNookSouthUpper",
+      "name": "EntryDoorSouth_JambB",
       "center": [
-        4400,
-        900,
-        300
+        7200,
+        9375,
+        225
       ],
       "size": [
-        50,
-        300,
-        600
-      ]
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorSouth"
     },
     {
-      "name": "CargoNookNorthLower",
+      "name": "WestEntryBulkhead_Seg02",
       "center": [
-        4400,
-        1425,
-        300
+        7200,
+        13800,
+        225
       ],
       "size": [
-        50,
-        150,
-        600
-      ]
+        60,
+        8400,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
     },
     {
-      "name": "CargoNookNorthUpper",
+      "name": "EntryDoorNorth_JambA",
       "center": [
-        4400,
-        2200,
-        300
+        7200,
+        18225,
+        225
       ],
       "size": [
-        50,
-        800,
-        600
-      ]
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorNorth"
     },
     {
-      "name": "ConcourseCoverA",
+      "name": "EntryDoorNorth_JambB",
       "center": [
-        3000,
-        950,
+        7200,
+        18975,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorNorth"
+    },
+    {
+      "name": "WestEntryBulkhead_Seg03",
+      "center": [
+        7200,
+        19800,
+        225
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg00",
+      "center": [
+        24000,
+        2400,
+        225
+      ],
+      "size": [
+        60,
+        2400,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg01",
+      "center": [
+        24000,
+        6600,
+        225
+      ],
+      "size": [
+        60,
+        3600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultDoorSouth_JambA",
+      "center": [
+        24000,
+        8625,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorSouth"
+    },
+    {
+      "name": "EastVaultDoorSouth_JambB",
+      "center": [
+        24000,
+        9375,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorSouth"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg02",
+      "center": [
+        24000,
+        13800,
+        225
+      ],
+      "size": [
+        60,
+        8400,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultDoorNorth_JambA",
+      "center": [
+        24000,
+        18225,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorNorth"
+    },
+    {
+      "name": "EastVaultDoorNorth_JambB",
+      "center": [
+        24000,
+        18975,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorNorth"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg03",
+      "center": [
+        24000,
+        19800,
+        225
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg00",
+      "center": [
+        1800,
+        20400,
+        225
+      ],
+      "size": [
+        1200,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg01",
+      "center": [
+        6600,
+        20400,
+        225
+      ],
+      "size": [
+        6000,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "ServiceDoorWest_JambA",
+      "center": [
+        9825,
+        20400,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorWest"
+    },
+    {
+      "name": "ServiceDoorWest_JambB",
+      "center": [
+        10575,
+        20400,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorWest"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg02",
+      "center": [
+        16200,
+        20400,
+        225
+      ],
+      "size": [
+        10800,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "ServiceDoorEast_JambA",
+      "center": [
+        21825,
+        20400,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorEast"
+    },
+    {
+      "name": "ServiceDoorEast_JambB",
+      "center": [
+        22575,
+        20400,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorEast"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg03",
+      "center": [
+        25200,
+        20400,
+        225
+      ],
+      "size": [
+        4800,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg04",
+      "center": [
+        29400,
+        20400,
+        225
+      ],
+      "size": [
+        1200,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "SouthBayBulkhead_Seg00",
+      "center": [
+        9600,
+        6000,
+        225
+      ],
+      "size": [
+        2400,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "SouthBayDoorWest_JambA",
+      "center": [
+        11025,
+        6000,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorWest"
+    },
+    {
+      "name": "SouthBayDoorWest_JambB",
+      "center": [
+        11775,
+        6000,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorWest"
+    },
+    {
+      "name": "SouthBayBulkhead_Seg01",
+      "center": [
+        16200,
+        6000,
+        225
+      ],
+      "size": [
+        8400,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "SouthBayDoorEast_JambA",
+      "center": [
+        20625,
+        6000,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorEast"
+    },
+    {
+      "name": "SouthBayDoorEast_JambB",
+      "center": [
+        21375,
+        6000,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorEast"
+    },
+    {
+      "name": "SouthBayBulkhead_Seg02",
+      "center": [
+        22800,
+        6000,
+        225
+      ],
+      "size": [
+        2400,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "AtriumCoverWest",
+      "center": [
+        11400,
+        11400,
         100
       ],
       "size": [
@@ -238,226 +3132,578 @@
         50,
         200
       ],
+      "deck": 0,
       "mesh_role": "cover"
     },
     {
-      "name": "ConcourseCoverB",
+      "name": "AtriumCoverCenter",
       "center": [
-        5100,
-        1450,
+        16200,
+        11400,
         100
       ],
       "size": [
-        350,
+        300,
         50,
         200
       ],
+      "deck": 0,
       "mesh_role": "cover"
+    },
+    {
+      "name": "AtriumCoverEast",
+      "center": [
+        21000,
+        16200,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "SouthBayCover",
+      "center": [
+        16200,
+        4200,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "Deck1_WestBulkhead_Seg00",
+      "center": [
+        6000,
+        9000,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperWestDoorSouth_JambA",
+      "center": [
+        6000,
+        9825,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorSouth"
+    },
+    {
+      "name": "UpperWestDoorSouth_JambB",
+      "center": [
+        6000,
+        10575,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorSouth"
+    },
+    {
+      "name": "Deck1_WestBulkhead_Seg01",
+      "center": [
+        6000,
+        13200,
+        675
+      ],
+      "size": [
+        60,
+        4800,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperWestDoorNorth_JambA",
+      "center": [
+        6000,
+        15825,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorNorth"
+    },
+    {
+      "name": "UpperWestDoorNorth_JambB",
+      "center": [
+        6000,
+        16575,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorNorth"
+    },
+    {
+      "name": "Deck1_WestBulkhead_Seg02",
+      "center": [
+        6000,
+        17400,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "Deck1_EastBulkhead_Seg00",
+      "center": [
+        25200,
+        9000,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperEastDoorSouth_JambA",
+      "center": [
+        25200,
+        9825,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorSouth"
+    },
+    {
+      "name": "UpperEastDoorSouth_JambB",
+      "center": [
+        25200,
+        10575,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorSouth"
+    },
+    {
+      "name": "Deck1_EastBulkhead_Seg01",
+      "center": [
+        25200,
+        13200,
+        675
+      ],
+      "size": [
+        60,
+        4800,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperEastDoorNorth_JambA",
+      "center": [
+        25200,
+        15825,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorNorth"
+    },
+    {
+      "name": "UpperEastDoorNorth_JambB",
+      "center": [
+        25200,
+        16575,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorNorth"
+    },
+    {
+      "name": "Deck1_EastBulkhead_Seg02",
+      "center": [
+        25200,
+        17400,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
     }
   ],
   "doors": [
     {
-      "name": "WestTransferDoor",
+      "name": "EntryDoorSouth",
       "center": [
-        1900,
-        850,
+        7200,
+        9000,
         200
       ],
       "clear_width_cm": 300,
       "clear_height_cm": 400,
-      "axis": "x"
+      "axis": "x",
+      "deck": 0
     },
     {
-      "name": "ServicePassageDoorWest",
+      "name": "EntryDoorNorth",
       "center": [
-        3125,
-        1950,
+        7200,
+        18600,
         200
       ],
       "clear_width_cm": 300,
       "clear_height_cm": 400,
-      "axis": "y"
+      "axis": "x",
+      "deck": 0
     },
     {
-      "name": "ServicePassageDoorEast",
+      "name": "EastVaultDoorSouth",
       "center": [
-        4800,
-        1950,
+        24000,
+        9000,
         200
       ],
       "clear_width_cm": 300,
       "clear_height_cm": 400,
-      "axis": "y"
+      "axis": "x",
+      "deck": 0
     },
     {
-      "name": "ServicePassageDoorEastAlternate",
+      "name": "EastVaultDoorNorth",
       "center": [
-        5600,
-        1950,
+        24000,
+        18600,
         200
       ],
       "clear_width_cm": 300,
       "clear_height_cm": 400,
-      "axis": "y"
+      "axis": "x",
+      "deck": 0
     },
     {
-      "name": "CargoNookDoor",
+      "name": "ServiceDoorWest",
       "center": [
-        4400,
-        1200,
+        10200,
+        20400,
         200
       ],
       "clear_width_cm": 300,
       "clear_height_cm": 400,
-      "axis": "x"
+      "axis": "y",
+      "deck": 0
     },
     {
-      "name": "CargoNookSouthDoor",
+      "name": "ServiceDoorEast",
       "center": [
-        4400,
-        600,
+        22200,
+        20400,
         200
       ],
       "clear_width_cm": 300,
       "clear_height_cm": 400,
-      "axis": "x"
+      "axis": "y",
+      "deck": 0
     },
     {
-      "name": "CargoNookNorthDoor",
+      "name": "SouthBayDoorWest",
       "center": [
-        4400,
-        1650,
+        11400,
+        6000,
         200
       ],
       "clear_width_cm": 300,
       "clear_height_cm": 400,
-      "axis": "x"
+      "axis": "y",
+      "deck": 0
+    },
+    {
+      "name": "SouthBayDoorEast",
+      "center": [
+        21000,
+        6000,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y",
+      "deck": 0
+    },
+    {
+      "name": "UpperWestDoorSouth",
+      "center": [
+        6000,
+        10200,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
+    },
+    {
+      "name": "UpperWestDoorNorth",
+      "center": [
+        6000,
+        16200,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
+    },
+    {
+      "name": "UpperEastDoorSouth",
+      "center": [
+        25200,
+        10200,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
+    },
+    {
+      "name": "UpperEastDoorNorth",
+      "center": [
+        25200,
+        16200,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
     }
   ],
   "markers": [
     {
       "name": "PlayerStart",
       "kind": "spawn",
+      "deck": 0,
       "position": [
-        400,
-        1300,
+        1800,
+        9000,
         100
       ]
     },
     {
-      "name": "ConcourseObservation",
+      "name": "InspectionNook",
       "kind": "observation",
+      "deck": 0,
       "position": [
-        1600,
-        1300,
+        6600,
+        13800,
         100
       ]
     },
     {
       "name": "ServiceEntry",
       "kind": "route",
+      "deck": 0,
       "position": [
-        2500,
-        2200,
+        10200,
+        22200,
         100
       ]
     },
     {
       "name": "ServiceFar",
       "kind": "route",
+      "deck": 0,
       "position": [
-        5100,
-        2200,
+        22200,
+        22200,
         100
       ]
     },
     {
       "name": "GuardPost",
       "kind": "guard",
+      "deck": 0,
       "position": [
-        3150,
-        1050,
+        13800,
+        13800,
         100
       ]
     },
     {
       "name": "GuardPatrolEast",
       "kind": "patrol",
+      "deck": 0,
       "position": [
-        3700,
-        1050,
+        19800,
+        13800,
         100
+      ]
+    },
+    {
+      "name": "BossPost",
+      "kind": "boss",
+      "deck": 1,
+      "boss_id": "boss.marshal_orlov",
+      "position": [
+        25800,
+        13800,
+        550
       ]
     },
     {
       "name": "CivilianPostAnchor",
       "kind": "civilian_post_anchor",
+      "deck": 0,
       "position": [
-        3300,
-        2200,
+        7800,
+        22200,
         100
       ]
     },
     {
       "name": "CivilianRoute01",
       "kind": "civilian_waypoint",
+      "deck": 0,
       "position": [
-        3500,
-        2200,
+        12600,
+        22200,
         100
       ]
     },
     {
       "name": "CivilianRoute02",
       "kind": "civilian_waypoint",
+      "deck": 0,
       "position": [
-        4000,
-        2200,
+        12600,
+        24600,
         100
       ]
     },
     {
       "name": "CivilianRoute03",
       "kind": "civilian_waypoint",
+      "deck": 0,
       "position": [
-        4200,
-        2200,
+        19800,
+        24600,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute04",
+      "kind": "civilian_waypoint",
+      "deck": 0,
+      "position": [
+        24600,
+        22200,
         100
       ]
     },
     {
       "name": "PrimaryManifest",
       "kind": "loot",
+      "deck": 1,
       "position": [
-        5350,
-        900,
-        100
+        29400,
+        10200,
+        550
       ]
     },
     {
       "name": "OptionalParcel",
       "kind": "loot",
+      "deck": 2,
       "position": [
-        5500,
-        2250,
-        100
+        16200,
+        13800,
+        1000
       ]
     },
     {
       "name": "ConcourseReturn",
       "kind": "extraction",
+      "deck": 0,
       "position": [
-        300,
-        400,
+        16200,
+        3000,
         100
       ]
     },
     {
       "name": "ServiceReturn",
       "kind": "extraction",
+      "deck": 0,
       "position": [
-        6000,
-        2250,
+        29400,
+        24600,
         100
       ]
     }
@@ -469,61 +3715,514 @@
     "waypoints": [
       "CivilianRoute01",
       "CivilianRoute02",
-      "CivilianRoute03"
+      "CivilianRoute03",
+      "CivilianRoute04"
     ]
   },
   "nav": {
     "center": [
-      3200,
-      1300,
-      150
+      15600,
+      13200,
+      675
     ],
     "extent": [
-      3200,
-      1300,
-      250
+      15600,
+      13200,
+      775
     ]
   },
-  "grid_cm": 50,
+  "grid_cm": 150,
   "clearance_cm": 63,
-  "clearance_height_cm": 600,
+  "clearance_height_cm": 1350,
   "runtime_contracts": {
+    "door_actor": {
+      "class_path": "/Script/proxima.ProximaDoor",
+      "owner_verified_interactable": true,
+      "editor_properties": {}
+    },
+    "extraction_endpoint_ids": {
+      "ConcourseReturn": "ship_transit_concourse.concourse_return",
+      "ServiceReturn": "ship_transit_concourse.service_return"
+    },
+    "extraction_radius_cm": 250,
+    "extraction_hold_seconds": 8,
+    "environmental_object_bindings": {
+      "status": "approved",
+      "bindings": [
+        {
+          "id": "TransitConcourse_Prop_00",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            3000,
+            3000,
+            0
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Prop_01",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            3000,
+            18600,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Prop_02",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            10200,
+            3000,
+            0
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Prop_03",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            22200,
+            3000,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "TransitConcourse_Prop_06",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            29400,
+            3000,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "TransitConcourse_Prop_07",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            29400,
+            13800,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "TransitConcourse_Prop_08",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
+          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
+          "position": [
+            11400,
+            24600,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "TransitConcourse_Prop_09",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            21000,
+            24600,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "TransitConcourse_Prop_10",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            3000,
+            13800,
+            450
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Prop_11",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            29400,
+            16200,
+            450
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "TransitConcourse_Prop_12",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            16200,
+            19800,
+            450
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "TransitConcourse_Prop_13",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            16200,
+            7800,
+            450
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Sign_WestEntry",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit.SM_Sign_Transit",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit.obj",
+          "position": [
+            7160,
+            13800,
+            340
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Sign_EastVault",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit_Reverse.SM_Sign_Transit_Reverse",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit_Reverse.obj",
+          "position": [
+            23960,
+            13800,
+            340
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_00",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            3000,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_01",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            9000,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_02",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            13800,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_03",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            18600,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_04",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            24600,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_05",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            3000,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_06",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            9000,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_07",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            13800,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_08",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            18600,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_09",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            24600,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_10",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            16200,
+            3000,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_11",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            16200,
+            9000,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_12",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            16200,
+            13800,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_13",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            16200,
+            18600,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_14",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            16200,
+            24600,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_15",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            22200,
+            3000,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_16",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            22200,
+            9000,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_17",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            22200,
+            13800,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_18",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            22200,
+            18600,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_19",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            22200,
+            24600,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_20",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            29400,
+            3000,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_21",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            29400,
+            9000,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_22",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            29400,
+            13800,
+            1310
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_23",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            29400,
+            18600,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "TransitConcourse_Luminaire_Top_24",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            29400,
+            24600,
+            1310
+          ],
+          "yaw": 0
+        }
+      ],
+      "owner_approved": true
+    },
     "geometry_assets": {
       "status": "approved",
       "modules": {
-        "SM_Bulkhead_25x600": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_25x600.SM_Bulkhead_25x600",
-          "source_path": "content/ship-art/kit/SM_Bulkhead_25x600.obj",
-          "base_size_cm": [
-            50,
-            25,
-            600
-          ],
-          "owner_approved": true,
-          "collision_box_matches_bounds": true
-        },
-        "SM_Bulkhead_300x600": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_300x600.SM_Bulkhead_300x600",
-          "source_path": "content/ship-art/kit/SM_Bulkhead_300x600.obj",
-          "base_size_cm": [
-            50,
-            300,
-            600
-          ],
-          "owner_approved": true,
-          "collision_box_matches_bounds": true
-        },
-        "SM_Bulkhead_50x600": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_50x600.SM_Bulkhead_50x600",
-          "source_path": "content/ship-art/kit/SM_Bulkhead_50x600.obj",
-          "base_size_cm": [
-            50,
-            50,
-            600
-          ],
-          "owner_approved": true,
-          "collision_box_matches_bounds": true
-        },
         "SM_Cover_300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_300.SM_Cover_300",
           "source_path": "content/ship-art/kit/SM_Cover_300.obj",
@@ -535,91 +4234,110 @@
           "owner_approved": true,
           "collision_box_matches_bounds": true
         },
-        "SM_Cover_50": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_50.SM_Cover_50",
-          "source_path": "content/ship-art/kit/SM_Cover_50.obj",
+        "SM_ShipBulkheadJamb_450x60x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipBulkheadJamb_450x60x450.SM_ShipBulkheadJamb_450x60x450",
+          "source_path": "content/ship-art/verticality/SM_ShipBulkheadJamb_450x60x450.fbx",
           "base_size_cm": [
-            50,
-            50,
-            200
+            60,
+            450,
+            450
           ],
           "owner_approved": true,
           "collision_box_matches_bounds": true
         },
-        "SM_Deck_300": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300",
-          "source_path": "content/ship-art/kit/SM_Deck_300.obj",
+        "SM_ShipBulkheadSpan_1200x60x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipBulkheadSpan_1200x60x450.SM_ShipBulkheadSpan_1200x60x450",
+          "source_path": "content/ship-art/verticality/SM_ShipBulkheadSpan_1200x60x450.fbx",
           "base_size_cm": [
-            300,
-            300,
-            100
+            60,
+            1200,
+            450
           ],
           "owner_approved": true,
           "collision_box_matches_bounds": true
         },
-        "SM_Deck_50": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_50.SM_Deck_50",
-          "source_path": "content/ship-art/kit/SM_Deck_50.obj",
+        "SM_ShipDeckSpan_1200x1200": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipDeckSpan_1200x1200.SM_ShipDeckSpan_1200x1200",
+          "source_path": "content/ship-art/verticality/SM_ShipDeckSpan_1200x1200.fbx",
           "base_size_cm": [
-            50,
-            50,
-            100
-          ],
-          "owner_approved": true,
-          "collision_box_matches_bounds": true
-        },
-        "SM_Deck_50x300": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_50x300.SM_Deck_50x300",
-          "source_path": "content/ship-art/kit/SM_Deck_50x300.obj",
-          "base_size_cm": [
-            50,
-            300,
-            100
-          ],
-          "owner_approved": true,
-          "collision_box_matches_bounds": true
-        },
-        "SM_Overhead_300": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_300.SM_Overhead_300",
-          "source_path": "content/ship-art/kit/SM_Overhead_300.obj",
-          "base_size_cm": [
-            300,
-            300,
-            100
-          ],
-          "owner_approved": true,
-          "collision_box_matches_bounds": true
-        },
-        "SM_Overhead_50": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_50.SM_Overhead_50",
-          "source_path": "content/ship-art/kit/SM_Overhead_50.obj",
-          "base_size_cm": [
-            50,
-            50,
-            100
-          ],
-          "owner_approved": true,
-          "collision_box_matches_bounds": true
-        },
-        "SM_Overhead_50x300": {
-          "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_50x300.SM_Overhead_50x300",
-          "source_path": "content/ship-art/kit/SM_Overhead_50x300.obj",
-          "base_size_cm": [
-            50,
-            300,
-            100
+            1200,
+            1200,
+            50
           ],
           "owner_approved": true,
           "collision_box_matches_bounds": true
         }
       },
       "collision_owner": "ship_environments",
-      "owner_approved": true
-    },
-    "door_actor": {
-      "class_path": "/Script/proxima.ProximaDoor",
-      "owner_verified_interactable": true,
-      "editor_properties": {}
+      "owner_approved": true,
+      "verticality_modules": {
+        "SM_ShipDoorwayWall_1200x60x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipDoorwayWall_1200x60x450.SM_ShipDoorwayWall_1200x60x450",
+          "source_path": "content/ship-art/verticality/SM_ShipDoorwayWall_1200x60x450.fbx",
+          "base_size_cm": [
+            60,
+            1200,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipGantryOpen_600x300": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipGantryOpen_600x300.SM_ShipGantryOpen_600x300",
+          "source_path": "content/ship-art/verticality/SM_ShipGantryOpen_600x300.fbx",
+          "base_size_cm": [
+            600,
+            300,
+            40
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipGantry_600x300": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipGantry_600x300.SM_ShipGantry_600x300",
+          "source_path": "content/ship-art/verticality/SM_ShipGantry_600x300.fbx",
+          "base_size_cm": [
+            600,
+            300,
+            120
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipRamp_900x300x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipRamp_900x300x450.SM_ShipRamp_900x300x450",
+          "source_path": "content/ship-art/verticality/SM_ShipRamp_900x300x450.fbx",
+          "base_size_cm": [
+            900,
+            300,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipScaffolding_300x300x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipScaffolding_300x300x450.SM_ShipScaffolding_300x300x450",
+          "source_path": "content/ship-art/verticality/SM_ShipScaffolding_300x300x450.fbx",
+          "base_size_cm": [
+            300,
+            300,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipVentConduit_600x180x160": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipVentConduit_600x180x160.SM_ShipVentConduit_600x180x160",
+          "source_path": "content/ship-art/verticality/SM_ShipVentConduit_600x180x160.fbx",
+          "base_size_cm": [
+            600,
+            180,
+            160
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        }
+      }
     },
     "door_mesh_asset": {
       "status": "approved",
@@ -673,12 +4391,6 @@
       "request_burst_capacity": 6,
       "requests_per_second": 3
     },
-    "extraction_endpoint_ids": {
-      "ConcourseReturn": "ship_transit_concourse.concourse_return",
-      "ServiceReturn": "ship_transit_concourse.service_return"
-    },
-    "extraction_radius_cm": 250,
-    "extraction_hold_seconds": 8,
     "guard_configuration": {
       "status": "approved",
       "class_path": "/Script/proxima.ProximaGuardActor",
@@ -700,207 +4412,10 @@
         "waypoints": [
           "CivilianRoute01",
           "CivilianRoute02",
-          "CivilianRoute03"
+          "CivilianRoute03",
+          "CivilianRoute04"
         ]
       }
-    },
-    "environmental_object_bindings": {
-      "status": "approved",
-      "bindings": [
-        {
-          "id": "Transit_Kiosk_WestLobby",
-          "category": "kiosk",
-          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
-          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
-          "position": [
-            950,
-            180,
-            110
-          ],
-          "yaw": 90
-        },
-        {
-          "id": "Transit_Bench_WestNorth",
-          "category": "seating",
-          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
-          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
-          "position": [
-            950,
-            1840,
-            50
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Bench_CentralSouth",
-          "category": "seating",
-          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
-          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
-          "position": [
-            2600,
-            120,
-            50
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Kiosk_CentralSouth",
-          "category": "kiosk",
-          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
-          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
-          "position": [
-            3500,
-            160,
-            110
-          ],
-          "yaw": 90
-        },
-        {
-          "id": "Transit_Bench_CentralNorth",
-          "category": "seating",
-          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
-          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
-          "position": [
-            3800,
-            1840,
-            50
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Kiosk_CargoBay",
-          "category": "kiosk",
-          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
-          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
-          "position": [
-            6220,
-            600,
-            110
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Cart_ServiceWest",
-          "category": "prop",
-          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
-          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
-          "position": [
-            2200,
-            2450,
-            65
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Bench_EastBay",
-          "category": "seating",
-          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
-          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
-          "position": [
-            5350,
-            120,
-            50
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Sign_WestDivider",
-          "category": "signage",
-          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit.SM_Sign_Transit",
-          "source_path": "content/ship-art/kit/SM_Sign_Transit.obj",
-          "position": [
-            1870,
-            1275,
-            340
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Sign_Concourse",
-          "category": "signage",
-          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit_Reverse.SM_Sign_Transit_Reverse",
-          "source_path": "content/ship-art/kit/SM_Sign_Transit_Reverse.obj",
-          "position": [
-            3960,
-            1920,
-            340
-          ],
-          "yaw": 90
-        },
-        {
-          "id": "Transit_Luminaire_West",
-          "category": "luminaire",
-          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
-          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
-          "position": [
-            950,
-            1200,
-            590
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Luminaire_CentralA",
-          "category": "luminaire",
-          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
-          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
-          "position": [
-            2650,
-            1000,
-            590
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Luminaire_CentralB",
-          "category": "luminaire",
-          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
-          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
-          "position": [
-            3750,
-            1000,
-            590
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Luminaire_East",
-          "category": "luminaire",
-          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
-          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
-          "position": [
-            5350,
-            1000,
-            590
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Luminaire_ServiceA",
-          "category": "luminaire",
-          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
-          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
-          "position": [
-            2800,
-            2260,
-            590
-          ],
-          "yaw": 0
-        },
-        {
-          "id": "Transit_Luminaire_ServiceB",
-          "category": "luminaire",
-          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
-          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
-          "position": [
-            5200,
-            2260,
-            590
-          ],
-          "yaw": 0
-        }
-      ],
-      "owner_approved": true
     },
     "approved_loot_catalog": {
       "status": "approved",
@@ -933,14 +4448,14 @@
       "runtime_generation": "Dynamic",
       "nav_bounds": {
         "center": [
-          3200,
-          1300,
-          150
+          15600,
+          13200,
+          675
         ],
         "extent": [
-          3200,
-          1300,
-          250
+          15600,
+          13200,
+          775
         ]
       },
       "verified": true

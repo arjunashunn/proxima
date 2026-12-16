@@ -2,15 +2,18 @@
 
 Run inside UnrealEditor-Cmd with -ExecutePythonScript=... (never system Python).
 Imports and builds:
-  Step A: 6 PBR texture sets (24 textures) -> /Game/ShipArt/Materials/Textures/
-  Step B: 12 PBR + emissive UMaterials     -> /Game/ShipArt/Materials/
-  Step C: 30 ship-kit + 2 door + 3 gameplay prop OBJ meshes ->
-            /Game/ShipLayouts/Geometry/ (17 structural tiles + 2 door meshes)
-            /Game/ShipArt/Props/        (13 kit props + 2 gameplay props)
-            /Game/ShipArt/Weapons/      (SM_PressureRivetCarbine)
-  Step D: 3 crew UMaterialInstanceConstants -> /Game/Characters/ShipCrew/
-  Step E: 11 RGBA UI icons                 -> /Game/UI/Icons/
-  Step F: 12 WAV SoundWaves                -> /Game/Audio/
+  Step A: 6 PBR texture sets (24 textures)    -> /Game/ShipArt/Materials/Textures/
+  Step B: 15 PBR + emissive UMaterials        -> /Game/ShipArt/Materials/
+  Step C: 30 ship-kit + 2 door + 3 gameplay prop + 9 verticality OBJ meshes +
+          33 Blender FBX environment-study modules ->
+            /Game/ShipLayouts/Geometry/       (17 structural tiles + 2 door meshes)
+            /Game/ShipArt/Props/              (13 kit props + 2 gameplay props)
+            /Game/ShipArt/Weapons/            (SM_PressureRivetCarbine)
+            /Game/ShipArt/Verticality/        (9 multi-story traversal & large-span meshes)
+            /Game/ShipArt/Styles/{Clean,Industrial,Organic}/ (33 Blender FBX modules)
+  Step D: 3 crew UMaterialInstanceConstants   -> /Game/Characters/ShipCrew/
+  Step E: 11 RGBA UI icons                    -> /Game/UI/Icons/
+  Step F: 12 WAV SoundWaves                   -> /Game/Audio/
 
 Writes a JSON report to Saved/Logs/asset_import_report.json and exits non-zero
 if any required asset fails.
@@ -34,6 +37,8 @@ MATERIALS_DIR = PROJECT_ROOT / "content" / "ship-art" / "materials"
 KIT_SRC_DIR = PROJECT_ROOT / "content" / "ship-art" / "kit"
 DOORS_SRC_DIR = PROJECT_ROOT / "content" / "ship-art" / "doors"
 PROPS_SRC_DIR = PROJECT_ROOT / "content" / "ship-art" / "props"
+VERTICALITY_SRC_DIR = PROJECT_ROOT / "content" / "ship-art" / "verticality"
+ENV_STUDIES_DIR = PROJECT_ROOT / "content" / "ship-art" / "environment-studies"
 UE_OBJ_DIR = PROJECT_ROOT / "content" / "ship-art" / "ue-obj"
 ICON_MANIFEST_PATH = PROJECT_ROOT / "content" / "game" / "icons" / "icon-manifest.json"
 AUDIO_DIR = PROJECT_ROOT / "content" / "game" / "audio"
@@ -101,6 +106,27 @@ MATERIAL_SPECS = [
         "metallic": 0.0,
         "emissive": (0.6, 8.5, 7.0),
     },
+    {
+        "name": "M_ShipClean",
+        "family": "Metal",
+        "tint": (2.35, 2.40, 2.45),
+        "metallic_override": 0.18,
+        "roughness_scale": 0.92,
+    },
+    {
+        "name": "M_ShipOrganic",
+        "family": "Reclamation",
+        "tint": (0.92, 1.08, 1.18),
+        "metallic_override": 0.22,
+        "roughness_scale": 0.85,
+    },
+    {
+        "name": "M_ShipGantry",
+        "family": "Metal",
+        "tint": (0.36, 0.39, 0.42),
+        "metallic_override": 0.82,
+        "roughness_scale": 0.95,
+    },
 ]
 
 KIT_SLOT_TO_MATERIAL = {
@@ -148,6 +174,69 @@ GAMEPLAY_PROP_SLOT_TO_MATERIAL = {
     "TerminalSafety": "M_ShipSafety",
     "TerminalBeacon": "M_ExtractionBeacon",
 }
+
+VERTICALITY_SLOT_TO_MATERIAL = {
+    "GantrySteel": "M_ShipGantry",
+    "StructMetal": "M_ShipMetal",
+    "DeckPlate": "M_ShipDeck",
+    "BulkheadHull": "M_ShipHull",
+    "SafetyTrim": "M_ShipSafety",
+}
+
+VERTICALITY_MESH_SPECS = [
+    ("SM_ShipRamp_900x300x450", "M_ShipGantry", "complex", ((0.0, -150.0, 0.0), (900.0, 150.0, 560.0))),
+    ("SM_ShipGantry_600x300", "M_ShipGantry", "complex", ((-300.0, -150.0, -30.0), (300.0, 150.0, 110.0))),
+    ("SM_ShipGantryOpen_600x300", "M_ShipGantry", "box", ((-300.0, -150.0, -30.0), (300.0, 150.0, 0.0))),
+    ("SM_ShipScaffolding_300x300x450", "M_ShipGantry", "complex", ((-150.0, -150.0, 0.0), (150.0, 150.0, 450.0))),
+    ("SM_ShipVentConduit_600x180x160", "M_ShipGantry", "complex", ((-300.0, -90.0, 0.0), (300.0, 90.0, 160.0))),
+    ("SM_ShipColumn_100x100x450", "M_ShipMetal", "box", ((-50.0, -50.0, 0.0), (50.0, 50.0, 450.0))),
+    ("SM_ShipDeckSpan_1200x1200", "M_ShipDeck", "box", ((-600.0, -600.0, -50.0), (600.0, 600.0, 0.0))),
+    ("SM_ShipBulkheadSpan_1200x60x450", "M_ShipHull", "box", ((-600.0, -30.0, 0.0), (600.0, 30.0, 450.0))),
+    ("SM_ShipDoorwayWall_1200x60x450", "M_ShipHull", "complex", ((-600.0, -30.0, 0.0), (600.0, 30.0, 450.0))),
+]
+
+STYLE_STUDY_SPECS = (
+    (
+        "clean",
+        "Clean",
+        "M_ShipClean",
+        {
+            "enamel": "M_ShipClean",
+            "metal": "M_ShipMetal",
+            "seal": "M_ShipDeck",
+            "accent": "M_ShipTransit",
+            "diffuser": "M_ShipLuminaire",
+        },
+        {"SM_Clean_DoorFrame"},
+    ),
+    (
+        "industrial",
+        "Industrial",
+        "M_ShipHull",
+        {
+            "enamel": "M_ShipHull",
+            "metal": "M_ShipMetal",
+            "seal": "M_ShipGantry",
+            "accent": "M_ShipSafety",
+            "diffuser": "M_ShipLuminaire",
+        },
+        set(),
+    ),
+    (
+        "organic",
+        "Organic",
+        "M_ShipOrganic",
+        {
+            "enamel": "M_ShipOrganic",
+            "metal": "M_ShipMetal",
+            "seal": "M_ShipDeck",
+            "accent": "M_ShipReclamation",
+            "foliage": "M_ShipReclamation",
+            "diffuser": "M_ShipLuminaire",
+        },
+        set(),
+    ),
+)
 
 CREW_MATERIAL_SPECS = [
     {
@@ -296,11 +385,12 @@ def icon_asset_name(entry: dict) -> str:
 
 
 def collect_mesh_plan(staged_root: Path) -> list[dict]:
-    """Build deterministic list of all 35 OBJ mesh imports and target /Game/... paths."""
+    """Build deterministic list of all 77 mesh imports (44 OBJ + 33 Blender FBX) and /Game/... paths."""
     plan: list[dict] = []
     kit_mtl = KIT_SRC_DIR / "ShipKit.mtl"
     door_mtl = DOORS_SRC_DIR / "ShipDoor.mtl"
     props_mtl = PROPS_SRC_DIR / "ShipProps.mtl"
+    verticality_mtl = VERTICALITY_SRC_DIR / "VerticalityKit.mtl"
 
     for obj_path in sorted(KIT_SRC_DIR.glob("*.obj")):
         name = obj_path.stem
@@ -363,6 +453,37 @@ def collect_mesh_plan(staged_root: Path) -> list[dict]:
             "default_material": default_mat,
             "collision": collision,
         })
+
+    for name, default_mat, collision, expected_bounds in VERTICALITY_MESH_SPECS:
+        src = VERTICALITY_SRC_DIR / f"{name}.obj"
+        plan.append({
+            "category": "verticality_meshes",
+            "name": name,
+            "package": f"/Game/ShipArt/Verticality/{name}",
+            "source_obj": src,
+            "import_obj": _prepare_mirrored_obj(src, staged_root / "verticality", verticality_mtl),
+            "slot_map": VERTICALITY_SLOT_TO_MATERIAL,
+            "default_material": default_mat,
+            "collision": collision,
+            "expected_bounds": expected_bounds,
+        })
+
+    for style_dir, style_folder, style_default_mat, slot_map, complex_names in STYLE_STUDY_SPECS:
+        folder_path = ENV_STUDIES_DIR / style_dir
+        for fbx_path in sorted(folder_path.glob("*.fbx")):
+            name = fbx_path.stem
+            is_light = "Light" in name
+            plan.append({
+                "category": "style_meshes",
+                "style": style_dir,
+                "name": name,
+                "package": f"/Game/ShipArt/Styles/{style_folder}/{name}",
+                "source_obj": fbx_path,
+                "import_obj": fbx_path,
+                "slot_map": slot_map,
+                "default_material": "M_ShipLuminaire" if is_light else style_default_mat,
+                "collision": "complex" if name in complex_names else "box",
+            })
 
     return plan
 
@@ -581,6 +702,13 @@ def _static_mesh_import_options(unreal, auto_collision: bool):
     return options
 
 
+def _try_get_cvar_int(unreal, name: str):
+    try:
+        return unreal.SystemLibrary.get_console_variable_int_value(name)
+    except Exception:
+        return None
+
+
 def import_all_meshes(unreal, materials: dict[str, object], staged_root: Path, report: dict) -> None:
     unreal.load_module("StaticMeshEditor")
     mesh_editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
@@ -588,10 +716,13 @@ def import_all_meshes(unreal, materials: dict[str, object], staged_root: Path, r
         raise RuntimeError("StaticMeshEditorSubsystem unavailable")
 
     plan = collect_mesh_plan(staged_root)
-    original_cvar = unreal.SystemLibrary.get_console_variable_int_value("Interchange.FeatureFlags.Import.OBJ")
+    original_obj_cvar = unreal.SystemLibrary.get_console_variable_int_value("Interchange.FeatureFlags.Import.OBJ")
+    original_fbx_cvar = _try_get_cvar_int(unreal, "Interchange.FeatureFlags.Import.FBX")
     try:
-        if original_cvar != 0:
+        if original_obj_cvar != 0:
             unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.OBJ 0")
+        if original_fbx_cvar not in (None, 0):
+            unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
 
         for item in plan:
             name = item["name"]
@@ -603,7 +734,7 @@ def import_all_meshes(unreal, materials: dict[str, object], staged_root: Path, r
                 if not isinstance(mesh, unreal.StaticMesh):
                     raise RuntimeError(f"Expected StaticMesh at {package}, got {type(mesh)}")
 
-                # Validate hinge pivot / exact bounds when specified (e.g. door leaf & frame)
+                # Validate hinge pivot / exact bounds when specified (e.g. door leaf, frame & verticality kit)
                 expected_bounds = item.get("expected_bounds")
                 bounds = mesh.get_bounding_box()
                 actual_min = (float(bounds.min.x), float(bounds.min.y), float(bounds.min.z))
@@ -617,12 +748,16 @@ def import_all_meshes(unreal, materials: dict[str, object], staged_root: Path, r
                             f"expected {exp_min}..{exp_max}"
                         )
 
-                # Assign PBR material to every slot
+                # Assign PBR material to every slot (exact match or case-insensitive fallback)
                 slots = mesh.get_editor_property("static_materials")
                 assigned_slots = {}
                 for idx, slot in enumerate(slots):
                     slot_name = str(slot.get_editor_property("material_slot_name"))
-                    mat_name = item["slot_map"].get(slot_name, item["default_material"])
+                    mat_name = (
+                        item["slot_map"].get(slot_name)
+                        or item["slot_map"].get(slot_name.lower())
+                        or item["default_material"]
+                    )
                     mat_asset = materials.get(mat_name)
                     if not mat_asset:
                         raise RuntimeError(f"Missing material '{mat_name}' for {name} slot '{slot_name}'")
@@ -648,7 +783,7 @@ def import_all_meshes(unreal, materials: dict[str, object], staged_root: Path, r
                                   unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
 
                 _save_asset(unreal, mesh, package)
-                report["assets"][category].append({
+                entry = {
                     "name": name,
                     "package": package,
                     "object_path": _object_path(package),
@@ -658,7 +793,10 @@ def import_all_meshes(unreal, materials: dict[str, object], staged_root: Path, r
                     "bounds_max_cm": [round(v, 2) for v in actual_max],
                     "material_slots": assigned_slots,
                     "status": "ok",
-                })
+                }
+                if "style" in item:
+                    entry["style"] = item["style"]
+                report["assets"][category].append(entry)
             except Exception as exc:
                 report["errors"].append({
                     "step": f"StepC_{category}",
@@ -668,9 +806,13 @@ def import_all_meshes(unreal, materials: dict[str, object], staged_root: Path, r
                 })
                 unreal.log_error(f"[StepC] Failed {package}: {exc}")
     finally:
-        if original_cvar != 0:
+        if original_obj_cvar != 0:
             unreal.SystemLibrary.execute_console_command(
-                None, f"Interchange.FeatureFlags.Import.OBJ {original_cvar}"
+                None, f"Interchange.FeatureFlags.Import.OBJ {original_obj_cvar}"
+            )
+        if original_fbx_cvar not in (None, 0):
+            unreal.SystemLibrary.execute_console_command(
+                None, f"Interchange.FeatureFlags.Import.FBX {original_fbx_cvar}"
             )
 
 
@@ -927,6 +1069,8 @@ def run(unreal_module=None, project_dir_override: Path | None = None) -> dict:
             "kit_props": [],
             "gameplay_props": [],
             "weapons": [],
+            "verticality_meshes": [],
+            "style_meshes": [],
             "crew_material_instances": [],
             "ui_icons": [],
             "audio_waves": [],

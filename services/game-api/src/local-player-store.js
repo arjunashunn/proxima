@@ -1372,17 +1372,53 @@ export class LocalPlayerStore {
         provenance: JSON.parse(item.provenance_json),
       } : null;
     }).filter(Boolean);
+    let stashCapacitySlots = this.#catalog?.stashCapacitySlots ?? null;
+    if (stashCapacitySlots !== null) {
+      const hasHideoutTable = this.#db.prepare(
+        `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'beta_hideout_stations'`,
+      ).get();
+      if (hasHideoutTable) {
+        const rack = this.#db.prepare(
+          `SELECT level FROM beta_hideout_stations WHERE account_id = ? AND station_id = 'stash_rack'`,
+        ).get(accountId);
+        if (rack && Number.isSafeInteger(rack.level) && rack.level > 0) {
+          stashCapacitySlots += rack.level * 10;
+        }
+      }
+    }
     return {
       account_id: accountId,
       revision: profile?.revision ?? 0,
       catalog_id: this.#catalog?.catalogId ?? null,
       catalog_version: this.#catalog?.catalogVersion ?? null,
-      stash_capacity_slots: this.#catalog?.stashCapacitySlots ?? null,
+      stash_capacity_slots: stashCapacitySlots,
       stash,
       slots,
       loadout_items: loadoutItems,
       supported_slots: this.#catalog?.equipmentSlots ?? [],
     };
+  }
+
+  runBetaRead(callback) {
+    this.#assertOpen();
+    if (typeof callback !== 'function') throw new TypeError('beta read callback is required');
+    return callback(this.#db);
+  }
+
+  runBetaTransaction(callback) {
+    this.#assertOpen();
+    if (typeof callback !== 'function') throw new TypeError('beta transaction callback is required');
+    if (this.#db.isTransaction) return callback(this.#db);
+    this.#db.exec('BEGIN IMMEDIATE');
+    try {
+      this.#assertOpen();
+      const result = callback(this.#db);
+      this.#db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      try { this.#db.exec('ROLLBACK'); } catch {}
+      throw error;
+    }
   }
 
   saveLoadout(accountId, expectedRevision, slots) {

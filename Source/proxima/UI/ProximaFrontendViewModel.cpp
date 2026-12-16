@@ -476,16 +476,24 @@ EProximaPrimaryMenuAction FProximaPrimaryMenuState::Confirm()
 		SelectedOption = 0;
 		return EProximaPrimaryMenuAction::CharacterLoadout;
 	case 2:
+		Page = EProximaPrimaryMenuPage::TradersMarketplace;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::TradersMarketplace;
+	case 3:
+		Page = EProximaPrimaryMenuPage::HideoutCrafting;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::HideoutCrafting;
+	case 4:
 		Page = EProximaPrimaryMenuPage::MissionProviders;
 		SelectedOption = 0;
 		return EProximaPrimaryMenuAction::MissionProviders;
-	case 3:
-		return EProximaPrimaryMenuAction::OpenGraphicsSettings;
-	case 4:
+	case 5:
 		Page = EProximaPrimaryMenuPage::Social;
 		SelectedOption = 0;
 		return EProximaPrimaryMenuAction::Social;
-	case 5:
+	case 6:
+		return EProximaPrimaryMenuAction::OpenGraphicsSettings;
+	case 7:
 		return EProximaPrimaryMenuAction::Exit;
 	default:
 		return EProximaPrimaryMenuAction::None;
@@ -498,6 +506,60 @@ void FProximaPrimaryMenuState::Back()
 	{
 		Page = EProximaPrimaryMenuPage::Main;
 		SelectedOption = 0;
+	}
+}
+
+int32 FProximaPrimaryMenuState::GetActiveHubTab() const
+{
+	switch (Page)
+	{
+	case EProximaPrimaryMenuPage::RaidSelection: return 0;
+	case EProximaPrimaryMenuPage::CharacterLoadout: return 1;
+	case EProximaPrimaryMenuPage::TradersMarketplace: return 2;
+	case EProximaPrimaryMenuPage::HideoutCrafting: return 3;
+	case EProximaPrimaryMenuPage::MissionProviders: return 4;
+	case EProximaPrimaryMenuPage::Social: return 5;
+	default: return INDEX_NONE;
+	}
+}
+
+EProximaPrimaryMenuAction FProximaPrimaryMenuState::SelectHubTab(int32 TabIndex)
+{
+	if (Page == EProximaPrimaryMenuPage::Loading)
+	{
+		return EProximaPrimaryMenuAction::None;
+	}
+	const int32 Wrapped = ((TabIndex % HubTabCount) + HubTabCount) % HubTabCount;
+	switch (Wrapped)
+	{
+	case 0:
+		Page = EProximaPrimaryMenuPage::RaidSelection;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::RaidSelection;
+	case 1:
+		Page = EProximaPrimaryMenuPage::CharacterLoadout;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::CharacterLoadout;
+	case 2:
+		Page = EProximaPrimaryMenuPage::TradersMarketplace;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::TradersMarketplace;
+	case 3:
+		Page = EProximaPrimaryMenuPage::HideoutCrafting;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::HideoutCrafting;
+	case 4:
+		Page = EProximaPrimaryMenuPage::MissionProviders;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::MissionProviders;
+	case 5:
+		Page = EProximaPrimaryMenuPage::Social;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::Social;
+	case 6:
+		return EProximaPrimaryMenuAction::OpenGraphicsSettings;
+	default:
+		return EProximaPrimaryMenuAction::None;
 	}
 }
 

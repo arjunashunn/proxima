@@ -20,6 +20,8 @@ void AProximaGameState::SetAuthoritativeRaidState(const FProximaRaidId& NewRaidI
 		ProviderReadiness = FProximaProviderReadiness();
 		ActiveProviderId.Reset();
 		ActiveProviderDisplayName.Reset();
+		ActiveBosses.Reset();
+		ActiveDynamicEvent = FProximaActiveDynamicEvent();
 	}
 	if (bRaidChanged)
 	{
@@ -47,6 +49,52 @@ void AProximaGameState::SetAuthoritativeCivilianHarmAlert(const bool bActive, co
 	if (!HasAuthority()) return;
 	bCivilianHarmAlertActive = bActive;
 	CivilianHarmAlertMessage = bActive ? Message.Left(256) : FString();
+	ForceNetUpdate();
+}
+
+bool AProximaGameState::HasActiveBoss() const
+{
+	for (const FProximaActiveBossStatus& Boss : ActiveBosses)
+	{
+		if (Boss.bAlive && !Boss.BossId.IsNone())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FProximaActiveBossStatus AProximaGameState::GetPrimaryActiveBoss() const
+{
+	for (const FProximaActiveBossStatus& Boss : ActiveBosses)
+	{
+		if (Boss.bAlive && !Boss.BossId.IsNone())
+		{
+			return Boss;
+		}
+	}
+	return ActiveBosses.IsEmpty() ? FProximaActiveBossStatus() : ActiveBosses[0];
+}
+
+void AProximaGameState::SetAuthoritativeActiveBosses(const TArray<FProximaActiveBossStatus>& InBosses)
+{
+	if (!HasAuthority()) return;
+	ActiveBosses = InBosses;
+	for (FProximaActiveBossStatus& Boss : ActiveBosses)
+	{
+		Boss.DisplayName = Boss.DisplayName.Left(128);
+		Boss.Title = Boss.Title.Left(160);
+	}
+	ForceNetUpdate();
+}
+
+void AProximaGameState::SetAuthoritativeActiveDynamicEvent(const FProximaActiveDynamicEvent& InEvent)
+{
+	if (!HasAuthority()) return;
+	ActiveDynamicEvent = InEvent;
+	ActiveDynamicEvent.DisplayName = ActiveDynamicEvent.DisplayName.Left(128);
+	ActiveDynamicEvent.Description = ActiveDynamicEvent.Description.Left(256);
+	ActiveDynamicEvent.RemainingSeconds = FMath::Max(0.0f, ActiveDynamicEvent.RemainingSeconds);
 	ForceNetUpdate();
 }
 
@@ -99,4 +147,6 @@ void AProximaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AProximaGameState, ActiveProviderDisplayName);
 	DOREPLIFETIME(AProximaGameState, bCivilianHarmAlertActive);
 	DOREPLIFETIME(AProximaGameState, CivilianHarmAlertMessage);
+	DOREPLIFETIME(AProximaGameState, ActiveBosses);
+	DOREPLIFETIME(AProximaGameState, ActiveDynamicEvent);
 }

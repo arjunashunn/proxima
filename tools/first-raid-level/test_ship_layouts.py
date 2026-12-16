@@ -9,11 +9,14 @@ from runtime_contracts import BLOCKERS, validate_drafts
 from validate_ship_layouts import (
     EXPECTED_MAPS,
     CATALOG_PATH,
+    MAX_FOOTPRINT_CM,
+    MIN_FOOTPRINT_CM,
     analyze_door_closures,
     load_layouts,
     runtime_contract_gaps,
     validate_all,
     validate_catalog_bindings,
+    validate_door_closures,
     validate_layout,
 )
 
@@ -35,19 +38,40 @@ class ShipLayoutTests(unittest.TestCase):
     def test_validator_rejects_a_single_door_closure_that_severs_objectives(self):
         layouts = copy.deepcopy(self.layouts)
         layout = layouts["ship_reclamation_plant"]
-        layout["walls"].append({
-            "name": "BlockedWestAlternate",
-            "center": [1050, 650, 300],
-            "size": [50, 300, 600],
-        })
-        layout["doors"] = [
-            door for door in layout["doors"] if door["name"] != "SouthCellWestLowerDoor"
+        # Replace WestEntryBulkhead with a single-door partition spanning the full map depth
+        # so EntryDoorSouth becomes a true single-door bottleneck.
+        entry_south = next(d for d in layout["doors"] if d["name"] == "EntryDoorSouth")
+        wall_x = entry_south["center"][0]
+        ey = entry_south["center"][1]
+        depth = layout["floor"]["size"][1]
+        layout["walls"] = [
+            w for w in layout["walls"]
+            if not (w.get("deck", 0) == 0 and abs(w["center"][0] - wall_x) < 1)
         ]
-        errors = validate_all(layouts)
+        south_len = ey - 150
+        north_len = depth - (ey + 150)
+        layout["walls"].extend([
+            {
+                "name": "BottleneckSouthWall",
+                "center": [wall_x, south_len / 2, 225],
+                "size": [60, south_len, 450],
+                "deck": 0,
+            },
+            {
+                "name": "BottleneckNorthWall",
+                "center": [wall_x, ey + 150 + north_len / 2, 225],
+                "size": [60, north_len, 450],
+                "deck": 0,
+            },
+        ])
+        layout["doors"] = [
+            door for door in layout["doors"] if door["name"] != "EntryDoorNorth"
+        ]
+        closure_errors = validate_door_closures(layout)
         self.assertTrue(any(
-            "closing door SouthCellDoor disconnects objective markers" in error
-            for error in errors
-        ))
+            "closing door EntryDoorSouth disconnects objective markers" in error
+            for error in closure_errors
+        ), closure_errors)
 
     def test_area_ids_and_map_packages_are_the_agreed_stable_interfaces(self):
         self.assertEqual(set(self.layouts), set(EXPECTED_MAPS))
@@ -127,17 +151,70 @@ class ShipLayoutTests(unittest.TestCase):
 
     def test_solid_partition_that_severs_the_interior_route_is_rejected(self):
         layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        w, d, _ = layout["floor"]["size"]
+        total_h = layout["verticality"]["total_height_cm"]
         layout["walls"].append({
             "name": "InvalidFullPartition",
-            "center": [2200, 1500, 300],
-            "size": [50, 3000, 600],
+            "center": [w / 2, d / 2, total_h / 2],
+            "size": [60, d, total_h],
+            "deck": -1,
         })
         self.assertTrue(any("unreachable from PlayerStart" in error for error in validate_layout(layout)))
 
     def test_door_leaf_must_fit_an_actual_opening(self):
         layout = copy.deepcopy(self.layouts["ship_transit_concourse"])
-        layout["doors"][0]["center"] = [1900, 1300, layout["doors"][0]["center"][2]]
+        solid_wall = next(
+            w for w in layout["walls"]
+            if w.get("deck", 0) == 0 and w.get("mesh_role") == "bulkhead"
+        )
+        layout["doors"][0]["center"] = [
+            solid_wall["center"][0], solid_wall["center"][1], layout["doors"][0]["center"][2]
+        ]
         self.assertTrue(any("overlaps wall" in error for error in validate_layout(layout)))
+
+    def test_twelve_maps_enforce_quarter_km_to_one_km_and_multi_story_verticality(self):
+        self.assertEqual(len(self.layouts), 12)
+        for area_id, layout in self.layouts.items():
+            with self.subTest(area=area_id):
+                w, d, _ = layout["floor"]["size"]
+                self.assertGreaterEqual(w, MIN_FOOTPRINT_CM)
+                self.assertLessEqual(w, MAX_FOOTPRINT_CM)
+                self.assertGreaterEqual(d, MIN_FOOTPRINT_CM)
+                self.assertLessEqual(d, MAX_FOOTPRINT_CM)
+                self.assertEqual(w % 1200, 0)
+                self.assertEqual(d % 1200, 0)
+                v = layout["verticality"]
+                self.assertGreaterEqual(v["stories"], 3)
+                self.assertGreaterEqual(len(v["ramps"]), 6)
+                self.assertGreaterEqual(len(v["gantries"]), 4)
+                self.assertGreaterEqual(len(v["scaffolding"]), 4)
+                self.assertGreaterEqual(len(v["vents_conduits"]), 4)
+                batches = author_level.build_hism_plan(layout)
+                batch_names = {b["label"] for b in batches}
+                for expected_hism in (
+                    "ShipDecks_HISM", "ShipCeilings_HISM", "ShipBulkheads_HISM",
+                    "ShipDoorwayWalls_HISM", "ShipRamps_HISM", "ShipGantries_HISM",
+                    "ShipScaffolding_HISM", "ShipVents_HISM", "ShipColumns_HISM",
+                    "ShipLuminaires_HISM",
+                ):
+                    self.assertIn(expected_hism, batch_names)
+
+        # Negative bounds checks: reject < 0.25 km, > 1.0 km, < 3 stories, < 4 ramps, < 2 vents
+        too_small = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        too_small["floor"]["size"] = [24000, 26400, 50]
+        self.assertTrue(any("0.25 km - 1.0 km" in e for e in validate_layout(too_small)))
+
+        too_large = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        too_large["floor"]["size"] = [102000, 26400, 50]
+        self.assertTrue(any("0.25 km - 1.0 km" in e for e in validate_layout(too_large)))
+
+        flat = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        flat["verticality"]["stories"] = 2
+        self.assertTrue(any("stories >=" in e for e in validate_layout(flat)))
+
+        no_vents = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        no_vents["verticality"]["vents_conduits"] = no_vents["verticality"]["vents_conduits"][:1]
+        self.assertTrue(any("vents_conduits" in e for e in validate_layout(no_vents)))
 
     def test_incomplete_door_position_is_reported_without_crashing(self):
         layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])

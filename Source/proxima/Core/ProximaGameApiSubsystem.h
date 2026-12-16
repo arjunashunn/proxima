@@ -229,6 +229,61 @@ public:
 	bool QueryJournaledExtractionStatus(const FString& RaidId, const FGuid& Operation,
 		FProximaGameApiCompletion Completion, FString& OutFailureReason);
 
+	// Authenticated beta service helpers (economy, marketplace, hideout, crafting, insurance,
+	// factions/quests, matchmaking, social/voice, and telemetry/crash reporting).
+	bool GetEconomyWallet(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetTraderCatalog(const FString& TraderId, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool BuyTraderItem(const FString& TraderId, const FString& OfferId, int32 Quantity,
+		const FString& IdempotencyKey, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool SellStashItem(const FString& TraderId, const FGuid& InstanceId, int32 Quantity,
+		const FString& IdempotencyKey, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+	bool GetMarketplaceListings(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool CreateMarketplaceListing(const FGuid& InstanceId, int32 Quantity, int64 UnitPrice,
+		const FString& IdempotencyKey, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool PurchaseMarketplaceListing(const FString& ListingId, int32 Quantity,
+		const FString& IdempotencyKey, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool CancelMarketplaceListing(const FString& ListingId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+	bool GetHideoutState(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool UpgradeHideoutStation(const FString& StationId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetCraftingRecipes(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool ExecuteCraftingRecipe(const FString& RecipeId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+	bool GetInsurancePolicies(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool InsureLoadoutItems(const TArray<FGuid>& ItemInstanceIds, const FString& InsurerId,
+		const FString& IdempotencyKey, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool ClaimInsuranceReturns(const FString& PolicyId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+	bool GetFactionStandings(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetQuestCatalog(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool AcceptQuest(const FString& QuestId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool ClaimQuestReward(const FString& QuestId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+	bool EnqueueMatchmaking(FName MapId, const FString& QueueMode, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetMatchmakingTicket(const FString& TicketId, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool CancelMatchmakingTicket(const FString& TicketId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+	bool GetSocialOverview(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool AddFriend(const FString& RecipientAccountId, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool CreateGuild(const FString& GuildName, const FString& GuildTag, const FString& IdempotencyKey,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetVoiceSession(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool SetVoiceChannel(const FString& ChannelId, bool bMuted, bool bDeafened,
+		FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
+	bool SubmitTelemetryEvent(const FString& EventName, const FString& Category,
+		const TSharedPtr<FJsonObject>& Payload, FProximaGameApiCompletion Completion, FString& OutFailureReason);
+
 private:
 	friend class FProximaNpcClaimTransportTest;
 	friend class FProximaLootClaimJournalTest;
@@ -322,6 +377,14 @@ private:
 		Server
 	};
 
+	bool SendAuthenticatedJsonRequest(
+		const FString& Verb,
+		const FString& Path,
+		const TSharedPtr<FJsonObject>& BodyJson,
+		FProximaGameApiCompletion Completion,
+		FString& OutFailureReason,
+		ECredentialScope CredentialScope = ECredentialScope::Player);
+	void HandleSystemError();
 	bool QueueRequest(
 		const FString& Method,
 		const FString& Path,
@@ -349,7 +412,9 @@ private:
 	TMap<FString, TMap<FString, FString>> MissionAcceptIdempotencyKeysByAccount;
 	bool bMissionAcceptanceJournalHealthy = true;
 	FDelegateHandle TravelFailureHandle;
+	FDelegateHandle SystemErrorHandle;
 	FTSTicker::FDelegateHandle RaidLossRetryTicker;
 	TSet<FString> InFlightRaidLosses;
 	TSet<FGuid> InFlightNpcDeaths;
+	bool bHandlingSystemError = false;
 };

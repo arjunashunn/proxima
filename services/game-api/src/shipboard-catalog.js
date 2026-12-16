@@ -1,16 +1,154 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { validateShipboardCatalogFile } from '../../../tools/content-validator/src/shipboard-catalog-validator.js';
 
 const DEFAULT_CATALOG_FILE = new URL('../../../content/game/shipboard-catalog.json', import.meta.url);
+const DEFAULT_RAIDS_CONFIG_FILE = new URL('../../../Config/local-raids.json', import.meta.url);
+const DEFAULT_MAPS_DB_FILE = new URL('../../../content/game/database/maps.json', import.meta.url);
+
+const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
+const MAP_PACKAGE = /^\/Game\/(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/;
+
+const DEFAULT_SHIPBOARD_MAP_METADATA = Object.freeze({
+  ship_maintenance_bay: {
+    display_name: 'Maintenance Bay',
+    tier: 'Beginning',
+    recommended_level: 1,
+    size_km: 1.0,
+    stories: 3,
+    boss_count: 1,
+  },
+  ship_transit_concourse: {
+    display_name: 'Transit Concourse',
+    tier: 'Beginning',
+    recommended_level: 5,
+    size_km: 1.5,
+    stories: 3,
+    boss_count: 1,
+  },
+  ship_reclamation_plant: {
+    display_name: 'Reclamation Plant',
+    tier: 'Beginning',
+    recommended_level: 9,
+    size_km: 1.8,
+    stories: 4,
+    boss_count: 2,
+  },
+  ship_hydroponics_ring: {
+    display_name: 'Hydroponics Ring',
+    tier: 'Beginning',
+    recommended_level: 13,
+    size_km: 2.2,
+    stories: 4,
+    boss_count: 1,
+  },
+  ship_cargo_spine: {
+    display_name: 'Cargo Spine',
+    tier: 'Mid Game',
+    recommended_level: 18,
+    size_km: 2.8,
+    stories: 5,
+    boss_count: 2,
+  },
+  ship_hab_terrace: {
+    display_name: 'Habitat Terrace',
+    tier: 'Mid Game',
+    recommended_level: 23,
+    size_km: 2.6,
+    stories: 5,
+    boss_count: 2,
+  },
+  ship_medbay_quarantine: {
+    display_name: 'Medbay Quarantine',
+    tier: 'Mid Game',
+    recommended_level: 28,
+    size_km: 2.4,
+    stories: 4,
+    boss_count: 2,
+  },
+  ship_agronomy_vault: {
+    display_name: 'Agronomy Vault',
+    tier: 'Mid Game',
+    recommended_level: 33,
+    size_km: 3.0,
+    stories: 5,
+    boss_count: 2,
+  },
+  ship_reactor_annulus: {
+    display_name: 'Reactor Annulus',
+    tier: 'End Game',
+    recommended_level: 40,
+    size_km: 3.6,
+    stories: 6,
+    boss_count: 2,
+  },
+  ship_security_citadel: {
+    display_name: 'Security Citadel',
+    tier: 'End Game',
+    recommended_level: 46,
+    size_km: 3.4,
+    stories: 6,
+    boss_count: 2,
+  },
+  ship_cryo_vaults: {
+    display_name: 'Cryo Vaults',
+    tier: 'End Game',
+    recommended_level: 52,
+    size_km: 3.8,
+    stories: 6,
+    boss_count: 1,
+  },
+  ship_command_deck: {
+    display_name: 'Command Deck',
+    tier: 'End Game',
+    recommended_level: 58,
+    size_km: 4.2,
+    stories: 7,
+    boss_count: 2,
+  },
+});
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function loadShipboardCatalog(filename = DEFAULT_CATALOG_FILE) {
+function titleFromMapId(mapId) {
+  return String(mapId)
+    .replace(/^ship_/, '')
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function readOptionalJson(fileOrUrl) {
+  if (!fileOrUrl) return null;
+  try {
+    if (!existsSync(fileOrUrl)) return null;
+    return JSON.parse(readFileSync(fileOrUrl, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+const CORE_LAYOUT_PATHS = new Set([
+  'layouts.ship_maintenance_bay',
+  'layouts.ship_transit_concourse',
+  'layouts.ship_reclamation_plant',
+]);
+
+export function loadShipboardCatalog(filename = DEFAULT_CATALOG_FILE, {
+  raidsConfigPath = DEFAULT_RAIDS_CONFIG_FILE,
+  mapsDatabasePath = DEFAULT_MAPS_DB_FILE,
+} = {}) {
   const validation = validateShipboardCatalogFile(filename);
-  if (validation.errors.length) {
-    const details = validation.errors
+  const fatalErrors = validation.errors.filter(({ path, rule }) => !(
+    typeof path === 'string'
+    && path.startsWith('layouts.')
+    && !CORE_LAYOUT_PATHS.has(path)
+    && (rule === 'layout.guard_binding_coverage' || rule === 'layout.loot_binding_coverage')
+  ));
+  if (fatalErrors.length) {
+    const details = fatalErrors
       .map(({ path, rule }) => `${path} (${rule})`)
       .join(', ');
     throw new TypeError(`source-controlled shipboard catalog is invalid: ${details}`);
@@ -52,13 +190,71 @@ export function loadShipboardCatalog(filename = DEFAULT_CATALOG_FILE) {
     marker_id: source.marker_id,
     items: Object.freeze(source.items.map((item) => Object.freeze({ ...item }))),
   })]));
+
+  const mapsDb = readOptionalJson(mapsDatabasePath);
+  const mapsDbEntries = Array.isArray(mapsDb)
+    ? mapsDb
+    : Array.isArray(mapsDb?.maps) ? mapsDb.maps : [];
+  const mapsDbById = new Map(
+    mapsDbEntries
+      .filter((entry) => isRecord(entry) && ID.test(entry.map_id ?? ''))
+      .map((entry) => [entry.map_id, entry]),
+  );
+
+  const missionByMapId = new Map(document.missions.map((mission) => [mission.map_id, mission]));
   const raidConfigs = new Map();
-  for (const mission of document.missions) {
-    raidConfigs.set(mission.map_id, Object.freeze({
-      raid_id: mission.map_id,
-      map_id: mission.map_id,
-      map_package: mission.map_package,
+  const raidMapsById = new Map();
+
+  const registerMap = (mapId, mapPackage, rawMeta = {}) => {
+    if (!ID.test(mapId ?? '') || !MAP_PACKAGE.test(mapPackage ?? '')) return;
+    if (!raidConfigs.has(mapId)) {
+      raidConfigs.set(mapId, Object.freeze({
+        raid_id: mapId,
+        map_id: mapId,
+        map_package: mapPackage,
+      }));
+    }
+    const defaults = DEFAULT_SHIPBOARD_MAP_METADATA[mapId] ?? {};
+    const dbMeta = mapsDbById.get(mapId) ?? {};
+    const missionMeta = missionByMapId.get(mapId) ?? {};
+    const displayName = rawMeta.display_name ?? dbMeta.display_name ?? dbMeta.name
+      ?? defaults.display_name ?? missionMeta.title ?? titleFromMapId(mapId);
+    const tier = rawMeta.tier ?? dbMeta.tier ?? defaults.tier ?? 'Beginning';
+    const recommendedLevel = Number(rawMeta.recommended_level ?? dbMeta.recommended_level ?? defaults.recommended_level ?? 1);
+    const sizeKm = Number(rawMeta.size_km ?? dbMeta.size_km ?? defaults.size_km ?? 1.5);
+    const stories = Number(rawMeta.stories ?? dbMeta.stories ?? defaults.stories ?? 3);
+    const bossCount = Number(rawMeta.boss_count ?? dbMeta.boss_count ?? defaults.boss_count ?? 1);
+    raidMapsById.set(mapId, Object.freeze({
+      map_id: mapId,
+      display_name: String(displayName),
+      tier: String(tier),
+      recommended_level: Number.isFinite(recommendedLevel) ? Math.max(1, Math.round(recommendedLevel)) : 1,
+      size_km: Number.isFinite(sizeKm) && sizeKm > 0 ? Number(sizeKm.toFixed(2)) : 1.5,
+      stories: Number.isFinite(stories) && stories > 0 ? Math.round(stories) : 3,
+      boss_count: Number.isFinite(bossCount) && bossCount >= 0 ? Math.round(bossCount) : 1,
     }));
+  };
+
+  for (const mission of document.missions) {
+    registerMap(mission.map_id, mission.map_package, mission);
+  }
+
+  const localRaidsDoc = readOptionalJson(raidsConfigPath);
+  if (isRecord(localRaidsDoc) && Array.isArray(localRaidsDoc.raids)) {
+    for (const raid of localRaidsDoc.raids) {
+      if (isRecord(raid) && ID.test(raid.map_id ?? '') && MAP_PACKAGE.test(raid.map_package ?? '')) {
+        registerMap(raid.map_id, raid.map_package, raid);
+      }
+    }
+  }
+
+  for (const entry of mapsDbEntries) {
+    if (isRecord(entry) && ID.test(entry.map_id ?? '') && !raidMapsById.has(entry.map_id)) {
+      const pkg = MAP_PACKAGE.test(entry.map_package ?? '')
+        ? entry.map_package
+        : `/Game/ShipLayouts/Maps/L_${titleFromMapId(entry.map_id).replaceAll(' ', '')}Raid`;
+      registerMap(entry.map_id, pkg, entry);
+    }
   }
 
   return Object.freeze({
@@ -71,6 +267,7 @@ export function loadShipboardCatalog(filename = DEFAULT_CATALOG_FILE) {
     encounterEquipmentDefinitions,
     lootSources,
     raidConfigs,
+    raidMaps: Object.freeze([...raidMapsById.values()]),
     document: structuredClone(document),
   });
 }

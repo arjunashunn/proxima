@@ -65,7 +65,7 @@
 		const TArray<TSharedPtr<FJsonValue>>* TransferHistory = nullptr;
 		if (!(*Provenance)->TryGetStringField(TEXT("raidInstanceId"), ProvenanceRaidId) ||
 			!(*Provenance)->TryGetStringField(TEXT("source"), ProvenanceSource) ||
-			ProvenanceSource != TEXT("NpcEquipment") ||
+			!ProvenanceSource.Equals(TEXT("NpcEquipment"), ESearchCase::CaseSensitive) ||
 			!(*Provenance)->TryGetArrayField(TEXT("transferHistory"), TransferHistory) ||
 			!TransferHistory || !TransferHistory->IsEmpty())
 		{
@@ -76,9 +76,9 @@
 		FGuid RaidInstanceId;
 		if (!FGuid::ParseExact(InstanceIdText, EGuidFormats::DigitsLower, InstanceId) ||
 			!InstanceId.IsValid() ||
-			InstanceId.ToString(EGuidFormats::DigitsLower) != InstanceIdText ||
+			!InstanceId.ToString(EGuidFormats::DigitsLower).Equals(InstanceIdText, ESearchCase::CaseSensitive) ||
 			!FGuid::ParseExact(ProvenanceRaidId, EGuidFormats::DigitsLower, RaidInstanceId) ||
-			RaidInstanceId.ToString(EGuidFormats::DigitsLower) != ProvenanceRaidId ||
+			!RaidInstanceId.ToString(EGuidFormats::DigitsLower).Equals(ProvenanceRaidId, ESearchCase::CaseSensitive) ||
 			RaidInstanceId != ExpectedRaidId)
 		{
 			return false;
@@ -86,7 +86,7 @@
 
 		const FProximaInventoryItem* ExpectedItem = ExpectedItems.FindByPredicate(
 			[InstanceId](const FProximaInventoryItem& Item) { return Item.InstanceId == InstanceId; });
-		if (!ExpectedItem || DefinitionIdText != ExpectedItem->DefinitionId.ToString() ||
+		if (!ExpectedItem || !DefinitionIdText.Equals(ExpectedItem->DefinitionId.ToString(), ESearchCase::CaseSensitive) ||
 			Quantity != ExpectedItem->Quantity)
 		{
 			return false;
@@ -231,6 +231,10 @@ void AProximaGameMode::BeginPlay()
 
 void AProximaGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (HasAuthority())
+	{
+		StopMapBossesAndDynamicEventsOnServer();
+	}
 	if (HasAuthority() && bLocalRaidStartupFlowStarted && !bLocalRaidStartupFinished)
 	{
 		FinishLocalRaidStartup(false, ServiceAdmittedParticipantId,
@@ -293,6 +297,17 @@ bool AProximaGameMode::TransitionRaidPhase(EProximaRaidPhase NewPhase)
 			RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Raid);
 		}
 		RefreshProviderReadiness();
+		FName ActiveMapId = NAME_None;
+		if (GetWorld() && GetWorld()->GetOutermost() &&
+			UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(GetWorld()->GetOutermost()->GetName(), ActiveMapId))
+		{
+			InitializeMapBossesAndDynamicEventsOnServer(ActiveMapId);
+		}
+		EmitRaidTelemetryMilestoneOnServer(TEXT("raid.activated"), ActiveMapId.ToString());
+	}
+	else if (bTransitioned && NewPhase != EProximaRaidPhase::Active)
+	{
+		StopMapBossesAndDynamicEventsOnServer();
 	}
 	return bTransitioned;
 }
@@ -360,7 +375,13 @@ bool AProximaGameMode::CompleteRaid()
 		return false;
 	}
 
-	return TransitionRaidPhaseInternal(EProximaRaidPhase::Complete, TEXT("RaidClosed"));
+	StopMapBossesAndDynamicEventsOnServer();
+	const bool bCompleted = TransitionRaidPhaseInternal(EProximaRaidPhase::Complete, TEXT("RaidClosed"));
+	if (bCompleted)
+	{
+		EmitRaidTelemetryMilestoneOnServer(TEXT("raid.completed"));
+	}
+	return bCompleted;
 }
 
 bool AProximaGameMode::AbortRaid()
@@ -399,7 +420,13 @@ bool AProximaGameMode::AbortRaid()
 		return false;
 	}
 
-	return TransitionRaidPhaseInternal(EProximaRaidPhase::Aborted, TEXT("RaidAborted"));
+	StopMapBossesAndDynamicEventsOnServer();
+	const bool bAborted = TransitionRaidPhaseInternal(EProximaRaidPhase::Aborted, TEXT("RaidAborted"));
+	if (bAborted)
+	{
+		EmitRaidTelemetryMilestoneOnServer(TEXT("raid.aborted"));
+	}
+	return bAborted;
 }
 
 bool AProximaGameMode::RequestLocalRaidMapTravel(const FName MapId)

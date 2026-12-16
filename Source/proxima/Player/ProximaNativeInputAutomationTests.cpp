@@ -2,7 +2,9 @@
 
 #include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -43,6 +45,7 @@ bool FProximaNativeInputAutomationTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
 	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
 	const FName UnrelatedAxis(TEXT("Proxima_Test_UnrelatedAxis"));
 	Controller->PlayerInput->AddAxisMapping(FInputAxisKeyMapping(UnrelatedAxis, EKeys::Up, 1.0f));
@@ -211,6 +214,7 @@ bool FProximaNativeInputClientRestartTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
 	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
 	Controller->Possess(Character);
 	Character->PawnClientRestart();

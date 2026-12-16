@@ -2,6 +2,7 @@
 
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "Engine/GameInstance.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/AutomationTest.h"
@@ -150,7 +151,8 @@ bool FProximaRaidLossOutboxTest::RunTest(const FString& Parameters)
 			IFileManager::Get().DeleteDirectory(*Directory, false, true);
 		}
 	} State;
-	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>();
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>(GameInstance);
 	FProximaRaidResult First;
 	First.RaidInstanceId.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
 	First.ParticipantId.Value = TEXT("test.authenticated.participant");
@@ -164,7 +166,7 @@ bool FProximaRaidLossOutboxTest::RunTest(const FString& Parameters)
 	FProximaRaidResult Retry = First;
 	Retry.IdempotencyKey.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
 	Retry.FinalizedSequence = 99;
-	UProximaGameApiSubsystem* RecreatedApi = NewObject<UProximaGameApiSubsystem>();
+	UProximaGameApiSubsystem* RecreatedApi = NewObject<UProximaGameApiSubsystem>(GameInstance);
 	TestTrue(TEXT("A recreated subsystem reuses the saved request"),
 		RecreatedApi->PrepareRaidLoss(TEXT("ship_maintenance_bay"), Retry, Failure));
 	TestTrue(TEXT("Retry retains the original idempotency key and finalized sequence"),
@@ -241,7 +243,8 @@ bool FProximaNpcDeathOutboxTest::RunTest(const FString& Parameters)
 	Request->SetNumberField(TEXT("damage"), 10);
 	Request->SetStringField(TEXT("final_damage_source"), TEXT("test.damage"));
 	Request->SetArrayField(TEXT("equipment_items"), Items);
-	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>();
+	UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+	UProximaGameApiSubsystem* Api = NewObject<UProximaGameApiSubsystem>(GameInstance);
 	FString Failure;
 	TestTrue(TEXT("Actor-independent canonical event can be journaled"),
 		Api->PrepareNpcDeathOutbox(Map, Request, Failure));
@@ -250,7 +253,7 @@ bool FProximaNpcDeathOutboxTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Same event ID cannot replace equipment snapshot"),
 		Api->PrepareNpcDeathOutbox(Map, Request, Failure));
 	Item->SetNumberField(TEXT("quantity"), 1);
-	UProximaGameApiSubsystem* Restarted = NewObject<UProximaGameApiSubsystem>();
+	UProximaGameApiSubsystem* Restarted = NewObject<UProximaGameApiSubsystem>(GameInstance);
 	TArray<FGuid> Recovered;
 	TestTrue(TEXT("Fresh subsystem discovers original actorless event"),
 		Restarted->GetNpcDeathOutboxEvents(Map, Raid, Recovered, Failure));

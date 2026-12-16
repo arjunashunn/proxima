@@ -2,7 +2,7 @@
   "schema_version": 1,
   "catalog_id": "proxima.shipboard.first_playable",
   "catalog_version": "1.0.0",
-  "description": "Original first-playable supply and dispatch content for three enclosed generation-ship work areas.",
+  "description": "Original first-playable supply and dispatch content expanded across all twelve enclosed generation-ship operational sectors.",
   "stash_capacity_slots": 20,
   "selected_weapon_slot_id": "weapon_primary",
   "items": [
@@ -222,6 +222,168 @@
         {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 2},
         {"definition_id": "shipboard.salvage.cable_spool", "quantity": 2}
       ]
+    },
+    {
+      "loot_id": "shipboard.loot.hydroponics_primary_parcel",
+      "map_id": "ship_hydroponics_ring",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 2},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.hydroponics_optional_salvage",
+      "map_id": "ship_hydroponics_ring",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 2},
+        {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 5}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.cargo_spine_primary_parcel",
+      "map_id": "ship_cargo_spine",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 2},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 3}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.cargo_spine_optional_salvage",
+      "map_id": "ship_cargo_spine",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 8},
+        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 12}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.hab_terrace_primary_parcel",
+      "map_id": "ship_hab_terrace",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 2},
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 3}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.hab_terrace_optional_salvage",
+      "map_id": "ship_hab_terrace",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 1},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 2}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.medbay_primary_parcel",
+      "map_id": "ship_medbay_quarantine",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 3},
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 3}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.medbay_optional_salvage",
+      "map_id": "ship_medbay_quarantine",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 2},
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.agronomy_primary_parcel",
+      "map_id": "ship_agronomy_vault",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 4},
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 2}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.agronomy_optional_salvage",
+      "map_id": "ship_agronomy_vault",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 10},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.reactor_primary_parcel",
+      "map_id": "ship_reactor_annulus",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 3},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 4}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.reactor_optional_salvage",
+      "map_id": "ship_reactor_annulus",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 12},
+        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 18}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.citadel_primary_parcel",
+      "map_id": "ship_security_citadel",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 24},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 3}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.citadel_optional_salvage",
+      "map_id": "ship_security_citadel",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 3},
+        {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 15}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.cryo_primary_parcel",
+      "map_id": "ship_cryo_vaults",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 4},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 3}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.cryo_optional_salvage",
+      "map_id": "ship_cryo_vaults",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 4},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 4}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.command_primary_parcel",
+      "map_id": "ship_command_deck",
+      "marker_id": "PrimaryParcel",
+      "items": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 4},
+        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 30}
+      ]
+    },
+    {
+      "loot_id": "shipboard.loot.command_optional_salvage",
+      "map_id": "ship_command_deck",
+      "marker_id": "OptionalSalvage",
+      "items": [
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 4},
+        {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 20}
+      ]
     }
   ],
   "encounters": [
@@ -352,6 +514,392 @@
         "obstacle_trace_channel": "ECC_Visibility"
       },
       "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.hydroponics_watch",
+      "map_id": "ship_hydroponics_ring",
+      "npc_entity_seed": "shipboard.npc.hydroponics_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 1}
+      ],
+      "behavior": {
+        "sight_range_cm": 2400,
+        "attack_range_cm": 1500,
+        "sense_interval_seconds": 0.25,
+        "attack_interval_seconds": 1.1,
+        "retry_interval_seconds": 1.4,
+        "warning_interval_seconds": 1.25,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 95,
+        "max_accepted_damage": 95,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 185,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.5,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.cargo_spine_watch",
+      "map_id": "ship_cargo_spine",
+      "npc_entity_seed": "shipboard.npc.cargo_spine_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
+        {"definition_id": "shipboard.salvage.cable_spool", "quantity": 1}
+      ],
+      "behavior": {
+        "sight_range_cm": 2800,
+        "attack_range_cm": 1750,
+        "sense_interval_seconds": 0.22,
+        "attack_interval_seconds": 0.95,
+        "retry_interval_seconds": 1.2,
+        "warning_interval_seconds": 1.1,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 115,
+        "max_accepted_damage": 115,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 210,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.3,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.hab_terrace_watch",
+      "map_id": "ship_hab_terrace",
+      "npc_entity_seed": "shipboard.npc.hab_terrace_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 1}
+      ],
+      "behavior": {
+        "sight_range_cm": 2900,
+        "attack_range_cm": 1800,
+        "sense_interval_seconds": 0.2,
+        "attack_interval_seconds": 0.95,
+        "retry_interval_seconds": 1.15,
+        "warning_interval_seconds": 1.05,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 120,
+        "max_accepted_damage": 120,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 215,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.25,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.medbay_watch",
+      "map_id": "ship_medbay_quarantine",
+      "npc_entity_seed": "shipboard.npc.medbay_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
+      ],
+      "behavior": {
+        "sight_range_cm": 2700,
+        "attack_range_cm": 1700,
+        "sense_interval_seconds": 0.2,
+        "attack_interval_seconds": 0.92,
+        "retry_interval_seconds": 1.15,
+        "warning_interval_seconds": 1.0,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 125,
+        "max_accepted_damage": 125,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 205,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.25,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.agronomy_watch",
+      "map_id": "ship_agronomy_vault",
+      "npc_entity_seed": "shipboard.npc.agronomy_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
+        {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 2}
+      ],
+      "behavior": {
+        "sight_range_cm": 2950,
+        "attack_range_cm": 1850,
+        "sense_interval_seconds": 0.2,
+        "attack_interval_seconds": 0.9,
+        "retry_interval_seconds": 1.1,
+        "warning_interval_seconds": 1.0,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 130,
+        "max_accepted_damage": 130,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 220,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.2,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.reactor_watch",
+      "map_id": "ship_reactor_annulus",
+      "npc_entity_seed": "shipboard.npc.reactor_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 1},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 1}
+      ],
+      "behavior": {
+        "sight_range_cm": 3100,
+        "attack_range_cm": 1950,
+        "sense_interval_seconds": 0.18,
+        "attack_interval_seconds": 0.85,
+        "retry_interval_seconds": 1.0,
+        "warning_interval_seconds": 0.9,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 145,
+        "max_accepted_damage": 145,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 230,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.1,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.citadel_watch",
+      "map_id": "ship_security_citadel",
+      "npc_entity_seed": "shipboard.npc.citadel_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 12},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
+      ],
+      "behavior": {
+        "sight_range_cm": 3200,
+        "attack_range_cm": 2050,
+        "sense_interval_seconds": 0.16,
+        "attack_interval_seconds": 0.82,
+        "retry_interval_seconds": 0.95,
+        "warning_interval_seconds": 0.85,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 160,
+        "max_accepted_damage": 160,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 240,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.0,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.cryo_watch",
+      "map_id": "ship_cryo_vaults",
+      "npc_entity_seed": "shipboard.npc.cryo_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
+        {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 2}
+      ],
+      "behavior": {
+        "sight_range_cm": 3250,
+        "attack_range_cm": 2050,
+        "sense_interval_seconds": 0.16,
+        "attack_interval_seconds": 0.8,
+        "retry_interval_seconds": 0.95,
+        "warning_interval_seconds": 0.85,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 165,
+        "max_accepted_damage": 165,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 240,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 1.0,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
+    },
+    {
+      "encounter_id": "shipboard.encounter.command_watch",
+      "map_id": "ship_command_deck",
+      "npc_entity_seed": "shipboard.npc.command_watch_a",
+      "role": "security_guard",
+      "post_marker": "GuardPost",
+      "waypoint_markers": ["GuardPatrolEast"],
+      "spawn_enabled": true,
+      "presentation": {
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
+      },
+      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
+      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "additional_equipment": [
+        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 18},
+        {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
+      ],
+      "behavior": {
+        "sight_range_cm": 3400,
+        "attack_range_cm": 2100,
+        "sense_interval_seconds": 0.15,
+        "attack_interval_seconds": 0.8,
+        "retry_interval_seconds": 0.9,
+        "warning_interval_seconds": 0.8,
+        "max_candidates": 8
+      },
+      "actor": {
+        "initial_health": 175,
+        "max_accepted_damage": 175,
+        "collision_radius_cm": 42,
+        "incoming_damage_channel": "ECC_Visibility"
+      },
+      "patrol": {
+        "speed_cm_per_second": 250,
+        "acceptance_radius_cm": 75,
+        "waypoint_pause_seconds": 0.95,
+        "nav_surface_offset_cm": 50,
+        "obstacle_trace_channel": "ECC_Visibility"
+      },
+      "corpse_drop_policy": "exact_equipment_on_death"
     }
   ],
   "npc_providers": [
@@ -386,7 +934,16 @@
       "mission_ids": [
         "shipboard-maintenance-bay-return",
         "shipboard-transit-concourse-return",
-        "shipboard-reclamation-plant-return"
+        "shipboard-reclamation-plant-return",
+        "shipboard-hydroponics-ring-return",
+        "shipboard-cargo-spine-return",
+        "shipboard-hab-terrace-return",
+        "shipboard-medbay-quarantine-return",
+        "shipboard-agronomy-vault-return",
+        "shipboard-reactor-annulus-return",
+        "shipboard-security-citadel-return",
+        "shipboard-cryo-vaults-return",
+        "shipboard-command-deck-return"
       ]
     }
   ],
@@ -438,6 +995,150 @@
       "radius_cm": 250,
       "hold_seconds": 8,
       "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_hydroponics_ring",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_hydroponics_ring.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_hydroponics_ring",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_hydroponics_ring.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_cargo_spine",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_cargo_spine.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_cargo_spine",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_cargo_spine.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_hab_terrace",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_hab_terrace.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_hab_terrace",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_hab_terrace.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_medbay_quarantine",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_medbay_quarantine.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_medbay_quarantine",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_medbay_quarantine.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_agronomy_vault",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_agronomy_vault.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_agronomy_vault",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_agronomy_vault.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_reactor_annulus",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_reactor_annulus.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_reactor_annulus",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_reactor_annulus.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_security_citadel",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_security_citadel.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_security_citadel",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_security_citadel.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_cryo_vaults",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_cryo_vaults.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_cryo_vaults",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_cryo_vaults.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_command_deck",
+      "marker_id": "SouthReturn",
+      "endpoint_id": "ship_command_deck.south_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
+    },
+    {
+      "map_id": "ship_command_deck",
+      "marker_id": "NorthReturn",
+      "endpoint_id": "ship_command_deck.north_return",
+      "radius_cm": 250,
+      "hold_seconds": 8,
+      "availability_policy": "server_validated"
     }
   ],
   "provider_id": "proxima.shipboard-operations",
@@ -448,7 +1149,16 @@
     "required_goal_groups": [
       ["mission-maintenance-bay-return"],
       ["mission-transit-concourse-return"],
-      ["mission-reclamation-plant-return"]
+      ["mission-reclamation-plant-return"],
+      ["mission-hydroponics-ring-return"],
+      ["mission-cargo-spine-return"],
+      ["mission-hab-terrace-return"],
+      ["mission-medbay-quarantine-return"],
+      ["mission-agronomy-vault-return"],
+      ["mission-reactor-annulus-return"],
+      ["mission-security-citadel-return"],
+      ["mission-cryo-vaults-return"],
+      ["mission-command-deck-return"]
     ]
   },
   "missions": [
@@ -487,6 +1197,114 @@
       "title": "Reclamation Plant — Safe Return",
       "objective": "Complete a successful extraction from the Reclamation Plant.",
       "event_type": "shipboard.extraction.reclamation_plant"
+    },
+    {
+      "mission_id": "shipboard-hydroponics-ring-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-hydroponics-ring-return",
+      "objective_id": "hydroponics-ring-extraction",
+      "area_id": "ship_hydroponics_ring",
+      "map_id": "ship_hydroponics_ring",
+      "map_package": "/Game/ShipLayouts/Maps/L_HydroponicsRingRaid",
+      "title": "Hydroponics Ring — Safe Return",
+      "objective": "Complete a successful extraction from the Hydroponics Ring.",
+      "event_type": "shipboard.extraction.hydroponics_ring"
+    },
+    {
+      "mission_id": "shipboard-cargo-spine-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-cargo-spine-return",
+      "objective_id": "cargo-spine-extraction",
+      "area_id": "ship_cargo_spine",
+      "map_id": "ship_cargo_spine",
+      "map_package": "/Game/ShipLayouts/Maps/L_CargoSpineRaid",
+      "title": "Cargo Spine — Safe Return",
+      "objective": "Complete a successful extraction from the Cargo Spine.",
+      "event_type": "shipboard.extraction.cargo_spine"
+    },
+    {
+      "mission_id": "shipboard-hab-terrace-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-hab-terrace-return",
+      "objective_id": "hab-terrace-extraction",
+      "area_id": "ship_hab_terrace",
+      "map_id": "ship_hab_terrace",
+      "map_package": "/Game/ShipLayouts/Maps/L_HabTerraceRaid",
+      "title": "Habitat Terrace — Safe Return",
+      "objective": "Complete a successful extraction from the Habitat Terrace.",
+      "event_type": "shipboard.extraction.hab_terrace"
+    },
+    {
+      "mission_id": "shipboard-medbay-quarantine-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-medbay-quarantine-return",
+      "objective_id": "medbay-quarantine-extraction",
+      "area_id": "ship_medbay_quarantine",
+      "map_id": "ship_medbay_quarantine",
+      "map_package": "/Game/ShipLayouts/Maps/L_MedbayQuarantineRaid",
+      "title": "Medbay Quarantine — Safe Return",
+      "objective": "Complete a successful extraction from Medbay Quarantine.",
+      "event_type": "shipboard.extraction.medbay_quarantine"
+    },
+    {
+      "mission_id": "shipboard-agronomy-vault-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-agronomy-vault-return",
+      "objective_id": "agronomy-vault-extraction",
+      "area_id": "ship_agronomy_vault",
+      "map_id": "ship_agronomy_vault",
+      "map_package": "/Game/ShipLayouts/Maps/L_AgronomyVaultRaid",
+      "title": "Agronomy Vault — Safe Return",
+      "objective": "Complete a successful extraction from the Agronomy Vault.",
+      "event_type": "shipboard.extraction.agronomy_vault"
+    },
+    {
+      "mission_id": "shipboard-reactor-annulus-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-reactor-annulus-return",
+      "objective_id": "reactor-annulus-extraction",
+      "area_id": "ship_reactor_annulus",
+      "map_id": "ship_reactor_annulus",
+      "map_package": "/Game/ShipLayouts/Maps/L_ReactorAnnulusRaid",
+      "title": "Reactor Annulus — Safe Return",
+      "objective": "Complete a successful extraction from the Reactor Annulus.",
+      "event_type": "shipboard.extraction.reactor_annulus"
+    },
+    {
+      "mission_id": "shipboard-security-citadel-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-security-citadel-return",
+      "objective_id": "security-citadel-extraction",
+      "area_id": "ship_security_citadel",
+      "map_id": "ship_security_citadel",
+      "map_package": "/Game/ShipLayouts/Maps/L_SecurityCitadelRaid",
+      "title": "Security Citadel — Safe Return",
+      "objective": "Complete a successful extraction from the Security Citadel.",
+      "event_type": "shipboard.extraction.security_citadel"
+    },
+    {
+      "mission_id": "shipboard-cryo-vaults-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-cryo-vaults-return",
+      "objective_id": "cryo-vaults-extraction",
+      "area_id": "ship_cryo_vaults",
+      "map_id": "ship_cryo_vaults",
+      "map_package": "/Game/ShipLayouts/Maps/L_CryoVaultsRaid",
+      "title": "Cryo Vaults — Safe Return",
+      "objective": "Complete a successful extraction from the Cryo Vaults.",
+      "event_type": "shipboard.extraction.cryo_vaults"
+    },
+    {
+      "mission_id": "shipboard-command-deck-return",
+      "npc_provider_id": "shipboard.npc.iven_daro",
+      "goal_id": "mission-command-deck-return",
+      "objective_id": "command-deck-extraction",
+      "area_id": "ship_command_deck",
+      "map_id": "ship_command_deck",
+      "map_package": "/Game/ShipLayouts/Maps/L_CommandDeckRaid",
+      "title": "Command Deck — Safe Return",
+      "objective": "Complete a successful extraction from the Command Deck.",
+      "event_type": "shipboard.extraction.command_deck"
     }
   ],
   "goals": [
@@ -513,6 +1331,78 @@
       "objective_id": "reclamation-plant-extraction",
       "required_count": 1,
       "event_type": "shipboard.extraction.reclamation_plant"
+    },
+    {
+      "goal_id": "mission-hydroponics-ring-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "hydroponics-ring-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.hydroponics_ring"
+    },
+    {
+      "goal_id": "mission-cargo-spine-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "cargo-spine-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.cargo_spine"
+    },
+    {
+      "goal_id": "mission-hab-terrace-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "hab-terrace-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.hab_terrace"
+    },
+    {
+      "goal_id": "mission-medbay-quarantine-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "medbay-quarantine-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.medbay_quarantine"
+    },
+    {
+      "goal_id": "mission-agronomy-vault-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "agronomy-vault-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.agronomy_vault"
+    },
+    {
+      "goal_id": "mission-reactor-annulus-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "reactor-annulus-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.reactor_annulus"
+    },
+    {
+      "goal_id": "mission-security-citadel-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "security-citadel-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.security_citadel"
+    },
+    {
+      "goal_id": "mission-cryo-vaults-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "cryo-vaults-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.cryo_vaults"
+    },
+    {
+      "goal_id": "mission-command-deck-return",
+      "version": 1,
+      "prerequisite_goal_ids": [],
+      "objective_id": "command-deck-extraction",
+      "required_count": 1,
+      "event_type": "shipboard.extraction.command_deck"
     }
   ]
 }

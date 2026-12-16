@@ -31,22 +31,34 @@ namespace
 	};
 
 	const FProximaControlBindingLine ShipboardControls[] = {
-		{ TEXT("W A S D"), TEXT("Move") },
-		{ TEXT("Mouse"), TEXT("Look / Aim") },
-		{ TEXT("Left Shift"), TEXT("Run / Sprint") },
-		{ TEXT("Left Alt"), TEXT("Walk") },
-		{ TEXT("C"), TEXT("Crouch Toggle") },
+		{ TEXT("WASD / L-Stick"), TEXT("Move") },
+		{ TEXT("Mouse / R-Stick"), TEXT("Look / Aim") },
+		{ TEXT("L-Shift / L3"), TEXT("Run / Sprint") },
+		{ TEXT("C / B (Hold)"), TEXT("Crouch Toggle") },
 		{ TEXT("Z / Ctrl"), TEXT("Prone / Crawl") },
-		{ TEXT("Space"), TEXT("Stand Up") },
-		{ TEXT("E"), TEXT("Interact / Doors / Talk") },
-		{ TEXT("LMB"), TEXT("Fire Weapon") },
-		{ TEXT("R"), TEXT("Reload") },
-		{ TEXT("L"), TEXT("Toggle Handlamp") },
-		{ TEXT("H"), TEXT("Apply Seal Patch") },
-		{ TEXT("F / Tab"), TEXT("Loot Container Panel") },
-		{ TEXT("F1"), TEXT("Settings & Controls") },
-		{ TEXT("Esc"), TEXT("Pause Menu / Back") }
+		{ TEXT("Space / A"), TEXT("Stand / Confirm") },
+		{ TEXT("E / X"), TEXT("Interact / Doors / Talk") },
+		{ TEXT("LMB / RT"), TEXT("Fire Weapon") },
+		{ TEXT("R / X (Hold)"), TEXT("Reload") },
+		{ TEXT("L / D-Pad Up"), TEXT("Toggle Handlamp") },
+		{ TEXT("H / D-Pad Down"), TEXT("Apply Seal Patch") },
+		{ TEXT("V / D-Pad Left"), TEXT("Voice Channel / PTT") },
+		{ TEXT("F / Tab / View"), TEXT("Loot Container Panel") },
+		{ TEXT("LB / RB  [ / ]"), TEXT("Hub Tabs Navigation") },
+		{ TEXT("F1 / Start"), TEXT("Settings & Controls") },
+		{ TEXT("Esc / B"), TEXT("Pause Menu / Back") }
 	};
+
+	FText ColorblindModeText(int32 Mode)
+	{
+		switch (Mode)
+		{
+		case 1: return LOCTEXT("Deuteranopia", "Deuteranopia");
+		case 2: return LOCTEXT("Protanopia", "Protanopia");
+		case 3: return LOCTEXT("Tritanopia", "Tritanopia");
+		default: return LOCTEXT("ColorblindOff", "Off");
+		}
+	}
 
 	bool SameFrameLimit(float A, float B)
 	{
@@ -83,7 +95,8 @@ namespace
 
 void FProximaGraphicsMenuState::Reset(const FProximaPlayerGraphicsSettings& Current, int32 MenuTextScale,
 	const FProximaAudioSettings* Audio, bool bHasGraphics, const FString& Language, const TArray<FString>& Languages,
-	bool bCaptions, int32 FieldOfView, bool bCaptionSupported, int32 MouseSensitivity)
+	bool bCaptions, int32 FieldOfView, bool bCaptionSupported, int32 MouseSensitivity,
+	int32 Colorblind, bool bHighContrast)
 {
 	Original = Edited = Current;
 	OriginalMenuTextScale = EditedMenuTextScale = ProximaAccessibility::IsValidMenuTextScale(MenuTextScale) ? MenuTextScale : 100;
@@ -94,6 +107,8 @@ void FProximaGraphicsMenuState::Reset(const FProximaPlayerGraphicsSettings& Curr
 	OriginalLanguage = EditedLanguage = AvailableLanguages.Contains(Language) ? Language : FString();
 	bOriginalCaptions = bEditedCaptions = bCaptions;
 	bCaptionsAvailable = bCaptionSupported;
+	OriginalColorblindMode = EditedColorblindMode = ProximaAccessibility::IsValidColorblindMode(Colorblind) ? Colorblind : 0;
+	bOriginalHighContrast = bEditedHighContrast = bHighContrast;
 	OriginalFieldOfView = EditedFieldOfView = ProximaAccessibility::IsValidFieldOfView(FieldOfView) ? FieldOfView : 0;
 	OriginalMouseSensitivity = EditedMouseSensitivity =
 		ProximaAccessibility::IsValidMouseSensitivity(MouseSensitivity) ? MouseSensitivity : 100;
@@ -180,6 +195,12 @@ void FProximaGraphicsMenuState::Adjust(int32 Direction)
 	case EProximaGraphicsMenuRow::Captions:
 		if (bCaptionsAvailable) { bEditedCaptions = !bEditedCaptions; }
 		break;
+	case EProximaGraphicsMenuRow::ColorblindMode:
+		EditedColorblindMode = (EditedColorblindMode + Step + 4) % 4;
+		break;
+	case EProximaGraphicsMenuRow::HighContrast:
+		bEditedHighContrast = !bEditedHighContrast;
+		break;
 	case EProximaGraphicsMenuRow::FieldOfView:
 	{
 		int32 Index = 0;
@@ -218,6 +239,7 @@ bool FProximaGraphicsMenuState::HasChanges() const
 {
 	return HasGraphicsChanges() || HasAudioChanges() || HasLanguageChanges() ||
 		EditedMenuTextScale != OriginalMenuTextScale || bEditedCaptions != bOriginalCaptions ||
+		EditedColorblindMode != OriginalColorblindMode || bEditedHighContrast != bOriginalHighContrast ||
 		EditedFieldOfView != OriginalFieldOfView || EditedMouseSensitivity != OriginalMouseSensitivity;
 }
 
@@ -236,6 +258,16 @@ bool FProximaGraphicsMenuState::CanMergeMenuTextScale(int32 Current) const
 bool FProximaGraphicsMenuState::CanMergeCaptions(bool bCurrent) const
 {
 	return bEditedCaptions == bOriginalCaptions || bCurrent == bOriginalCaptions;
+}
+
+bool FProximaGraphicsMenuState::CanMergeColorblindMode(int32 Current) const
+{
+	return EditedColorblindMode == OriginalColorblindMode || Current == OriginalColorblindMode;
+}
+
+bool FProximaGraphicsMenuState::CanMergeHighContrast(bool bCurrent) const
+{
+	return bEditedHighContrast == bOriginalHighContrast || bCurrent == bOriginalHighContrast;
 }
 
 bool FProximaGraphicsMenuState::CanMergeFieldOfView(int32 Current) const
@@ -361,6 +393,7 @@ void UProximaGraphicsSettingsMenu::RefreshInput()
 	Bind(EKeys::Gamepad_Special_Right, &UProximaGraphicsSettingsMenu::Toggle, true);
 	Bind(EKeys::Tab, &UProximaGraphicsSettingsMenu::ToggleLoot, true);
 	Bind(EKeys::F, &UProximaGraphicsSettingsMenu::ToggleLoot, false);
+	Bind(EKeys::V, &UProximaGraphicsSettingsMenu::CycleVoice, false);
 	Bind(EKeys::Gamepad_Special_Left, &UProximaGraphicsSettingsMenu::ToggleLoot, true);
 	Bind(EKeys::Escape, &UProximaGraphicsSettingsMenu::DismissEscape, false);
 	Bind(EKeys::Gamepad_FaceButton_Right, &UProximaGraphicsSettingsMenu::Dismiss, false);
@@ -373,6 +406,10 @@ void UProximaGraphicsSettingsMenu::RefreshInput()
 	Bind(EKeys::Gamepad_DPad_Down, &UProximaGraphicsSettingsMenu::Down, false);
 	Bind(EKeys::Gamepad_DPad_Left, &UProximaGraphicsSettingsMenu::Left, false);
 	Bind(EKeys::Gamepad_DPad_Right, &UProximaGraphicsSettingsMenu::Right, false);
+	Bind(EKeys::Gamepad_LeftStick_Up, &UProximaGraphicsSettingsMenu::Up, false);
+	Bind(EKeys::Gamepad_LeftStick_Down, &UProximaGraphicsSettingsMenu::Down, false);
+	Bind(EKeys::Gamepad_LeftStick_Left, &UProximaGraphicsSettingsMenu::Left, false);
+	Bind(EKeys::Gamepad_LeftStick_Right, &UProximaGraphicsSettingsMenu::Right, false);
 	Bind(EKeys::Enter, &UProximaGraphicsSettingsMenu::Accept, false);
 	Bind(EKeys::Gamepad_FaceButton_Bottom, &UProximaGraphicsSettingsMenu::Accept, false);
 	InputOwner = Controller;
@@ -460,7 +497,8 @@ void UProximaGraphicsSettingsMenu::Toggle()
 			Localization ? Localization->GetCurrentLanguage() : FString(),
 			Localization ? Localization->GetAvailableLanguages() : TArray<FString>(), ProximaAccessibility::ReadCaptionsEnabled(),
 			ProximaAccessibility::ReadFieldOfView(), Audio && Controller->GetGameInstance()->GetNumLocalPlayers() == 1,
-			ProximaAccessibility::ReadMouseSensitivity());
+			ProximaAccessibility::ReadMouseSensitivity(), ProximaAccessibility::ReadColorblindMode(),
+			ProximaAccessibility::ReadHighContrastUI());
 		Feedback = LOCTEXT("NotPaused", "The raid continues while this menu is open.");
 	}
 	else
@@ -521,6 +559,21 @@ void UProximaGraphicsSettingsMenu::ToggleLoot()
 		HUD->ToggleLootView();
 		if (HUD->IsLootViewOpen()) { CancelHeldRunInput(); }
 		MenuInput->bBlockInput = HUD->IsLootViewOpen();
+	}
+}
+
+void UProximaGraphicsSettingsMenu::CycleVoice()
+{
+	if (bOpen || !InputOwner.IsValid())
+	{
+		return;
+	}
+	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+	{
+		if (!HUD->IsPrimaryMenuContext() && !HUD->IsPauseMenuOpen() && !HUD->IsLootViewOpen())
+		{
+			HUD->CycleInRaidVoiceChannel();
+		}
 	}
 }
 
@@ -720,6 +773,16 @@ void UProximaGraphicsSettingsMenu::Accept()
 		Feedback = LOCTEXT("CaptionsConflict", "Captions changed elsewhere. Close and reopen to reload.");
 		return;
 	}
+	if (!State.CanMergeColorblindMode(ProximaAccessibility::ReadColorblindMode()))
+	{
+		Feedback = LOCTEXT("ColorblindConflict", "Colorblind mode changed elsewhere. Close and reopen to reload.");
+		return;
+	}
+	if (!State.CanMergeHighContrast(ProximaAccessibility::ReadHighContrastUI()))
+	{
+		Feedback = LOCTEXT("HighContrastConflict", "Contrast setting changed elsewhere. Close and reopen to reload.");
+		return;
+	}
 	if (!State.CanMergeFieldOfView(ProximaAccessibility::ReadFieldOfView()))
 	{
 		Feedback = LOCTEXT("FOVConflict", "Field of view changed elsewhere. Close and reopen to reload.");
@@ -778,6 +841,18 @@ void UProximaGraphicsSettingsMenu::Accept()
 		Feedback = LOCTEXT("CaptionsFailed", "Captions not saved. Earlier settings may already be applied.");
 		return;
 	}
+	if (State.EditedColorblindMode != State.OriginalColorblindMode &&
+		!ProximaAccessibility::SaveColorblindMode(State.EditedColorblindMode))
+	{
+		Feedback = LOCTEXT("ColorblindFailed", "Colorblind mode not saved. Earlier settings may already be applied.");
+		return;
+	}
+	if (State.bEditedHighContrast != State.bOriginalHighContrast &&
+		!ProximaAccessibility::SaveHighContrastUI(State.bEditedHighContrast))
+	{
+		Feedback = LOCTEXT("HighContrastFailed", "Contrast setting not saved. Earlier settings may already be applied.");
+		return;
+	}
 	if (State.EditedFieldOfView != State.OriginalFieldOfView &&
 		!ProximaAccessibility::SaveFieldOfView(State.EditedFieldOfView))
 	{
@@ -805,7 +880,8 @@ void UProximaGraphicsSettingsMenu::Accept()
 			Localization ? Localization->GetCurrentLanguage() : FString(),
 			Localization ? Localization->GetAvailableLanguages() : TArray<FString>(), ProximaAccessibility::ReadCaptionsEnabled(),
 			ProximaAccessibility::ReadFieldOfView(), Audio && Controller->GetGameInstance()->GetNumLocalPlayers() == 1,
-			ProximaAccessibility::ReadMouseSensitivity());
+			ProximaAccessibility::ReadMouseSensitivity(), ProximaAccessibility::ReadColorblindMode(),
+			ProximaAccessibility::ReadHighContrastUI());
 	}
 	else
 	{
@@ -858,6 +934,9 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 			State.bCaptionsAvailable ? FText::Format(LOCTEXT("CaptionsValue", "Sound captions (partial): {0}"),
 				State.bEditedCaptions ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off"))
 				: LOCTEXT("CaptionsValueUnavailable", "Sound captions: unavailable"),
+			FText::Format(LOCTEXT("ColorblindValue", "Colorblind palette: {0}"), ColorblindModeText(State.EditedColorblindMode)),
+			FText::Format(LOCTEXT("HighContrastValue", "High contrast UI: {0}"),
+				State.bEditedHighContrast ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off")),
 			FText::Format(LOCTEXT("TextScaleValue", "Text size (supported screens): {0}%"), FText::AsNumber(State.EditedMenuTextScale)),
 			FText::Format(LOCTEXT("LanguageValue", "{0}: {1} (partial, unreviewed)"), LanguageLabel,
 				LanguageText(Localization, State.EditedLanguage)),
@@ -972,7 +1051,7 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 	HUD.DrawRect(FLinearColor(0.018f, 0.030f, 0.038f, 0.98f), CtrlX, TopY, CtrlW, CtrlH);
 	HUD.DrawRect(Cyan, CtrlX, TopY, CtrlW, 3.0f);
 	HUD.DrawText(TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 14.0f, TopY + 12.0f, Font, UiScale * 0.78f);
-	HUD.DrawText(TEXT("SHIPBOARD OPERATOR KEYBINDS"), Muted, CtrlX + 14.0f, TopY + 38.0f * UiScale, Font, UiScale * 0.50f);
+	HUD.DrawText(TEXT("KEYBOARD / MOUSE & GAMEPAD CONTROLLER"), Muted, CtrlX + 14.0f, TopY + 38.0f * UiScale, Font, UiScale * 0.48f);
 
 	float Cy = TopY + 68.0f * UiScale;
 	const float RowStep = FMath::Min(30.0f * UiScale, (CtrlH - 90.0f * UiScale) / static_cast<float>(UE_ARRAY_COUNT(ShipboardControls)));

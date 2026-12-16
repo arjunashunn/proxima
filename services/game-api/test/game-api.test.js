@@ -383,7 +383,7 @@ test('default local mission provider serves authored views without claiming runt
   const body = JSON.parse(bodyText);
   assert.equal(body.account_id, 'account-local');
   assert.equal(body.provider_id, 'proxima.shipboard-operations');
-  assert.equal(body.missions.length, 3);
+  assert.equal(body.missions.length, 12);
   assert.ok(body.missions.every((mission) => mission.status === 'Unavailable'
     && mission.unavailable_reason === 'RUNTIME_AUTHORITY_UNAVAILABLE'));
   const acceptance = await fetch(`${baseUrl}/v1/missions/shipboard-maintenance-bay-return/accept`, {
@@ -1335,10 +1335,17 @@ test('canonical catalog initializes durable starter loadout and static loot reco
   assert.equal(raidCatalog.account_id, 'account-local');
   assert.equal(raidCatalog.catalog_id, gameplayCatalog.catalogId);
   assert.equal(raidCatalog.catalog_version, gameplayCatalog.catalogVersion);
-  assert.equal(raidCatalog.maps.length, 3);
-  assert.deepEqual(raidCatalog.maps.map((entry) => entry.map_id).sort(),
-    ['ship_maintenance_bay', 'ship_reclamation_plant', 'ship_transit_concourse']);
+  assert.equal(raidCatalog.maps.length, 12);
+  const mapIds = raidCatalog.maps.map((entry) => entry.map_id);
+  for (const coreMap of ['ship_maintenance_bay', 'ship_reclamation_plant', 'ship_transit_concourse']) {
+    assert.ok(mapIds.includes(coreMap));
+  }
   assert.ok(raidCatalog.maps.every((entry) => typeof entry.display_name === 'string'
+    && typeof entry.tier === 'string'
+    && Number.isSafeInteger(entry.recommended_level)
+    && typeof entry.size_km === 'number'
+    && Number.isSafeInteger(entry.stories)
+    && Number.isSafeInteger(entry.boss_count)
     && !Object.hasOwn(entry, 'map_package')));
   assert.equal((await fetch(`${baseUrl}/v1/catalog/raids`, { headers: headers(SERVER_TOKEN) })).status, 403);
 

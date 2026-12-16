@@ -54,6 +54,57 @@ struct PROXIMA_API FProximaProviderReadiness
 	FString Reason;
 };
 
+USTRUCT(BlueprintType)
+struct PROXIMA_API FProximaActiveBossStatus
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	FName BossId = NAME_None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	FString DisplayName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	FString Title;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	float Health = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	float MaxHealth = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	bool bAlive = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	FName CurrentPhase = NAME_None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Boss")
+	int32 DeckIndex = 0;
+};
+
+USTRUCT(BlueprintType)
+struct PROXIMA_API FProximaActiveDynamicEvent
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Event")
+	FName EventId = NAME_None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Event")
+	FString DisplayName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Event")
+	FString Description;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Event")
+	float RemainingSeconds = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Event")
+	bool bActive = false;
+};
+
 UCLASS()
 class PROXIMA_API AProximaGameState : public AGameStateBase
 {
@@ -95,6 +146,12 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Security")
 	FString CivilianHarmAlertMessage;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Boss")
+	TArray<FProximaActiveBossStatus> ActiveBosses;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Event")
+	FProximaActiveDynamicEvent ActiveDynamicEvent;
+
 	UFUNCTION(BlueprintPure, Category = "Proxima|Provider")
 	EProximaProviderReadiness GetProviderReadinessStatus() const { return ProviderReadiness.Status; }
 
@@ -110,6 +167,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Proxima|Security")
 	FString GetCivilianHarmAlertMessage() const { return CivilianHarmAlertMessage; }
 
+	UFUNCTION(BlueprintPure, Category = "Proxima|Boss")
+	const TArray<FProximaActiveBossStatus>& GetActiveBosses() const { return ActiveBosses; }
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Boss")
+	bool HasActiveBoss() const;
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Boss")
+	FProximaActiveBossStatus GetPrimaryActiveBoss() const;
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Event")
+	const FProximaActiveDynamicEvent& GetActiveDynamicEvent() const { return ActiveDynamicEvent; }
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Event")
+	bool IsDynamicEventActive() const { return ActiveDynamicEvent.bActive; }
+
 	// Server-local result history; intentionally not reflected or replicated.
 	TArray<FProximaRaidResult> FinalizedRaidResults;
 
@@ -124,6 +196,8 @@ private:
 		const FString& StatusMessage = FString());
 	void SetAuthoritativeProviderReadiness(const FProximaProviderReadiness& Value);
 	void SetAuthoritativeCivilianHarmAlert(bool bActive, const FString& Message = FString());
+	void SetAuthoritativeActiveBosses(const TArray<FProximaActiveBossStatus>& InBosses);
+	void SetAuthoritativeActiveDynamicEvent(const FProximaActiveDynamicEvent& InEvent);
 	bool AddAuthoritativeRaidResult(const FProximaRaidResult& Result);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

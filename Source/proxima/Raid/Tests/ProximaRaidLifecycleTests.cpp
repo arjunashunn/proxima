@@ -4,8 +4,10 @@
 #include "Core/ProximaGameApiSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -82,6 +84,7 @@ namespace
 				return nullptr;
 			}
 
+			Controller->Player = NewObject<ULocalPlayer>(GEngine);
 			Controller->InitPlayerState();
 			if (!Controller->GetPlayerState<APlayerState>())
 			{
@@ -359,6 +362,8 @@ bool FProximaRaidTrustedBootstrapTest::RunTest(const FString& Parameters)
 		GameMode->BootstrapAuthenticatedParticipant(Character, AuthenticatedParticipantId, WeaponInstanceId,
 			AdmissionPolicy, WeaponPolicy, ShotPolicy, ExtractionPolicy));
 	TestTrue(TEXT("Raid activation follows successful participant composition"), GameMode->ActivateRaid());
+	TestTrue(TEXT("Composed participant health policy is initialized"),
+		Character->GetHealthComponent()->InitializeHealthFromPolicyOnServer(100.0f, 100.0f, 100.0f));
 	TestTrue(TEXT("Composed participant is recognized by server raid membership"), GameMode->IsActiveParticipant(Character));
 	TestTrue(TEXT("Character exposes its installed server shot policy while active"),
 		Character->MakeRaidShotValidator().IsBound());
@@ -705,8 +710,31 @@ bool FProximaRaidClosingFinalizationTest::RunTest(const FString& Parameters)
 
 	AProximaGameMode* GameMode = TestWorld.World->GetAuthGameMode<AProximaGameMode>();
 	AProximaGameState* GameState = TestWorld.World->GetGameState<AProximaGameState>();
-	AProximaCharacter* ExtractedCharacter = TestWorld.SpawnParticipant(TEXT("closing-extracted-participant"));
-	AProximaCharacter* ExtractingCharacter = TestWorld.SpawnParticipant(TEXT("closing-extracting-participant"));
+	auto SpawnExtractableParticipant = [&TestWorld](const FString& Identity) -> AProximaCharacter*
+	{
+		AProximaCharacter* Character = TestWorld.SpawnParticipant(Identity, false);
+		if (!Character)
+		{
+			return nullptr;
+		}
+		UProximaExtractionComponent* Extraction = Character->FindComponentByClass<UProximaExtractionComponent>();
+		UProximaHealthComponent* Health = Character->GetHealthComponent();
+		UProximaInteractionComponent* Interaction = Character->GetInteractionComponent();
+		if (!Extraction || !Health || !Interaction ||
+			!Extraction->InstallExtractionEligibilityPolicyOnServer(
+				FProximaExtractionEligibilityCheck::CreateLambda(
+					[](const APawn*, const AProximaExtractionZone*) { return true; })) ||
+			!Health->InitializeHealthFromPolicyOnServer(100.0f, 100.0f, 100.0f) ||
+			!Interaction->ConfigureLootInteractionOnServer(350.0f, 6.0f, 3.0f))
+		{
+			return nullptr;
+		}
+		FProximaParticipantId ParticipantId;
+		ParticipantId.Value = Identity;
+		return Character->BindRaidParticipantIdentity(ParticipantId) ? Character : nullptr;
+	};
+	AProximaCharacter* ExtractedCharacter = SpawnExtractableParticipant(TEXT("closing-extracted-participant"));
+	AProximaCharacter* ExtractingCharacter = SpawnExtractableParticipant(TEXT("closing-extracting-participant"));
 	AProximaCharacter* UnresolvedCharacter = TestWorld.SpawnParticipant(TEXT("closing-unresolved-participant"));
 	TestNotNull(TEXT("Raid game mode exists"), GameMode);
 	TestNotNull(TEXT("Raid game state exists"), GameState);
@@ -776,6 +804,7 @@ bool FProximaRaidClosingFinalizationTest::RunTest(const FString& Parameters)
 	TestWorld.World->Tick(LEVELTICK_All, 0.01f);
 	TestTrue(TEXT("Extraction is still incomplete while holding"), ExtractingParticipant->ExtractionState == EProximaExtractionState::Holding);
 
+	AddExpectedError(TEXT("durable loss service/map binding unavailable"), EAutomationExpectedErrorFlags::Contains, 0);
 	TestFalse(TEXT("Normal closing cannot finalize unresolved losses without durable receipts"), GameMode->BeginRaidClosing());
 	TestTrue(TEXT("Raid remains closing while settlement is unconfirmed"), GameState->RaidPhase == EProximaRaidPhase::Closing);
 	TestTrue(TEXT("Closing cancels an incomplete extraction hold"),

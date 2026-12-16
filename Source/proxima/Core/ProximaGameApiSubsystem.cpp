@@ -13,6 +13,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/CommandLine.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
@@ -123,6 +124,8 @@ void UProximaGameApiSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		TravelFailureHandle = GEngine->OnTravelFailure().AddUObject(
 			this, &UProximaGameApiSubsystem::HandleTravelFailure);
 	}
+	SystemErrorHandle = FCoreDelegates::OnHandleSystemError.AddUObject(
+		this, &UProximaGameApiSubsystem::HandleSystemError);
 	if (!LoadMissionAcceptIdempotencyKeys())
 	{
 		UE_LOG(LogProxima, Error, TEXT("Persistent mission-acceptance idempotency store could not be loaded."));
@@ -141,6 +144,11 @@ void UProximaGameApiSubsystem::Deinitialize()
 	{
 		FTSTicker::GetCoreTicker().RemoveTicker(RaidLossRetryTicker);
 		RaidLossRetryTicker.Reset();
+	}
+	if (SystemErrorHandle.IsValid())
+	{
+		FCoreDelegates::OnHandleSystemError.Remove(SystemErrorHandle);
+		SystemErrorHandle.Reset();
 	}
 	if (GEngine && TravelFailureHandle.IsValid())
 	{

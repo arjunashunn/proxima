@@ -24,107 +24,58 @@ DEFAULT_WIDTH = 1920
 DEFAULT_HEIGHT = 1080
 DEFAULT_OUTPUT_DIR = ROOT / "Saved" / "Screenshots" / "DirectorReview"
 
-FPS_VIEWS = [
-    # Maintenance Bay (/Game/ShipLayouts/Maps/L_MaintenanceBayRaid)
-    {
-        "id": "maintenance_bay_01_player_start",
-        "area_id": "ship_maintenance_bay",
-        "map": "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid",
-        "description": "PlayerStart looking east through EntryDoor into the main work apron",
-        "position": [300.0, 900.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -2.0, 0.0],  # roll, pitch, yaw
-    },
-    {
-        "id": "maintenance_bay_02_inspection_nook",
-        "area_id": "ship_maintenance_bay",
-        "map": "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid",
-        "description": "InspectionNook overlooking the work apron, ApronCover, and GuardPost",
-        "position": [650.0, 1100.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -4.0, -8.0],
-    },
-    {
-        "id": "maintenance_bay_03_door_and_loot",
-        "area_id": "ship_maintenance_bay",
-        "map": "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid",
-        "description": "Approaching ParcelBayDoorSouth toward PrimaryParcel loot crate",
-        "position": [3000.0, 900.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -5.0, 0.0],
-    },
-    {
-        "id": "maintenance_bay_04_extraction_beacon",
-        "area_id": "ship_maintenance_bay",
-        "map": "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid",
-        "description": "Approaching ApronReturn extraction zone, terminal, and emerald beacon",
-        "position": [1650.0, 620.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -5.0, -26.0],
-    },
-    # Transit Concourse (/Game/ShipLayouts/Maps/L_TransitConcourseRaid)
-    {
-        "id": "transit_concourse_01_player_start",
-        "area_id": "ship_transit_concourse",
-        "map": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
-        "description": "PlayerStart looking east across the west transfer lobby and signage",
-        "position": [400.0, 1300.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -2.0, 0.0],
-    },
-    {
-        "id": "transit_concourse_02_concourse_observation",
-        "area_id": "ship_transit_concourse",
-        "map": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
-        "description": "ConcourseObservation looking ESE toward WestTransferDoor and GuardPost",
-        "position": [1600.0, 1300.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -4.0, -14.0],
-    },
-    {
-        "id": "transit_concourse_03_door_and_loot",
-        "area_id": "ship_transit_concourse",
-        "map": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
-        "description": "Approaching PrimaryManifest loot crate in the east cargo hall",
-        "position": [4850.0, 900.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -6.0, 0.0],
-    },
-    {
-        "id": "transit_concourse_04_extraction_beacon",
-        "area_id": "ship_transit_concourse",
-        "map": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
-        "description": "Approaching ConcourseReturn extraction zone and terminal",
-        "position": [800.0, 620.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -5.0, -156.0],
-    },
-    # Reclamation Plant (/Game/ShipLayouts/Maps/L_ReclamationPlantRaid)
-    {
-        "id": "reclamation_plant_01_player_start",
-        "area_id": "ship_reclamation_plant",
-        "map": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid",
-        "description": "PlayerStart looking east toward SouthCell doors and signage",
-        "position": [350.0, 800.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -2.0, -8.0],
-    },
-    {
-        "id": "reclamation_plant_02_process_observation",
-        "area_id": "ship_reclamation_plant",
-        "map": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid",
-        "description": "ProcessObservation looking ENE across the central hall and GuardPost",
-        "position": [700.0, 2150.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -4.0, 12.0],
-    },
-    {
-        "id": "reclamation_plant_03_door_and_loot",
-        "area_id": "ship_reclamation_plant",
-        "map": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid",
-        "description": "Approaching PrimaryRecovery loot crate and reclamation vessels",
-        "position": [2100.0, 4050.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -5.0, 90.0],
-    },
-    {
-        "id": "reclamation_plant_04_extraction_beacon",
-        "area_id": "ship_reclamation_plant",
-        "map": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid",
-        "description": "Approaching SouthReturn extraction zone, terminal, and emerald beacon",
-        "position": [520.0, 4200.0, EYE_HEIGHT_CM],
-        "rotation": [0.0, -5.0, 108.0],
-    },
-]
+def _build_default_fps_views():
+    """Build 4 eye-level (Z=165 cm) FPS review views for every approved ship layout."""
+    layouts_dir = ROOT / "content" / "ship-layouts"
+    views = []
+    for path in sorted(layouts_dir.glob("ship_*.json")):
+        layout = json.loads(path.read_text(encoding="utf-8"))
+        area_id = layout["area_id"]
+        short = area_id.removeprefix("ship_")
+        map_pkg = layout["map"]
+        markers = {m["name"]: m for m in layout["markers"]}
+        start = markers["PlayerStart"]["position"]
+        nook = markers.get("InspectionNook", markers["PlayerStart"])["position"]
+        guard = markers["GuardPost"]["position"]
+        ext = next(m["position"] for m in layout["markers"] if m["kind"] == "extraction")
+        views.extend([
+            {
+                "id": f"{short}_01_player_start",
+                "area_id": area_id,
+                "map": map_pkg,
+                "description": f"{layout.get('display_name', area_id)} PlayerStart looking east toward entry bulkhead",
+                "position": [float(start[0]), float(start[1]), EYE_HEIGHT_CM],
+                "rotation": [0.0, -2.0, 0.0],
+            },
+            {
+                "id": f"{short}_02_inspection_nook",
+                "area_id": area_id,
+                "map": map_pkg,
+                "description": f"{layout.get('display_name', area_id)} InspectionNook looking into multi-story atrium",
+                "position": [float(nook[0]), float(nook[1]), EYE_HEIGHT_CM],
+                "rotation": [0.0, 8.0, 0.0],
+            },
+            {
+                "id": f"{short}_03_atrium_verticality",
+                "area_id": area_id,
+                "map": map_pkg,
+                "description": f"{layout.get('display_name', area_id)} central atrium looking up toward mezzanines and overhead gantries",
+                "position": [float(guard[0]), float(guard[1]), EYE_HEIGHT_CM],
+                "rotation": [0.0, 18.0, 15.0],
+            },
+            {
+                "id": f"{short}_04_extraction_beacon",
+                "area_id": area_id,
+                "map": map_pkg,
+                "description": f"{layout.get('display_name', area_id)} extraction zone, terminal, and emerald beacon",
+                "position": [float(ext[0]), float(ext[1]), EYE_HEIGHT_CM],
+                "rotation": [0.0, -4.0, 90.0],
+            },
+        ])
+    return views
+
+
+FPS_VIEWS = _build_default_fps_views()
 
 
 def _arg_value(args, flag, default=None):

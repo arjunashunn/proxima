@@ -192,12 +192,3 @@ FProximaSocialResult FProximaSocialProtocol::ParseResponse(int32 Status, const F
 	}
 	return Result;
 }
-
-bool FProximaSocialProtocol::IsDefinitiveFirstDenial(bool bOriginalAttempt, const FProximaSocialResult& Result)
-{
-	return bOriginalAttempt && Result.HttpStatus >= 400 && Result.HttpStatus < 500 &&
-		(Result.ErrorCode == TEXT("UNAUTHENTICATED") || Result.ErrorCode == TEXT("FORBIDDEN") ||
-		 Result.ErrorCode == TEXT("NOT_FOUND_OR_HIDDEN") || Result.ErrorCode == TEXT("INVALID_ARGUMENT") ||
-		 Result.ErrorCode == TEXT("CONFLICT") || Result.ErrorCode == TEXT("INVALID_STATE") ||
-		 Result.ErrorCode == TEXT("OWNER_MUST_TRANSFER_OR_DISBAND"));
-}

@@ -108,3 +108,85 @@ float ProximaAccessibility::ResolveMouseSensitivity(int32 Percent)
 	const int32 SafePercent = IsValidMouseSensitivity(Percent) ? Percent : 100;
 	return 0.07f * (static_cast<float>(SafePercent) / 100.0f);
 }
+
+bool ProximaAccessibility::IsValidColorblindMode(int32 Mode)
+{
+	return Mode >= 0 && Mode <= 3;
+}
+
+int32 ProximaAccessibility::ReadColorblindMode()
+{
+	const int32 Mode = GetSettings()->ColorblindMode;
+	return IsValidColorblindMode(Mode) ? Mode : 0;
+}
+
+bool ProximaAccessibility::SaveColorblindMode(int32 Mode)
+{
+	if (!IsValidColorblindMode(Mode) || IsRunningDedicatedServer() || !GConfig || GGameUserSettingsIni.IsEmpty())
+	{
+		return false;
+	}
+	UProximaAccessibilitySettings* Settings = GetSettings();
+	Settings->ColorblindMode = Mode;
+	Settings->SaveConfig(CPF_Config, *GGameUserSettingsIni);
+	return true;
+}
+
+bool ProximaAccessibility::ReadHighContrastUI()
+{
+	return GetSettings()->bHighContrastUI;
+}
+
+bool ProximaAccessibility::SaveHighContrastUI(bool bEnabled)
+{
+	if (IsRunningDedicatedServer() || !GConfig || GGameUserSettingsIni.IsEmpty())
+	{
+		return false;
+	}
+	UProximaAccessibilitySettings* Settings = GetSettings();
+	Settings->bHighContrastUI = bEnabled;
+	Settings->SaveConfig(CPF_Config, *GGameUserSettingsIni);
+	return true;
+}
+
+void ProximaAccessibility::ResolveSemanticColors(int32 ColorblindMode, bool bHighContrast,
+	FLinearColor& OutPrimary, FLinearColor& OutAccent, FLinearColor& OutCyan,
+	FLinearColor& OutEmerald, FLinearColor& OutDanger)
+{
+	OutPrimary = bHighContrast ? FLinearColor(1.0f, 1.0f, 1.0f, 1.0f) : FLinearColor(0.92f, 0.96f, 0.96f, 1.0f);
+	OutAccent = FLinearColor(0.95f, 0.63f, 0.24f, 1.0f);
+	OutCyan = FLinearColor(0.32f, 0.78f, 0.90f, 1.0f);
+	OutEmerald = FLinearColor(0.24f, 0.86f, 0.60f, 1.0f);
+	OutDanger = FLinearColor(0.94f, 0.26f, 0.22f, 1.0f);
+
+	switch (IsValidColorblindMode(ColorblindMode) ? ColorblindMode : 0)
+	{
+	case 1: // Deuteranopia (blue/yellow high-separation palette)
+		OutAccent = FLinearColor(0.98f, 0.82f, 0.22f, 1.0f);
+		OutCyan = FLinearColor(0.30f, 0.74f, 0.98f, 1.0f);
+		OutEmerald = FLinearColor(0.36f, 0.86f, 0.98f, 1.0f);
+		OutDanger = FLinearColor(0.96f, 0.42f, 0.14f, 1.0f);
+		break;
+	case 2: // Protanopia (vivid amber/blue/magenta separation)
+		OutAccent = FLinearColor(0.98f, 0.84f, 0.28f, 1.0f);
+		OutCyan = FLinearColor(0.36f, 0.76f, 1.0f, 1.0f);
+		OutEmerald = FLinearColor(0.45f, 0.88f, 1.0f, 1.0f);
+		OutDanger = FLinearColor(0.96f, 0.48f, 0.74f, 1.0f);
+		break;
+	case 3: // Tritanopia (red/cyan high-separation)
+		OutAccent = FLinearColor(0.98f, 0.56f, 0.48f, 1.0f);
+		OutCyan = FLinearColor(0.26f, 0.90f, 0.88f, 1.0f);
+		OutEmerald = FLinearColor(0.30f, 0.94f, 0.84f, 1.0f);
+		OutDanger = FLinearColor(0.98f, 0.22f, 0.34f, 1.0f);
+		break;
+	default:
+		break;
+	}
+	if (bHighContrast)
+	{
+		OutAccent = OutAccent * 1.08f;
+		OutAccent.A = 1.0f;
+		OutCyan = OutCyan * 1.08f;
+		OutCyan.A = 1.0f;
+	}
+}

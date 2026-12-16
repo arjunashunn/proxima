@@ -72,8 +72,12 @@ class CollisionStudyTests(unittest.TestCase):
         self.assertFalse(checks_passed(result))
         self.assertFalse(checks_passed({"error": "probe failed"}))
         calls.clear()
+        start_x = next(
+            m["position"][0] for m in self.layouts["ship_maintenance_bay"]["markers"]
+            if m["name"] == "PlayerStart"
+        )
         System.line_trace_single_for_objects = staticmethod(
-            lambda *args: Hit(True) if args[1][0] <= 700 else None)
+            lambda *args: Hit(True) if args[1][0] <= start_x + 400 else None)
         unsupported = run_engine_checks(fake, object(), self.layouts["ship_maintenance_bay"], self.catalog)
         self.assertTrue(any(path["unsupported_samples"] for path in unsupported["marker_paths"].values()))
         self.assertFalse(checks_passed(unsupported))

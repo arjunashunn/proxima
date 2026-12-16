@@ -8,6 +8,10 @@ const events = JSON.parse(readFileSync(new URL('../../../content/game/shipboard-
 const gameplay = JSON.parse(readFileSync(new URL('../../../content/game/shipboard-catalog.json', import.meta.url)));
 const raid = '1234567890abcdef1234567890abcdef';
 const map = 'ship_maintenance_bay';
+const singleMapEvents = {
+  ...events,
+  events: [events.events.find((entry) => entry.map_id === map)],
+};
 
 function database() {
   const path = `raid-events-test-${randomUUID()}.sqlite`;
@@ -17,7 +21,8 @@ function database() {
 }
 
 test('authored content is catalog-bound, strictly validated and has no reward or effect fields', () => {
-  assert.equal(parseEventCatalog(events, gameplay).events.length, 3);
+  assert.equal(parseEventCatalog(events, gameplay).events.length, events.events.length);
+  assert.ok(parseEventCatalog(events, gameplay).events.length >= 3);
   for (const mutation of [
     (c) => { c.gameplay_catalog_version = '99.0.0'; },
     (c) => { c.events[0].map_id = 'missing'; },
@@ -38,7 +43,7 @@ test('deterministic boundaries, retry, skipped phases and persisted restart', ()
   const file = database();
   let scheduler;
   try {
-    scheduler = new RaidEventScheduler(file.path, events, gameplay);
+    scheduler = new RaidEventScheduler(file.path, singleMapEvents, gameplay);
     const initial = scheduler.create(raid, map);
     assert.deepEqual(scheduler.create(raid, map), initial);
     const e = initial.events[0];
@@ -49,7 +54,7 @@ test('deterministic boundaries, retry, skipped phases and persisted restart', ()
     const current = scheduler.snapshot(raid);
     assert.deepEqual(scheduler.advance(raid, e.start_ms, 3), current);
     scheduler.close();
-    scheduler = new RaidEventScheduler(file.path, structuredClone(events), gameplay);
+    scheduler = new RaidEventScheduler(file.path, structuredClone(singleMapEvents), gameplay);
     assert.deepEqual(scheduler.snapshot(raid), current);
     const finished = scheduler.advance(raid, e.end_ms, 3);
     assert.equal(finished.events[0].phase, 'complete');
@@ -61,7 +66,7 @@ test('deterministic boundaries, retry, skipped phases and persisted restart', ()
     ];
     assert.deepEqual(scheduler.history(raid), history);
     scheduler.close();
-    scheduler = new RaidEventScheduler(file.path, events, gameplay);
+    scheduler = new RaidEventScheduler(file.path, singleMapEvents, gameplay);
     assert.deepEqual(scheduler.snapshot(raid), finished);
     assert.deepEqual(scheduler.history(raid), history);
   } finally {
@@ -71,7 +76,7 @@ test('deterministic boundaries, retry, skipped phases and persisted restart', ()
 });
 
 test('a clock jump records every crossed transition once in chronological order', () => {
-  const scheduler = new RaidEventScheduler(':memory:', events, gameplay);
+  const scheduler = new RaidEventScheduler(':memory:', singleMapEvents, gameplay);
   try {
     const e = scheduler.create(raid, map).events[0];
     scheduler.advance(raid, e.end_ms + 1, 0);

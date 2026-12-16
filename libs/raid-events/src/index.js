@@ -31,6 +31,17 @@ function version(value) {
   return typeof value === 'string' && VERSION.test(value);
 }
 
+const REQUIRED_EVENT_KEYS = Object.freeze([
+  'event_id', 'map_id', 'title', 'notice', 'start_min_ms', 'start_max_ms', 'warning_ms', 'duration_ms',
+]);
+const OPTIONAL_EVENT_KEYS = new Set(['category', 'trigger', 'gameplay_effects', 'reward_modifier']);
+
+function eventKeys(object) {
+  if (!object || typeof object !== 'object' || Array.isArray(object)) return false;
+  if (!REQUIRED_EVENT_KEYS.every((name) => Object.hasOwn(object, name))) return false;
+  return Object.keys(object).every((name) => REQUIRED_EVENT_KEYS.includes(name) || OPTIONAL_EVENT_KEYS.has(name));
+}
+
 // Produces a normalized immutable content revision; unknown fields cannot sneak in effects.
 export function parseEventCatalog(document, gameplayCatalog) {
   assert(keys(document, ['schema_version', 'event_catalog_id', 'event_catalog_version',
@@ -47,8 +58,7 @@ export function parseEventCatalog(document, gameplayCatalog) {
     'Invalid event list');
   const ids = new Set();
   const events = document.events.map((entry) => {
-    assert(keys(entry, ['event_id', 'map_id', 'title', 'notice', 'start_min_ms', 'start_max_ms',
-      'warning_ms', 'duration_ms']) && identifier(entry.event_id) && identifier(entry.map_id) &&
+    assert(eventKeys(entry) && identifier(entry.event_id) && identifier(entry.map_id) &&
       maps.has(entry.map_id) && !ids.has(entry.event_id) && text(entry.title, 100) &&
       text(entry.notice, 240), 'Invalid event definition');
     assert(integer(entry.start_min_ms, 1, MAX_TIME) &&

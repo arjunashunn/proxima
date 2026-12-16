@@ -17,6 +17,12 @@ bool FProximaFieldOfViewSettingsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Unsupported mouse sensitivity preset is rejected"), ProximaAccessibility::IsValidMouseSensitivity(137));
 	TestEqual(TEXT("Default mouse sensitivity resolves to UE baseline"), ProximaAccessibility::ResolveMouseSensitivity(100), 0.07f);
 	TestEqual(TEXT("Invalid mouse sensitivity falls back to baseline"), ProximaAccessibility::ResolveMouseSensitivity(999), 0.07f);
+	TestTrue(TEXT("Colorblind modes 0..3 are valid"),
+		ProximaAccessibility::IsValidColorblindMode(0) && ProximaAccessibility::IsValidColorblindMode(3));
+	TestFalse(TEXT("Invalid colorblind mode is rejected"), ProximaAccessibility::IsValidColorblindMode(7));
+	FLinearColor Primary, Accent, Cyan, Emerald, Danger;
+	ProximaAccessibility::ResolveSemanticColors(1, true, Primary, Accent, Cyan, Emerald, Danger);
+	TestTrue(TEXT("High contrast forces full white primary text"), Primary.R == 1.0f && Primary.G == 1.0f && Primary.B == 1.0f);
 	return true;
 }
 

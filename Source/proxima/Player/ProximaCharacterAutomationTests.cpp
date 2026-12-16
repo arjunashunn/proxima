@@ -9,7 +9,10 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Inventory/ProximaInventoryComponent.h"
 #include "Loot/ProximaLootSource.h"
@@ -240,6 +243,7 @@ bool FProximaMovementPredictionAutomationTest::RunTest(const FString& Parameters
 	APlayerController* Controller = World->SpawnActor<APlayerController>();
 	if (TestNotNull(TEXT("Local controller created"), Controller))
 	{
+		Controller->Player = NewObject<ULocalPlayer>(GEngine);
 		Controller->Possess(Character);
 		Character->CancelHeldRunInput();
 		TestEqual(TEXT("Modal takeover cancels held run through movement intent"),
@@ -311,6 +315,7 @@ bool FProximaCharacterEliminationAutomationTest::RunTest(const FString& Paramete
 		return false;
 	}
 
+	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -476,6 +481,7 @@ bool FProximaPlayerWeaponInputAutomationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -605,6 +611,7 @@ bool FProximaPlayerRaidWeaponAutomationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -806,6 +813,7 @@ bool FProximaPlayerWeaponIdentityAutomationTest::RunTest(const FString& Paramete
 	{
 		return false;
 	}
+	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());
@@ -1011,6 +1019,7 @@ bool FProximaTrustedViewOriginAutomationTest::RunTest(const FString& Parameters)
 	APlayerCameraManager* Manager = World->SpawnActor<APlayerCameraManager>();
 	if (TestNotNull(TEXT("Local controller spawned"), Controller) && TestNotNull(TEXT("Camera manager spawned"), Manager))
 	{
+		Controller->Player = NewObject<ULocalPlayer>(GEngine);
 		Controller->PlayerCameraManager = Manager;
 		Controller->Possess(Character);
 		Character->CalcCamera(0.0f, CameraView);
@@ -1019,6 +1028,7 @@ bool FProximaTrustedViewOriginAutomationTest::RunTest(const FString& Parameters)
 		Character->CalcCamera(0.0f, CameraView);
 		TestFalse(TEXT("Clear view releases the obstruction fade"), Character->ObstructedViewFadeManager.IsValid());
 		Controller->UnPossess();
+		Controller->Player = nullptr;
 	}
 	World->DestroyWorld(false);
 

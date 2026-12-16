@@ -1,0 +1,7305 @@
+{
+  "schema_version": 1,
+  "area_id": "ship_security_citadel",
+  "display_name": "Security Citadel",
+  "map": "/Game/ShipLayouts/Maps/L_SecurityCitadelRaid",
+  "style": "clean",
+  "tier": "end_game",
+  "bosses": [
+    "boss.commander_harrow",
+    "boss.sniper_kestrel"
+  ],
+  "dimensions_km": [
+    0.36,
+    0.36
+  ],
+  "catalog_reference": {
+    "path": "content/game/shipboard-catalog.json",
+    "catalog_id": "proxima.shipboard.first_playable",
+    "catalog_version": "1.0.0"
+  },
+  "catalog_bindings": {
+    "guard_encounters": {
+      "GuardPost": "shipboard.encounter.citadel_watch"
+    },
+    "boss_encounters": {
+      "BossPost": "boss.commander_harrow",
+      "BossPostSecondary": "boss.sniper_kestrel"
+    },
+    "loot_sources": {
+      "PrimaryParcel": "shipboard.loot.citadel_primary_parcel",
+      "OptionalSalvage": "shipboard.loot.citadel_optional_salvage"
+    },
+    "npc_providers": {}
+  },
+  "description": "Four-story fortified internal security citadel (0.360 x 0.360 km) with layered checkpoint bulkheads, garrison armory mezzanines, overlapping tactical gantries, high sniper scaffolding crown, and covert ventilation shafts.",
+  "floor": {
+    "center": [
+      18000,
+      18000,
+      -25
+    ],
+    "size": [
+      36000,
+      36000,
+      50
+    ]
+  },
+  "verticality": {
+    "stories": 4,
+    "story_height_cm": 450,
+    "total_height_cm": 1800,
+    "decks": [
+      {
+        "deck_index": 0,
+        "name": "Deck0_MainFloor",
+        "z_cm": 0,
+        "slabs": [
+          {
+            "name": "ShipDeck",
+            "center": [
+              18000,
+              18000,
+              -25
+            ],
+            "size": [
+              36000,
+              36000,
+              50
+            ]
+          }
+        ]
+      },
+      {
+        "deck_index": 1,
+        "name": "Deck1_Mezzanine",
+        "z_cm": 450,
+        "slabs": [
+          {
+            "name": "Deck1_WestMezzanine",
+            "center": [
+              4200,
+              18000,
+              425
+            ],
+            "size": [
+              6000,
+              21600,
+              50
+            ]
+          },
+          {
+            "name": "Deck1_EastMezzanine",
+            "center": [
+              31800,
+              18000,
+              425
+            ],
+            "size": [
+              6000,
+              21600,
+              50
+            ]
+          },
+          {
+            "name": "Deck1_NorthBalcony",
+            "center": [
+              18000,
+              27600,
+              425
+            ],
+            "size": [
+              21600,
+              2400,
+              50
+            ]
+          },
+          {
+            "name": "Deck1_SouthBalcony",
+            "center": [
+              18000,
+              8400,
+              425
+            ],
+            "size": [
+              21600,
+              2400,
+              50
+            ]
+          }
+        ]
+      },
+      {
+        "deck_index": 2,
+        "name": "Deck2_OverheadGantries",
+        "z_cm": 900,
+        "slabs": []
+      },
+      {
+        "deck_index": 3,
+        "name": "Deck3_HighScaffolding",
+        "z_cm": 1350,
+        "slabs": []
+      }
+    ],
+    "ramps": [
+      {
+        "name": "Ramp_D0_D1_SouthWest",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          10200,
+          10050,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 270,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D0_D1_SouthEast",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          25800,
+          10050,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 270,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D0_D1_NorthWest",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          10200,
+          25950,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 90,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D0_D1_NorthEast",
+        "from_deck": 0,
+        "to_deck": 1,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          25800,
+          25950,
+          225
+        ],
+        "base_z_cm": 0,
+        "top_z_cm": 450,
+        "yaw": 90,
+        "size": [
+          300,
+          900,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_NorthWest",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          9000,
+          27600,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 0,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_NorthEast",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          27000,
+          27600,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 180,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_SouthWest",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          9000,
+          8400,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 0,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D1_D2_SouthEast",
+        "from_deck": 1,
+        "to_deck": 2,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          27000,
+          8400,
+          675
+        ],
+        "base_z_cm": 450,
+        "top_z_cm": 900,
+        "yaw": 180,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D2_D3_WestCrown",
+        "from_deck": 2,
+        "to_deck": 3,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          11250,
+          18600,
+          1125
+        ],
+        "base_z_cm": 900,
+        "top_z_cm": 1350,
+        "yaw": 0,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Ramp_D2_D3_EastCrown",
+        "from_deck": 2,
+        "to_deck": 3,
+        "asset": "SM_ShipRamp_900x300x450",
+        "center": [
+          24750,
+          18600,
+          1125
+        ],
+        "base_z_cm": 900,
+        "top_z_cm": 1350,
+        "yaw": 180,
+        "size": [
+          900,
+          300,
+          450
+        ]
+      }
+    ],
+    "gantries": [
+      {
+        "name": "Gantry_D2_NorthSpan_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9900,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          10500,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11100,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11700,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12300,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_10",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15900,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_11",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16500,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_14",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18300,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_15",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18900,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_19",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21300,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_20",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21900,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_21",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          22500,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_22",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23100,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_23",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23700,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_24",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24300,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_25",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24900,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_26",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          25500,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_NorthSpan_27",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          26100,
+          27600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9900,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          10500,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11100,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11700,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12300,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_10",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15900,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_11",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16500,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_14",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18300,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_15",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18900,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_19",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21300,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_20",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21900,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_21",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          22500,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_22",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23100,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_23",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23700,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_24",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24300,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_25",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24900,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_26",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          25500,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_SouthSpan_27",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          26100,
+          8400,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9900,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          10500,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11100,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          11700,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12300,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_10",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15900,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_11",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16500,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_14",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18300,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_15",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18900,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_16",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_17",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_19",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21300,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_20",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21900,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_21",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          22500,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_22",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23100,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_23",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23700,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_24",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24300,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_25",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24900,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_26",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          25500,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidBridge_27",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          26100,
+          18600,
+          900
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          8700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          11700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          12300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          12900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          13500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          14100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_10",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          14700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_11",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          15300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          15900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          16500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          17100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          17700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_16",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          18300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_17",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          18900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          19500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_19",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          20100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_20",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          20700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_21",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          21300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_22",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          21900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_23",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          22500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_24",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          23100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_25",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          23700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_26",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          24300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_27",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          24900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_28",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          25500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_29",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          26100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_30",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          9600,
+          26700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_WestRun_31",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          9600,
+          27300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          26400,
+          8700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          11700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          12300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          12900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          13500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          14100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_10",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          14700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_11",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          15300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          15900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          16500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          17100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          17700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_16",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          26400,
+          18300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_17",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          26400,
+          18900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          19500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_19",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          20100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_20",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          20700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_21",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          21300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_22",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          21900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_23",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          22500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_24",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          23100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_25",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          23700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_26",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          24300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_27",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          24900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_28",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          25500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_29",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          26100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_30",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          26400,
+          26700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_EastRun_31",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          26400,
+          27300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_00",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18600,
+          8700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_01",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_02",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_04",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_05",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          11700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_06",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          12300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_07",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          12900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_08",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          13500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_09",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          14100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_10",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          14700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_11",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          15300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_12",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          15900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_13",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          16500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_14",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          17100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_15",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          17700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_16",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18600,
+          18300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_17",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18600,
+          18900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_18",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          19500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_19",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          20100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_20",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          20700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_21",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          21300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_22",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          21900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_23",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          22500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_24",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          23100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_25",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          23700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_26",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          24300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_27",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          24900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_28",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          25500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_29",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          26100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_30",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          18600,
+          26700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_MidCross_31",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18600,
+          27300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_00",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          12300,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_01",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_02",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_03",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_04",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_05",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_06",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15900,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_07",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16500,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_08",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_09",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_10",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18300,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_11",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18900,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_12",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_13",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_14",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_15",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21300,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_16",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21900,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_17",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          22500,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_18",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23100,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_NorthCrown_19",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          23700,
+          25200,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_00",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          12300,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_01",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_02",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_03",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_04",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_05",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_06",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15900,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_07",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16500,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_08",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_09",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_10",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18300,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_11",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18900,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_12",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_13",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_14",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_15",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21300,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_16",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21900,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_17",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          22500,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_18",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23100,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_SouthCrown_19",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          23700,
+          10800,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_00",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          12300,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_01",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12900,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_02",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          13500,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_03",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14100,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_04",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          14700,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_05",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15300,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_06",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          15900,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_07",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          16500,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_08",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17100,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_09",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          17700,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_10",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18300,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_11",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          18900,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_12",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          19500,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_13",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20100,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_14",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          20700,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_15",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21300,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_16",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          21900,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_17",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          22500,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_18",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          23100,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_CenterCrown_19",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          23700,
+          18600,
+          1350
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_00",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          12000,
+          11100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_01",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          11700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_02",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          12300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_03",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          12900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_04",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          13500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_05",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          14100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_06",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          14700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_07",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          15300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_08",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          15900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_09",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          16500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_10",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          17100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_11",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          17700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_12",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          12000,
+          18300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_13",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          12000,
+          18900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_14",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          19500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_15",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          20100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_16",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          20700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_17",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          21300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_18",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          21900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_19",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          22500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_20",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          23100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_21",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          23700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_22",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          12000,
+          24300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_WestCrown_23",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          12000,
+          24900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_00",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          24000,
+          11100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_01",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          11700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_02",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          12300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_03",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          12900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_04",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          13500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_05",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          14100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_06",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          14700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_07",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          15300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_08",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          15900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_09",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          16500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_10",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          17100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_11",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          17700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_12",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          24000,
+          18300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_13",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          24000,
+          18900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_14",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          19500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_15",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          20100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_16",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          20700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_17",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          21300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_18",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          21900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_19",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          22500,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_20",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          23100,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_21",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          23700,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_22",
+        "deck": 3,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          24000,
+          24300,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D3_EastCrown_23",
+        "deck": 3,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          24000,
+          24900,
+          1350
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      }
+    ],
+    "scaffolding": [
+      {
+        "name": "Scaffold_NW_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          27300,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NW_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          27300,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NW_D2",
+        "deck": 2,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          27300,
+          1125
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NE_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          26100,
+          27300,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NE_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          26100,
+          27300,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_NE_D2",
+        "deck": 2,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          26100,
+          27300,
+          1125
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SW_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          8700,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SW_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          8700,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SW_D2",
+        "deck": 2,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          9900,
+          8700,
+          1125
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SE_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          26100,
+          8700,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SE_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          26100,
+          8700,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_SE_D2",
+        "deck": 2,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          26100,
+          8700,
+          1125
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidNorth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          18600,
+          27300,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidNorth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          18600,
+          27300,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidNorth_D2",
+        "deck": 2,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          18600,
+          27300,
+          1125
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidSouth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          18600,
+          8700,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidSouth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          18600,
+          8700,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_MidSouth_D2",
+        "deck": 2,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          18600,
+          8700,
+          1125
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      }
+    ],
+    "vents_conduits": [
+      {
+        "name": "Vent_D0_WestFlank_South",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          7200,
+          12600,
+          80
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          6850,
+          12600,
+          0
+        ],
+        "exit_point": [
+          7550,
+          12600,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D0_EastFlank_South",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          28800,
+          12600,
+          80
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          28450,
+          12600,
+          0
+        ],
+        "exit_point": [
+          29150,
+          12600,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D0_NorthService_Mid",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          18600,
+          28800,
+          80
+        ],
+        "yaw": 90,
+        "size": [
+          180,
+          600,
+          160
+        ],
+        "entry_point": [
+          18600,
+          28450,
+          0
+        ],
+        "exit_point": [
+          18600,
+          29150,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D0_SouthBay_Mid",
+        "deck": 0,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          18600,
+          7200,
+          80
+        ],
+        "yaw": 90,
+        "size": [
+          180,
+          600,
+          160
+        ],
+        "entry_point": [
+          18600,
+          6850,
+          0
+        ],
+        "exit_point": [
+          18600,
+          7550,
+          0
+        ]
+      },
+      {
+        "name": "Vent_D1_WestMezzanine_Bypass",
+        "deck": 1,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          6000,
+          18600,
+          530
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          5650,
+          18600,
+          450
+        ],
+        "exit_point": [
+          6350,
+          18600,
+          450
+        ]
+      },
+      {
+        "name": "Vent_D1_EastMezzanine_Bypass",
+        "deck": 1,
+        "asset": "SM_ShipVentConduit_600x180x160",
+        "center": [
+          30000,
+          18600,
+          530
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          180,
+          160
+        ],
+        "entry_point": [
+          29650,
+          18600,
+          450
+        ],
+        "exit_point": [
+          30350,
+          18600,
+          450
+        ]
+      }
+    ]
+  },
+  "walls": [
+    {
+      "name": "HullSouth",
+      "center": [
+        18000,
+        30,
+        900
+      ],
+      "size": [
+        36000,
+        60,
+        1800
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "HullNorth",
+      "center": [
+        18000,
+        35970,
+        900
+      ],
+      "size": [
+        36000,
+        60,
+        1800
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "HullWest",
+      "center": [
+        30,
+        18000,
+        900
+      ],
+      "size": [
+        60,
+        36000,
+        1800
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "HullEast",
+      "center": [
+        35970,
+        18000,
+        900
+      ],
+      "size": [
+        60,
+        36000,
+        1800
+      ],
+      "deck": -1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "WestEntryBulkhead_Seg00",
+      "center": [
+        7200,
+        3000,
+        225
+      ],
+      "size": [
+        60,
+        3600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "WestEntryBulkhead_Seg01",
+      "center": [
+        7200,
+        7800,
+        225
+      ],
+      "size": [
+        60,
+        3600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EntryDoorSouth_JambA",
+      "center": [
+        7200,
+        9825,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorSouth"
+    },
+    {
+      "name": "EntryDoorSouth_JambB",
+      "center": [
+        7200,
+        10575,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorSouth"
+    },
+    {
+      "name": "WestEntryBulkhead_Seg02",
+      "center": [
+        7200,
+        18600,
+        225
+      ],
+      "size": [
+        60,
+        15600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EntryDoorNorth_JambA",
+      "center": [
+        7200,
+        26625,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorNorth"
+    },
+    {
+      "name": "EntryDoorNorth_JambB",
+      "center": [
+        7200,
+        27375,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EntryDoorNorth"
+    },
+    {
+      "name": "WestEntryBulkhead_Seg03",
+      "center": [
+        7200,
+        28200,
+        225
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg00",
+      "center": [
+        28800,
+        3000,
+        225
+      ],
+      "size": [
+        60,
+        3600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg01",
+      "center": [
+        28800,
+        7800,
+        225
+      ],
+      "size": [
+        60,
+        3600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultDoorSouth_JambA",
+      "center": [
+        28800,
+        9825,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorSouth"
+    },
+    {
+      "name": "EastVaultDoorSouth_JambB",
+      "center": [
+        28800,
+        10575,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorSouth"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg02",
+      "center": [
+        28800,
+        18600,
+        225
+      ],
+      "size": [
+        60,
+        15600,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "EastVaultDoorNorth_JambA",
+      "center": [
+        28800,
+        26625,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorNorth"
+    },
+    {
+      "name": "EastVaultDoorNorth_JambB",
+      "center": [
+        28800,
+        27375,
+        225
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "EastVaultDoorNorth"
+    },
+    {
+      "name": "EastVaultBulkhead_Seg03",
+      "center": [
+        28800,
+        28200,
+        225
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg00",
+      "center": [
+        1800,
+        28800,
+        225
+      ],
+      "size": [
+        1200,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg01",
+      "center": [
+        6600,
+        28800,
+        225
+      ],
+      "size": [
+        6000,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "ServiceDoorWest_JambA",
+      "center": [
+        9825,
+        28800,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorWest"
+    },
+    {
+      "name": "ServiceDoorWest_JambB",
+      "center": [
+        10575,
+        28800,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorWest"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg02",
+      "center": [
+        18600,
+        28800,
+        225
+      ],
+      "size": [
+        15600,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "ServiceDoorEast_JambA",
+      "center": [
+        26625,
+        28800,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorEast"
+    },
+    {
+      "name": "ServiceDoorEast_JambB",
+      "center": [
+        27375,
+        28800,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "ServiceDoorEast"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg03",
+      "center": [
+        30000,
+        28800,
+        225
+      ],
+      "size": [
+        4800,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "NorthServiceBulkhead_Seg04",
+      "center": [
+        34200,
+        28800,
+        225
+      ],
+      "size": [
+        1200,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "SouthBayBulkhead_Seg00",
+      "center": [
+        9600,
+        7200,
+        225
+      ],
+      "size": [
+        2400,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "SouthBayDoorWest_JambA",
+      "center": [
+        11025,
+        7200,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorWest"
+    },
+    {
+      "name": "SouthBayDoorWest_JambB",
+      "center": [
+        11775,
+        7200,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorWest"
+    },
+    {
+      "name": "SouthBayBulkhead_Seg01",
+      "center": [
+        18600,
+        7200,
+        225
+      ],
+      "size": [
+        13200,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "SouthBayDoorEast_JambA",
+      "center": [
+        25425,
+        7200,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorEast"
+    },
+    {
+      "name": "SouthBayDoorEast_JambB",
+      "center": [
+        26175,
+        7200,
+        225
+      ],
+      "size": [
+        450,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "SouthBayDoorEast"
+    },
+    {
+      "name": "SouthBayBulkhead_Seg02",
+      "center": [
+        27600,
+        7200,
+        225
+      ],
+      "size": [
+        2400,
+        60,
+        450
+      ],
+      "deck": 0,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "AtriumCoverWest",
+      "center": [
+        11400,
+        16200,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "AtriumCoverCenter",
+      "center": [
+        18600,
+        16200,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "AtriumCoverEast",
+      "center": [
+        25800,
+        21000,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "SouthBayCover",
+      "center": [
+        18600,
+        5400,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "Deck1_WestBulkhead_Seg00",
+      "center": [
+        6000,
+        10200,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperWestDoorSouth_JambA",
+      "center": [
+        6000,
+        11025,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorSouth"
+    },
+    {
+      "name": "UpperWestDoorSouth_JambB",
+      "center": [
+        6000,
+        11775,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorSouth"
+    },
+    {
+      "name": "Deck1_WestBulkhead_Seg01",
+      "center": [
+        6000,
+        18000,
+        675
+      ],
+      "size": [
+        60,
+        12000,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperWestDoorNorth_JambA",
+      "center": [
+        6000,
+        24225,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorNorth"
+    },
+    {
+      "name": "UpperWestDoorNorth_JambB",
+      "center": [
+        6000,
+        24975,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperWestDoorNorth"
+    },
+    {
+      "name": "Deck1_WestBulkhead_Seg02",
+      "center": [
+        6000,
+        25800,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "Deck1_EastBulkhead_Seg00",
+      "center": [
+        30000,
+        10200,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperEastDoorSouth_JambA",
+      "center": [
+        30000,
+        11025,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorSouth"
+    },
+    {
+      "name": "UpperEastDoorSouth_JambB",
+      "center": [
+        30000,
+        11775,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorSouth"
+    },
+    {
+      "name": "Deck1_EastBulkhead_Seg01",
+      "center": [
+        30000,
+        18000,
+        675
+      ],
+      "size": [
+        60,
+        12000,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    },
+    {
+      "name": "UpperEastDoorNorth_JambA",
+      "center": [
+        30000,
+        24225,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorNorth"
+    },
+    {
+      "name": "UpperEastDoorNorth_JambB",
+      "center": [
+        30000,
+        24975,
+        675
+      ],
+      "size": [
+        60,
+        450,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "doorway_jamb",
+      "doorway_bay": "UpperEastDoorNorth"
+    },
+    {
+      "name": "Deck1_EastBulkhead_Seg02",
+      "center": [
+        30000,
+        25800,
+        675
+      ],
+      "size": [
+        60,
+        1200,
+        450
+      ],
+      "deck": 1,
+      "mesh_role": "bulkhead"
+    }
+  ],
+  "doors": [
+    {
+      "name": "EntryDoorSouth",
+      "center": [
+        7200,
+        10200,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 0
+    },
+    {
+      "name": "EntryDoorNorth",
+      "center": [
+        7200,
+        27000,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 0
+    },
+    {
+      "name": "EastVaultDoorSouth",
+      "center": [
+        28800,
+        10200,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 0
+    },
+    {
+      "name": "EastVaultDoorNorth",
+      "center": [
+        28800,
+        27000,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 0
+    },
+    {
+      "name": "ServiceDoorWest",
+      "center": [
+        10200,
+        28800,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y",
+      "deck": 0
+    },
+    {
+      "name": "ServiceDoorEast",
+      "center": [
+        27000,
+        28800,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y",
+      "deck": 0
+    },
+    {
+      "name": "SouthBayDoorWest",
+      "center": [
+        11400,
+        7200,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y",
+      "deck": 0
+    },
+    {
+      "name": "SouthBayDoorEast",
+      "center": [
+        25800,
+        7200,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y",
+      "deck": 0
+    },
+    {
+      "name": "UpperWestDoorSouth",
+      "center": [
+        6000,
+        11400,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
+    },
+    {
+      "name": "UpperWestDoorNorth",
+      "center": [
+        6000,
+        24600,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
+    },
+    {
+      "name": "UpperEastDoorSouth",
+      "center": [
+        30000,
+        11400,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
+    },
+    {
+      "name": "UpperEastDoorNorth",
+      "center": [
+        30000,
+        24600,
+        650
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x",
+      "deck": 1
+    }
+  ],
+  "markers": [
+    {
+      "name": "PlayerStart",
+      "kind": "spawn",
+      "deck": 0,
+      "position": [
+        1800,
+        10200,
+        100
+      ]
+    },
+    {
+      "name": "InspectionNook",
+      "kind": "observation",
+      "deck": 0,
+      "position": [
+        6600,
+        18600,
+        100
+      ]
+    },
+    {
+      "name": "ServiceEntry",
+      "kind": "route",
+      "deck": 0,
+      "position": [
+        10200,
+        30600,
+        100
+      ]
+    },
+    {
+      "name": "ServiceFar",
+      "kind": "route",
+      "deck": 0,
+      "position": [
+        27000,
+        30600,
+        100
+      ]
+    },
+    {
+      "name": "GuardPost",
+      "kind": "guard",
+      "deck": 0,
+      "position": [
+        16200,
+        18600,
+        100
+      ]
+    },
+    {
+      "name": "GuardPatrolEast",
+      "kind": "patrol",
+      "deck": 0,
+      "position": [
+        22200,
+        18600,
+        100
+      ]
+    },
+    {
+      "name": "BossPost",
+      "kind": "boss",
+      "deck": 1,
+      "boss_id": "boss.commander_harrow",
+      "position": [
+        30600,
+        18600,
+        550
+      ]
+    },
+    {
+      "name": "BossPostSecondary",
+      "kind": "boss",
+      "deck": 3,
+      "boss_id": "boss.sniper_kestrel",
+      "position": [
+        18600,
+        18600,
+        1450
+      ]
+    },
+    {
+      "name": "CivilianPostAnchor",
+      "kind": "civilian_post_anchor",
+      "deck": 0,
+      "position": [
+        7800,
+        30600,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute01",
+      "kind": "civilian_waypoint",
+      "deck": 0,
+      "position": [
+        12600,
+        30600,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute02",
+      "kind": "civilian_waypoint",
+      "deck": 0,
+      "position": [
+        12600,
+        34200,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute03",
+      "kind": "civilian_waypoint",
+      "deck": 0,
+      "position": [
+        24600,
+        34200,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute04",
+      "kind": "civilian_waypoint",
+      "deck": 0,
+      "position": [
+        29400,
+        30600,
+        100
+      ]
+    },
+    {
+      "name": "PrimaryParcel",
+      "kind": "loot",
+      "deck": 1,
+      "position": [
+        34200,
+        11400,
+        550
+      ]
+    },
+    {
+      "name": "OptionalSalvage",
+      "kind": "loot",
+      "deck": 2,
+      "position": [
+        18600,
+        18600,
+        1000
+      ]
+    },
+    {
+      "name": "SouthReturn",
+      "kind": "extraction",
+      "deck": 0,
+      "position": [
+        18600,
+        3000,
+        100
+      ]
+    },
+    {
+      "name": "NorthReturn",
+      "kind": "extraction",
+      "deck": 0,
+      "position": [
+        34200,
+        34200,
+        100
+      ]
+    }
+  ],
+  "civilian_route_proposal": {
+    "status": "approved",
+    "post_anchor": "CivilianPostAnchor",
+    "actor_post_marker": "CivilianPost",
+    "waypoints": [
+      "CivilianRoute01",
+      "CivilianRoute02",
+      "CivilianRoute03",
+      "CivilianRoute04"
+    ]
+  },
+  "nav": {
+    "center": [
+      18000,
+      18000,
+      900
+    ],
+    "extent": [
+      18000,
+      18000,
+      1000
+    ]
+  },
+  "grid_cm": 150,
+  "clearance_cm": 63,
+  "clearance_height_cm": 1800,
+  "runtime_contracts": {
+    "door_actor": {
+      "class_path": "/Script/proxima.ProximaDoor",
+      "owner_verified_interactable": true,
+      "editor_properties": {}
+    },
+    "extraction_endpoint_ids": {
+      "SouthReturn": "ship_security_citadel.south_return",
+      "NorthReturn": "ship_security_citadel.north_return"
+    },
+    "extraction_radius_cm": 250,
+    "extraction_hold_seconds": 8,
+    "environmental_object_bindings": {
+      "status": "approved",
+      "bindings": [
+        {
+          "id": "SecurityCitadel_Prop_00",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            3000,
+            3000,
+            0
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Prop_01",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            3000,
+            27000,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Prop_02",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            10200,
+            3000,
+            0
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Prop_03",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            27000,
+            3000,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "SecurityCitadel_Prop_06",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            34200,
+            3000,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "SecurityCitadel_Prop_07",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            34200,
+            18600,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "SecurityCitadel_Prop_08",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
+          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
+          "position": [
+            11400,
+            34200,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "SecurityCitadel_Prop_09",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            25800,
+            34200,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "SecurityCitadel_Prop_10",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            3000,
+            18600,
+            450
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Prop_11",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            34200,
+            21000,
+            450
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "SecurityCitadel_Prop_12",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            18600,
+            28200,
+            450
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "SecurityCitadel_Prop_13",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            18600,
+            9000,
+            450
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Sign_WestEntry",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit.SM_Sign_Transit",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit.obj",
+          "position": [
+            7160,
+            18600,
+            340
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Sign_EastVault",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit_Reverse.SM_Sign_Transit_Reverse",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit_Reverse.obj",
+          "position": [
+            28760,
+            18600,
+            340
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_00",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            3000,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_01",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            10200,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_02",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            18600,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_03",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            27000,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_04",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            3000,
+            34200,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_05",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            3000,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_06",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            10200,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_07",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            18600,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_08",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            27000,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_09",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            10200,
+            34200,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_10",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            18600,
+            3000,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_11",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            18600,
+            10200,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_12",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            18600,
+            18600,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_13",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            18600,
+            27000,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_14",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            18600,
+            34200,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_15",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            27000,
+            3000,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_16",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            27000,
+            10200,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_17",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            27000,
+            18600,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_18",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            27000,
+            27000,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_19",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            27000,
+            34200,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_20",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            34200,
+            3000,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_21",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            34200,
+            10200,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_22",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            34200,
+            18600,
+            1760
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_23",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            34200,
+            27000,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "SecurityCitadel_Luminaire_Top_24",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            34200,
+            34200,
+            1760
+          ],
+          "yaw": 0
+        }
+      ],
+      "owner_approved": true
+    },
+    "geometry_assets": {
+      "status": "approved",
+      "modules": {
+        "SM_Cover_300": {
+          "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_300.SM_Cover_300",
+          "source_path": "content/ship-art/kit/SM_Cover_300.obj",
+          "base_size_cm": [
+            50,
+            300,
+            200
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipBulkheadJamb_450x60x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipBulkheadJamb_450x60x450.SM_ShipBulkheadJamb_450x60x450",
+          "source_path": "content/ship-art/verticality/SM_ShipBulkheadJamb_450x60x450.fbx",
+          "base_size_cm": [
+            60,
+            450,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipBulkheadSpan_1200x60x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipBulkheadSpan_1200x60x450.SM_ShipBulkheadSpan_1200x60x450",
+          "source_path": "content/ship-art/verticality/SM_ShipBulkheadSpan_1200x60x450.fbx",
+          "base_size_cm": [
+            60,
+            1200,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipDeckSpan_1200x1200": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipDeckSpan_1200x1200.SM_ShipDeckSpan_1200x1200",
+          "source_path": "content/ship-art/verticality/SM_ShipDeckSpan_1200x1200.fbx",
+          "base_size_cm": [
+            1200,
+            1200,
+            50
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        }
+      },
+      "collision_owner": "ship_environments",
+      "owner_approved": true,
+      "verticality_modules": {
+        "SM_ShipDoorwayWall_1200x60x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipDoorwayWall_1200x60x450.SM_ShipDoorwayWall_1200x60x450",
+          "source_path": "content/ship-art/verticality/SM_ShipDoorwayWall_1200x60x450.fbx",
+          "base_size_cm": [
+            60,
+            1200,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipGantryOpen_600x300": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipGantryOpen_600x300.SM_ShipGantryOpen_600x300",
+          "source_path": "content/ship-art/verticality/SM_ShipGantryOpen_600x300.fbx",
+          "base_size_cm": [
+            600,
+            300,
+            40
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipGantry_600x300": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipGantry_600x300.SM_ShipGantry_600x300",
+          "source_path": "content/ship-art/verticality/SM_ShipGantry_600x300.fbx",
+          "base_size_cm": [
+            600,
+            300,
+            120
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipRamp_900x300x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipRamp_900x300x450.SM_ShipRamp_900x300x450",
+          "source_path": "content/ship-art/verticality/SM_ShipRamp_900x300x450.fbx",
+          "base_size_cm": [
+            900,
+            300,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipScaffolding_300x300x450": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipScaffolding_300x300x450.SM_ShipScaffolding_300x300x450",
+          "source_path": "content/ship-art/verticality/SM_ShipScaffolding_300x300x450.fbx",
+          "base_size_cm": [
+            300,
+            300,
+            450
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        },
+        "SM_ShipVentConduit_600x180x160": {
+          "asset_path": "/Game/ShipArt/Verticality/SM_ShipVentConduit_600x180x160.SM_ShipVentConduit_600x180x160",
+          "source_path": "content/ship-art/verticality/SM_ShipVentConduit_600x180x160.fbx",
+          "base_size_cm": [
+            600,
+            180,
+            160
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
+        }
+      }
+    },
+    "door_mesh_asset": {
+      "status": "approved",
+      "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoor_300x400.SM_RaidDoor_300x400",
+      "source_path": "content/ship-art/doors/SM_ShipDoor_Leaf.obj",
+      "bounds_min_cm": [
+        -4,
+        0,
+        0
+      ],
+      "bounds_max_cm": [
+        4,
+        296,
+        396
+      ],
+      "owner_approved": true
+    },
+    "door_frame_asset": {
+      "status": "approved",
+      "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400",
+      "source_path": "content/ship-art/doors/SM_ShipDoor_Frame.obj",
+      "bounds_min_cm": [
+        -12,
+        -16,
+        0
+      ],
+      "bounds_max_cm": [
+        12,
+        316,
+        416
+      ],
+      "owner_approved": true
+    },
+    "door_swing_clearance": {
+      "status": "approved",
+      "collision_owner": "ship_environments",
+      "verified": true
+    },
+    "loot_target": {
+      "status": "approved",
+      "class_path": "/Script/proxima.ProximaLootSource",
+      "marker_bindings": {
+        "PrimaryParcel": "shipboard.loot.citadel_primary_parcel",
+        "OptionalSalvage": "shipboard.loot.citadel_optional_salvage"
+      }
+    },
+    "loot_interaction_policy": {
+      "status": "approved",
+      "catalog_path": "content/game/shipboard-catalog.json",
+      "max_range_cm": 250,
+      "request_burst_capacity": 6,
+      "requests_per_second": 3
+    },
+    "guard_configuration": {
+      "status": "approved",
+      "class_path": "/Script/proxima.ProximaGuardActor",
+      "encounter_id": "shipboard.encounter.citadel_watch",
+      "spawn_enabled": true,
+      "post_marker": "GuardPost",
+      "waypoint_markers": [
+        "GuardPatrolEast"
+      ]
+    },
+    "civilian_configuration": {
+      "status": "approved",
+      "class_path": "/Script/proxima.ProximaCivilianActor",
+      "provider_ids": [],
+      "route_proposal": {
+        "status": "approved",
+        "post_anchor": "CivilianPostAnchor",
+        "actor_post_marker": "CivilianPost",
+        "waypoints": [
+          "CivilianRoute01",
+          "CivilianRoute02",
+          "CivilianRoute03",
+          "CivilianRoute04"
+        ]
+      }
+    },
+    "approved_loot_catalog": {
+      "status": "approved",
+      "catalog_path": "content/game/shipboard-catalog.json",
+      "catalog_id": "proxima.shipboard.first_playable",
+      "catalog_version": "1.0.0",
+      "marker_bindings": {
+        "PrimaryParcel": "shipboard.loot.citadel_primary_parcel",
+        "OptionalSalvage": "shipboard.loot.citadel_optional_salvage"
+      }
+    },
+    "npc_corpse_drop_policy": {
+      "status": "approved",
+      "policy": "exact_equipment_on_death"
+    },
+    "corpse_custody_consequence_provider": {
+      "status": "approved",
+      "game_mode_class": "/Script/proxima.ProximaGameMode",
+      "death_handler": "MakeNpcDeathHandlerOnServer",
+      "corpse_initializer": "InitializeNpcCorpseLootOnServer"
+    },
+    "playable_startup_contract": {
+      "status": "approved",
+      "map_package": "/Game/ShipLayouts/Maps/L_SecurityCitadelRaid",
+      "game_mode_class": "/Script/proxima.ProximaGameMode"
+    },
+    "dynamic_navigation": {
+      "status": "approved",
+      "config_path": "Config/DefaultEngine.ini",
+      "runtime_generation": "Dynamic",
+      "nav_bounds": {
+        "center": [
+          18000,
+          18000,
+          900
+        ],
+        "extent": [
+          18000,
+          18000,
+          1000
+        ]
+      },
+      "verified": true
+    }
+  }
+}

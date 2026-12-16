@@ -13,7 +13,31 @@
       "start_min_ms": 120000,
       "start_max_ms": 180000,
       "warning_ms": 30000,
-      "duration_ms": 45000
+      "duration_ms": 45000,
+      "category": "pressure_control",
+      "trigger": {
+        "type": "scheduled_window",
+        "condition": "raid_elapsed_between_120s_and_180s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "pressure_control",
+        "visibility_modifier": 1,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Bulkhead seals cycle across service apron; low-pressure draft lowers stamina regen."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.15,
+        "credit_bonus_multiplier": 1.1,
+        "xp_bonus_multiplier": 1.15,
+        "bonus_loot_tags": [
+          "pressure_control",
+          "ship_maintenance_bay"
+        ]
+      }
     },
     {
       "event_id": "shipboard.event.transit_service_check",
@@ -23,7 +47,31 @@
       "start_min_ms": 150000,
       "start_max_ms": 210000,
       "warning_ms": 30000,
-      "duration_ms": 45000
+      "duration_ms": 45000,
+      "category": "transit_logistics",
+      "trigger": {
+        "type": "scheduled_window",
+        "condition": "raid_elapsed_between_150s_and_210s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "transit_logistics",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Express mag-tram pauses at center platform while service lockers unlock."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.2,
+        "credit_bonus_multiplier": 1.15,
+        "xp_bonus_multiplier": 1.15,
+        "bonus_loot_tags": [
+          "transit_logistics",
+          "ship_transit_concourse"
+        ]
+      }
     },
     {
       "event_id": "shipboard.event.reclamation_filter_check",
@@ -33,7 +81,1765 @@
       "start_min_ms": 180000,
       "start_max_ms": 240000,
       "warning_ms": 30000,
-      "duration_ms": 60000
+      "duration_ms": 60000,
+      "category": "decontamination",
+      "trigger": {
+        "type": "scheduled_window",
+        "condition": "raid_elapsed_between_180s_and_240s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "decontamination",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Particulate scrubbers purge main reclamation vats, creating dense mist."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.2,
+        "credit_bonus_multiplier": 1.15,
+        "xp_bonus_multiplier": 1.2,
+        "bonus_loot_tags": [
+          "decontamination",
+          "ship_reclamation_plant"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.maintenance_bulkhead_drop",
+      "map_id": "ship_maintenance_bay",
+      "title": "Bulkhead Pressure Drop",
+      "notice": "Outer hull valve fault detected in Maintenance Bay; emergency bulkheads closing.",
+      "start_min_ms": 240000,
+      "start_max_ms": 360000,
+      "warning_ms": 30000,
+      "duration_ms": 60000,
+      "category": "pressure_control",
+      "trigger": {
+        "type": "valve_fault",
+        "condition": "raid_elapsed_between_240s_and_360s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "pressure_control",
+        "visibility_modifier": 1,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Auxiliary corridors depressurize slightly; oxygen drain increases outside sealed alcoves."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.25,
+        "credit_bonus_multiplier": 1.2,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "pressure_control",
+          "ship_maintenance_bay"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.maintenance_welder_drones",
+      "map_id": "ship_maintenance_bay",
+      "title": "Rogue Welder Drones",
+      "notice": "Unregistered repair drones have entered active patrol along the repair apron.",
+      "start_min_ms": 300000,
+      "start_max_ms": 480000,
+      "warning_ms": 25000,
+      "duration_ms": 90000,
+      "category": "automated_drones",
+      "trigger": {
+        "type": "subroutine_drift",
+        "condition": "raid_elapsed_between_300s_and_480s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "automated_drones",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Three automated arc-welding drones sweep gantry lanes and drop spare electronics."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.3,
+        "credit_bonus_multiplier": 1.25,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "automated_drones",
+          "ship_maintenance_bay"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.maintenance_guild_supply_drop",
+      "map_id": "ship_maintenance_bay",
+      "title": "Engineering Guild Tool Drop",
+      "notice": "Guild hoist lowers a sealed fabrication crate onto the main bay floor.",
+      "start_min_ms": 360000,
+      "start_max_ms": 540000,
+      "warning_ms": 35000,
+      "duration_ms": 120000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "hoist_dispatch",
+        "condition": "raid_elapsed_between_360s_and_540s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "High-tier salvage and tool cache unlocks for 120s with audible hoist beacon."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.4,
+        "credit_bonus_multiplier": 1.25,
+        "xp_bonus_multiplier": 1.2,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_maintenance_bay"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.maintenance_conduit_arc",
+      "map_id": "ship_maintenance_bay",
+      "title": "Power Conduit Arcing",
+      "notice": "400V welding bus overcurrent triggered across south service catwalks.",
+      "start_min_ms": 420000,
+      "start_max_ms": 600000,
+      "warning_ms": 20000,
+      "duration_ms": 55000,
+      "category": "power_grid",
+      "trigger": {
+        "type": "bus_overload",
+        "condition": "raid_elapsed_between_420s_and_600s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "power_grid",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Intermittent electrical arcs light dim tunnels and stun nearby unshielded targets."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.25,
+        "credit_bonus_multiplier": 1.2,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "power_grid",
+          "ship_maintenance_bay"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.transit_cargo_tram_arrival",
+      "map_id": "ship_transit_concourse",
+      "title": "Armored Cargo Tram Arrival",
+      "notice": "Unscheduled freight car arriving on Track 2 with bonded containers.",
+      "start_min_ms": 210000,
+      "start_max_ms": 330000,
+      "warning_ms": 30000,
+      "duration_ms": 120000,
+      "category": "transit_logistics",
+      "trigger": {
+        "type": "tram_signal",
+        "condition": "raid_elapsed_between_210s_and_330s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "transit_logistics",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Armored tram halts for 120s exposing high-value freight lockers and security escorts."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.45,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "transit_logistics",
+          "ship_transit_concourse"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.transit_security_sweep",
+      "map_id": "ship_transit_concourse",
+      "title": "Directorate Checkpoint Sweep",
+      "notice": "Hull Security Directorate initiating ticket-gate lockdown sweep.",
+      "start_min_ms": 300000,
+      "start_max_ms": 460000,
+      "warning_ms": 30000,
+      "duration_ms": 90000,
+      "category": "security_lockdown",
+      "trigger": {
+        "type": "alarm_escalation",
+        "condition": "raid_elapsed_between_300s_and_460s",
+        "probability": 0.6
+      },
+      "gameplay_effects": {
+        "hazard_type": "security_lockdown",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "bulkheads_locked",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Turnstile shutters drop and reinforced patrol squad sweeps concourse mezzanine."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.3,
+        "credit_bonus_multiplier": 1.35,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "security_lockdown",
+          "ship_transit_concourse"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.transit_blackout_reroute",
+      "map_id": "ship_transit_concourse",
+      "title": "Concourse Lighting Reroute",
+      "notice": "Auxiliary tram draw dims overhead luminaires to emergency amber.",
+      "start_min_ms": 390000,
+      "start_max_ms": 540000,
+      "warning_ms": 20000,
+      "duration_ms": 75000,
+      "category": "power_grid",
+      "trigger": {
+        "type": "load_shedding",
+        "condition": "raid_elapsed_between_390s_and_540s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "power_grid",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Ambient illumination drops 65%; thermal optics and handlamps gain tactical value."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.25,
+        "credit_bonus_multiplier": 1.15,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "power_grid",
+          "ship_transit_concourse"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.transit_airlock_purge",
+      "map_id": "ship_transit_concourse",
+      "title": "Platform Airlock Decontamination",
+      "notice": "Positive-pressure mist flush active in concourse service bypass.",
+      "start_min_ms": 480000,
+      "start_max_ms": 660000,
+      "warning_ms": 25000,
+      "duration_ms": 50000,
+      "category": "decontamination",
+      "trigger": {
+        "type": "sensor_trigger",
+        "condition": "raid_elapsed_between_480s_and_660s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "decontamination",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Brief visibility reduction along service bypass; clears surface radiation buildup."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.2,
+        "credit_bonus_multiplier": 1.15,
+        "xp_bonus_multiplier": 1.2,
+        "bonus_loot_tags": [
+          "decontamination",
+          "ship_transit_concourse"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reclamation_caustic_vent",
+      "map_id": "ship_reclamation_plant",
+      "title": "Caustic Vapor Venting",
+      "notice": "Digester Tank 4 pressure relief venting acrid vapor across lower floor.",
+      "start_min_ms": 240000,
+      "start_max_ms": 360000,
+      "warning_ms": 30000,
+      "duration_ms": 75000,
+      "category": "thermal_surge",
+      "trigger": {
+        "type": "tank_overpressure",
+        "condition": "raid_elapsed_between_240s_and_360s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "thermal_surge",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Lower catwalks fill with irritant vapor requiring masks or elevated routing."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.3,
+        "credit_bonus_multiplier": 1.2,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "thermal_surge",
+          "ship_reclamation_plant"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reclamation_smelter_surge",
+      "map_id": "ship_reclamation_plant",
+      "title": "Induction Smelter Surge",
+      "notice": "Alloy recovery furnace drawing peak current; thermal signature spikes.",
+      "start_min_ms": 330000,
+      "start_max_ms": 490000,
+      "warning_ms": 25000,
+      "duration_ms": 80000,
+      "category": "power_grid",
+      "trigger": {
+        "type": "furnace_cycle",
+        "condition": "raid_elapsed_between_330s_and_490s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "power_grid",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Intense heat plumes mask IR sights near furnace core and unlock slag hoppers."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.25,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "power_grid",
+          "ship_reclamation_plant"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reclamation_union_cache",
+      "map_id": "ship_reclamation_plant",
+      "title": "Reclamation Union Recovery Drop",
+      "notice": "Union conveyor drops a reclaimed lithium and alloy pallet into Bay B.",
+      "start_min_ms": 400000,
+      "start_max_ms": 570000,
+      "warning_ms": 35000,
+      "duration_ms": 110000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "conveyor_release",
+        "condition": "raid_elapsed_between_400s_and_570s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "High-density crafting salvage crate accessible while beacon strobe runs."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.45,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.2,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_reclamation_plant"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reclamation_scrubber_drone",
+      "map_id": "ship_reclamation_plant",
+      "title": "Hazardous Scrubber Drone Sweep",
+      "notice": "Autonomous chemical-neutralizer drones patrolling recovery sumps.",
+      "start_min_ms": 480000,
+      "start_max_ms": 660000,
+      "warning_ms": 25000,
+      "duration_ms": 95000,
+      "category": "automated_drones",
+      "trigger": {
+        "type": "hazard_protocol",
+        "condition": "raid_elapsed_between_480s_and_660s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "automated_drones",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Armored scrubber units aggressively clear intruders around primary recovery racks."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "automated_drones",
+          "ship_reclamation_plant"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hydro_mist_irrigation",
+      "map_id": "ship_hydroponics_ring",
+      "title": "High-Pressure Mist Irrigation",
+      "notice": "Ring-wide aeroponic misting cycle reducing sightlines across grow beds.",
+      "start_min_ms": 150000,
+      "start_max_ms": 240000,
+      "warning_ms": 30000,
+      "duration_ms": 80000,
+      "category": "agronomy_cycle",
+      "trigger": {
+        "type": "scheduled_window",
+        "condition": "raid_elapsed_between_150s_and_240s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "agronomy_cycle",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Dense nutrient fog cuts visual range by 45% and dampens footstep acoustics."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.2,
+        "credit_bonus_multiplier": 1.15,
+        "xp_bonus_multiplier": 1.2,
+        "bonus_loot_tags": [
+          "agronomy_cycle",
+          "ship_hydroponics_ring"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hydro_uv_sterilization",
+      "map_id": "ship_hydroponics_ring",
+      "title": "UV-C Sterilization Pulse",
+      "notice": "Canopy UV arrays cycling to full sterilization intensity in Sector East.",
+      "start_min_ms": 260000,
+      "start_max_ms": 390000,
+      "warning_ms": 35000,
+      "duration_ms": 60000,
+      "category": "decontamination",
+      "trigger": {
+        "type": "pathogen_alert",
+        "condition": "raid_elapsed_between_260s_and_390s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "decontamination",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Uncovered grow lanes inflict rapid thermal/UV strain; shaded service tunnels stay safe."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.25,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "decontamination",
+          "ship_hydroponics_ring"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hydro_pollinator_swarm",
+      "map_id": "ship_hydroponics_ring",
+      "title": "Rogue Pollinator Drone Swarm",
+      "notice": "Micro-drone flock disrupted by RF interference near central trellis.",
+      "start_min_ms": 340000,
+      "start_max_ms": 510000,
+      "warning_ms": 20000,
+      "duration_ms": 70000,
+      "category": "automated_drones",
+      "trigger": {
+        "type": "rf_interference",
+        "condition": "raid_elapsed_between_340s_and_510s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "automated_drones",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Sensor-jamming drone clouds degrade optics and trigger guard alert states."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.3,
+        "credit_bonus_multiplier": 1.2,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "automated_drones",
+          "ship_hydroponics_ring"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hydro_collective_harvest",
+      "map_id": "ship_hydroponics_ring",
+      "title": "Collective Cultivar Dispatch",
+      "notice": "Sealed heirloom specimen pods unlocked at the ring elevator staging pad.",
+      "start_min_ms": 420000,
+      "start_max_ms": 600000,
+      "warning_ms": 35000,
+      "duration_ms": 120000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "harvest_window",
+        "condition": "raid_elapsed_between_420s_and_600s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "High-value hydroponics specimens and medical botanicals available for extraction."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.5,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_hydroponics_ring"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hydro_co2_flush",
+      "map_id": "ship_hydroponics_ring",
+      "title": "CO2 Enrichment Flush",
+      "notice": "Elevated carbon dioxide dosing active in lower root galleries.",
+      "start_min_ms": 510000,
+      "start_max_ms": 690000,
+      "warning_ms": 30000,
+      "duration_ms": 65000,
+      "category": "pressure_control",
+      "trigger": {
+        "type": "growth_boost",
+        "condition": "raid_elapsed_between_510s_and_690s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "pressure_control",
+        "visibility_modifier": 1,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Sprint stamina cost increases in lower galleries while rare pods mature."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.25,
+        "credit_bonus_multiplier": 1.2,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "pressure_control",
+          "ship_hydroponics_ring"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cargo_gantry_reposition",
+      "map_id": "ship_cargo_spine",
+      "title": "Overhead Gantry Crane Shift",
+      "notice": "Automated container crane relocating heavy freight stacks across Spine Bay.",
+      "start_min_ms": 160000,
+      "start_max_ms": 260000,
+      "warning_ms": 30000,
+      "duration_ms": 90000,
+      "category": "transit_logistics",
+      "trigger": {
+        "type": "manifest_queue",
+        "condition": "raid_elapsed_between_160s_and_260s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "transit_logistics",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Moving containers open new flanking bridges and expose locked cargo bays."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.25,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "transit_logistics",
+          "ship_cargo_spine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cargo_zero_g_pocket",
+      "map_id": "ship_cargo_spine",
+      "title": "Spin-Grav Compensator Dip",
+      "notice": "Localized centrifugal damper fault reducing effective gravity along center truss.",
+      "start_min_ms": 260000,
+      "start_max_ms": 400000,
+      "warning_ms": 30000,
+      "duration_ms": 75000,
+      "category": "pressure_control",
+      "trigger": {
+        "type": "gyro_drift",
+        "condition": "raid_elapsed_between_260s_and_400s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "pressure_control",
+        "visibility_modifier": 1,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Jump arcs lengthen and recoil impulse increases slightly in central spine."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.4,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "pressure_control",
+          "ship_cargo_spine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cargo_salvager_breach",
+      "map_id": "ship_cargo_spine",
+      "title": "Deep-Keel Salvage Drop",
+      "notice": "Salvager cutting crew breaches a sealed pre-launch freight container.",
+      "start_min_ms": 360000,
+      "start_max_ms": 520000,
+      "warning_ms": 35000,
+      "duration_ms": 130000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "torch_breach",
+        "condition": "raid_elapsed_between_360s_and_520s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "High-value industrial parts and military salvage accessible amid fierce guards."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.55,
+        "credit_bonus_multiplier": 1.35,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_cargo_spine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cargo_maglock_lockdown",
+      "map_id": "ship_cargo_spine",
+      "title": "Freight Mag-Lock Lockdown",
+      "notice": "Customs telemetry flags contraband; Spine blast shutters engage.",
+      "start_min_ms": 460000,
+      "start_max_ms": 630000,
+      "warning_ms": 30000,
+      "duration_ms": 85000,
+      "category": "security_lockdown",
+      "trigger": {
+        "type": "customs_flag",
+        "condition": "raid_elapsed_between_460s_and_630s",
+        "probability": 0.6
+      },
+      "gameplay_effects": {
+        "hazard_type": "security_lockdown",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "bulkheads_locked",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Primary axial doors seal for 85s forcing maintenance-duct traversal."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "security_lockdown",
+          "ship_cargo_spine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cargo_loader_patrol",
+      "map_id": "ship_cargo_spine",
+      "title": "Autonomous Loader Sweep",
+      "notice": "Heavy forklift automatons rerouted onto patrol loop along Track C.",
+      "start_min_ms": 540000,
+      "start_max_ms": 720000,
+      "warning_ms": 25000,
+      "duration_ms": 90000,
+      "category": "automated_drones",
+      "trigger": {
+        "type": "route_override",
+        "condition": "raid_elapsed_between_540s_and_720s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "automated_drones",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Armored logistics units block choke lanes and drop servo electronics."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.4,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "automated_drones",
+          "ship_cargo_spine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hab_curfew_siren",
+      "map_id": "ship_hab_terrace",
+      "title": "Deck Curfew Lockdown",
+      "notice": "Directorate curfew chimes sound across Habitat Terrace residential rings.",
+      "start_min_ms": 180000,
+      "start_max_ms": 290000,
+      "warning_ms": 30000,
+      "duration_ms": 95000,
+      "category": "security_lockdown",
+      "trigger": {
+        "type": "curfew_schedule",
+        "condition": "raid_elapsed_between_180s_and_290s",
+        "probability": 0.6
+      },
+      "gameplay_effects": {
+        "hazard_type": "security_lockdown",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "bulkheads_locked",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Security shutters close storefront shortcuts and guard sight range rises 20%."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "security_lockdown",
+          "ship_hab_terrace"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hab_blackmarket_drop",
+      "map_id": "ship_hab_terrace",
+      "title": "Free Scavenger Dead-Drop",
+      "notice": "Unmarked service chute delivers contraband optics and barter stash.",
+      "start_min_ms": 270000,
+      "start_max_ms": 420000,
+      "warning_ms": 35000,
+      "duration_ms": 120000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "chute_ping",
+        "condition": "raid_elapsed_between_270s_and_420s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "High-tier attachments and credit chits unlock at terrace plaza."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.55,
+        "credit_bonus_multiplier": 1.4,
+        "xp_bonus_multiplier": 1.25,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_hab_terrace"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hab_brownout_cascade",
+      "map_id": "ship_hab_terrace",
+      "title": "Residential Grid Brownout",
+      "notice": "Habitation sub-station trips; terrace walkways fall to battery emergency glow.",
+      "start_min_ms": 360000,
+      "start_max_ms": 520000,
+      "warning_ms": 20000,
+      "duration_ms": 85000,
+      "category": "power_grid",
+      "trigger": {
+        "type": "peak_draw",
+        "condition": "raid_elapsed_between_360s_and_520s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "power_grid",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Low visibility across balconies; powered security cameras go offline."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.25,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "power_grid",
+          "ship_hab_terrace"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hab_atmos_scrub",
+      "map_id": "ship_hab_terrace",
+      "title": "Atrium Air-Scrubber Purge",
+      "notice": "High-velocity ventilation purge sweeps across central habitat promenade.",
+      "start_min_ms": 450000,
+      "start_max_ms": 620000,
+      "warning_ms": 25000,
+      "duration_ms": 60000,
+      "category": "pressure_control",
+      "trigger": {
+        "type": "air_quality_spike",
+        "condition": "raid_elapsed_between_450s_and_620s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "pressure_control",
+        "visibility_modifier": 1,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Loud airflow masks mid-range movement audio while clearing smoke."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.25,
+        "credit_bonus_multiplier": 1.2,
+        "xp_bonus_multiplier": 1.2,
+        "bonus_loot_tags": [
+          "pressure_control",
+          "ship_hab_terrace"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.hab_tram_express",
+      "map_id": "ship_hab_terrace",
+      "title": "Terrace Express Supply Car",
+      "notice": "Bonded medical and ration shuttle docks at North Terrace platform.",
+      "start_min_ms": 540000,
+      "start_max_ms": 720000,
+      "warning_ms": 30000,
+      "duration_ms": 110000,
+      "category": "transit_logistics",
+      "trigger": {
+        "type": "shuttle_docking",
+        "condition": "raid_elapsed_between_540s_and_720s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "transit_logistics",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Temporary lootable shuttle interior with heightened security patrol."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.45,
+        "credit_bonus_multiplier": 1.35,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "transit_logistics",
+          "ship_hab_terrace"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.medbay_quarantine_seal",
+      "map_id": "ship_medbay_quarantine",
+      "title": "Emergency Quarantine Seal",
+      "notice": "Bio-containment sensors tripped; Ward C airlocks locking down.",
+      "start_min_ms": 170000,
+      "start_max_ms": 280000,
+      "warning_ms": 30000,
+      "duration_ms": 95000,
+      "category": "quarantine",
+      "trigger": {
+        "type": "bio_sensor",
+        "condition": "raid_elapsed_between_170s_and_280s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "quarantine",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "bulkheads_locked",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 2,
+        "summary": "Primary ward doors seal; bypass vents remain open and bio-hazards intensify."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.45,
+        "credit_bonus_multiplier": 1.35,
+        "xp_bonus_multiplier": 1.4,
+        "bonus_loot_tags": [
+          "quarantine",
+          "ship_medbay_quarantine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.medbay_decon_cycle",
+      "map_id": "ship_medbay_quarantine",
+      "title": "Airlock Decontamination Cycle",
+      "notice": "Vaporized peroxide flush running through main triage vestibules.",
+      "start_min_ms": 280000,
+      "start_max_ms": 420000,
+      "warning_ms": 30000,
+      "duration_ms": 70000,
+      "category": "decontamination",
+      "trigger": {
+        "type": "sterile_timer",
+        "condition": "raid_elapsed_between_280s_and_420s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "decontamination",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Dense sterilant mist obscures sightlines and clears bleed/toxin effects."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.35,
+        "credit_bonus_multiplier": 1.25,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "decontamination",
+          "ship_medbay_quarantine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.medbay_corps_supply",
+      "map_id": "ship_medbay_quarantine",
+      "title": "Medical Corps Trauma Cache",
+      "notice": "Automated pharmacy lift delivers sealed trauma injectors to Triage Hub.",
+      "start_min_ms": 390000,
+      "start_max_ms": 560000,
+      "warning_ms": 35000,
+      "duration_ms": 120000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "pharmacy_dispatch",
+        "condition": "raid_elapsed_between_390s_and_560s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Epic medical supplies and chelation kits unlock under security beacon."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.6,
+        "credit_bonus_multiplier": 1.35,
+        "xp_bonus_multiplier": 1.3,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_medbay_quarantine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.medbay_triage_drones",
+      "map_id": "ship_medbay_quarantine",
+      "title": "Rogue Orderly Drones",
+      "notice": "Sterilization drones misclassify armed intruders as bio-contaminants.",
+      "start_min_ms": 500000,
+      "start_max_ms": 680000,
+      "warning_ms": 25000,
+      "duration_ms": 90000,
+      "category": "automated_drones",
+      "trigger": {
+        "type": "triage_fault",
+        "condition": "raid_elapsed_between_500s_and_680s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "automated_drones",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Fast hovering drones patrol corridors with strobe disorientation emitters."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.45,
+        "credit_bonus_multiplier": 1.35,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "automated_drones",
+          "ship_medbay_quarantine"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.agronomy_cryo_seed_cycle",
+      "map_id": "ship_agronomy_vault",
+      "title": "Seed-Bank Cryo Purge",
+      "notice": "Liquid nitrogen transfer venting cold fog across seed-storage aisles.",
+      "start_min_ms": 180000,
+      "start_max_ms": 300000,
+      "warning_ms": 30000,
+      "duration_ms": 80000,
+      "category": "cryo_leak",
+      "trigger": {
+        "type": "thermal_balance",
+        "condition": "raid_elapsed_between_180s_and_300s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "cryo_leak",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Floor-level cryogenic mist chills movement and reduces thermal visibility."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.45,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "cryo_leak",
+          "ship_agronomy_vault"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.agronomy_syndicate_auction",
+      "map_id": "ship_agronomy_vault",
+      "title": "Quartermaster Vault Opening",
+      "notice": "Timed vault solenoid unlocks bonded syndicate specimen locker.",
+      "start_min_ms": 300000,
+      "start_max_ms": 450000,
+      "warning_ms": 40000,
+      "duration_ms": 130000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "vault_timer",
+        "condition": "raid_elapsed_between_300s_and_450s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Rare valuables, seed pods, and armor rigs unlocked; alerts nearby patrols."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.65,
+        "credit_bonus_multiplier": 1.45,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_agronomy_vault"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.agronomy_harvester_sweep",
+      "map_id": "ship_agronomy_vault",
+      "title": "Automated Harvester Sweep",
+      "notice": "Rail-mounted gantry harvesters sweeping through central vault aisles.",
+      "start_min_ms": 420000,
+      "start_max_ms": 580000,
+      "warning_ms": 25000,
+      "duration_ms": 85000,
+      "category": "automated_drones",
+      "trigger": {
+        "type": "harvest_cycle",
+        "condition": "raid_elapsed_between_420s_and_580s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "automated_drones",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Heavy moving machinery blocks center sightlines and forces lateral movement."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.4,
+        "credit_bonus_multiplier": 1.3,
+        "xp_bonus_multiplier": 1.35,
+        "bonus_loot_tags": [
+          "automated_drones",
+          "ship_agronomy_vault"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.agronomy_humidity_spike",
+      "map_id": "ship_agronomy_vault",
+      "title": "Vault Containment Seal",
+      "notice": "Barometric lock engages to preserve negative pressure around pathogen lab.",
+      "start_min_ms": 530000,
+      "start_max_ms": 710000,
+      "warning_ms": 30000,
+      "duration_ms": 80000,
+      "category": "quarantine",
+      "trigger": {
+        "type": "barometric_alert",
+        "condition": "raid_elapsed_between_530s_and_710s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "quarantine",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "bulkheads_locked",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 2,
+        "summary": "Extraction hold extends +2s during containment while loot quality rises."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.5,
+        "credit_bonus_multiplier": 1.4,
+        "xp_bonus_multiplier": 1.4,
+        "bonus_loot_tags": [
+          "quarantine",
+          "ship_agronomy_vault"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reactor_plasma_surge",
+      "map_id": "ship_reactor_annulus",
+      "title": "Plasma Conduit Surge",
+      "notice": "Magnetic confinement ripple surging across Annulus Ring conduits.",
+      "start_min_ms": 180000,
+      "start_max_ms": 300000,
+      "warning_ms": 35000,
+      "duration_ms": 80000,
+      "category": "power_grid",
+      "trigger": {
+        "type": "plasma_ripple",
+        "condition": "raid_elapsed_between_180s_and_300s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "power_grid",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "High electromagnetic interference scrambles HUD compass; exposed coils arc."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.65,
+        "credit_bonus_multiplier": 1.5,
+        "xp_bonus_multiplier": 1.5,
+        "bonus_loot_tags": [
+          "power_grid",
+          "ship_reactor_annulus"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reactor_rad_vent",
+      "map_id": "ship_reactor_annulus",
+      "title": "Radiation Shielding Vent",
+      "notice": "Neutron flux spike detected along inner torus inspection gallery.",
+      "start_min_ms": 310000,
+      "start_max_ms": 460000,
+      "warning_ms": 35000,
+      "duration_ms": 90000,
+      "category": "thermal_surge",
+      "trigger": {
+        "type": "flux_spike",
+        "condition": "raid_elapsed_between_310s_and_460s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "thermal_surge",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Inner ring requires radiation vests or chelators; rare reactor parts unlock."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.75,
+        "credit_bonus_multiplier": 1.55,
+        "xp_bonus_multiplier": 1.55,
+        "bonus_loot_tags": [
+          "thermal_surge",
+          "ship_reactor_annulus"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reactor_coolant_dump",
+      "map_id": "ship_reactor_annulus",
+      "title": "Emergency Coolant Flash",
+      "notice": "Superheated steam clouds erupt across lower heat-exchanger bays.",
+      "start_min_ms": 440000,
+      "start_max_ms": 600000,
+      "warning_ms": 25000,
+      "duration_ms": 75000,
+      "category": "thermal_surge",
+      "trigger": {
+        "type": "coolant_relief",
+        "condition": "raid_elapsed_between_440s_and_600s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "thermal_surge",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Thermal optics saturate in steam plumes; lowers fire hazard on upper deck."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.55,
+        "credit_bonus_multiplier": 1.4,
+        "xp_bonus_multiplier": 1.45,
+        "bonus_loot_tags": [
+          "thermal_surge",
+          "ship_reactor_annulus"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.reactor_astrogation_drop",
+      "map_id": "ship_reactor_annulus",
+      "title": "Astrogation Telemetry Core Drop",
+      "notice": "Shielded core carrier arrives via high-speed reactor rail tube.",
+      "start_min_ms": 550000,
+      "start_max_ms": 730000,
+      "warning_ms": 40000,
+      "duration_ms": 130000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "rail_delivery",
+        "condition": "raid_elapsed_between_550s_and_730s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Prototype electronics and reactor components unlocked under high alert."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.85,
+        "credit_bonus_multiplier": 1.6,
+        "xp_bonus_multiplier": 1.5,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_reactor_annulus"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.citadel_martial_lockdown",
+      "map_id": "ship_security_citadel",
+      "title": "Citadel Martial Lockdown",
+      "notice": "Red-alert garrison protocol sealing outer bulkhead gates.",
+      "start_min_ms": 190000,
+      "start_max_ms": 310000,
+      "warning_ms": 35000,
+      "duration_ms": 100000,
+      "category": "security_lockdown",
+      "trigger": {
+        "type": "garrison_alert",
+        "condition": "raid_elapsed_between_190s_and_310s",
+        "probability": 0.6
+      },
+      "gameplay_effects": {
+        "hazard_type": "security_lockdown",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "bulkheads_locked",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Blast doors cycle; elite Directorate patrols converge on armory plaza."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.7,
+        "credit_bonus_multiplier": 1.6,
+        "xp_bonus_multiplier": 1.6,
+        "bonus_loot_tags": [
+          "security_lockdown",
+          "ship_security_citadel"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.citadel_armory_unlock",
+      "map_id": "ship_security_citadel",
+      "title": "Directorate Armory Rotation",
+      "notice": "Automated munitions rack rotates fresh rail rifles into issuance bay.",
+      "start_min_ms": 320000,
+      "start_max_ms": 470000,
+      "warning_ms": 40000,
+      "duration_ms": 130000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "armory_cycle",
+        "condition": "raid_elapsed_between_320s_and_470s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "High-tier weapons, Class 5-6 armor, and AP ammo available for 130s."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.9,
+        "credit_bonus_multiplier": 1.6,
+        "xp_bonus_multiplier": 1.5,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_security_citadel"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.citadel_sentry_grid",
+      "map_id": "ship_security_citadel",
+      "title": "Automated Sentry Grid Activation",
+      "notice": "Corridor tracking lasers and turret spotlights sweep inner courtyard.",
+      "start_min_ms": 450000,
+      "start_max_ms": 620000,
+      "warning_ms": 30000,
+      "duration_ms": 90000,
+      "category": "automated_drones",
+      "trigger": {
+        "type": "intrusion_detected",
+        "condition": "raid_elapsed_between_450s_and_620s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "automated_drones",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Laser tripwires mark sightlines; disabling junction panels yields epic tech."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.7,
+        "credit_bonus_multiplier": 1.55,
+        "xp_bonus_multiplier": 1.55,
+        "bonus_loot_tags": [
+          "automated_drones",
+          "ship_security_citadel"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.citadel_emp_countermeasure",
+      "map_id": "ship_security_citadel",
+      "title": "Citadel EMP Pulse",
+      "notice": "Localized electronic-warfare pulse discharges across central atrium.",
+      "start_min_ms": 560000,
+      "start_max_ms": 750000,
+      "warning_ms": 30000,
+      "duration_ms": 60000,
+      "category": "power_grid",
+      "trigger": {
+        "type": "ew_discharge",
+        "condition": "raid_elapsed_between_560s_and_750s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "power_grid",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Powered optics flicker for 15s while armored vault locks reset open."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.75,
+        "credit_bonus_multiplier": 1.5,
+        "xp_bonus_multiplier": 1.55,
+        "bonus_loot_tags": [
+          "power_grid",
+          "ship_security_citadel"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cryo_coolant_breach",
+      "map_id": "ship_cryo_vaults",
+      "title": "Cryogenic Manifold Leak",
+      "notice": "Sub-zero helium-nitrogen vapor flooding Stasis Bay 3 walkways.",
+      "start_min_ms": 190000,
+      "start_max_ms": 310000,
+      "warning_ms": 35000,
+      "duration_ms": 90000,
+      "category": "cryo_leak",
+      "trigger": {
+        "type": "manifold_rupture",
+        "condition": "raid_elapsed_between_190s_and_310s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "cryo_leak",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Extreme cold degrades weapon reload speed 15% and shrouds stasis pods."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.75,
+        "credit_bonus_multiplier": 1.55,
+        "xp_bonus_multiplier": 1.6,
+        "bonus_loot_tags": [
+          "cryo_leak",
+          "ship_cryo_vaults"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cryo_thermal_cycle",
+      "map_id": "ship_cryo_vaults",
+      "title": "Stasis Pod Thermal Check",
+      "notice": "Automated defrost heaters warm maintenance catwalks across vault spine.",
+      "start_min_ms": 320000,
+      "start_max_ms": 480000,
+      "warning_ms": 30000,
+      "duration_ms": 80000,
+      "category": "thermal_surge",
+      "trigger": {
+        "type": "pod_diagnostics",
+        "condition": "raid_elapsed_between_320s_and_480s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "thermal_surge",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Warm vapor rises sharply; reveals hidden vault bypass hatches."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.6,
+        "credit_bonus_multiplier": 1.45,
+        "xp_bonus_multiplier": 1.5,
+        "bonus_loot_tags": [
+          "thermal_surge",
+          "ship_cryo_vaults"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cryo_steward_archive",
+      "map_id": "ship_cryo_vaults",
+      "title": "Stewardship Archive Release",
+      "notice": "Pre-launch Terran heritage vault opens for routine inspection.",
+      "start_min_ms": 450000,
+      "start_max_ms": 620000,
+      "warning_ms": 40000,
+      "duration_ms": 130000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "archive_window",
+        "condition": "raid_elapsed_between_450s_and_620s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Legendary Terran valuables and prototype data cores spawn inside archive."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.95,
+        "credit_bonus_multiplier": 1.7,
+        "xp_bonus_multiplier": 1.55,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_cryo_vaults"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.cryo_vacuum_seal",
+      "map_id": "ship_cryo_vaults",
+      "title": "Outer Hull Pressure Test",
+      "notice": "Cryo perimeter bulkhead isolating outer inspection ring.",
+      "start_min_ms": 570000,
+      "start_max_ms": 760000,
+      "warning_ms": 35000,
+      "duration_ms": 85000,
+      "category": "pressure_control",
+      "trigger": {
+        "type": "hull_integrity_test",
+        "condition": "raid_elapsed_between_570s_and_760s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "pressure_control",
+        "visibility_modifier": 1,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Outer ring drops to partial vacuum; EVA helmets prevent stamina drain."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.75,
+        "credit_bonus_multiplier": 1.6,
+        "xp_bonus_multiplier": 1.6,
+        "bonus_loot_tags": [
+          "pressure_control",
+          "ship_cryo_vaults"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.command_override_sweep",
+      "map_id": "ship_command_deck",
+      "title": "Command Override Sweep",
+      "notice": "AI Custodian initiates bridge-wide authorization scan and lockdown.",
+      "start_min_ms": 200000,
+      "start_max_ms": 320000,
+      "warning_ms": 35000,
+      "duration_ms": 105000,
+      "category": "command_override",
+      "trigger": {
+        "type": "custodian_protocol",
+        "condition": "raid_elapsed_between_200s_and_320s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "command_override",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "bulkheads_locked",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 2,
+        "summary": "Security shutters cycle dynamically; Custodian alert level peaks across bridge."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.9,
+        "credit_bonus_multiplier": 1.75,
+        "xp_bonus_multiplier": 1.75,
+        "bonus_loot_tags": [
+          "command_override",
+          "ship_command_deck"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.command_tactical_vault",
+      "map_id": "ship_command_deck",
+      "title": "Admiral Tactical Locker Unlock",
+      "notice": "Bridge cipher rotation unlocks Command Cadre prototype weapons vault.",
+      "start_min_ms": 330000,
+      "start_max_ms": 490000,
+      "warning_ms": 40000,
+      "duration_ms": 135000,
+      "category": "faction_supply_drop",
+      "trigger": {
+        "type": "cipher_rotation",
+        "condition": "raid_elapsed_between_330s_and_490s",
+        "probability": 0.45
+      },
+      "gameplay_effects": {
+        "hazard_type": "faction_supply_drop",
+        "visibility_modifier": 1,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 1,
+        "extraction_delay_seconds": 0,
+        "summary": "Prototype Gauss rifles, Class 6 exo-braces, and navigation cores accessible."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 2.1,
+        "credit_bonus_multiplier": 1.85,
+        "xp_bonus_multiplier": 1.7,
+        "bonus_loot_tags": [
+          "faction_supply_drop",
+          "ship_command_deck"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.command_decel_burn_tremor",
+      "map_id": "ship_command_deck",
+      "title": "Attitude Thruster Burn Tremor",
+      "notice": "Course-correction RCS burn vibrates upper Command Deck structural ribs.",
+      "start_min_ms": 460000,
+      "start_max_ms": 640000,
+      "warning_ms": 25000,
+      "duration_ms": 65000,
+      "category": "pressure_control",
+      "trigger": {
+        "type": "course_correction",
+        "condition": "raid_elapsed_between_460s_and_640s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "pressure_control",
+        "visibility_modifier": 1,
+        "movement_modifier": 0.88,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Low-frequency vibration subtly sways scoped aim and shifts loose cover."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.75,
+        "credit_bonus_multiplier": 1.6,
+        "xp_bonus_multiplier": 1.65,
+        "bonus_loot_tags": [
+          "pressure_control",
+          "ship_command_deck"
+        ]
+      }
+    },
+    {
+      "event_id": "shipboard.event.command_aux_power_cut",
+      "map_id": "ship_command_deck",
+      "title": "Bridge Tactical Blackout",
+      "notice": "Power diverted to forward shield array; Command Deck drops to red tactical lights.",
+      "start_min_ms": 580000,
+      "start_max_ms": 780000,
+      "warning_ms": 30000,
+      "duration_ms": 95000,
+      "category": "power_grid",
+      "trigger": {
+        "type": "shield_diversion",
+        "condition": "raid_elapsed_between_580s_and_780s",
+        "probability": 0.75
+      },
+      "gameplay_effects": {
+        "hazard_type": "power_grid",
+        "visibility_modifier": 0.55,
+        "movement_modifier": 1,
+        "door_state_override": "normal",
+        "ai_alert_delta": 0,
+        "extraction_delay_seconds": 0,
+        "summary": "Red combat lighting favors thermal sights; unlocks emergency bridge escape vents."
+      },
+      "reward_modifier": {
+        "loot_quality_multiplier": 1.95,
+        "credit_bonus_multiplier": 1.75,
+        "xp_bonus_multiplier": 1.75,
+        "bonus_loot_tags": [
+          "power_grid",
+          "ship_command_deck"
+        ]
+      }
     }
   ]
 }

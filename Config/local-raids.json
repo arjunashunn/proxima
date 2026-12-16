@@ -15,6 +15,51 @@
       "raid_id": "ship_reclamation_plant",
       "map_id": "ship_reclamation_plant",
       "map_package": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid"
+    },
+    {
+      "raid_id": "ship_hydroponics_ring",
+      "map_id": "ship_hydroponics_ring",
+      "map_package": "/Game/ShipLayouts/Maps/L_HydroponicsRingRaid"
+    },
+    {
+      "raid_id": "ship_cargo_spine",
+      "map_id": "ship_cargo_spine",
+      "map_package": "/Game/ShipLayouts/Maps/L_CargoSpineRaid"
+    },
+    {
+      "raid_id": "ship_hab_terrace",
+      "map_id": "ship_hab_terrace",
+      "map_package": "/Game/ShipLayouts/Maps/L_HabTerraceRaid"
+    },
+    {
+      "raid_id": "ship_medbay_quarantine",
+      "map_id": "ship_medbay_quarantine",
+      "map_package": "/Game/ShipLayouts/Maps/L_MedbayQuarantineRaid"
+    },
+    {
+      "raid_id": "ship_agronomy_vault",
+      "map_id": "ship_agronomy_vault",
+      "map_package": "/Game/ShipLayouts/Maps/L_AgronomyVaultRaid"
+    },
+    {
+      "raid_id": "ship_reactor_annulus",
+      "map_id": "ship_reactor_annulus",
+      "map_package": "/Game/ShipLayouts/Maps/L_ReactorAnnulusRaid"
+    },
+    {
+      "raid_id": "ship_security_citadel",
+      "map_id": "ship_security_citadel",
+      "map_package": "/Game/ShipLayouts/Maps/L_SecurityCitadelRaid"
+    },
+    {
+      "raid_id": "ship_cryo_vaults",
+      "map_id": "ship_cryo_vaults",
+      "map_package": "/Game/ShipLayouts/Maps/L_CryoVaultsRaid"
+    },
+    {
+      "raid_id": "ship_command_deck",
+      "map_id": "ship_command_deck",
+      "map_package": "/Game/ShipLayouts/Maps/L_CommandDeckRaid"
     }
   ]
 }

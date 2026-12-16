@@ -2,12 +2,15 @@
 
 #include "Components/SphereComponent.h"
 #include "Combat/ProximaHealthComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Engine/EngineBaseTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
+#include "Interaction/ProximaInteractionComponent.h"
 #include "Inventory/ProximaInventoryComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Tests/ProximaAutomationWorld.h"
@@ -103,7 +106,8 @@ namespace
 	FProximaTestParticipant SpawnRaidParticipant(
 		FScopedProximaTestWorld& TestWorld,
 		const int32 PlayerId,
-		const FString& RequestedIdentity = FString())
+		const FString& RequestedIdentity = FString(),
+		const bool bConfigureExtractionPrerequisites = false)
 	{
 		FProximaTestParticipant Participant;
 		Participant.Controller = TestWorld.World->SpawnActor<APlayerController>();
@@ -113,6 +117,7 @@ namespace
 			return Participant;
 		}
 
+		Participant.Controller->Player = NewObject<ULocalPlayer>(GEngine);
 		Participant.Controller->InitPlayerState();
 		Participant.PlayerState = Participant.Controller->GetPlayerState<APlayerState>();
 		if (!Participant.PlayerState)
@@ -125,6 +130,20 @@ namespace
 		Participant.Extraction = Participant.Character->FindComponentByClass<UProximaExtractionComponent>();
 		if (Participant.Extraction)
 		{
+			if (bConfigureExtractionPrerequisites)
+			{
+				Participant.Extraction->InstallExtractionEligibilityPolicyOnServer(
+					FProximaExtractionEligibilityCheck::CreateLambda(
+						[](const APawn*, const AProximaExtractionZone*) { return true; }));
+				if (UProximaHealthComponent* Health = Participant.Character->GetHealthComponent())
+				{
+					Health->InitializeHealthFromPolicyOnServer(100.0f, 100.0f, 100.0f);
+				}
+				if (UProximaInteractionComponent* Interaction = Participant.Character->GetInteractionComponent())
+				{
+					Interaction->ConfigureLootInteractionOnServer(350.0f, 6.0f, 3.0f);
+				}
+			}
 			FProximaParticipantId ParticipantId;
 			ParticipantId.Value = RequestedIdentity.IsEmpty()
 				? FString::Printf(TEXT("PlayerId:%d"), PlayerId)
@@ -174,8 +193,8 @@ bool FProximaRaidLifecycleAutomationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Rejected transition preserves waiting phase"), GameState->RaidPhase == EProximaRaidPhase::WaitingPlayers);
 	TestTrue(TEXT("Rejected transition preserves sequence"), GameState->RaidSequence == 1);
 
-	FProximaTestParticipant FirstParticipant = SpawnRaidParticipant(TestWorld, 7);
-	FProximaTestParticipant SecondParticipant = SpawnRaidParticipant(TestWorld, 8);
+	FProximaTestParticipant FirstParticipant = SpawnRaidParticipant(TestWorld, 7, FString(), true);
+	FProximaTestParticipant SecondParticipant = SpawnRaidParticipant(TestWorld, 8, FString(), true);
 	FProximaTestParticipant IdentityCollision = SpawnRaidParticipant(TestWorld, 9, FString(TEXT("PlayerId:7")));
 	TestNotNull(TEXT("First player controller is initialized"), FirstParticipant.Controller);
 	TestNotNull(TEXT("First Proxima character is initialized"), FirstParticipant.Character);
@@ -259,44 +278,28 @@ bool FProximaRaidLifecycleAutomationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Raid remains active during extraction hold"), GameState->RaidPhase == EProximaRaidPhase::Active);
 
 	TestWorld.World->Tick(LEVELTICK_All, 1.1f);
-	TestTrue(TEXT("Completed hold finalizes extraction"),
-		FirstParticipant.Extraction->ExtractionState == EProximaExtractionState::Complete);
-	TestTrue(TEXT("Completed extraction advances its state sequence"), FirstParticipant.Extraction->Sequence == 3);
-	TestTrue(TEXT("Extraction finalizes one raid result"), GameState->FinalizedRaidResults.Num() == 1);
-	if (GameState->FinalizedRaidResults.Num() == 1)
-	{
-		const FProximaRaidResult& ExtractionResult = GameState->FinalizedRaidResults[0];
-		TestTrue(TEXT("Finalized result records extraction outcome"), ExtractionResult.Outcome == EProximaRaidOutcome::Extracted);
-		TestTrue(TEXT("Finalized result preserves the raid identity"),
-			ExtractionResult.RaidInstanceId.Value == GameState->RaidInstanceId.Value);
-		TestTrue(TEXT("Finalized result preserves the registered participant id"),
-			ExtractionResult.ParticipantId.Value == TEXT("PlayerId:7"));
-		TestTrue(TEXT("Finalized result has an idempotency key"), ExtractionResult.IdempotencyKey.IsValid());
-		TestTrue(TEXT("Result sequence follows the active raid sequence"), ExtractionResult.FinalizedSequence == 3);
-		TestTrue(TEXT("Participant receives its finalized result"),
-			FirstParticipant.Extraction->FinalizedResult.ParticipantId.Value == ExtractionResult.ParticipantId.Value &&
-			FirstParticipant.Extraction->FinalizedResult.Outcome == EProximaRaidOutcome::Extracted);
-		TestFalse(TEXT("Duplicate finalization is rejected while another participant remains"),
-			GameMode->FinalizeParticipantOutcomeById(ExtractionResult.ParticipantId, EProximaRaidOutcome::Killed, TEXT("duplicate")));
-	}
-	else
-	{
-		AddError(TEXT("Expected exactly one finalized extraction result before resolving the second participant."));
-	}
+	TestTrue(TEXT("Completed hold fails closed without durable service receipt"),
+		FirstParticipant.Extraction->ExtractionState == EProximaExtractionState::Cancelled);
+	TestTrue(TEXT("Completed hold rejection advances state sequence"), FirstParticipant.Extraction->Sequence == 3);
+	TestTrue(TEXT("Unconfirmed extraction does not fabricate a raid result"), GameState->FinalizedRaidResults.IsEmpty());
+	TestFalse(TEXT("Unconfirmed extraction does not attach a fabricated result to the participant"),
+		FirstParticipant.Extraction->FinalizedResult.ParticipantId.IsValid());
 
 	TestTrue(TEXT("Raid stays active until every registered participant is finalized"),
 		GameState->RaidPhase == EProximaRaidPhase::Active);
 	FProximaParticipantId SecondParticipantId;
 	SecondParticipantId.Value = TEXT("PlayerId:8");
-	TestTrue(TEXT("Server can finalize the remaining registered participant"),
+	AddExpectedError(TEXT("durable loss service/map binding unavailable"), EAutomationExpectedErrorFlags::Contains, 1);
+	TestFalse(TEXT("Unbound loss settlement fails closed without a durable receipt"),
 		GameMode->FinalizeParticipantOutcomeById(SecondParticipantId, EProximaRaidOutcome::Killed, TEXT("test-elimination")));
-	TestTrue(TEXT("Both participant outcomes are retained"), GameState->FinalizedRaidResults.Num() == 2);
-	TestTrue(TEXT("Second participant receives its finalized result"),
-		SecondParticipant.Extraction->FinalizedResult.ParticipantId.Value == SecondParticipantId.Value &&
-		SecondParticipant.Extraction->FinalizedResult.Outcome == EProximaRaidOutcome::Killed);
-	TestTrue(TEXT("All finalized participants close and complete the raid"), GameState->RaidPhase == EProximaRaidPhase::Complete);
-	TestTrue(TEXT("Raid phase sequence includes activation, closing, and completion"), GameState->RaidSequence == 4);
-	TestFalse(TEXT("Completed raid cannot be aborted"), GameMode->AbortRaid());
+	TestTrue(TEXT("Unconfirmed loss does not fabricate raid results"), GameState->FinalizedRaidResults.IsEmpty());
+	TestFalse(TEXT("Unconfirmed loss does not attach a fabricated result to the participant"),
+		SecondParticipant.Extraction->FinalizedResult.ParticipantId.IsValid());
+	TestTrue(TEXT("Raid remains active while terminal outcomes await durable receipts"),
+		GameState->RaidPhase == EProximaRaidPhase::Active);
+	TestFalse(TEXT("Abort cannot complete without durable abort settlement policy"), GameMode->AbortRaid());
+	TestTrue(TEXT("Abort moves active raid to closing without fabricating completion"),
+		GameState->RaidPhase == EProximaRaidPhase::Closing);
 
 	return true;
 }
@@ -329,6 +332,7 @@ bool FProximaRaidResultPrivacyAutomationTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	UProximaExtractionComponent::StaticClass()->SetUpRuntimeReplicationData();
 	TArray<FLifetimeProperty> LifetimeProperties;
 	Extraction->GetLifetimeReplicatedProps(LifetimeProperties);
 	const FProperty* FinalizedResultProperty = FindFProperty<FProperty>(
@@ -423,34 +427,29 @@ bool FProximaRaidEliminationLogoutAutomationTest::RunTest(const FString& Paramet
 		return false;
 	}
 
+	AddExpectedError(TEXT("durable loss service/map binding unavailable"), EAutomationExpectedErrorFlags::Contains, 2);
 	const FGuid DamageTransactionId = FGuid::NewGuid();
 	TestTrue(TEXT("Lethal server damage transaction is accepted"),
 		Health->ApplyDamageTransaction(DamageTransactionId, DamageSource, 100.0f));
 	TestTrue(TEXT("Lethal damage eliminates the character"), Health->IsEliminated() && Health->GetHealth() == 0.0f);
-	TestTrue(TEXT("Character elimination finalizes a killed result"),
-		GameState->FinalizedRaidResults.Num() == 1 &&
-		GameState->FinalizedRaidResults[0].Outcome == EProximaRaidOutcome::Killed);
-	TestTrue(TEXT("Elimination result is privately attached to its participant"),
-		EliminatedParticipant.Extraction->FinalizedResult.Outcome == EProximaRaidOutcome::Killed &&
-		EliminatedParticipant.Extraction->FinalizedResult.ParticipantId.Value == TEXT("PlayerId:17"));
-	TestTrue(TEXT("Raid remains active while the other participant is unresolved"),
+	TestTrue(TEXT("Elimination does not fabricate a killed result without durable loss receipt"),
+		GameState->FinalizedRaidResults.IsEmpty());
+	TestFalse(TEXT("Unconfirmed elimination does not attach a fabricated result to its participant"),
+		EliminatedParticipant.Extraction->FinalizedResult.ParticipantId.IsValid());
+	TestTrue(TEXT("Raid remains active while loss settlement is unconfirmed"),
 		GameState->RaidPhase == EProximaRaidPhase::Active);
 
 	TestTrue(TEXT("Repeating the identical damage transaction is idempotent"),
 		Health->ApplyDamageTransaction(DamageTransactionId, DamageSource, 100.0f));
-	TestTrue(TEXT("Repeated damage does not append another result"), GameState->FinalizedRaidResults.Num() == 1);
+	TestTrue(TEXT("Repeated damage does not fabricate a raid result"), GameState->FinalizedRaidResults.IsEmpty());
 
 	GameMode->Logout(DisconnectedParticipant.Controller);
-	TestTrue(TEXT("Logout finalizes the disconnected participant"),
-		GameState->FinalizedRaidResults.Num() == 2 &&
-		GameState->FinalizedRaidResults[1].Outcome == EProximaRaidOutcome::Disconnected);
-	TestTrue(TEXT("Disconnect result uses the server lifecycle reason"),
-		GameState->FinalizedRaidResults.Num() == 2 &&
-		GameState->FinalizedRaidResults[1].Reason == TEXT("PlayerDisconnected"));
-	TestTrue(TEXT("Disconnect result is privately attached to that participant"),
-		DisconnectedParticipant.Extraction->FinalizedResult.Outcome == EProximaRaidOutcome::Disconnected &&
-		DisconnectedParticipant.Extraction->FinalizedResult.ParticipantId.Value == TEXT("PlayerId:18"));
-	TestTrue(TEXT("Raid completes after both outcomes are finalized"), GameState->RaidPhase == EProximaRaidPhase::Complete);
+	TestTrue(TEXT("Logout does not fabricate a disconnect result without durable loss receipt"),
+		GameState->FinalizedRaidResults.IsEmpty());
+	TestFalse(TEXT("Unconfirmed disconnect does not attach a fabricated result to its participant"),
+		DisconnectedParticipant.Extraction->FinalizedResult.ParticipantId.IsValid());
+	TestTrue(TEXT("Raid remains active while outcomes await durable confirmation"),
+		GameState->RaidPhase == EProximaRaidPhase::Active);
 
 	return true;
 }

@@ -20,6 +20,7 @@ class APawn;
 class AProximaLootSource;
 class FJsonValue;
 struct FProximaRaidRuntimeCatalog;
+struct FProximaRaidBossAndEventRuntime;
 
 // Server-only, synchronous, side-effect-free admission policy for an identity already authenticated by its issuer.
 DECLARE_DELEGATE_RetVal_TwoParams(bool, FProximaRaidParticipantAdmissionPolicy, const FProximaRaidId&, const FProximaParticipantId&);
@@ -175,6 +176,11 @@ private:
 		const FString& Failure);
 	void RouteLootRecoveryNotices();
 	void RefreshProviderReadiness();
+	void InitializeMapBossesAndDynamicEventsOnServer(FName MapId);
+	void StopMapBossesAndDynamicEventsOnServer();
+	void TickBossStatusSyncOnServer();
+	void TickDynamicRaidEventsOnServer();
+	void EmitRaidTelemetryMilestoneOnServer(const FString& EventName, const FString& Detail = FString());
 	void NotifyCivilianHarmOnServer(const FProximaNpcDeathEvent& DeathEvent);
 	void RetryLiveLootClaimRecovery();
 	void RetryAppliedLootReconciliation();
@@ -206,10 +212,13 @@ private:
 	TArray<FProximaInventoryItem> AdmittedLoadoutItems;
 	FGuid AdmittedPrimaryWeaponId;
 	TSharedPtr<FProximaRaidRuntimeCatalog> RuntimeCatalog;
+	TSharedPtr<FProximaRaidBossAndEventRuntime> BossAndEventRuntime;
 	TMap<FGuid, TSharedPtr<FJsonObject>> AdmittedLoadoutProvenance;
 	FTimerHandle LocalStartupTimeoutTimer;
 	FTimerHandle LocalPossessionTimer;
 	FTimerHandle LootRecoveryNoticeTimer;
+	FTimerHandle BossStatusSyncTimer;
+	FTimerHandle DynamicEventTimer;
 	TMap<FGuid, TPair<FGuid, int32>> LootRecoveryNoticeRefusals;
 	TMap<FGuid, FGuid> LiveLootRecoveryRequests;
 	TMap<FGuid, int32> LiveLootRecoveryAttempts;

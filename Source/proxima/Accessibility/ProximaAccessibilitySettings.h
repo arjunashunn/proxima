@@ -23,6 +23,13 @@ public:
 
 	UPROPERTY(Config)
 	int32 MouseSensitivityPercent = 100;
+
+	// 0 = Off, 1 = Deuteranopia, 2 = Protanopia, 3 = Tritanopia
+	UPROPERTY(Config)
+	int32 ColorblindMode = 0;
+
+	UPROPERTY(Config)
+	bool bHighContrastUI = false;
 };
 
 namespace ProximaAccessibility
@@ -41,4 +48,12 @@ namespace ProximaAccessibility
 	PROXIMA_API int32 ReadMouseSensitivity();
 	PROXIMA_API bool SaveMouseSensitivity(int32 Percent);
 	PROXIMA_API float ResolveMouseSensitivity(int32 Percent);
+	PROXIMA_API bool IsValidColorblindMode(int32 Mode);
+	PROXIMA_API int32 ReadColorblindMode();
+	PROXIMA_API bool SaveColorblindMode(int32 Mode);
+	PROXIMA_API bool ReadHighContrastUI();
+	PROXIMA_API bool SaveHighContrastUI(bool bEnabled);
+	PROXIMA_API void ResolveSemanticColors(int32 ColorblindMode, bool bHighContrast,
+		FLinearColor& OutPrimary, FLinearColor& OutAccent, FLinearColor& OutCyan,
+		FLinearColor& OutEmerald, FLinearColor& OutDanger);
 }

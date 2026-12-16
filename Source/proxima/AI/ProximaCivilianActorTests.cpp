@@ -7,6 +7,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "CoreGlobals.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
@@ -303,70 +304,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaCivilianWitnessDamageTest,
     "Proxima.AI.Civilian.WitnessedDamageReaction",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-class FProximaWitnessReactionLatentCommand : public IAutomationLatentCommand
-{
-public:
-    FProximaWitnessReactionLatentCommand(FProximaCivilianWitnessDamageTest* InTest, UWorld* InWorld,
-        AProximaCivilianActor* InWitness, UProximaNpcHealthComponent* InVictimHealth, FGuid InHitId)
-        : Test(InTest), World(InWorld), Witness(InWitness), VictimHealth(InVictimHealth), HitId(InHitId)
-    {
-    }
-
-    virtual ~FProximaWitnessReactionLatentCommand() override
-    {
-        World->DestroyWorld(false);
-        GEngine->DestroyWorldContext(World);
-    }
-
-    virtual bool Update() override
-    {
-        if (Phase == 0)
-        {
-            World->Tick(LEVELTICK_All, 0.01f);
-            ++Phase;
-            return false;
-        }
-        if (Phase == 1)
-        {
-            World->Tick(LEVELTICK_All, 1.0f);
-            Test->TestTrue(TEXT("Replayed damage remains idempotent"), VictimHealth->ApplyDamageTransaction(HitId, nullptr, 2));
-            ++Phase;
-            return false;
-        }
-
-        World->Tick(LEVELTICK_All, 2.1f);
-        Test->TestFalse(TEXT("Replayed damage does not extend the reaction"), Witness->IsReactingToViolence());
-        AActor* Cover = World->SpawnActor<AActor>();
-        if (!Test->TestNotNull(TEXT("Cover exists"), Cover)) return true;
-        UBoxComponent* CoverCollision = NewObject<UBoxComponent>(Cover);
-        Cover->SetRootComponent(CoverCollision);
-        Cover->AddInstanceComponent(CoverCollision);
-        CoverCollision->SetBoxExtent(FVector(10, 100, 100));
-        CoverCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-        CoverCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
-        CoverCollision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-        CoverCollision->RegisterComponent();
-        Cover->SetActorLocation(FVector(250, 0, 0));
-        Test->TestTrue(TEXT("Occluded damage is accepted"), VictimHealth->ApplyDamageTransaction(FGuid::NewGuid(), nullptr, 2));
-        Test->TestFalse(TEXT("Civilian does not react through cover"), Witness->IsReactingToViolence());
-        Cover->Destroy();
-        Test->TestTrue(TEXT("Visible lethal damage is accepted"), VictimHealth->ApplyDamageTransaction(FGuid::NewGuid(), nullptr, 6));
-        Test->TestTrue(TEXT("Visible death pauses the witness"), Witness->IsReactingToViolence());
-        Test->TestTrue(TEXT("Witness can be eliminated"), Witness->GetCivilianHealthComponent()->ApplyDamageTransaction(
-            FGuid::NewGuid(), nullptr, 10));
-        Test->TestFalse(TEXT("Dead civilian no longer reacts"), Witness->IsReactingToViolence());
-        return true;
-    }
-
-private:
-    FProximaCivilianWitnessDamageTest* Test;
-    UWorld* World;
-    AProximaCivilianActor* Witness;
-    UProximaNpcHealthComponent* VictimHealth;
-    FGuid HitId;
-    int32 Phase = 0;
-};
-
 bool FProximaCivilianWitnessDamageTest::RunTest(const FString& Parameters)
 {
     UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaCivilianWitnessWorld"),
@@ -374,7 +311,21 @@ bool FProximaCivilianWitnessDamageTest::RunTest(const FString& Parameters)
         .CreatePhysicsScene(true).CreateNavigation(true).CreateAISystem(false)
         .ShouldSimulatePhysics(false).SetTransactional(false));
     if (!TestNotNull(TEXT("World exists"), World)) return false;
-    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+
+    struct FScopedCivilianWorld
+    {
+        UWorld* World = nullptr;
+        explicit FScopedCivilianWorld(UWorld* InWorld) : World(InWorld) {}
+        ~FScopedCivilianWorld()
+        {
+            if (World)
+            {
+                World->DestroyWorld(false);
+            }
+        }
+    };
+    FScopedCivilianWorld ScopedWorld(World);
+
     World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
     World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
     World->GetWorldSettings()->MaxUndilatedFrameTime = 3.0f;
@@ -386,8 +337,6 @@ bool FProximaCivilianWitnessDamageTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("Raid exists"), Raid) ||
         !TestTrue(TEXT("Raid has an identity"), Raid->RaidInstanceId.TryToGuid(RaidId)))
     {
-        World->DestroyWorld(false);
-        GEngine->DestroyWorldContext(World);
         return false;
     }
     // Exercise the reaction independently of the still-closed raid activation gate.
@@ -433,8 +382,6 @@ bool FProximaCivilianWitnessDamageTest::RunTest(const FString& Parameters)
         !TestNotNull(TEXT("Distant civilian configured"), Distant) ||
         !TestNotNull(TEXT("Victim exists"), Victim))
     {
-        World->DestroyWorld(false);
-        GEngine->DestroyWorldContext(World);
         return false;
     }
     USphereComponent* VictimCollision = NewObject<USphereComponent>(Victim);
@@ -465,20 +412,23 @@ bool FProximaCivilianWitnessDamageTest::RunTest(const FString& Parameters)
     {
         while (Seconds > 0.0f)
         {
-            const float Step = FMath::Min(Seconds, 0.25f);
+            const float Step = FMath::Min(Seconds, 0.1f);
+            ++GFrameCounter;
             World->Tick(LEVELTICK_All, Step);
             Seconds -= Step;
         }
     };
+    // First small tick activates the pending 3.0s reaction timer in FTimerManager (ExpireTime = 0.01 + 3.0 = 3.01s).
+    ++GFrameCounter;
+    World->Tick(LEVELTICK_All, 0.01f);
     AdvanceWorld(1.0f);
     TestTrue(TEXT("Replayed damage remains idempotent"), VictimHealth->ApplyDamageTransaction(HitId, nullptr, 2));
-    AdvanceWorld(2.1f);
+    AdvanceWorld(2.15f);
     TestFalse(TEXT("Replayed damage does not extend the reaction"), Witness->IsReactingToViolence());
 
     AActor* Cover = World->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Cover exists"), Cover))
     {
-        World->DestroyWorld(false);
         return false;
     }
     UBoxComponent* CoverCollision = NewObject<UBoxComponent>(Cover);
@@ -498,7 +448,6 @@ bool FProximaCivilianWitnessDamageTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Witness can be eliminated"), Witness->GetCivilianHealthComponent()->ApplyDamageTransaction(
         FGuid::NewGuid(), nullptr, 10));
     TestFalse(TEXT("Dead civilian no longer reacts"), Witness->IsReactingToViolence());
-    World->DestroyWorld(false);
     return true;
 }
 

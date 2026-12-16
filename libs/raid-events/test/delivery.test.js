@@ -5,10 +5,14 @@ import { readFileSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { RaidEventScheduler } from '../src/index.js';
 
-const events = JSON.parse(readFileSync(new URL('../../../content/game/shipboard-events.json', import.meta.url)));
+const fullEvents = JSON.parse(readFileSync(new URL('../../../content/game/shipboard-events.json', import.meta.url)));
 const gameplay = JSON.parse(readFileSync(new URL('../../../content/game/shipboard-catalog.json', import.meta.url)));
 const raid = '1234567890abcdef1234567890abcdef';
 const map = 'ship_maintenance_bay';
+const events = {
+  ...fullEvents,
+  events: [fullEvents.events.find((entry) => entry.map_id === map)],
+};
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const path = () => `raid-event-delivery-test-${randomUUID()}.sqlite`;
 function cleanup(file) {

@@ -165,12 +165,26 @@ void AProximaRaidHUD::RefreshPrimaryMenuInput()
 	};
 	Bind(EKeys::Up, &AProximaRaidHUD::PrimaryMenuUp, false);
 	Bind(EKeys::Gamepad_DPad_Up, &AProximaRaidHUD::PrimaryMenuUp, false);
+	Bind(EKeys::Gamepad_LeftStick_Up, &AProximaRaidHUD::PrimaryMenuUp, false);
 	Bind(EKeys::Down, &AProximaRaidHUD::PrimaryMenuDown, false);
 	Bind(EKeys::Gamepad_DPad_Down, &AProximaRaidHUD::PrimaryMenuDown, false);
+	Bind(EKeys::Gamepad_LeftStick_Down, &AProximaRaidHUD::PrimaryMenuDown, false);
 	Bind(EKeys::Left, &AProximaRaidHUD::PrimaryMenuLeft, false);
 	Bind(EKeys::Gamepad_DPad_Left, &AProximaRaidHUD::PrimaryMenuLeft, false);
+	Bind(EKeys::Gamepad_LeftStick_Left, &AProximaRaidHUD::PrimaryMenuLeft, false);
 	Bind(EKeys::Right, &AProximaRaidHUD::PrimaryMenuRight, false);
 	Bind(EKeys::Gamepad_DPad_Right, &AProximaRaidHUD::PrimaryMenuRight, false);
+	Bind(EKeys::Gamepad_LeftStick_Right, &AProximaRaidHUD::PrimaryMenuRight, false);
+	Bind(EKeys::Gamepad_LeftShoulder, &AProximaRaidHUD::PrimaryMenuPrevHubTab, true);
+	Bind(EKeys::LeftBracket, &AProximaRaidHUD::PrimaryMenuPrevHubTab, true);
+	Bind(EKeys::Gamepad_RightShoulder, &AProximaRaidHUD::PrimaryMenuNextHubTab, true);
+	Bind(EKeys::RightBracket, &AProximaRaidHUD::PrimaryMenuNextHubTab, true);
+	Bind(EKeys::Gamepad_LeftTrigger, &AProximaRaidHUD::PrimaryMenuPrevSubTab, true);
+	Bind(EKeys::Gamepad_RightTrigger, &AProximaRaidHUD::PrimaryMenuNextSubTab, true);
+	Bind(EKeys::Tab, &AProximaRaidHUD::PrimaryMenuNextSubTab, true);
+	Bind(EKeys::I, &AProximaRaidHUD::PrimaryMenuInsureHotkey, true);
+	Bind(EKeys::M, &AProximaRaidHUD::PrimaryMenuMatchmakeHotkey, true);
+	Bind(EKeys::V, &AProximaRaidHUD::PrimaryMenuVoiceHotkey, true);
 	Bind(EKeys::Delete, &AProximaRaidHUD::PrimaryMenuClearSlot, true);
 	Bind(EKeys::Gamepad_FaceButton_Left, &AProximaRaidHUD::PrimaryMenuClearSlot, true);
 	Bind(EKeys::F5, &AProximaRaidHUD::PrimaryMenuRefresh, false);
@@ -301,19 +315,90 @@ void AProximaRaidHUD::MovePrimaryMenu(int32 Direction)
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
 	{
-		const int32 OptionCount = Frontend.bFrontendRaidMapsAvailable ? Frontend.FrontendRaidMaps.Maps.Num() : 0;
+		const TArray<FProximaBetaSectorInfo> FilteredSectors = Beta.GetFilteredSectors();
+		const int32 OptionCount = !FilteredSectors.IsEmpty()
+			? FilteredSectors.Num()
+			: (Frontend.bFrontendRaidMapsAvailable ? Frontend.FrontendRaidMaps.Maps.Num() : 0);
 		Frontend.PrimaryMenuState.Move(Direction, OptionCount);
+		const int32 VisibleRows = 4;
+		if (Frontend.PrimaryMenuState.SelectedOption < Beta.SectorScrollOffset)
+		{
+			Beta.SectorScrollOffset = Frontend.PrimaryMenuState.SelectedOption;
+		}
+		else if (Frontend.PrimaryMenuState.SelectedOption >= Beta.SectorScrollOffset + VisibleRows)
+		{
+			Beta.SectorScrollOffset = Frontend.PrimaryMenuState.SelectedOption - VisibleRows + 1;
+		}
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout)
 	{
 		Frontend.PrimaryMenuState.Move(Direction, Frontend.bFrontendDataAvailable ? Frontend.FrontendProfile.EditableSlotIds().Num() + 2 : 1);
 	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
+	{
+		if (Beta.CommerceSubTab == 0)
+		{
+			const int32 Count = Beta.GetFilteredTraderItems().Num();
+			if (Count > 0)
+			{
+				Beta.TraderSelected = (Beta.TraderSelected + (Direction > 0 ? 1 : -1) + Count) % Count;
+				Beta.TraderPage = Beta.TraderSelected / 6;
+			}
+		}
+		else
+		{
+			const int32 Count = Beta.MarketListings.Num();
+			if (Count > 0)
+			{
+				Beta.MarketSelected = (Beta.MarketSelected + (Direction > 0 ? 1 : -1) + Count) % Count;
+				Beta.MarketPage = Beta.MarketSelected / 6;
+			}
+		}
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting)
+	{
+		if (Beta.HideoutSubTab == 0)
+		{
+			const int32 Count = Beta.HideoutStations.Num();
+			if (Count > 0)
+			{
+				Beta.HideoutSelected = (Beta.HideoutSelected + (Direction > 0 ? 1 : -1) + Count) % Count;
+			}
+		}
+		else
+		{
+			const int32 Count = Beta.Crafting.Recipes.Num();
+			if (Count > 0)
+			{
+				Beta.CraftSelected = (Beta.CraftSelected + (Direction > 0 ? 1 : -1) + Count) % Count;
+			}
+		}
+	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders)
 	{
-		Frontend.PendingMissionRetry.bConfirmRetry = false;
-		const int32 Count = Frontend.bFrontendDataAvailable ? Frontend.FrontendMissions.Missions.Num() : 0;
-		Frontend.FrontendItemOffset = FMath::Clamp(Frontend.FrontendItemOffset + (Direction > 0 ? 1 : -1), 0, FMath::Max(0, Count - 1));
-		Frontend.FrontendObjectiveOffset = 0;
+		if (!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 1)
+		{
+			const int32 Count = Beta.Quests.Quests.Num();
+			if (Count > 0)
+			{
+				Beta.QuestSelected = (Beta.QuestSelected + (Direction > 0 ? 1 : -1) + Count) % Count;
+			}
+		}
+		else if (!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 2)
+		{
+			const int32 Count = Beta.Factions.Num();
+			if (Count > 0)
+			{
+				Beta.FactionSelected = (Beta.FactionSelected + (Direction > 0 ? 1 : -1) + Count) % Count;
+			}
+		}
+		else
+		{
+			Frontend.PendingMissionRetry.bConfirmRetry = false;
+			const int32 Count = Frontend.bFrontendDataAvailable ? Frontend.FrontendMissions.Missions.Num() : 0;
+			Frontend.FrontendItemOffset = FMath::Clamp(Frontend.FrontendItemOffset + (Direction > 0 ? 1 : -1), 0, FMath::Max(0, Count - 1));
+			Frontend.FrontendObjectiveOffset = 0;
+		}
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social && !SocialView.bPending)
 	{
@@ -404,8 +489,73 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 		}
 		return;
 	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
+	{
+		if (Beta.CommerceSubTab == 0)
+		{
+			if (Beta.bTradersLoaded) { BuySelectedTraderItem(); }
+			else { RequestBetaTraders(); }
+		}
+		else
+		{
+			if (Beta.bMarketLoaded)
+			{
+				if (Beta.MarketListings.IsValidIndex(Beta.MarketSelected) && Beta.MarketListings[Beta.MarketSelected].bOwnedByPlayer)
+				{
+					CancelSelectedMarketListing();
+				}
+				else
+				{
+					BuySelectedMarketListing();
+				}
+			}
+			else
+			{
+				RequestBetaMarketplace();
+			}
+		}
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting)
+	{
+		if (Beta.HideoutSubTab == 0)
+		{
+			if (Beta.bHideoutLoaded) { UpgradeSelectedHideoutStation(); }
+			else { RequestBetaHideout(); }
+		}
+		else
+		{
+			if (Beta.Crafting.bLoaded) { ExecuteSelectedCraftingRecipe(); }
+			else { RequestBetaCraftingRecipes(); }
+		}
+		return;
+	}
 	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders)
 	{
+		if (!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 1)
+		{
+			if (Beta.Quests.bLoaded && Beta.Quests.Quests.IsValidIndex(Beta.QuestSelected))
+			{
+				if (Beta.Quests.Quests[Beta.QuestSelected].bClaimable)
+				{
+					ClaimSelectedBetaQuest();
+				}
+				else
+				{
+					AcceptSelectedBetaQuest();
+				}
+			}
+			else
+			{
+				RequestBetaQuests();
+			}
+			return;
+		}
+		if (!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 2)
+		{
+			RequestBetaFactions();
+			return;
+		}
 		if (Frontend.bFrontendDataAvailable && Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
 		{
 			AcceptFrontendMission();
@@ -418,7 +568,14 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 	}
 	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
 	{
-		AcceptSocialSelection();
+		if (SocialView.Tab == 6)
+		{
+			CycleVoiceChannel();
+		}
+		else
+		{
+			AcceptSocialSelection();
+		}
 		return;
 	}
 
@@ -428,10 +585,26 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 		ClearFrontendData();
 		EnsureFrontendCharacterPreview(FString());
 		RequestFrontendData();
+		RequestBetaWallet();
+		RequestBetaInsurance();
+		break;
+	case EProximaPrimaryMenuAction::TradersMarketplace:
+		ClearFrontendData();
+		RequestBetaWallet();
+		RequestBetaTraders();
+		RequestBetaMarketplace();
+		break;
+	case EProximaPrimaryMenuAction::HideoutCrafting:
+		ClearFrontendData();
+		RequestBetaWallet();
+		RequestBetaHideout();
+		RequestBetaCraftingRecipes();
 		break;
 	case EProximaPrimaryMenuAction::MissionProviders:
 		ClearFrontendData();
 		RequestFrontendData();
+		RequestBetaFactions();
+		RequestBetaQuests();
 		break;
 	case EProximaPrimaryMenuAction::RaidSelection:
 		RequestFrontendRaidMaps();
@@ -439,6 +612,8 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 	case EProximaPrimaryMenuAction::Social:
 		ClearFrontendData();
 		RequestSocialView();
+		RequestBetaSocialOverview();
+		RequestBetaVoiceSession();
 		break;
 	case EProximaPrimaryMenuAction::OpenGraphicsSettings:
 		OpenGraphicsSettingsFromMenu();
@@ -575,15 +750,28 @@ void AProximaRaidHUD::RequestSelectedLocalRaidMap()
 		Frontend.PrimaryMenuFeedback = TEXT("A previous local raid request remains unresolved. Another launch is unavailable.");
 		return;
 	}
-	if (!Frontend.bFrontendRaidMapsAvailable ||
-		!Frontend.FrontendRaidMaps.Maps.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
+	if (!Frontend.bFrontendRaidMapsAvailable)
 	{
 		Frontend.PrimaryMenuFeedback = TEXT("No authenticated ship raid destination is selected.");
 		return;
 	}
-	const FProximaFrontendRaidMapChoice& Choice = Frontend.FrontendRaidMaps.Maps[Frontend.PrimaryMenuState.SelectedOption];
+	FName SelectedMapId = NAME_None;
+	const TArray<FProximaBetaSectorInfo> FilteredSectors = Beta.GetFilteredSectors();
+	if (!FilteredSectors.IsEmpty() && FilteredSectors.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
+	{
+		SelectedMapId = FilteredSectors[Frontend.PrimaryMenuState.SelectedOption].MapId;
+	}
+	else if (Frontend.FrontendRaidMaps.Maps.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
+	{
+		SelectedMapId = Frontend.FrontendRaidMaps.Maps[Frontend.PrimaryMenuState.SelectedOption].MapId;
+	}
+	else
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("No authenticated ship raid destination is selected.");
+		return;
+	}
 	FProximaRaidMapOption Option;
-	if (!UProximaRaidMapCatalog::TryGetRaidMapOption(Choice.MapId, Option))
+	if (!UProximaRaidMapCatalog::TryGetRaidMapOption(SelectedMapId, Option))
 	{
 		Frontend.PrimaryMenuFeedback = TEXT("The selected ship destination is not in the native map allowlist.");
 		return;
@@ -633,14 +821,51 @@ void AProximaRaidHUD::PrimaryMenuLeft()
 	if (IsGraphicsSettingsOpen() || IsFrontendAdmissionPending() || Frontend.bFrontendRequestPending) { return; }
 	Frontend.DiscardConfirmation.Reset();
 	Frontend.PendingMissionRetry.bConfirmRetry = false;
-	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
+	{
+		Beta.SectorTierFilter = (Beta.SectorTierFilter + 3) % 4;
+		Beta.SectorScrollOffset = 0;
+		Frontend.PrimaryMenuState.SelectedOption = 0;
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
+	{
+		if (Beta.CommerceSubTab == 0)
+		{
+			Beta.TraderCategoryFilter = (Beta.TraderCategoryFilter + 6) % 7;
+			Beta.TraderPage = 0;
+			Beta.TraderSelected = 0;
+		}
+		else
+		{
+			Beta.MarketPage = FMath::Max(0, Beta.MarketPage - 1);
+			Beta.MarketSelected = Beta.MarketPage * 6;
+		}
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting)
+	{
+		if (Beta.HideoutSubTab == 1 && Beta.CraftPage > 1)
+		{
+			--Beta.CraftPage;
+			Beta.CraftSelected = 0;
+			RequestBetaCraftingRecipes();
+		}
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
 	{
 		ChangeSocialTab(-1);
 	}
-	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
-		Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders)
 	{
-		Frontend.FrontendObjectiveOffset = FMath::Max(0, Frontend.FrontendObjectiveOffset - 1);
+		if (!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 1 && Beta.QuestPage > 1)
+		{
+			--Beta.QuestPage;
+			Beta.QuestSelected = 0;
+			RequestBetaQuests();
+		}
+		else if (Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
+		{
+			Frontend.FrontendObjectiveOffset = FMath::Max(0, Frontend.FrontendObjectiveOffset - 1);
+		}
 	}
 	else
 	{
@@ -654,16 +879,54 @@ void AProximaRaidHUD::PrimaryMenuRight()
 	if (IsGraphicsSettingsOpen() || IsFrontendAdmissionPending() || Frontend.bFrontendRequestPending) { return; }
 	Frontend.DiscardConfirmation.Reset();
 	Frontend.PendingMissionRetry.bConfirmRetry = false;
-	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
+	{
+		Beta.SectorTierFilter = (Beta.SectorTierFilter + 1) % 4;
+		Beta.SectorScrollOffset = 0;
+		Frontend.PrimaryMenuState.SelectedOption = 0;
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
+	{
+		if (Beta.CommerceSubTab == 0)
+		{
+			Beta.TraderCategoryFilter = (Beta.TraderCategoryFilter + 1) % 7;
+			Beta.TraderPage = 0;
+			Beta.TraderSelected = 0;
+		}
+		else
+		{
+			const int32 MaxPage = FMath::Max(0, (Beta.MarketListings.Num() - 1) / 6);
+			Beta.MarketPage = FMath::Min(MaxPage, Beta.MarketPage + 1);
+			Beta.MarketSelected = Beta.MarketPage * 6;
+		}
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting)
+	{
+		if (Beta.HideoutSubTab == 1 && Beta.CraftPage < Beta.Crafting.TotalPages)
+		{
+			++Beta.CraftPage;
+			Beta.CraftSelected = 0;
+			RequestBetaCraftingRecipes();
+		}
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
 	{
 		ChangeSocialTab(1);
 	}
-	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
-		Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders)
 	{
-		const int32 Count = Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].Objectives.Num();
-		Frontend.FrontendObjectiveOffset = FMath::Min(Frontend.FrontendObjectiveOffset + 1,
-			FMath::Max(0, Count - FProximaFrontendLayout::ObjectivePageSize));
+		if (!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 1 && Beta.QuestPage < Beta.Quests.TotalPages)
+		{
+			++Beta.QuestPage;
+			Beta.QuestSelected = 0;
+			RequestBetaQuests();
+		}
+		else if (Frontend.FrontendMissions.Missions.IsValidIndex(Frontend.FrontendItemOffset))
+		{
+			const int32 Count = Frontend.FrontendMissions.Missions[Frontend.FrontendItemOffset].Objectives.Num();
+			Frontend.FrontendObjectiveOffset = FMath::Min(Frontend.FrontendObjectiveOffset + 1,
+				FMath::Max(0, Count - FProximaFrontendLayout::ObjectivePageSize));
+		}
 	}
 	else
 	{
@@ -702,21 +965,44 @@ void AProximaRaidHUD::PrimaryMenuClearSlot()
 
 void AProximaRaidHUD::PrimaryMenuRefresh()
 {
-	if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending() &&
-		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	if (IsGraphicsSettingsOpen() || IsFrontendAdmissionPending())
+	{
+		return;
+	}
+	RequestBetaWallet();
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
 	{
 		RequestSocialView();
+		RequestBetaSocialOverview();
+		RequestBetaVoiceSession();
 	}
-	else if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending() &&
-		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
 	{
 		RequestFrontendRaidMaps();
 	}
-	else if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending() &&
-		(Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout ||
-			Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders))
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
+	{
+		RequestBetaTraders();
+		RequestBetaMarketplace();
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting)
+	{
+		RequestBetaHideout();
+		RequestBetaCraftingRecipes();
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout)
 	{
 		RequestFrontendData();
+		RequestBetaInsurance();
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders)
+	{
+		RequestFrontendData();
+		if (!bMissionProviderOverlayOpen)
+		{
+			RequestBetaFactions();
+			RequestBetaQuests();
+		}
 	}
 }
 
@@ -775,11 +1061,15 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 	switch (Selected.Action)
 	{
 	case EProximaFrontendHitAction::MainOption:
-		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Main && Selected.Index >= 0 && Selected.Index < 6)
+		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Main &&
+			Selected.Index >= 0 && Selected.Index < FProximaPrimaryMenuState::MainOptionCount)
 		{
 			Frontend.PrimaryMenuState.SelectedOption = Selected.Index;
 			AcceptPrimaryMenuSelection();
 		}
+		break;
+	case EProximaFrontendHitAction::HubTab:
+		SwitchFrontendHubTab(Selected.Index);
 		break;
 	case EProximaFrontendHitAction::Back: BackPrimaryMenu(); break;
 	case EProximaFrontendHitAction::Slot:
@@ -829,13 +1119,104 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 	case EProximaFrontendHitAction::SocialAccept: AcceptSocialSelection(); break;
 	case EProximaFrontendHitAction::SocialRetry: RetrySocialMutation(); break;
 	case EProximaFrontendHitAction::RaidOption:
-		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection &&
-			Frontend.bFrontendRaidMapsAvailable && Frontend.FrontendRaidMaps.Maps.IsValidIndex(Selected.Index))
+		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection && Selected.Index >= 0)
 		{
 			Frontend.PrimaryMenuState.SelectedOption = Selected.Index;
 		}
 		break;
 	case EProximaFrontendHitAction::RaidLaunch: RequestSelectedLocalRaidMap(); break;
+	case EProximaFrontendHitAction::SectorTierFilter:
+		Beta.SectorTierFilter = FMath::Clamp(Selected.Index, 0, 3);
+		Beta.SectorScrollOffset = 0;
+		Frontend.PrimaryMenuState.SelectedOption = 0;
+		break;
+	case EProximaFrontendHitAction::InsuranceToggle: ToggleLoadoutInsurance(); break;
+	case EProximaFrontendHitAction::InsuranceClaim: ClaimInsuranceRecovery(); break;
+	case EProximaFrontendHitAction::MatchmakingToggle: ToggleMatchmakingQueue(); break;
+	case EProximaFrontendHitAction::CommerceSubTab:
+		Beta.CommerceSubTab = FMath::Clamp(Selected.Index, 0, 1);
+		if (Beta.CommerceSubTab == 0) { RequestBetaTraders(); } else { RequestBetaMarketplace(); }
+		break;
+	case EProximaFrontendHitAction::TraderCategory:
+		Beta.TraderCategoryFilter = FMath::Clamp(Selected.Index, 0, 6);
+		Beta.TraderPage = 0;
+		Beta.TraderSelected = 0;
+		break;
+	case EProximaFrontendHitAction::TraderItem: Beta.TraderSelected = FMath::Max(0, Selected.Index); break;
+	case EProximaFrontendHitAction::TraderBuy: BuySelectedTraderItem(); break;
+	case EProximaFrontendHitAction::TraderSell: SellSelectedStashToTrader(); break;
+	case EProximaFrontendHitAction::TraderPrevPage:
+		Beta.TraderPage = FMath::Max(0, Beta.TraderPage - 1);
+		Beta.TraderSelected = Beta.TraderPage * 6;
+		break;
+	case EProximaFrontendHitAction::TraderNextPage:
+	{
+		const int32 MaxPage = FMath::Max(0, (Beta.GetFilteredTraderItems().Num() - 1) / 6);
+		Beta.TraderPage = FMath::Min(MaxPage, Beta.TraderPage + 1);
+		Beta.TraderSelected = Beta.TraderPage * 6;
+		break;
+	}
+	case EProximaFrontendHitAction::MarketListing: Beta.MarketSelected = FMath::Max(0, Selected.Index); break;
+	case EProximaFrontendHitAction::MarketBuy: BuySelectedMarketListing(); break;
+	case EProximaFrontendHitAction::MarketListStash: ListSelectedStashOnMarket(); break;
+	case EProximaFrontendHitAction::MarketCancel: CancelSelectedMarketListing(); break;
+	case EProximaFrontendHitAction::MarketPrevPage:
+		Beta.MarketPage = FMath::Max(0, Beta.MarketPage - 1);
+		Beta.MarketSelected = Beta.MarketPage * 6;
+		break;
+	case EProximaFrontendHitAction::MarketNextPage:
+	{
+		const int32 MaxPage = FMath::Max(0, (Beta.MarketListings.Num() - 1) / 6);
+		Beta.MarketPage = FMath::Min(MaxPage, Beta.MarketPage + 1);
+		Beta.MarketSelected = Beta.MarketPage * 6;
+		break;
+	}
+	case EProximaFrontendHitAction::HideoutSubTab:
+		Beta.HideoutSubTab = FMath::Clamp(Selected.Index, 0, 1);
+		if (Beta.HideoutSubTab == 0) { RequestBetaHideout(); } else { RequestBetaCraftingRecipes(); }
+		break;
+	case EProximaFrontendHitAction::HideoutStation: Beta.HideoutSelected = FMath::Max(0, Selected.Index); break;
+	case EProximaFrontendHitAction::HideoutUpgrade: UpgradeSelectedHideoutStation(); break;
+	case EProximaFrontendHitAction::CraftStationFilter:
+		Beta.CraftStationFilter = FMath::Clamp(Selected.Index, 0, 8);
+		Beta.CraftPage = 1;
+		Beta.CraftSelected = 0;
+		RequestBetaCraftingRecipes();
+		break;
+	case EProximaFrontendHitAction::CraftRecipe: Beta.CraftSelected = FMath::Max(0, Selected.Index); break;
+	case EProximaFrontendHitAction::CraftExecute: ExecuteSelectedCraftingRecipe(); break;
+	case EProximaFrontendHitAction::CraftPrevPage:
+		if (Beta.CraftPage > 1) { --Beta.CraftPage; Beta.CraftSelected = 0; RequestBetaCraftingRecipes(); }
+		break;
+	case EProximaFrontendHitAction::CraftNextPage:
+		if (Beta.CraftPage < Beta.Crafting.TotalPages) { ++Beta.CraftPage; Beta.CraftSelected = 0; RequestBetaCraftingRecipes(); }
+		break;
+	case EProximaFrontendHitAction::FactionsSubTab:
+		Beta.FactionsQuestsSubTab = FMath::Clamp(Selected.Index, 0, 2);
+		if (Beta.FactionsQuestsSubTab == 0) { RequestFrontendData(); }
+		else if (Beta.FactionsQuestsSubTab == 1) { RequestBetaQuests(); }
+		else { RequestBetaFactions(); }
+		break;
+	case EProximaFrontendHitAction::QuestTierFilter:
+		Beta.QuestTierFilter = FMath::Clamp(Selected.Index, 0, 3);
+		Beta.QuestPage = 1;
+		Beta.QuestSelected = 0;
+		RequestBetaQuests();
+		break;
+	case EProximaFrontendHitAction::QuestEntry: Beta.QuestSelected = FMath::Max(0, Selected.Index); break;
+	case EProximaFrontendHitAction::QuestAccept: AcceptSelectedBetaQuest(); break;
+	case EProximaFrontendHitAction::QuestClaim: ClaimSelectedBetaQuest(); break;
+	case EProximaFrontendHitAction::QuestPrevPage:
+		if (Beta.QuestPage > 1) { --Beta.QuestPage; Beta.QuestSelected = 0; RequestBetaQuests(); }
+		break;
+	case EProximaFrontendHitAction::QuestNextPage:
+		if (Beta.QuestPage < Beta.Quests.TotalPages) { ++Beta.QuestPage; Beta.QuestSelected = 0; RequestBetaQuests(); }
+		break;
+	case EProximaFrontendHitAction::FactionEntry: Beta.FactionSelected = FMath::Max(0, Selected.Index); break;
+	case EProximaFrontendHitAction::VoiceCycleChannel: CycleVoiceChannel(); break;
+	case EProximaFrontendHitAction::VoiceTogglePtt: ToggleVoicePtt(); break;
+	case EProximaFrontendHitAction::SocialAddFriend: QuickAddBetaFriend(); break;
+	case EProximaFrontendHitAction::SocialCreateGuild: QuickCreateBetaGuild(); break;
 	case EProximaFrontendHitAction::ReturnToTitle: AcceptPrimaryMenuSelection(); break;
 	case EProximaFrontendHitAction::ExitWhileWaiting: RequestExitWhileWaiting(); break;
 	default: break;
@@ -869,6 +1250,164 @@ void AProximaRaidHUD::PrimaryMenuSettings()
 	}
 	Frontend.bWaitingExitConfirmation = false;
 	ToggleGraphicsSettingsFromMenu();
+}
+
+void AProximaRaidHUD::SwitchFrontendHubTab(int32 TabIndex)
+{
+	if (bMissionProviderOverlayOpen || IsFrontendAdmissionPending() ||
+		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading ||
+		Frontend.bFrontendReturnTravelPending)
+	{
+		return;
+	}
+	const AProximaGameState* GameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+	if (GameState && (GameState->FrontendMode == EProximaFrontendMode::Results ||
+		GameState->FrontendMode == EProximaFrontendMode::Rejected))
+	{
+		return;
+	}
+	if (TabIndex == 6)
+	{
+		OpenGraphicsSettingsFromMenu();
+		return;
+	}
+	if (IsGraphicsSettingsOpen() && GraphicsSettingsMenu)
+	{
+		GraphicsSettingsMenu->CloseFromMenu();
+	}
+	const EProximaPrimaryMenuAction Action = Frontend.PrimaryMenuState.SelectHubTab(TabIndex);
+	FrontendLayout.Reset();
+	switch (Action)
+	{
+	case EProximaPrimaryMenuAction::RaidSelection:
+		RequestFrontendRaidMaps();
+		break;
+	case EProximaPrimaryMenuAction::CharacterLoadout:
+		ClearFrontendData();
+		EnsureFrontendCharacterPreview(FString());
+		RequestFrontendData();
+		RequestBetaWallet();
+		RequestBetaInsurance();
+		break;
+	case EProximaPrimaryMenuAction::TradersMarketplace:
+		ClearFrontendData();
+		RequestBetaWallet();
+		RequestBetaTraders();
+		RequestBetaMarketplace();
+		break;
+	case EProximaPrimaryMenuAction::HideoutCrafting:
+		ClearFrontendData();
+		RequestBetaWallet();
+		RequestBetaHideout();
+		RequestBetaCraftingRecipes();
+		break;
+	case EProximaPrimaryMenuAction::MissionProviders:
+		ClearFrontendData();
+		RequestFrontendData();
+		RequestBetaFactions();
+		RequestBetaQuests();
+		break;
+	case EProximaPrimaryMenuAction::Social:
+		ClearFrontendData();
+		RequestSocialView();
+		RequestBetaSocialOverview();
+		RequestBetaVoiceSession();
+		break;
+	default:
+		break;
+	}
+}
+
+void AProximaRaidHUD::CycleFrontendHubTab(int32 Direction)
+{
+	if (Direction == 0 || bMissionProviderOverlayOpen || IsGraphicsSettingsOpen() || IsFrontendAdmissionPending() ||
+		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading)
+	{
+		return;
+	}
+	const int32 Current = Frontend.PrimaryMenuState.GetActiveHubTab();
+	const int32 Next = Current == INDEX_NONE
+		? (Direction > 0 ? 0 : FProximaPrimaryMenuState::HubTabCount - 2)
+		: ((Current + Direction + (FProximaPrimaryMenuState::HubTabCount - 1)) % (FProximaPrimaryMenuState::HubTabCount - 1));
+	PlayMenuInputSound(PrimaryMenuInputOwner.Get(), EProximaAudioEvent::UiConfirm);
+	SwitchFrontendHubTab(Next);
+}
+
+void AProximaRaidHUD::CycleFrontendSubTab(int32 Direction)
+{
+	if (Direction == 0 || IsGraphicsSettingsOpen() || IsFrontendAdmissionPending())
+	{
+		return;
+	}
+	FrontendLayout.Reset();
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
+	{
+		Beta.CommerceSubTab = (Beta.CommerceSubTab + (Direction > 0 ? 1 : 1)) % 2;
+		if (Beta.CommerceSubTab == 0) { RequestBetaTraders(); } else { RequestBetaMarketplace(); }
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting)
+	{
+		Beta.HideoutSubTab = (Beta.HideoutSubTab + 1) % 2;
+		if (Beta.HideoutSubTab == 0) { RequestBetaHideout(); } else { RequestBetaCraftingRecipes(); }
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders && !bMissionProviderOverlayOpen)
+	{
+		Beta.FactionsQuestsSubTab = (Beta.FactionsQuestsSubTab + (Direction > 0 ? 1 : 2)) % 3;
+		if (Beta.FactionsQuestsSubTab == 0) { RequestFrontendData(); }
+		else if (Beta.FactionsQuestsSubTab == 1) { RequestBetaQuests(); }
+		else { RequestBetaFactions(); }
+	}
+	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Social)
+	{
+		ChangeSocialTab(Direction);
+	}
+}
+
+void AProximaRaidHUD::PrimaryMenuPrevHubTab()
+{
+	CycleFrontendHubTab(-1);
+}
+
+void AProximaRaidHUD::PrimaryMenuNextHubTab()
+{
+	CycleFrontendHubTab(1);
+}
+
+void AProximaRaidHUD::PrimaryMenuPrevSubTab()
+{
+	CycleFrontendSubTab(-1);
+}
+
+void AProximaRaidHUD::PrimaryMenuNextSubTab()
+{
+	CycleFrontendSubTab(1);
+}
+
+void AProximaRaidHUD::PrimaryMenuInsureHotkey()
+{
+	if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending() &&
+		(Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection ||
+			Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout))
+	{
+		ToggleLoadoutInsurance();
+	}
+}
+
+void AProximaRaidHUD::PrimaryMenuMatchmakeHotkey()
+{
+	if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending() &&
+		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
+	{
+		ToggleMatchmakingQueue();
+	}
+}
+
+void AProximaRaidHUD::PrimaryMenuVoiceHotkey()
+{
+	if (!IsGraphicsSettingsOpen() && !IsFrontendAdmissionPending())
+	{
+		CycleVoiceChannel();
+	}
 }
 
 void AProximaRaidHUD::PrimaryMenuPointerRelease()

@@ -3,7 +3,10 @@
 #include "Loot/ProximaLootSource.h"
 
 #include "Components/SphereComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -14,6 +17,7 @@
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
+#include "Tests/ProximaAutomationWorld.h"
 
 namespace
 {
@@ -23,12 +27,7 @@ namespace
 
 		bool Initialize()
 		{
-			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("ProximaLootClaimTestWorld"));
-			if (!World)
-			{
-				return false;
-			}
-			World->InitializeNewWorld(UWorld::InitializationValues()
+			World = ProximaAutomation::CreateTestWorld(TEXT("ProximaLootClaimTestWorld"), UWorld::InitializationValues()
 				.AllowAudioPlayback(false)
 				.RequiresHitProxies(false)
 				.CreatePhysicsScene(true)
@@ -36,6 +35,16 @@ namespace
 				.CreateAISystem(false)
 				.ShouldSimulatePhysics(false)
 				.SetTransactional(false));
+			if (!World)
+			{
+				return false;
+			}
+			UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
+			if (!GameInstance)
+			{
+				return false;
+			}
+			World->SetGameInstance(GameInstance);
 			World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 			World->SetGameMode(FURL());
 			World->InitializeActorsForPlay(FURL());
@@ -81,6 +90,7 @@ namespace
 			return P;
 		}
 		P.Pawn->SetReplicates(true);
+		P.Controller->Player = NewObject<ULocalPlayer>(GEngine);
 		P.Controller->InitPlayerState();
 		APlayerState* PlayerState = P.Controller->GetPlayerState<APlayerState>();
 		if (!PlayerState)
@@ -262,6 +272,7 @@ bool FProximaLootClaimTest::RunTest(const FString& Parameters)
 		AddError(TEXT("Could not spawn the unregistered pawn."));
 		return false;
 	}
+	IntruderController->Player = NewObject<ULocalPlayer>(GEngine);
 	IntruderController->InitPlayerState();
 	IntruderController->Possess(Intruder);
 	UProximaInteractionComponent* IntruderInteraction = TestWorld.AddComponent<UProximaInteractionComponent>(Intruder);

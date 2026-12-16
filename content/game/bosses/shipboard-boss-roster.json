@@ -1,231 +1,1631 @@
 {
   "schema_version": 1,
   "catalog_id": "proxima.shipboard.boss_roster",
-  "catalog_version": "0.1.0",
+  "catalog_version": "1.0.0",
   "content_status": "proposed",
   "setting_scope": "generation_ship",
   "max_candidates": 16,
   "ability_profiles": [
-    {"ability_id": "shipboard.boss_profile.line_burst", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 400, "maximum_range_cm": 2400, "telegraph_seconds": 0.9, "recovery_seconds": 0.8, "cooldown_seconds": 2.4},
-    {"ability_id": "shipboard.boss_profile.advancing_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 500, "maximum_range_cm": 2000, "telegraph_seconds": 0.7, "recovery_seconds": 0.8, "cooldown_seconds": 2.2},
-    {"ability_id": "shipboard.boss_profile.overwatch_hold", "action_kind": "defensive_action", "target_policy": "none", "minimum_range_cm": 0, "maximum_range_cm": 0, "telegraph_seconds": 0.5, "recovery_seconds": 1.1, "cooldown_seconds": 4.0},
-    {"ability_id": "shipboard.boss_profile.delayed_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 300, "maximum_range_cm": 2200, "telegraph_seconds": 1.6, "recovery_seconds": 0.7, "cooldown_seconds": 2.8},
-    {"ability_id": "shipboard.boss_profile.short_reposition", "action_kind": "reposition", "target_policy": "optional", "minimum_range_cm": 0, "maximum_range_cm": 3000, "telegraph_seconds": 0.35, "recovery_seconds": 0.8, "cooldown_seconds": 3.2},
-    {"ability_id": "shipboard.boss_profile.close_pressure", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 0, "maximum_range_cm": 500, "telegraph_seconds": 0.6, "recovery_seconds": 0.9, "cooldown_seconds": 2.0},
-    {"ability_id": "shipboard.boss_profile.zone_warning", "action_kind": "area_attack", "target_policy": "required", "minimum_range_cm": 250, "maximum_range_cm": 1800, "telegraph_seconds": 1.5, "recovery_seconds": 1.1, "cooldown_seconds": 4.2},
-    {"ability_id": "shipboard.boss_profile.staggered_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 450, "maximum_range_cm": 2300, "telegraph_seconds": 0.8, "recovery_seconds": 1.0, "cooldown_seconds": 2.6},
-    {"ability_id": "shipboard.boss_profile.retreat_reset", "action_kind": "reposition", "target_policy": "optional", "minimum_range_cm": 0, "maximum_range_cm": 2600, "telegraph_seconds": 0.45, "recovery_seconds": 1.0, "cooldown_seconds": 4.0},
-    {"ability_id": "shipboard.boss_profile.precision_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 700, "maximum_range_cm": 2800, "telegraph_seconds": 1.2, "recovery_seconds": 0.8, "cooldown_seconds": 3.0},
-    {"ability_id": "shipboard.boss_profile.alternating_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 350, "maximum_range_cm": 2100, "telegraph_seconds": 0.7, "recovery_seconds": 0.9, "cooldown_seconds": 2.3},
-    {"ability_id": "shipboard.boss_profile.suppressive_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 600, "maximum_range_cm": 2400, "telegraph_seconds": 0.65, "recovery_seconds": 1.0, "cooldown_seconds": 2.7},
-    {"ability_id": "shipboard.boss_profile.counter_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 250, "maximum_range_cm": 1900, "telegraph_seconds": 0.95, "recovery_seconds": 0.75, "cooldown_seconds": 2.5},
-    {"ability_id": "shipboard.boss_profile.sweeping_fire", "action_kind": "area_attack", "target_policy": "required", "minimum_range_cm": 400, "maximum_range_cm": 2000, "telegraph_seconds": 1.2, "recovery_seconds": 1.0, "cooldown_seconds": 3.6},
-    {"ability_id": "shipboard.boss_profile.rapid_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 350, "maximum_range_cm": 1800, "telegraph_seconds": 0.4, "recovery_seconds": 1.1, "cooldown_seconds": 2.8},
-    {"ability_id": "shipboard.boss_profile.target_switch", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 450, "maximum_range_cm": 2200, "telegraph_seconds": 0.85, "recovery_seconds": 0.85, "cooldown_seconds": 2.6},
-    {"ability_id": "shipboard.boss_profile.cross_lane_sweep", "action_kind": "area_attack", "target_policy": "required", "minimum_range_cm": 500, "maximum_range_cm": 2100, "telegraph_seconds": 1.35, "recovery_seconds": 1.05, "cooldown_seconds": 3.8},
-    {"ability_id": "shipboard.boss_profile.covering_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 450, "maximum_range_cm": 2300, "telegraph_seconds": 0.9, "recovery_seconds": 0.9, "cooldown_seconds": 2.5},
-    {"ability_id": "shipboard.boss_profile.measured_advance", "action_kind": "reposition", "target_policy": "optional", "minimum_range_cm": 0, "maximum_range_cm": 3200, "telegraph_seconds": 0.5, "recovery_seconds": 0.85, "cooldown_seconds": 3.5},
-    {"ability_id": "shipboard.boss_profile.interruptible_fire", "action_kind": "single_target_attack", "target_policy": "required", "minimum_range_cm": 300, "maximum_range_cm": 2000, "telegraph_seconds": 1.8, "recovery_seconds": 0.7, "cooldown_seconds": 3.1}
+    {
+      "ability_id": "shipboard.boss_profile.line_burst",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 400,
+      "maximum_range_cm": 2400,
+      "telegraph_seconds": 0.9,
+      "recovery_seconds": 0.8,
+      "cooldown_seconds": 2.4
+    },
+    {
+      "ability_id": "shipboard.boss_profile.advancing_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 500,
+      "maximum_range_cm": 2000,
+      "telegraph_seconds": 0.7,
+      "recovery_seconds": 0.8,
+      "cooldown_seconds": 2.2
+    },
+    {
+      "ability_id": "shipboard.boss_profile.overwatch_hold",
+      "action_kind": "defensive_action",
+      "target_policy": "none",
+      "minimum_range_cm": 0,
+      "maximum_range_cm": 0,
+      "telegraph_seconds": 0.5,
+      "recovery_seconds": 1.1,
+      "cooldown_seconds": 4
+    },
+    {
+      "ability_id": "shipboard.boss_profile.delayed_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 300,
+      "maximum_range_cm": 2200,
+      "telegraph_seconds": 1.6,
+      "recovery_seconds": 0.7,
+      "cooldown_seconds": 2.8
+    },
+    {
+      "ability_id": "shipboard.boss_profile.short_reposition",
+      "action_kind": "reposition",
+      "target_policy": "optional",
+      "minimum_range_cm": 0,
+      "maximum_range_cm": 3000,
+      "telegraph_seconds": 0.35,
+      "recovery_seconds": 0.8,
+      "cooldown_seconds": 3.2
+    },
+    {
+      "ability_id": "shipboard.boss_profile.close_pressure",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 0,
+      "maximum_range_cm": 500,
+      "telegraph_seconds": 0.6,
+      "recovery_seconds": 0.9,
+      "cooldown_seconds": 2
+    },
+    {
+      "ability_id": "shipboard.boss_profile.zone_warning",
+      "action_kind": "area_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 250,
+      "maximum_range_cm": 1800,
+      "telegraph_seconds": 1.5,
+      "recovery_seconds": 1.1,
+      "cooldown_seconds": 4.2
+    },
+    {
+      "ability_id": "shipboard.boss_profile.staggered_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 450,
+      "maximum_range_cm": 2300,
+      "telegraph_seconds": 0.8,
+      "recovery_seconds": 1,
+      "cooldown_seconds": 2.6
+    },
+    {
+      "ability_id": "shipboard.boss_profile.retreat_reset",
+      "action_kind": "reposition",
+      "target_policy": "optional",
+      "minimum_range_cm": 0,
+      "maximum_range_cm": 2600,
+      "telegraph_seconds": 0.45,
+      "recovery_seconds": 1,
+      "cooldown_seconds": 4
+    },
+    {
+      "ability_id": "shipboard.boss_profile.precision_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 700,
+      "maximum_range_cm": 2800,
+      "telegraph_seconds": 1.2,
+      "recovery_seconds": 0.8,
+      "cooldown_seconds": 3
+    },
+    {
+      "ability_id": "shipboard.boss_profile.alternating_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 350,
+      "maximum_range_cm": 2100,
+      "telegraph_seconds": 0.7,
+      "recovery_seconds": 0.9,
+      "cooldown_seconds": 2.3
+    },
+    {
+      "ability_id": "shipboard.boss_profile.suppressive_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 600,
+      "maximum_range_cm": 2400,
+      "telegraph_seconds": 0.65,
+      "recovery_seconds": 1,
+      "cooldown_seconds": 2.7
+    },
+    {
+      "ability_id": "shipboard.boss_profile.counter_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 250,
+      "maximum_range_cm": 1900,
+      "telegraph_seconds": 0.95,
+      "recovery_seconds": 0.75,
+      "cooldown_seconds": 2.5
+    },
+    {
+      "ability_id": "shipboard.boss_profile.sweeping_fire",
+      "action_kind": "area_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 400,
+      "maximum_range_cm": 2000,
+      "telegraph_seconds": 1.2,
+      "recovery_seconds": 1,
+      "cooldown_seconds": 3.6
+    },
+    {
+      "ability_id": "shipboard.boss_profile.rapid_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 350,
+      "maximum_range_cm": 1800,
+      "telegraph_seconds": 0.4,
+      "recovery_seconds": 1.1,
+      "cooldown_seconds": 2.8
+    },
+    {
+      "ability_id": "shipboard.boss_profile.target_switch",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 450,
+      "maximum_range_cm": 2200,
+      "telegraph_seconds": 0.85,
+      "recovery_seconds": 0.85,
+      "cooldown_seconds": 2.6
+    },
+    {
+      "ability_id": "shipboard.boss_profile.cross_lane_sweep",
+      "action_kind": "area_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 500,
+      "maximum_range_cm": 2100,
+      "telegraph_seconds": 1.35,
+      "recovery_seconds": 1.05,
+      "cooldown_seconds": 3.8
+    },
+    {
+      "ability_id": "shipboard.boss_profile.covering_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 450,
+      "maximum_range_cm": 2300,
+      "telegraph_seconds": 0.9,
+      "recovery_seconds": 0.9,
+      "cooldown_seconds": 2.5
+    },
+    {
+      "ability_id": "shipboard.boss_profile.measured_advance",
+      "action_kind": "reposition",
+      "target_policy": "optional",
+      "minimum_range_cm": 0,
+      "maximum_range_cm": 3200,
+      "telegraph_seconds": 0.5,
+      "recovery_seconds": 0.85,
+      "cooldown_seconds": 3.5
+    },
+    {
+      "ability_id": "shipboard.boss_profile.interruptible_fire",
+      "action_kind": "single_target_attack",
+      "target_policy": "required",
+      "minimum_range_cm": 300,
+      "maximum_range_cm": 2000,
+      "telegraph_seconds": 1.8,
+      "recovery_seconds": 0.7,
+      "cooldown_seconds": 3.1
+    }
   ],
   "bosses": [
     {
-      "boss_id": "shipboard.boss.pressure_watch_chief",
+      "boss_id": "shipboard.boss.foreman_kral",
+      "short_id": "boss.foreman_kral",
+      "display_name": "Foreman Kral",
       "revision": 1,
-      "role": "Security watch leader; tests readable target focus and disciplined lane control.",
+      "assigned_sector_id": "ship_maintenance_bay",
+      "progression_tier": "beginning",
+      "faction_id": "faction.engineering_guild",
+      "spawn_marker": "BossPost",
+      "role": "Maintenance Bay chief foreman; locks down gantry sightlines with heavy pneumatic rivet bursts and weld-shield overwatch.",
+      "combat_profile": {
+        "health": 420,
+        "armor_class": 2,
+        "armor_durability": 150,
+        "signature_weapon_id": "proxima.weapon.pneumatic_carbine.syndic_suppressor_ready_19",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.keel_works_mk_i_01",
+        "damage_multiplier": 1.15
+      },
+      "rewards": {
+        "credit_bounty": 6000,
+        "xp_reward": 1800,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.foreman_kral",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.pneumatic_carbine.syndic_suppressor_ready_19",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.mint_pre_launch_terran_coin_001",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.tier_a_bulkhead_access_keycard_001",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.line_burst", "shipboard.boss_profile.overwatch_hold"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.advancing_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.staggered_fire", "shipboard.boss_profile.close_pressure"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.line_burst",
+            "shipboard.boss_profile.overwatch_hold"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.advancing_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.staggered_fire",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.cargo_lift_marshal",
+      "boss_id": "shipboard.boss.marshal_orlov",
+      "short_id": "boss.marshal_orlov",
+      "display_name": "Marshal Orlov",
       "revision": 1,
-      "role": "Freight-lift marshal; alternates delayed commitment with a short-range pressure response.",
+      "assigned_sector_id": "ship_transit_concourse",
+      "progression_tier": "beginning",
+      "faction_id": "faction.transit_authority",
+      "spawn_marker": "BossPost",
+      "role": "Transit Concourse security marshal; commands platform bottlenecks with timed barrier sweeps and tactical advances.",
+      "combat_profile": {
+        "health": 480,
+        "armor_class": 2,
+        "armor_durability": 150,
+        "signature_weapon_id": "proxima.weapon.coil_smg.sump_forge_annulus_rated_22",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.torus_mk_iii_03",
+        "damage_multiplier": 1.15
+      },
+      "rewards": {
+        "credit_bounty": 6750,
+        "xp_reward": 2020,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.marshal_orlov",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.coil_smg.sump_forge_annulus_rated_22",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.intact_platinum_catalyst_mesh_018",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.tier_b_vault_cipher_token_012",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.delayed_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.close_pressure"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.retreat_reset"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.delayed_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.zone_warning",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.rapid_fire",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.coolant_loop_operator",
+      "boss_id": "shipboard.boss.chemist_sara",
+      "short_id": "boss.chemist_sara",
+      "display_name": "Chemist Sara",
       "revision": 1,
-      "role": "Coolant-loop operator; emphasizes warned area pressure followed by controlled disengagement.",
+      "assigned_sector_id": "ship_reclamation_plant",
+      "progression_tier": "beginning",
+      "faction_id": "faction.reclamation_union",
+      "spawn_marker": "BossPost",
+      "role": "Reclamation Plant chemical lead; controls caustic vat corridors via area denial warnings and controlled vent retreats.",
+      "combat_profile": {
+        "health": 510,
+        "armor_class": 3,
+        "armor_durability": 195,
+        "signature_weapon_id": "proxima.weapon.plasma_cutter.syndic_cryo_hardened_23",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.verve_mk_v_05",
+        "damage_multiplier": 1.15
+      },
+      "rewards": {
+        "credit_bounty": 7500,
+        "xp_reward": 2240,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.chemist_sara",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.plasma_cutter.syndic_cryo_hardened_23",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.authenticated_quantum_storage_crystal_035",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.tier_c_armory_override_fob_023",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.staggered_fire"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.suppressive_fire", "shipboard.boss_profile.retreat_reset"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.close_pressure"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.zone_warning",
+            "shipboard.boss_profile.staggered_fire"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.suppressive_fire",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.cross_lane_sweep",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.power_dispatch_lead",
+      "boss_id": "shipboard.boss.warden_talo",
+      "short_id": "boss.warden_talo",
+      "display_name": "Warden Talo",
       "revision": 1,
-      "role": "Power-dispatch lead; favors deliberate sightline use and alternating attack cadence.",
+      "assigned_sector_id": "ship_hydroponics_ring",
+      "progression_tier": "beginning",
+      "faction_id": "faction.hydroponics_collective",
+      "spawn_marker": "BossPost",
+      "role": "Hydroponics Ring canopy warden; holds elevated irrigation catwalks with disciplined precision shots and rapid flanking.",
+      "combat_profile": {
+        "health": 560,
+        "armor_class": 3,
+        "armor_durability": 195,
+        "signature_weapon_id": "proxima.weapon.caseless_carbine.kestrel_low_impulse_33",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.aegis_med_eva_compact_07",
+        "damage_multiplier": 1.15
+      },
+      "rewards": {
+        "credit_bounty": 8250,
+        "xp_reward": 2460,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.warden_talo",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.caseless_carbine.kestrel_low_impulse_33",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.centennial_archive_microfilm_reel_052",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.red_clearance_cryo_bay_master_key_034",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.precision_fire", "shipboard.boss_profile.overwatch_hold"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.rapid_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.precision_fire",
+            "shipboard.boss_profile.overwatch_hold"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.alternating_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.target_switch",
+            "shipboard.boss_profile.rapid_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.water_recovery_foreman",
+      "boss_id": "shipboard.boss.rigger_voss",
+      "short_id": "boss.rigger_voss",
+      "display_name": "Rigger Voss",
       "revision": 1,
-      "role": "Water-recovery foreman; combines sustained pressure with a reactive close-range response.",
+      "assigned_sector_id": "ship_cargo_spine",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.deep_keel_salvagers",
+      "spawn_marker": "BossPost",
+      "role": "Cargo Spine zero-g rigger boss; punishes container-lane pushers with suppressive corridors and reactive close pressure.",
+      "combat_profile": {
+        "health": 720,
+        "armor_class": 3,
+        "armor_durability": 195,
+        "signature_weapon_id": "proxima.weapon.flechette_shotgun.aegis_med_deck_ops_28",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.terrace_lab_breacher_09",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 15000,
+        "xp_reward": 4480,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.rigger_voss",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.flechette_shotgun.aegis_med_deck_ops_28",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.pre_departure_colony_charter_seal_069",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.amber_clearance_maintenance_hatch_key_045",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.suppressive_fire", "shipboard.boss_profile.retreat_reset"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.counter_fire", "shipboard.boss_profile.measured_advance"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.staggered_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.suppressive_fire",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.counter_fire",
+            "shipboard.boss_profile.measured_advance"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.close_pressure",
+            "shipboard.boss_profile.staggered_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.fabrication_supervisor",
+      "boss_id": "shipboard.boss.loader_kane",
+      "short_id": "boss.loader_kane",
+      "display_name": "Loader Kane",
       "revision": 1,
-      "role": "Fabrication-floor supervisor; pressures changing lanes and punishes predictable close approaches.",
+      "assigned_sector_id": "ship_cargo_spine",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.deep_keel_salvagers",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Cargo Spine exo-loader enforcer; anchors freight cranes with sweeping bulkhead fire and heavy cross-lane volleys.",
+      "combat_profile": {
+        "health": 780,
+        "armor_class": 4,
+        "armor_durability": 240,
+        "signature_weapon_id": "proxima.weapon.bulkhead_lmg.aegis_med_low_impulse_33",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.kestrel_deck_sweeper_11",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 15750,
+        "xp_reward": 4700,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.loader_kane",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.bulkhead_lmg.aegis_med_low_impulse_33",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.vault_grade_encrypted_navigation_core_086",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.blue_clearance_command_sub_deck_card_056",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.covering_fire"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.cross_lane_sweep"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.sweeping_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.close_pressure",
+            "shipboard.boss_profile.covering_fire"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.rapid_fire",
+            "shipboard.boss_profile.cross_lane_sweep"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.transit_route_controller",
+      "boss_id": "shipboard.boss.broker_mira",
+      "short_id": "boss.broker_mira",
+      "display_name": "Broker Mira",
       "revision": 1,
-      "role": "Transit-route controller; shifts attention between eligible visible targets while advancing.",
+      "assigned_sector_id": "ship_hab_terrace",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.free_scavengers",
+      "spawn_marker": "BossPost",
+      "role": "Habitat Terrace black-market broker; shifts fire across balconies while cycling terrace repositioning routes.",
+      "combat_profile": {
+        "health": 690,
+        "armor_class": 3,
+        "armor_durability": 195,
+        "signature_weapon_id": "proxima.weapon.coil_smg.torus_low_impulse_33",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.keel_works_long_rail_13",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 16500,
+        "xp_reward": 4920,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.broker_mira",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.coil_smg.torus_low_impulse_33",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.encrypted_diamond_optical_lens_103",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.master_quarantine_airlock_pass_067",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.measured_advance"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.line_burst"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.advancing_fire", "shipboard.boss_profile.retreat_reset"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.target_switch",
+            "shipboard.boss_profile.measured_advance"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.cross_lane_sweep",
+            "shipboard.boss_profile.line_burst"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.advancing_fire",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.materials_sorter",
+      "boss_id": "shipboard.boss.enforcer_dax",
+      "short_id": "boss.enforcer_dax",
+      "display_name": "Enforcer Dax",
       "revision": 1,
-      "role": "Materials-sort lead; alternates warned area control with repositioning to a new angle.",
+      "assigned_sector_id": "ship_hab_terrace",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.free_scavengers",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Habitat Terrace syndicate enforcer; flushes cover with telegraphed breach charges and tight-quarter flechette salvos.",
+      "combat_profile": {
+        "health": 820,
+        "armor_class": 4,
+        "armor_durability": 240,
+        "signature_weapon_id": "proxima.weapon.flechette_shotgun.sump_forge_vent_runner_37",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.torus_carbine_mod_15",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 17250,
+        "xp_reward": 5140,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.enforcer_dax",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.flechette_shotgun.sump_forge_vent_runner_37",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.numbered_command_signet_chip_120",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.supervisor_cargo_crane_control_key_078",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.target_switch"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.staggered_fire", "shipboard.boss_profile.retreat_reset"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.zone_warning",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.sweeping_fire",
+            "shipboard.boss_profile.target_switch"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.staggered_fire",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.archive_custodian",
+      "boss_id": "shipboard.boss.surgeon_helen",
+      "short_id": "boss.surgeon_helen",
+      "display_name": "Surgeon Helen",
       "revision": 1,
-      "role": "Shipboard records-room custodian; exposes long windups and changes position rather than tracking unseen players.",
+      "assigned_sector_id": "ship_medbay_quarantine",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.medical_corps",
+      "spawn_marker": "BossPost",
+      "role": "Medbay Quarantine chief surgeon; fires high-precision rail darts between isolation wards and resets behind cleanroom glass.",
+      "combat_profile": {
+        "health": 760,
+        "armor_class": 4,
+        "armor_durability": 240,
+        "signature_weapon_id": "proxima.weapon.rail_rifle.torus_salvage_rig_43",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.verve_custom_lathe_17",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 18000,
+        "xp_reward": 5360,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.surgeon_helen",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.rail_rifle.torus_salvage_rig_43",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.collector_gold_plated_busbar_137",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.emergency_reactor_control_dongle_089",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.precision_fire", "shipboard.boss_profile.interruptible_fire"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.retreat_reset", "shipboard.boss_profile.covering_fire"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.delayed_fire", "shipboard.boss_profile.close_pressure"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.precision_fire",
+            "shipboard.boss_profile.interruptible_fire"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.retreat_reset",
+            "shipboard.boss_profile.covering_fire"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.delayed_fire",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.repair_bay_foreman",
+      "boss_id": "shipboard.boss.orderly_bren",
+      "short_id": "boss.orderly_bren",
+      "display_name": "Orderly Bren",
       "revision": 1,
-      "role": "Repair-bay foreman; holds a firing lane until pressured, then uses a measured advance.",
+      "assigned_sector_id": "ship_medbay_quarantine",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.medical_corps",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Medbay Quarantine hazmat orderly; defends decontamination locks with staggered plasma sweeps and measured advances.",
+      "combat_profile": {
+        "health": 840,
+        "armor_class": 4,
+        "armor_durability": 240,
+        "signature_weapon_id": "proxima.weapon.plasma_cutter.verve_field_service_30",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.aegis_med_suppressor_ready_19",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 18750,
+        "xp_reward": 5580,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.orderly_bren",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.plasma_cutter.verve_field_service_30",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.unblemished_rare_earth_magnet_bar_154",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.encrypted_dispatcher_locker_key_100",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.staggered_fire", "shipboard.boss_profile.overwatch_hold"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.covering_fire", "shipboard.boss_profile.measured_advance"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.close_pressure"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.staggered_fire",
+            "shipboard.boss_profile.overwatch_hold"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.covering_fire",
+            "shipboard.boss_profile.measured_advance"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.sweeping_fire",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.cableway_dispatcher",
+      "boss_id": "shipboard.boss.botanist_ren",
+      "short_id": "boss.botanist_ren",
+      "display_name": "Botanist Ren",
       "revision": 1,
-      "role": "Cableway dispatcher; changes firing lanes and applies pressure after relocation.",
+      "assigned_sector_id": "ship_agronomy_vault",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.quartermaster_syndicate",
+      "spawn_marker": "BossPost",
+      "role": "Agronomy Vault geneticist; patrols sealed seed galleries with cross-aisle suppression and sudden lane rotations.",
+      "combat_profile": {
+        "health": 860,
+        "armor_class": 4,
+        "armor_durability": 240,
+        "signature_weapon_id": "proxima.weapon.caseless_carbine.terrace_lab_salvage_rig_43",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.terrace_lab_citadel_guard_21",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 19500,
+        "xp_reward": 5800,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.botanist_ren",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.caseless_carbine.terrace_lab_salvage_rig_43",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.executive_palladium_contact_block_171",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.shift_lead_bulkhead_access_keycard_111",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.measured_advance"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.staggered_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.cross_lane_sweep",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.rapid_fire",
+            "shipboard.boss_profile.measured_advance"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.target_switch",
+            "shipboard.boss_profile.staggered_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.freight_handling_supervisor",
+      "boss_id": "shipboard.boss.harvester_cove",
+      "short_id": "boss.harvester_cove",
+      "display_name": "Harvester Cove",
       "revision": 1,
-      "role": "Freight-handling supervisor; commits slowly at distance and becomes dangerous only at readable close range.",
+      "assigned_sector_id": "ship_agronomy_vault",
+      "progression_tier": "mid_game",
+      "faction_id": "faction.hydroponics_collective",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Agronomy Vault automated-harvester operator; forces long-range dispersion before punishing close breach attempts.",
+      "combat_profile": {
+        "health": 920,
+        "armor_class": 4,
+        "armor_durability": 240,
+        "signature_weapon_id": "proxima.weapon.bulkhead_lmg.aegis_med_low_impulse_33",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.kestrel_cryo_hardened_23",
+        "damage_multiplier": 1.35
+      },
+      "rewards": {
+        "credit_bounty": 20250,
+        "xp_reward": 6020,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.harvester_cove",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.bulkhead_lmg.aegis_med_low_impulse_33",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.archival_antique_chronometer_188",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.quartermaster_vault_cipher_token_122",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.delayed_fire", "shipboard.boss_profile.zone_warning"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.retreat_reset"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.rapid_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.delayed_fire",
+            "shipboard.boss_profile.zone_warning"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.sweeping_fire",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.close_pressure",
+            "shipboard.boss_profile.rapid_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.inspection_shift_lead",
+      "boss_id": "shipboard.boss.chief_volkov",
+      "short_id": "boss.chief_volkov",
+      "display_name": "Chief Volkov",
       "revision": 1,
-      "role": "Inspection-shift lead; uses measured precision and a fixed defensive beat.",
+      "assigned_sector_id": "ship_reactor_annulus",
+      "progression_tier": "end_game",
+      "faction_id": "faction.astrogation_order",
+      "spawn_marker": "BossPost",
+      "role": "Reactor Annulus chief engineer; commands magnetic containment rings with disciplined overwatch and counter-fire bursts.",
+      "combat_profile": {
+        "health": 1120,
+        "armor_class": 5,
+        "armor_durability": 285,
+        "signature_weapon_id": "proxima.weapon.rail_rifle.borealis_counter_recoil_54",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.keel_works_squad_auto_25",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 27000,
+        "xp_reward": 8040,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.chief_volkov",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.rail_rifle.borealis_counter_recoil_54",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.certified_pre_launch_terran_coin_205",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.inspector_armory_override_fob_133",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.overwatch_hold", "shipboard.boss_profile.precision_fire"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.target_switch", "shipboard.boss_profile.counter_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.overwatch_hold",
+            "shipboard.boss_profile.precision_fire"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.alternating_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.target_switch",
+            "shipboard.boss_profile.counter_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.thermal_regulation_technician",
+      "boss_id": "shipboard.boss.thermist_nia",
+      "short_id": "boss.thermist_nia",
+      "display_name": "Thermist Nia",
       "revision": 1,
-      "role": "Thermal-regulation technician; creates time to move through a warned zone and then changes position.",
+      "assigned_sector_id": "ship_reactor_annulus",
+      "progression_tier": "end_game",
+      "faction_id": "faction.engineering_guild",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Reactor Annulus thermal specialist; floods radiator catwalks with superheated zone warnings before advancing.",
+      "combat_profile": {
+        "health": 1080,
+        "armor_class": 5,
+        "armor_durability": 285,
+        "signature_weapon_id": "proxima.weapon.plasma_cutter.vanguard_vent_runner_37",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.torus_prototype_x_27",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 27750,
+        "xp_reward": 8260,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.thermist_nia",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.plasma_cutter.vanguard_vent_runner_37",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.polished_platinum_catalyst_mesh_222",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.chief_engineer_cryo_bay_master_key_144",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.zone_warning", "shipboard.boss_profile.retreat_reset"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.suppressive_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.advancing_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.zone_warning",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.suppressive_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.cross_lane_sweep",
+            "shipboard.boss_profile.advancing_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.tool_issue_supervisor",
+      "boss_id": "shipboard.boss.commander_harrow",
+      "short_id": "boss.commander_harrow",
+      "display_name": "Commander Harrow",
       "revision": 1,
-      "role": "Tool-issue supervisor; favors quick attacks but must recover before repeating them.",
+      "assigned_sector_id": "ship_security_citadel",
+      "progression_tier": "end_game",
+      "faction_id": "faction.hull_security_directorate",
+      "spawn_marker": "BossPost",
+      "role": "Security Citadel garrison commander; leads coordinated shock breaches with rapid suppressive cadence and armored pushes.",
+      "combat_profile": {
+        "health": 1260,
+        "armor_class": 6,
+        "armor_durability": 330,
+        "signature_weapon_id": "proxima.weapon.bulkhead_lmg.vanguard_modular_50",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.verve_hull_defender_29",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 28500,
+        "xp_reward": 8480,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.commander_harrow",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.bulkhead_lmg.vanguard_modular_50",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.monocrystalline_quantum_storage_crystal_239",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.directorate_maintenance_hatch_key_155",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.counter_fire", "shipboard.boss_profile.measured_advance"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.close_pressure"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.rapid_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.counter_fire",
+            "shipboard.boss_profile.measured_advance"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.alternating_fire",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.pressure_boundary_steward",
+      "boss_id": "shipboard.boss.sniper_kestrel",
+      "short_id": "boss.sniper_kestrel",
+      "display_name": "Sniper Kestrel",
       "revision": 1,
-      "role": "Pressure-boundary steward; holds close approaches at distance before switching to a brief response.",
+      "assigned_sector_id": "ship_security_citadel",
+      "progression_tier": "end_game",
+      "faction_id": "faction.hull_security_directorate",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Security Citadel long-range marksman; pins atrium crossways with heavy Gauss overwatch and reactive fallback fire.",
+      "combat_profile": {
+        "health": 980,
+        "armor_class": 5,
+        "armor_durability": 285,
+        "signature_weapon_id": "proxima.weapon.gauss_marksman.syndic_carbon_frame_46",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.aegis_med_thermal_baffle_31",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 29250,
+        "xp_reward": 8700,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.sniper_kestrel",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.gauss_marksman.syndic_carbon_frame_46",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.historic_archive_microfilm_reel_256",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.night_watch_command_sub_deck_card_166",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.overwatch_hold"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.line_burst", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.close_pressure", "shipboard.boss_profile.counter_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.sweeping_fire",
+            "shipboard.boss_profile.overwatch_hold"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.line_burst",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.close_pressure",
+            "shipboard.boss_profile.counter_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.salvage_team_coordinator",
+      "boss_id": "shipboard.boss.archivist_sol",
+      "short_id": "boss.archivist_sol",
+      "display_name": "Archivist Sol",
       "revision": 1,
-      "role": "Salvage-team coordinator; advances toward visible pressure, then resets position if cornered.",
+      "assigned_sector_id": "ship_cryo_vaults",
+      "progression_tier": "end_game",
+      "faction_id": "faction.cryo_stewardship",
+      "spawn_marker": "BossPost",
+      "role": "Cryo Vaults senior archivist; stalks sub-zero stasis corridors with methodical advances and high-velocity target switches.",
+      "combat_profile": {
+        "health": 1180,
+        "armor_class": 5,
+        "armor_durability": 285,
+        "signature_weapon_id": "proxima.weapon.rail_rifle.borealis_counter_recoil_54",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.terrace_lab_low_impulse_33",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 30000,
+        "xp_reward": 8920,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.archivist_sol",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.rail_rifle.borealis_counter_recoil_54",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.command_spec_colony_charter_seal_273",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.auxiliary_quarantine_airlock_pass_177",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.measured_advance", "shipboard.boss_profile.staggered_fire"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.advancing_fire", "shipboard.boss_profile.target_switch"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.retreat_reset", "shipboard.boss_profile.rapid_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.measured_advance",
+            "shipboard.boss_profile.staggered_fire"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.advancing_fire",
+            "shipboard.boss_profile.target_switch"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.retreat_reset",
+            "shipboard.boss_profile.rapid_fire"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.habitat_maintenance_lead",
+      "boss_id": "shipboard.boss.caretaker_jex",
+      "short_id": "boss.caretaker_jex",
+      "display_name": "Caretaker Jex",
       "revision": 1,
-      "role": "Habitat-maintenance lead; holds position and forces a deliberate route change.",
+      "assigned_sector_id": "ship_cryo_vaults",
+      "progression_tier": "end_game",
+      "faction_id": "faction.cryo_stewardship",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Cryo Vaults thermal caretaker; holds coolant manifolds with covering fire and punishing close-range ambushes.",
+      "combat_profile": {
+        "health": 1220,
+        "armor_class": 6,
+        "armor_durability": 330,
+        "signature_weapon_id": "proxima.weapon.flechette_shotgun.syndic_ballistic_s_55",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.kestrel_command_issue_35",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 30750,
+        "xp_reward": 9140,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.caretaker_jex",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.flechette_shotgun.syndic_ballistic_s_55",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.irreplaceable_encrypted_navigation_core_290",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.restricted_cargo_crane_control_key_188",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.covering_fire", "shipboard.boss_profile.overwatch_hold"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.sweeping_fire", "shipboard.boss_profile.short_reposition"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.close_pressure"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.covering_fire",
+            "shipboard.boss_profile.overwatch_hold"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.sweeping_fire",
+            "shipboard.boss_profile.short_reposition"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.alternating_fire",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.survey_equipment_controller",
+      "boss_id": "shipboard.boss.admiral_vance",
+      "short_id": "boss.admiral_vance",
+      "display_name": "Admiral Vance",
       "revision": 1,
-      "role": "Survey-equipment controller; uses interruptible windups and reassesses only visible targets.",
+      "assigned_sector_id": "ship_command_deck",
+      "progression_tier": "end_game",
+      "faction_id": "faction.command_cadre",
+      "spawn_marker": "BossPost",
+      "role": "Command Deck fleet admiral; executes disciplined bridge defense with interruptible railgun windups and flanking counters.",
+      "combat_profile": {
+        "health": 1450,
+        "armor_class": 6,
+        "armor_durability": 330,
+        "signature_weapon_id": "proxima.weapon.gauss_marksman.aegis_med_ballistic_s_55",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.keel_works_vent_runner_37",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 31500,
+        "xp_reward": 9360,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.admiral_vance",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.gauss_marksman.aegis_med_ballistic_s_55",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.sovereign_diamond_optical_lens_307",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.sealed_sector_reactor_control_dongle_199",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.interruptible_fire", "shipboard.boss_profile.target_switch"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.precision_fire", "shipboard.boss_profile.retreat_reset"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.counter_fire", "shipboard.boss_profile.close_pressure"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.interruptible_fire",
+            "shipboard.boss_profile.target_switch"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.precision_fire",
+            "shipboard.boss_profile.retreat_reset"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.counter_fire",
+            "shipboard.boss_profile.close_pressure"
+          ]
+        }
       ]
     },
     {
-      "boss_id": "shipboard.boss.emergency_response_coordinator",
+      "boss_id": "shipboard.boss.ai_custodian",
+      "short_id": "boss.ai_custodian",
+      "display_name": "AI Custodian Unit-09",
       "revision": 1,
-      "role": "Emergency-response coordinator; escalates cadence without bypassing telegraph or recovery windows.",
+      "assigned_sector_id": "ship_command_deck",
+      "progression_tier": "end_game",
+      "faction_id": "faction.command_cadre",
+      "spawn_marker": "BossPostSecondary",
+      "role": "Command Deck autonomous security chassis; escalates multi-lane fire matrices across the bridge without losing telemetry lock.",
+      "combat_profile": {
+        "health": 1600,
+        "armor_class": 6,
+        "armor_durability": 330,
+        "signature_weapon_id": "proxima.weapon.rail_rifle.keel_works_apex_mod_65",
+        "backup_weapon_id": "proxima.weapon.zero_g_sidearm.torus_vault_keeper_39",
+        "damage_multiplier": 1.55
+      },
+      "rewards": {
+        "credit_bounty": 32250,
+        "xp_reward": 9580,
+        "faction_reputation_delta": 250,
+        "loot_table_id": "loot.boss.ai_custodian",
+        "guaranteed_drops": [
+          {
+            "definition_id": "proxima.weapon.rail_rifle.keel_works_apex_mod_65",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.valuables.pure_grade_command_signet_chip_324",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 1
+          },
+          {
+            "definition_id": "proxima.item.keys_keycards.backup_dispatcher_locker_key_210",
+            "min_qty": 1,
+            "max_qty": 1,
+            "drop_chance": 0.65
+          }
+        ]
+      },
       "phases": [
-        {"phase_id": "opening", "health_threshold": 1.0, "ability_profile_ids": ["shipboard.boss_profile.alternating_fire", "shipboard.boss_profile.zone_warning"]},
-        {"phase_id": "pressure", "health_threshold": 0.66, "ability_profile_ids": ["shipboard.boss_profile.rapid_fire", "shipboard.boss_profile.measured_advance"]},
-        {"phase_id": "last_stand", "health_threshold": 0.33, "ability_profile_ids": ["shipboard.boss_profile.cross_lane_sweep", "shipboard.boss_profile.interruptible_fire"]}
+        {
+          "phase_id": "opening",
+          "health_threshold": 1,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.alternating_fire",
+            "shipboard.boss_profile.zone_warning"
+          ]
+        },
+        {
+          "phase_id": "pressure",
+          "health_threshold": 0.66,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.rapid_fire",
+            "shipboard.boss_profile.measured_advance"
+          ]
+        },
+        {
+          "phase_id": "last_stand",
+          "health_threshold": 0.33,
+          "ability_profile_ids": [
+            "shipboard.boss_profile.cross_lane_sweep",
+            "shipboard.boss_profile.interruptible_fire"
+          ]
+        }
       ]
     }
   ]

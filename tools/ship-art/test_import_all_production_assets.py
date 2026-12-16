@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 import types
@@ -104,10 +105,22 @@ def _parse_obj_slots_and_bounds(obj_path: Path):
     return slots, mins, maxs
 
 
+def _parse_fbx_slots(fbx_path: Path) -> list[str]:
+    data = fbx_path.read_bytes()
+    slots = sorted(
+        set(m.decode("ascii", "ignore") for m in re.findall(rb"([A-Za-z0-9_.\-]{2,50})\x00\x01Material", data))
+    )
+    return slots or ["DefaultMaterial"]
+
+
 def _build_fake_unreal(include_mannequin_parent: bool = True):
     assets: dict[str, object] = {}
     dirs: set[str] = set()
-    cvars = {"Interchange.FeatureFlags.Import.OBJ": 1}
+    cvars = {
+        "Interchange.FeatureFlags.Import.OBJ": 1,
+        "Interchange.FeatureFlags.Import.FBX": 1,
+    }
+    import_tasks_log: list[dict] = []
 
     class LinearColor:
         def __init__(self, r, g, b, a=1.0):
@@ -197,8 +210,17 @@ def _build_fake_unreal(include_mannequin_parent: bool = True):
                 elif suffix == ".obj":
                     slots, bmin, bmax = _parse_obj_slots_and_bounds(src)
                     asset = _FakeStaticMesh(obj_path, slots, bmin, bmax)
+                elif suffix == ".fbx":
+                    slots = _parse_fbx_slots(src)
+                    asset = _FakeStaticMesh(obj_path, slots, (-50.0, -50.0, 0.0), (50.0, 50.0, 100.0))
                 else:
                     raise RuntimeError(f"Unsupported extension: {src}")
+                import_tasks_log.append({
+                    "source": src,
+                    "object_path": obj_path,
+                    "factory": task._props.get("factory"),
+                    "options": task._props.get("options"),
+                })
                 assets[obj_path] = asset
                 task.set_editor_property("imported_object_paths", [obj_path])
 
@@ -356,6 +378,7 @@ def _build_fake_unreal(include_mannequin_parent: bool = True):
         log_error=lambda msg: None,
         _assets=assets,
         _cvars=cvars,
+        _import_tasks_log=import_tasks_log,
     )
     return fake
 
@@ -376,17 +399,24 @@ class ProductionAssetImporterTests(unittest.TestCase):
         report1 = importer.run(unreal_module=fake, project_dir_override=self.scratch)
         self.assertEqual(report1["status"], "ok", report1["errors"])
         self.assertEqual(report1["summary"]["pbr_textures"], 24)
-        self.assertEqual(report1["summary"]["materials"], 12)
+        self.assertEqual(report1["summary"]["materials"], 15)
         self.assertEqual(report1["summary"]["structural_meshes"], 17)
         self.assertEqual(report1["summary"]["door_meshes"], 2)
         self.assertEqual(report1["summary"]["kit_props"], 13)
         self.assertEqual(report1["summary"]["gameplay_props"], 2)
         self.assertEqual(report1["summary"]["weapons"], 1)
+        self.assertEqual(report1["summary"]["verticality_meshes"], 9)
+        self.assertEqual(report1["summary"]["style_meshes"], 33)
         self.assertEqual(report1["summary"]["crew_material_instances"], 3)
         self.assertEqual(report1["summary"]["ui_icons"], 11)
         self.assertEqual(report1["summary"]["audio_waves"], 12)
-        self.assertEqual(report1["summary"]["total_imported"], 97)
+        self.assertEqual(report1["summary"]["total_imported"], 142)
         self.assertEqual(fake._cvars["Interchange.FeatureFlags.Import.OBJ"], 1)
+        self.assertEqual(fake._cvars["Interchange.FeatureFlags.Import.FBX"], 1)
+
+        # Verify 3 new sector PBR materials created in /Game/ShipArt/Materials/
+        for mat_name in ("M_ShipClean", "M_ShipOrganic", "M_ShipGantry"):
+            self.assertIn(f"/Game/ShipArt/Materials/{mat_name}.{mat_name}", fake._assets)
 
         # Verify door frame has complex-as-simple (non-blocking doorway) and weapon has no collision
         door_frame = fake._assets["/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400"]
@@ -398,16 +428,83 @@ class ProductionAssetImporterTests(unittest.TestCase):
         weapon = fake._assets["/Game/ShipArt/Weapons/SM_PressureRivetCarbine.SM_PressureRivetCarbine"]
         self.assertEqual(weapon.collisions, 0)
 
+        # Verify verticality mesh collision roles (complex on ramps/gantries/scaffolding/vents/doorway walls,
+        # box on flat open gantry/deck spans/solid bulkhead spans/columns)
+        complex_verticality = (
+            "SM_ShipRamp_900x300x450",
+            "SM_ShipGantry_600x300",
+            "SM_ShipScaffolding_300x300x450",
+            "SM_ShipVentConduit_600x180x160",
+            "SM_ShipDoorwayWall_1200x60x450",
+        )
+        box_verticality = (
+            "SM_ShipGantryOpen_600x300",
+            "SM_ShipColumn_100x100x450",
+            "SM_ShipDeckSpan_1200x1200",
+            "SM_ShipBulkheadSpan_1200x60x450",
+        )
+        for vname in complex_verticality:
+            mesh = fake._assets[f"/Game/ShipArt/Verticality/{vname}.{vname}"]
+            self.assertEqual(mesh.collisions, 0, vname)
+            self.assertEqual(
+                mesh.get_editor_property("body_setup").get_editor_property("collision_trace_flag"),
+                "CTF_USE_COMPLEX_AS_SIMPLE",
+                vname,
+            )
+        for vname in box_verticality:
+            mesh = fake._assets[f"/Game/ShipArt/Verticality/{vname}.{vname}"]
+            self.assertEqual(mesh.collisions, 1, vname)
+            self.assertEqual(
+                mesh.get_editor_property("body_setup").get_editor_property("collision_trace_flag"),
+                "CTF_USE_SIMPLE_AND_COMPLEX",
+                vname,
+            )
+
+        # Verify all 33 Blender FBX style meshes imported with FbxFactory, import_materials=False, combine_meshes=True
+        style_counts = {"clean": 0, "industrial": 0, "organic": 0}
+        for entry in report1["assets"]["style_meshes"]:
+            style_counts[entry["style"]] += 1
+        self.assertEqual(style_counts, {"clean": 10, "industrial": 12, "organic": 11})
+
+        fbx_tasks = [t for t in fake._import_tasks_log if t["source"].suffix.lower() == ".fbx"]
+        self.assertEqual(len(fbx_tasks), 33)
+        for t in fbx_tasks:
+            self.assertIsInstance(t["factory"], fake.FbxFactory)
+            self.assertFalse(t["options"].get_editor_property("import_materials"))
+            self.assertTrue(t["options"].get_editor_property("static_mesh_import_data").get_editor_property("combine_meshes"))
+
+        # Verify SM_Clean_DoorFrame gets complex collision while other style modules get box collision
+        clean_door_frame = fake._assets["/Game/ShipArt/Styles/Clean/SM_Clean_DoorFrame.SM_Clean_DoorFrame"]
+        self.assertEqual(clean_door_frame.collisions, 0)
+        self.assertEqual(
+            clean_door_frame.get_editor_property("body_setup").get_editor_property("collision_trace_flag"),
+            "CTF_USE_COMPLEX_AS_SIMPLE",
+        )
+        clean_wall = fake._assets["/Game/ShipArt/Styles/Clean/SM_Clean_Wall.SM_Clean_Wall"]
+        self.assertEqual(clean_wall.collisions, 1)
+
+        # Verify style PBR material assignments including M_ShipLuminaire on Light/GrowLight meshes
+        style_by_name = {entry["name"]: entry for entry in report1["assets"]["style_meshes"]}
+        self.assertEqual(style_by_name["SM_Clean_Wall"]["material_slots"]["enamel"], "/Game/ShipArt/Materials/M_ShipClean")
+        self.assertEqual(style_by_name["SM_Clean_Case"]["material_slots"]["accent"], "/Game/ShipArt/Materials/M_ShipTransit")
+        self.assertEqual(style_by_name["SM_Clean_Light"]["material_slots"]["diffuser"], "/Game/ShipArt/Materials/M_ShipLuminaire")
+        self.assertEqual(style_by_name["SM_Industrial_Wall"]["material_slots"]["enamel"], "/Game/ShipArt/Materials/M_ShipHull")
+        self.assertEqual(style_by_name["SM_Industrial_BulkCrate"]["material_slots"]["accent"], "/Game/ShipArt/Materials/M_ShipSafety")
+        self.assertEqual(style_by_name["SM_Industrial_Light"]["material_slots"]["diffuser"], "/Game/ShipArt/Materials/M_ShipLuminaire")
+        self.assertEqual(style_by_name["SM_Organic_Wall"]["material_slots"]["enamel"], "/Game/ShipArt/Materials/M_ShipOrganic")
+        self.assertEqual(style_by_name["SM_Organic_GrowRack"]["material_slots"]["foliage"], "/Game/ShipArt/Materials/M_ShipReclamation")
+        self.assertEqual(style_by_name["SM_Organic_GrowLight"]["material_slots"]["diffuser"], "/Game/ShipArt/Materials/M_ShipLuminaire")
+
         # Verify JSON report written to Saved/Logs/asset_import_report.json
         report_file = self.scratch / "Saved" / "Logs" / "asset_import_report.json"
         self.assertTrue(report_file.is_file())
         parsed = json.loads(report_file.read_text(encoding="utf-8"))
-        self.assertEqual(parsed["summary"]["total_imported"], 97)
+        self.assertEqual(parsed["summary"]["total_imported"], 142)
 
         # Second run is 100% idempotent with zero errors
         report2 = importer.run(unreal_module=fake, project_dir_override=self.scratch)
         self.assertEqual(report2["status"], "ok", report2["errors"])
-        self.assertEqual(report2["summary"]["total_imported"], 97)
+        self.assertEqual(report2["summary"]["total_imported"], 142)
 
     def test_crew_material_fallback_when_mannequin_parent_missing(self):
         fake = _build_fake_unreal(include_mannequin_parent=False)

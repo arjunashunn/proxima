@@ -88,9 +88,10 @@ bool FProximaSocialView::ReadBody(const TSharedPtr<FJsonObject>& Body)
 	{
 		const TSharedPtr<FJsonObject> Object = Value.IsValid() ? Value->AsObject() : nullptr;
 		FProximaSocialViewEntry Entry;
-		if (!Object.IsValid() || !Object->TryGetStringField(IdName, Entry.Id) ||
+		if (!Object.IsValid() ||
+			!Object->HasTypedField<EJson::String>(IdName) || !Object->TryGetStringField(IdName, Entry.Id) ||
 			Entry.Id.TrimStartAndEnd().IsEmpty() || Entry.Id.Len() > 128 || Ids.Contains(Entry.Id) ||
-			!Object->TryGetStringField(LabelName, Entry.Label) ||
+			!Object->HasTypedField<EJson::String>(LabelName) || !Object->TryGetStringField(LabelName, Entry.Label) ||
 			Entry.Label.TrimStartAndEnd().IsEmpty() || Entry.Label.Len() > 128)
 		{
 			return false;
@@ -98,7 +99,8 @@ bool FProximaSocialView::ReadBody(const TSharedPtr<FJsonObject>& Body)
 		if (Tab >= 3)
 		{
 			FString GuildId;
-			if (!Object->TryGetStringField(TEXT("guildId"), GuildId) ||
+			if (!Object->HasTypedField<EJson::String>(TEXT("guildId")) ||
+				!Object->TryGetStringField(TEXT("guildId"), GuildId) ||
 				GuildId.TrimStartAndEnd().IsEmpty() || GuildId.Len() > 128)
 			{
 				return false;

@@ -1,14 +1,21 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "UI/ProximaRaidHUD.h"
+#include "UI/ProximaFrontendBetaApi.h"
 #include "UI/ProximaFrontendLayout.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "Loot/ProximaLootSource.h"
 #include "Misc/AutomationTest.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "Tests/ProximaAutomationWorld.h"
 #include "Player/ProximaCharacter.h"
 #include "Player/ProximaThreatWarningComponent.h"
@@ -142,12 +149,25 @@ bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Menu starts on its first option"), State.SelectedOption, 0);
 
 	State.Move(-1);
-	TestEqual(TEXT("Main menu selection wraps upward to quit"), State.SelectedOption, 5);
+	TestEqual(TEXT("Main menu selection wraps upward to quit"), State.SelectedOption, 7);
 	TestTrue(TEXT("Quit is a local menu action"), State.Confirm() == EProximaPrimaryMenuAction::Exit);
 	TestTrue(TEXT("Quit does not invent a gameplay transition"), State.Page == EProximaPrimaryMenuPage::Main);
-	State.SelectedOption = 4;
-	TestTrue(TEXT("Social opens the social page"), State.Confirm() == EProximaPrimaryMenuAction::Social &&
-		State.Page == EProximaPrimaryMenuPage::Social);
+	State.SelectedOption = 2;
+	TestTrue(TEXT("Traders & Marketplace opens commerce view"), State.Confirm() == EProximaPrimaryMenuAction::TradersMarketplace &&
+		State.Page == EProximaPrimaryMenuPage::TradersMarketplace && State.GetActiveHubTab() == 2);
+	State.Back();
+	State.SelectedOption = 3;
+	TestTrue(TEXT("Hideout & Crafting opens hideout view"), State.Confirm() == EProximaPrimaryMenuAction::HideoutCrafting &&
+		State.Page == EProximaPrimaryMenuPage::HideoutCrafting && State.GetActiveHubTab() == 3);
+	State.Back();
+	State.SelectedOption = 5;
+	TestTrue(TEXT("Social opens the social & voice page"), State.Confirm() == EProximaPrimaryMenuAction::Social &&
+		State.Page == EProximaPrimaryMenuPage::Social && State.GetActiveHubTab() == 5);
+	State.Back();
+
+	TestTrue(TEXT("Hub tab selector switches directly to Hideout"),
+		State.SelectHubTab(3) == EProximaPrimaryMenuAction::HideoutCrafting &&
+		State.Page == EProximaPrimaryMenuPage::HideoutCrafting);
 	State.Back();
 
 	State.SelectedOption = 1;
@@ -160,14 +180,14 @@ bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Back returns to the title menu"), State.Page == EProximaPrimaryMenuPage::Main);
 
 	State.SelectedOption = 0;
-	TestTrue(TEXT("Deploy entry opens 3-sector raid selection"),
+	TestTrue(TEXT("Deploy entry opens 12-sector raid selection"),
 		State.Confirm() == EProximaPrimaryMenuAction::RaidSelection);
 	TestEqual(TEXT("Raid catalog selection starts at its first real option"), State.SelectedOption, 0);
-	State.Move(-1, 3);
-	TestEqual(TEXT("Catalog selection wraps within the supplied option count"), State.SelectedOption, 2);
+	State.Move(-1, 12);
+	TestEqual(TEXT("Catalog selection wraps within the supplied option count"), State.SelectedOption, 11);
 	State.Page = EProximaPrimaryMenuPage::Loading;
-	State.Move(1, 3);
-	TestEqual(TEXT("An accepted travel request cannot change its loading selection"), State.SelectedOption, 2);
+	State.Move(1, 12);
+	TestEqual(TEXT("An accepted travel request cannot change its loading selection"), State.SelectedOption, 11);
 	TestTrue(TEXT("Loading cannot submit another action"), State.Confirm() == EProximaPrimaryMenuAction::None);
 	State.Back();
 	TestTrue(TEXT("Loading cannot be dismissed into a false-ready menu"), State.Page == EProximaPrimaryMenuPage::Loading);
@@ -181,6 +201,20 @@ bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Eliminated NPC status text reports Security Probation"),
 		FProximaRaidHUDStatus::ShipboardNpcStatusText(EProximaShipboardNpcStatus::Eliminated),
 		FString(TEXT("Shipboard Dispatch: Iven Daro ELIMINATED (Security Probation)")));
+	TestEqual(TEXT("Lower conduit deck maps cleanly"),
+		FProximaRaidHUDStatus::FormatDeckIndicator(25.0f), FString(TEXT("DECK 0 — LOWER CONDUIT")));
+	TestEqual(TEXT("Main workfloor deck maps cleanly"),
+		FProximaRaidHUDStatus::FormatDeckIndicator(220.0f), FString(TEXT("DECK 1 — MAIN WORKFLOOR")));
+	TestEqual(TEXT("Upper gantry deck maps cleanly"),
+		FProximaRaidHUDStatus::FormatDeckIndicator(600.0f), FString(TEXT("DECK 2 — UPPER GANTRY")));
+	TestEqual(TEXT("Overhead scaffolding deck maps cleanly"),
+		FProximaRaidHUDStatus::FormatDeckIndicator(950.0f), FString(TEXT("DECK 3 — OVERHEAD SCAFFOLDING")));
+	TestEqual(TEXT("Boss phase thresholds map accurately"),
+		FProximaRaidHUDStatus::FormatBossPhase(0.85f), FString(TEXT("PHASE I")));
+	TestEqual(TEXT("Boss mid phase maps accurately"),
+		FProximaRaidHUDStatus::FormatBossPhase(0.50f), FString(TEXT("PHASE II")));
+	TestEqual(TEXT("Boss final phase maps accurately"),
+		FProximaRaidHUDStatus::FormatBossPhase(0.20f), FString(TEXT("PHASE III")));
 	return true;
 }
 
@@ -257,6 +291,8 @@ bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 	SetPresentationFixture(FirstWeapon, 3);
 	SetPresentationFixture(SecondWeapon, 0);
 
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
+	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
 	HUD->PlayerOwner = Controller;
 	Controller->Possess(First);
 	HUD->RefreshWeaponBinding();
@@ -402,6 +438,8 @@ bool FProximaRaidHUDThreatTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
+	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
 	HUD->PlayerOwner = Controller;
 	Controller->Possess(First);
 	UProximaThreatWarningComponent* FirstWarning = First->GetThreatWarningComponent();
@@ -482,6 +520,8 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 	}
 
 	TestFalse(TEXT("Search without a local pawn is not dispatched"), HUD->RequestLootSearch());
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
+	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
 	HUD->PlayerOwner = Controller;
 	Controller->Possess(First);
 	UProximaInteractionComponent* FirstInteraction = First->GetInteractionComponent();
@@ -527,7 +567,7 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 	}
 	FirstInteraction->OnInteractionResult.Broadcast(Source, EProximaInteractionResult::OutOfRange);
 	TestTrue(TEXT("Interaction responses identify their target without claiming request order"),
-		HUD->LastInteractionFeedback.Contains(Source->GetName()) && HUD->LastInteractionFeedback.StartsWith(TEXT("Interaction response")));
+		HUD->LastInteractionFeedback.Contains(Source->GetName()) && HUD->LastInteractionFeedback.StartsWith(TEXT("Last interaction response")));
 	FProximaLootViewItem OtherItem;
 	OtherItem.ItemId = FGuid::NewGuid();
 	OtherItem.DefinitionId = TEXT("SecondItem");
@@ -707,6 +747,68 @@ bool FProximaRaidHUDInteractionTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("HUD teardown unbinds progress"), FirstInteraction->OnLootTakeProgress.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootTakeProgress));
 	TestFalse(TEXT("HUD teardown unbinds recovery"), FirstInteraction->OnLootRecoveryUpdate.IsAlreadyBound(HUD, &AProximaRaidHUD::HandleLootRecoveryUpdate));
 	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaBetaApiParsersTest, "Proxima.UI.BetaApiParsers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaBetaApiParsersTest::RunTest(const FString& Parameters)
+{
+	auto ParseObj = [](const FString& Json) -> TSharedPtr<FJsonObject>
+	{
+		TSharedPtr<FJsonObject> Obj;
+		FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Obj);
+		return Obj;
+	};
+
+	FProximaBetaWallet Wallet;
+	TestFalse(TEXT("Malformed wallet fails closed"), Wallet.Read(ParseObj(TEXT("{\"ok\":true}"))));
+	TestTrue(TEXT("Live wallet response parses credits and XP"),
+		Wallet.Read(ParseObj(TEXT("{\"ok\":true,\"credits\":4250,\"operator_level\":7,\"xp\":320,\"next_level_xp\":1000}"))) &&
+		Wallet.Credits == 4250 && Wallet.OperatorLevel == 7 && Wallet.CurrentXp == 320);
+
+	TArray<FProximaBetaHideoutStation> Stations;
+	TestTrue(TEXT("Hideout stations parse from service payload"),
+		FProximaBetaApiBridge::ParseHideoutStations(ParseObj(
+			TEXT("{\"ok\":true,\"stations\":[{\"station_id\":\"workbench\",\"display_name\":\"Workbench\",\"level\":2,\"max_level\":5,\"passive_bonus\":\"+10% craft speed\",\"upgrade_cost_credits\":500}]}")), Stations) &&
+		Stations.Num() == 1 && Stations[0].Level == 2 && Stations[0].UpgradeCostCredits == 500);
+
+	FProximaBetaCraftingCatalog Crafting;
+	TestTrue(TEXT("Paginated crafting catalog parses total recipe count"),
+		Crafting.Read(ParseObj(
+			TEXT("{\"ok\":true,\"total\":1024,\"page\":1,\"total_pages\":128,\"recipes\":[{\"recipe_id\":\"r1\",\"display_name\":\"Rivet Pack\",\"station_id\":\"workbench\",\"output_quantity\":2,\"craftable\":true}]}"))) &&
+		Crafting.TotalCount == 1024 && Crafting.Recipes.Num() == 1 && Crafting.Recipes[0].bCraftable);
+
+	FProximaBetaQuestCatalog Quests;
+	TestTrue(TEXT("Paginated 500+ quest catalog parses rewards and claimable state"),
+		Quests.Read(ParseObj(
+			TEXT("{\"ok\":true,\"total\":512,\"page\":1,\"total_pages\":64,\"quests\":[{\"quest_id\":\"q1\",\"title\":\"Clear Conduit\",\"tier\":\"beginning\",\"status\":\"claimable\",\"claimable\":true,\"reward_credits\":300,\"reward_xp\":150}]}"))) &&
+		Quests.TotalCount == 512 && Quests.Quests.Num() == 1 && Quests.Quests[0].bClaimable);
+
+	TArray<FProximaBetaFactionStanding> Factions;
+	TestTrue(TEXT("Faction standings parse rank and unlocked trader tier"),
+		FProximaBetaApiBridge::ParseFactionStandings(ParseObj(
+			TEXT("{\"ok\":true,\"factions\":[{\"faction_id\":\"hull_wardens\",\"display_name\":\"Hull Wardens\",\"standing\":240,\"next_rank_threshold\":500,\"rank_label\":\"Trusted\",\"unlocked_trader_tier\":2}]}")), Factions) &&
+		Factions.Num() == 1 && Factions[0].UnlockedTraderTier == 2);
+
+	FProximaBetaInsuranceState Insurance;
+	TestTrue(TEXT("Insurance policies parse active and claimable counts"),
+		Insurance.Read(ParseObj(
+			TEXT("{\"ok\":true,\"estimated_premium_credits\":180,\"policies\":[{\"policy_id\":\"p1\",\"status\":\"RETURNED\",\"claimable\":true}]}"))) &&
+		Insurance.ClaimableCount == 1 && Insurance.EstimatedPremiumCredits == 180);
+
+	FProximaBetaVoiceState Voice;
+	TestTrue(TEXT("Voice session parses channel and cycles cleanly"),
+		Voice.Read(ParseObj(TEXT("{\"ok\":true,\"channel\":\"proximity\",\"push_to_talk\":true,\"connected\":true}"))) &&
+		Voice.DisplayChannelUpper() == TEXT("PROXIMITY") && Voice.NextChannel() == TEXT("squad"));
+
+	TArray<FProximaBetaWorldEvent> Events;
+	TestTrue(TEXT("Dynamic shipboard events parse active countdown"),
+		FProximaBetaApiBridge::ParseWorldEvents(ParseObj(
+			TEXT("{\"ok\":true,\"events\":[{\"event_id\":\"e1\",\"title\":\"Coolant Surge\",\"sector_id\":\"ship_reclamation_plant\",\"remaining_seconds\":180,\"active\":true}]}")), Events) &&
+		Events.Num() == 1 && Events[0].RemainingSeconds == 180);
+
 	return true;
 }
 

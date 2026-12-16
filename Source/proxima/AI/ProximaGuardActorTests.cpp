@@ -12,6 +12,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "Interaction/ProximaInteractionComponent.h"
@@ -39,7 +40,6 @@ namespace
             {
                 return false;
             }
-            GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
             UGameInstance* GameInstance = NewObject<UGameInstance>(GetTransientPackage());
             World->SetGameInstance(GameInstance);
             World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
@@ -54,7 +54,6 @@ namespace
             if (World)
             {
                 World->DestroyWorld(false);
-                GEngine->DestroyWorldContext(World);
             }
         }
     };

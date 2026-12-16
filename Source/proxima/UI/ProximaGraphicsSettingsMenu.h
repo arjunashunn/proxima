@@ -23,6 +23,8 @@ enum class EProximaGraphicsMenuRow : uint8
 	FieldOfView,
 	MouseSensitivity,
 	Captions,
+	ColorblindMode,
+	HighContrast,
 	MenuTextSize,
 	Language,
 	Apply,
@@ -35,7 +37,8 @@ struct PROXIMA_API FProximaGraphicsMenuState
 	void Reset(const FProximaPlayerGraphicsSettings& Current, int32 MenuTextScale = 100,
 		const FProximaAudioSettings* Audio = nullptr, bool bHasGraphics = true,
 		const FString& Language = FString(), const TArray<FString>& Languages = TArray<FString>(), bool bCaptions = false,
-		int32 FieldOfView = 0, bool bCaptionSupported = true, int32 MouseSensitivity = 100);
+		int32 FieldOfView = 0, bool bCaptionSupported = true, int32 MouseSensitivity = 100,
+		int32 Colorblind = 0, bool bHighContrast = false);
 	void Move(int32 Direction);
 	void Adjust(int32 Direction);
 	bool HasChanges() const;
@@ -44,6 +47,8 @@ struct PROXIMA_API FProximaGraphicsMenuState
 	bool HasLanguageChanges() const;
 	bool CanMergeMenuTextScale(int32 Current) const;
 	bool CanMergeCaptions(bool bCurrent) const;
+	bool CanMergeColorblindMode(int32 Current) const;
+	bool CanMergeHighContrast(bool bCurrent) const;
 	bool CanMergeFieldOfView(int32 Current) const;
 	bool CanMergeMouseSensitivity(int32 Current) const;
 	bool CanMergeLanguage(const FString& Current) const;
@@ -60,6 +65,10 @@ struct PROXIMA_API FProximaGraphicsMenuState
 	bool bOriginalCaptions = false;
 	bool bEditedCaptions = false;
 	bool bCaptionsAvailable = true;
+	int32 OriginalColorblindMode = 0;
+	int32 EditedColorblindMode = 0;
+	bool bOriginalHighContrast = false;
+	bool bEditedHighContrast = false;
 	int32 OriginalFieldOfView = 0;
 	int32 EditedFieldOfView = 0;
 	int32 OriginalMouseSensitivity = 100;
@@ -96,6 +105,7 @@ private:
 	void RemoveInput();
 	void Toggle();
 	void ToggleLoot();
+	void CycleVoice();
 	void DismissEscape();
 	void Dismiss();
 	void PointerClick();
