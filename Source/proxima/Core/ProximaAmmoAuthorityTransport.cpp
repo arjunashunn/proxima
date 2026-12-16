@@ -11,7 +11,7 @@
 
 namespace
 {
-	constexpr int64 MaxSafeJsonInteger = 9007199254740991LL;
+	constexpr int64 MaxSafeAmmoJsonInteger = 9007199254740991LL;
 	constexpr int32 MaxAmmoEntries = 128;
 	const TCHAR* AmmoJournalDirectory = TEXT("ammo-operation-outbox");
 
@@ -63,7 +63,7 @@ namespace
 		double Number = 0.0;
 		if (!Object.IsValid() || !Object->HasTypedField<EJson::Number>(Field) ||
 			!Object->TryGetNumberField(Field, Number) || !FMath::IsFinite(Number) ||
-			Number < static_cast<double>(Minimum) || Number > static_cast<double>(MaxSafeJsonInteger) ||
+			Number < static_cast<double>(Minimum) || Number > static_cast<double>(MaxSafeAmmoJsonInteger) ||
 			FMath::FloorToDouble(Number) != Number) return false;
 		OutValue = static_cast<int64>(Number);
 		return true;
@@ -355,7 +355,7 @@ namespace
 					!ReadExactString(Debit, TEXT("definition_id"), DefinitionId) ||
 					!ReadSafeInteger(Debit, TEXT("expected_quantity"), ExpectedQuantity, 1) ||
 					!ReadSafeInteger(Debit, TEXT("quantity"), Quantity, 1) ||
-					Quantity > ExpectedQuantity || DebitTotal > MaxSafeJsonInteger - Quantity) return false;
+					Quantity > ExpectedQuantity || DebitTotal > MaxSafeAmmoJsonInteger - Quantity) return false;
 				DebitIds.Add(InstanceId);
 				DebitTotal += Quantity;
 			}
@@ -866,7 +866,7 @@ bool UProximaGameApiSubsystem::StoreAmmoOperationReceipt(
 		return false;
 	}
 	const TSharedPtr<FJsonValue>* Existing = Journal->Values.Find(TEXT("receipt"));
-	if (Existing && (*Existing)->Type == EJson::Object &&
+	if (Existing && Existing->IsValid() && (*Existing)->Type == EJson::Object &&
 		!JsonEqualIgnoringReplay(*Existing, MakeShared<FJsonValueObject>(Receipt)))
 	{
 		OutFailureReason = TEXT("Service returned a conflicting receipt for a previously journaled ammo operation.");

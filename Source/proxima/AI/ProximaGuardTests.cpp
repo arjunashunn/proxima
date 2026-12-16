@@ -243,6 +243,7 @@ bool FProximaGuardUnavailableWeaponTest::RunTest(const FString& Parameters)
         World->DestroyWorld(false);
         return false;
     }
+    TestTrue(TEXT("Registered player warning activates automatically"), Warning->IsActive());
     TestTrue(TEXT("A prior observed threat can be registered"), Warning->AddThreatSource(Guard));
     Guard->ObservedTarget = Player;
     Guard->ObservedWarning = Warning;

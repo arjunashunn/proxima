@@ -90,7 +90,7 @@ if (-not (Test-Path -LiteralPath $raidConfig -PathType Leaf)) {
 
 $nodePath = $nodeExecutable
 if (-not $packagedMode) {
-    $nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
+    $nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($nodeCommand) {
         $nodePath = $nodeCommand.Source
     }

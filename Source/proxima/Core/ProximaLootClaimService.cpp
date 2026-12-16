@@ -28,7 +28,7 @@ namespace
 		TSharedPtr<FJsonObject> Request;
 	};
 
-	bool GuidField(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, FGuid& Out)
+	bool LootGuidField(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, FGuid& Out)
 	{
 		FString Text;
 		return Object.IsValid() && Object->TryGetStringField(Key, Text) &&
@@ -57,9 +57,9 @@ namespace
 			(*Request)->Values.Num() != 7 ||
 			!(*Request)->HasTypedField<EJson::Number>(TEXT("schema_version")) ||
 			!(*Request)->TryGetNumberField(TEXT("schema_version"), RequestVersion) || RequestVersion != 1 ||
-			!GuidField(*Request, TEXT("operation_id"), Out.OperationId) ||
-			!GuidField(*Request, TEXT("source_container_id"), Out.SourceId) ||
-			!GuidField(*Request, TEXT("destination_container_id"), Out.DestinationId) ||
+			!LootGuidField(*Request, TEXT("operation_id"), Out.OperationId) ||
+			!LootGuidField(*Request, TEXT("source_container_id"), Out.SourceId) ||
+			!LootGuidField(*Request, TEXT("destination_container_id"), Out.DestinationId) ||
 			Out.SourceId == Out.DestinationId ||
 			!(*Request)->TryGetStringField(TEXT("participant_id"), Out.ParticipantId.Value) || !Out.ParticipantId.IsValid() ||
 			!(*Request)->HasTypedField<EJson::Number>(TEXT("expected_revision")) ||
@@ -70,14 +70,14 @@ namespace
 			(*Item)->Values.Num() != 5 ||
 			!(*Item)->HasTypedField<EJson::Number>(TEXT("schemaVersion")) ||
 			!(*Item)->TryGetNumberField(TEXT("schemaVersion"), ItemVersion) || ItemVersion != 1 ||
-			!GuidField(*Item, TEXT("instanceId"), Out.Item.InstanceId) ||
+			!LootGuidField(*Item, TEXT("instanceId"), Out.Item.InstanceId) ||
 			!(*Item)->TryGetStringField(TEXT("definitionId"), DefinitionId) || DefinitionId.IsEmpty() ||
 			!(*Item)->HasTypedField<EJson::Number>(TEXT("quantity")) ||
 			!(*Item)->TryGetNumberField(TEXT("quantity"), Quantity) ||
 			!FMath::IsFinite(Quantity) || Quantity < 1 || Quantity > MAX_int32 || FMath::FloorToDouble(Quantity) != Quantity ||
 			!(*Item)->TryGetObjectField(TEXT("provenance"), Provenance) || !Provenance || !Provenance->IsValid() ||
 			(*Provenance)->Values.Num() != 3 ||
-			!GuidField(*Provenance, TEXT("raidInstanceId"), Out.Item.RaidInstanceId) ||
+			!LootGuidField(*Provenance, TEXT("raidInstanceId"), Out.Item.RaidInstanceId) ||
 			!(*Provenance)->TryGetStringField(TEXT("source"), Source) ||
 			Source != (Out.CustodyRoute == TEXT("corpses") ? TEXT("NpcEquipment") : TEXT("WorldLoot")) ||
 			!(*Provenance)->TryGetArrayField(TEXT("transferHistory"), History) || !History || History->Num() != 1 ||

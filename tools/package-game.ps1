@@ -58,13 +58,17 @@ if (-not (Test-Path -LiteralPath $localServiceRoot -PathType Container) -or
     Stop-WithError "Local durable game-service source or explicit raid allowlist is missing."
 }
 
-$nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
+$nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $nodeCommand) {
     Stop-WithError "Packaging the local companion requires a Node.js 26+ runtime to bundle."
 }
 $nodeVersion = (& $nodeCommand.Source --version).Trim()
 if ($nodeVersion -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 26) {
     Stop-WithError "Node.js 26+ is required for the durable local SQLite service; found '$nodeVersion'."
+}
+$nodeLicense = Join-Path (Split-Path -Parent $nodeCommand.Source) "LICENSE"
+if (-not (Test-Path -LiteralPath $nodeLicense -PathType Leaf)) {
+    Stop-WithError "The Node.js distribution license is missing beside $($nodeCommand.Source)."
 }
 
 $engineConfig = Get-Content -LiteralPath $engineIni -Raw
@@ -145,9 +149,11 @@ foreach ($map in $maps) {
             $preflightErrors.Add("Layout $($map.Id) has no runtime_contracts section.")
         } else {
             foreach ($contractKey in @(
+                "geometry_assets",
                 "door_actor",
                 "door_mesh_asset",
                 "door_frame_asset",
+                "door_swing_clearance",
                 "loot_target",
                 "loot_interaction_policy",
                 "extraction_endpoint_ids",
@@ -167,6 +173,8 @@ foreach ($map in $maps) {
                 $isEmptyString = $contractValue -is [string] -and [string]::IsNullOrWhiteSpace($contractValue)
                 if ($null -eq $contractValue -or $isEmptyArray -or $isEmptyString) {
                     $preflightErrors.Add("Layout $($map.Id) has unresolved runtime contract '$contractKey'; approved gameplay authoring is required before packaging.")
+                } elseif ($contractValue -is [pscustomobject] -and $contractValue.status -eq "blocked") {
+                    $preflightErrors.Add("Layout $($map.Id) has a blocked runtime contract '$contractKey'; draft data is not playable readiness.")
                 }
             }
         }
@@ -245,6 +253,7 @@ if (-not (Test-Path -LiteralPath $nativeHealthPolicy -PathType Leaf) -or
 }
 New-Item -ItemType Directory -Path $runtimeBundle -Force | Out-Null
 Copy-Item -LiteralPath $nodeCommand.Source -Destination (Join-Path $runtimeBundle "node.exe") -Force
+Copy-Item -LiteralPath $nodeLicense -Destination (Join-Path $runtimeBundle "LICENSE") -Force
 foreach ($packagePath in @("services\game-api", "services\settlement", "services\progression", "services\matchmaking", "libs\quest-progression", "tools\content-validator")) {
 	$sourcePackage = Join-Path $repositoryRoot $packagePath
 	$destinationPackage = Join-Path $runtimeBundle $packagePath
@@ -252,7 +261,6 @@ foreach ($packagePath in @("services\game-api", "services\settlement", "services
 	Copy-Item -LiteralPath (Join-Path $sourcePackage "src") -Destination $destinationPackage -Recurse -Force
 	Copy-Item -LiteralPath (Join-Path $sourcePackage "package.json") -Destination $destinationPackage -Force
 }
-Copy-Item -LiteralPath (Join-Path $localServiceRoot "content") -Destination (Join-Path $runtimeBundle "services\game-api") -Recurse -Force
 $layoutContent = Join-Path $runtimeBundle "content"
 New-Item -ItemType Directory -Path $layoutContent -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $repositoryRoot "content\ship-layouts") -Destination $layoutContent -Recurse -Force

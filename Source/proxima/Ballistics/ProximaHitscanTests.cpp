@@ -4,6 +4,7 @@
 #include "Combat/ProximaHealthComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -30,6 +31,7 @@ namespace
             {
                 return false;
             }
+            GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
             World->InitializeActorsForPlay(FURL());
             World->BeginPlay();
             return true;
@@ -40,6 +42,7 @@ namespace
             if (World)
             {
                 World->DestroyWorld(false);
+                GEngine->DestroyWorldContext(World);
             }
         }
 

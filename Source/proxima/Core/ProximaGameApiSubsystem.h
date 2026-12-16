@@ -95,6 +95,7 @@ public:
 
 	bool GetProfileLoadout(FProximaGameApiCompletion Completion, FString& OutFailureReason);
 	bool GetGameplayCatalog(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	bool GetRaidMapChoices(FProximaGameApiCompletion Completion, FString& OutFailureReason);
 	bool SaveProfileLoadout(
 		const FString& ExpectedAccountId,
 		int64 ExpectedRevision,

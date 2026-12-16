@@ -69,14 +69,14 @@ namespace
 			OutResult.IdempotencyKey.IsValid();
 	}
 
-	bool ReadJournal(const FString& Path, TSharedPtr<FJsonObject>& OutRoot)
+	bool ReadRaidLossJournal(const FString& Path, TSharedPtr<FJsonObject>& OutRoot)
 	{
 		FString Json;
 		return FFileHelper::LoadFileToString(Json, *Path) &&
 			FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), OutRoot) && OutRoot.IsValid();
 	}
 
-	bool WriteJournal(const FString& Path, const TSharedPtr<FJsonObject>& Root)
+	bool WriteRaidLossJournal(const FString& Path, const TSharedPtr<FJsonObject>& Root)
 	{
 		FString Json;
 		if (!FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Json)) ||
@@ -120,7 +120,7 @@ bool UProximaGameApiSubsystem::PrepareRaidLoss(
 		const TSharedPtr<FJsonObject>* ResultObject = nullptr;
 		FString SavedRaidId;
 		FProximaRaidResult Saved;
-		if (!ReadJournal(Path, Root) || !Root->TryGetStringField(TEXT("raid_id"), SavedRaidId) ||
+		if (!ReadRaidLossJournal(Path, Root) || !Root->TryGetStringField(TEXT("raid_id"), SavedRaidId) ||
 			SavedRaidId != RaidId || !Root->TryGetObjectField(TEXT("result"), ResultObject) ||
 			!ResultObject || !ReadLossResult(*ResultObject, Saved) ||
 			Saved.RaidInstanceId.Value != InOutResult.RaidInstanceId.Value ||
@@ -137,7 +137,7 @@ bool UProximaGameApiSubsystem::PrepareRaidLoss(
 	Root->SetNumberField(TEXT("schema_version"), 1);
 	Root->SetStringField(TEXT("raid_id"), RaidId);
 	Root->SetObjectField(TEXT("result"), SerializeLossResult(InOutResult));
-	if (!WriteJournal(Path, Root))
+	if (!WriteRaidLossJournal(Path, Root))
 	{
 		OutFailureReason = TEXT("Could not persist raid-loss request before service dispatch.");
 		return false;
@@ -227,10 +227,10 @@ bool UProximaGameApiSubsystem::SubmitRaidLoss(
 					else
 					{
 						TSharedPtr<FJsonObject> Journal;
-						if (ReadJournal(Path, Journal))
+						if (ReadRaidLossJournal(Path, Journal))
 						{
 							Journal->SetObjectField(TEXT("receipt"), Receipt);
-							if (!WriteJournal(Path, Journal))
+							if (!WriteRaidLossJournal(Path, Journal))
 							{
 								UE_LOG(LogProxima, Error, TEXT("Committed loss receipt could not be cached; stable outbox will replay."));
 							}
@@ -240,10 +240,10 @@ bool UProximaGameApiSubsystem::SubmitRaidLoss(
 				if (!Validated.bSucceeded && !Validated.bRetryable)
 				{
 					TSharedPtr<FJsonObject> Journal;
-					if (ReadJournal(Path, Journal))
+					if (ReadRaidLossJournal(Path, Journal))
 					{
 						Journal->SetStringField(TEXT("rejected_reason"), Validated.ErrorCode.ToString());
-						WriteJournal(Path, Journal);
+						WriteRaidLossJournal(Path, Journal);
 					}
 				}
 				Completion.ExecuteIfBound(Validated);
@@ -266,7 +266,7 @@ void UProximaGameApiSubsystem::ReplayPendingRaidLosses()
 		const TSharedPtr<FJsonObject>* ResultObject = nullptr;
 		FString RaidId;
 		FProximaRaidResult Result;
-		if (!ReadJournal(Path, Root))
+		if (!ReadRaidLossJournal(Path, Root))
 		{
 			UE_LOG(LogProxima, Error, TEXT("Unreadable raid-loss outbox record preserved without dispatch: %s"), *Path);
 			continue;

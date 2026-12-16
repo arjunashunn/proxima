@@ -294,6 +294,13 @@ bool UProximaGameApiSubsystem::GetGameplayCatalog(
 		ECredentialScope::Player, MoveTemp(Completion), OutFailureReason);
 }
 
+bool UProximaGameApiSubsystem::GetRaidMapChoices(
+	FProximaGameApiCompletion Completion, FString& OutFailureReason)
+{
+	return QueueRequest(TEXT("GET"), TEXT("/v1/catalog/raids"), nullptr,
+		ECredentialScope::Player, MoveTemp(Completion), OutFailureReason);
+}
+
 bool UProximaGameApiSubsystem::SaveProfileLoadout(
 	const FString& ExpectedAccountId,
 	const int64 ExpectedRevision,

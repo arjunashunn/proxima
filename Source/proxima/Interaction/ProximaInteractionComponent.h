@@ -132,6 +132,7 @@ public:
 
 protected:
 	friend class FProximaLootClaimTest;
+	friend class FProximaNpcCorpseLootIntegrationTest;
 	friend class FProximaInteractionAcquisitionTest;
 	friend class FProximaDoorObstructionTest;
 	friend class FProximaInteractionReplayTest;

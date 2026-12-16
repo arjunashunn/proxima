@@ -532,17 +532,16 @@ bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionCom
 			const UProximaInventoryContainerComponent* Source,
 			const UProximaInventoryContainerComponent* Destination, const FProximaInventoryItem&)
 		{
-			const AProximaLootSource* LootSource = WeakSource.Get();
-			const APawn* CurrentParticipant = WeakParticipant.Get();
-			const UProximaInteractionComponent* CurrentInteraction = WeakInteraction.Get();
+			AProximaLootSource* LootSource = WeakSource.Get();
+			APawn* CurrentParticipant = WeakParticipant.Get();
+			UProximaInteractionComponent* CurrentInteraction = WeakInteraction.Get();
 			UProximaInventoryComponent* CurrentInventory = WeakInventory.Get();
 			FGuid CurrentDestinationId;
 			return IsValid(LootSource) && IsValid(CurrentParticipant) && IsValid(CurrentInteraction) &&
 				IsValid(CurrentInventory) && TransferParticipant == CurrentParticipant &&
 				Source == LootSource->Contents && Destination != LootSource->Contents &&
 				CurrentInteraction->GetOwner() == CurrentParticipant &&
-				LootSource->IsBrowseSnapshotCurrent(CurrentParticipant,
-					const_cast<UProximaInteractionComponent*>(CurrentInteraction),
+				LootSource->IsBrowseSnapshotCurrent(CurrentParticipant, CurrentInteraction,
 					CurrentInteraction->InteractionSessionId, SnapshotId) &&
 				IsValid(Destination) && CurrentInventory->ResolvePrimaryDestinationOnServer(CurrentDestinationId) &&
 				Destination->GetContainerId() == CurrentDestinationId;
@@ -552,9 +551,9 @@ bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionCom
 			const UProximaInventoryContainerComponent* Source,
 			const UProximaInventoryContainerComponent* Destination, const FProximaInventoryItem&)
 		{
-			const AProximaLootSource* LootSource = WeakSource.Get();
-			const APawn* CurrentParticipant = WeakParticipant.Get();
-			const UProximaInteractionComponent* CurrentInteraction = WeakInteraction.Get();
+			AProximaLootSource* LootSource = WeakSource.Get();
+			APawn* CurrentParticipant = WeakParticipant.Get();
+			UProximaInteractionComponent* CurrentInteraction = WeakInteraction.Get();
 			UProximaInventoryComponent* CurrentInventory = WeakInventory.Get();
 			FGuid CurrentDestinationId;
 			return IsValid(LootSource) && IsValid(CurrentParticipant) && IsValid(CurrentInteraction) &&
@@ -563,9 +562,8 @@ bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionCom
 				CurrentInteraction->GetOwner() == CurrentParticipant &&
 				CurrentInteraction->InteractionSessionId == SessionId && CurrentInteraction->IsAuthoritySessionBound() &&
 				LootSource->IsParticipantAllowed(CurrentParticipant) &&
-				LootSource->IsBrowseSnapshotCurrent(CurrentParticipant,
-					const_cast<UProximaInteractionComponent*>(CurrentInteraction), SessionId, SnapshotId) &&
-				CurrentInteraction->IsTargetReachableOnServer(const_cast<AProximaLootSource*>(LootSource)) &&
+				LootSource->IsBrowseSnapshotCurrent(CurrentParticipant, CurrentInteraction, SessionId, SnapshotId) &&
+				CurrentInteraction->IsTargetReachableOnServer(LootSource) &&
 				IsValid(Destination) && CurrentInventory->ResolvePrimaryDestinationOnServer(CurrentDestinationId) &&
 				Destination->GetContainerId() == CurrentDestinationId;
 		});

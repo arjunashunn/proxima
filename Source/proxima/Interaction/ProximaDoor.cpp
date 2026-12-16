@@ -3,6 +3,7 @@
 #include "Audio/ProximaAudioSubsystem.h"
 #include "CollisionQueryParams.h"
 #include "Components/BoxComponent.h"
+#include "Components/BrushComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/ShapeComponent.h"
@@ -468,6 +469,7 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 				return EDoorClearance::Invalid;
 			}
 			else if (!Component->IsA<UShapeComponent>() && !Component->IsA<UStaticMeshComponent>() &&
+				!Component->IsA<UBrushComponent>() &&
 				Component->IsPhysicsCollisionEnabled() && BlocksLeaf(Component))
 			{
 				// Unknown multi-body primitives must provide conservative component bounds.
