@@ -1,7 +1,9 @@
 param(
     [ValidateSet("Development", "Shipping")]
     [string] $Configuration = "Shipping",
-    [string] $ArchiveDirectory = "dist\windows"
+    [string] $ArchiveDirectory = "dist\windows",
+    [int] $MaxParallelActions = 3,
+    [switch] $SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -69,7 +71,10 @@ $engineConfig = Get-Content -LiteralPath $engineIni -Raw
 $expectedStartup = "/Game/ShipLayouts/Maps/L_MaintenanceBayRaid.L_MaintenanceBayRaid"
 $preflightErrors = [System.Collections.Generic.List[string]]::new()
 foreach ($requiredFile in @(
-    "services\game-api\content\shipboard-missions.json",
+    "content\game\shipboard-catalog.json",
+    "content\game\player-health-policy.json",
+    "content\game\security-probation-policy.json",
+    "content\game\icons\icon-manifest.json",
     "services\settlement\src\index.js",
     "services\settlement\package.json",
     "services\progression\src\index.js",
@@ -78,8 +83,6 @@ foreach ($requiredFile in @(
     "services\matchmaking\package.json",
     "libs\quest-progression\src\index.js",
     "libs\quest-progression\package.json",
-    "content\game\shipboard-catalog.json",
-    "content\game\player-health-policy.json",
     "services\game-api\src\local-session-issuer.js",
     "tools\content-validator\package.json",
     "tools\content-validator\src\shipboard-catalog-validator.js",
@@ -94,7 +97,7 @@ foreach ($requiredFile in @(
     }
 }
 foreach ($key in @("GameDefaultMap", "ServerDefaultMap")) {
-    $match = [regex]::Match($engineConfig, "(?m)^$key=([^\r\n]+)$")
+    $match = [regex]::Match($engineConfig, "(?m)^$key=([^\r\n]+)\r?$")
     if (-not $match.Success -or $match.Groups[1].Value.Trim() -ne $expectedStartup) {
         $preflightErrors.Add("$key must explicitly point to the approved ship startup map '$expectedStartup'; engine fallback maps are not accepted.")
     }
@@ -103,7 +106,7 @@ $recastConfig = [regex]::Match(
     $engineConfig,
     "(?ms)^\[/Script/NavigationSystem\.RecastNavMesh\]\s*(.*?)(?=^\[|\z)")
 if (-not $recastConfig.Success -or
-    -not [regex]::IsMatch($recastConfig.Groups[1].Value, "(?m)^RuntimeGeneration=Dynamic\s*$")) {
+    -not [regex]::IsMatch($recastConfig.Groups[1].Value, "(?m)^RuntimeGeneration=Dynamic\s*\r?$")) {
     $preflightErrors.Add("RecastNavMesh RuntimeGeneration must be Dynamic for door modifier updates in packaged/server navigation.")
 }
 
@@ -190,6 +193,7 @@ $archivePath = if ([IO.Path]::IsPathRooted($ArchiveDirectory)) {
     Join-Path $repositoryRoot $ArchiveDirectory
 }
 $mapList = ($maps | ForEach-Object { $_.Package }) -join "+"
+$buildFlag = if ($SkipBuild) { "-nobuild" } else { "-build" }
 $arguments = @(
     "BuildCookRun",
     "-project=$projectFile",
@@ -198,13 +202,15 @@ $arguments = @(
     "-utf8output",
     "-platform=Win64",
     "-clientconfig=$Configuration",
-    "-build",
+    $buildFlag,
     "-cook",
     "-stage",
     "-pak",
+    "-NoBootstrapExe",
     "-archive",
     "-archivedirectory=$archivePath",
-    "-map=$mapList"
+    "-map=$mapList",
+    "-ubtargs=-NoUBA -MaxParallelActions=$MaxParallelActions"
 )
 
 Write-Host "Packaging Proxima for Win64 ($Configuration)."
@@ -221,6 +227,10 @@ $distributionRoot = $packagedLayout.DistributionRoot
 Write-Host "Packaged game executable: $($packagedLayout.Executable)"
 
 $runtimeBundle = Join-Path $distributionRoot "ProximaLocalRuntime"
+$localizationSource = Join-Path $repositoryRoot "Localization"
+if (Test-Path -LiteralPath $localizationSource -PathType Container) {
+    Copy-Item -LiteralPath $localizationSource -Destination $packagedLayout.ProjectRoot -Recurse -Force
+}
 $nativeCatalog = $packagedLayout.NativeCatalog
 if (-not (Test-Path -LiteralPath $nativeCatalog -PathType Leaf) -or
     (Get-FileHash -LiteralPath $nativeCatalog -Algorithm SHA256).Hash -ne

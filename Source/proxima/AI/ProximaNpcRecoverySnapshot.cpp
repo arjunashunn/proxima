@@ -27,7 +27,7 @@ namespace
     {
         FString Value;
         return StringField(Object, Key, Value) && FGuid::ParseExact(Value, EGuidFormats::DigitsLower, Out) &&
-            Out.IsValid() && Out.ToString(EGuidFormats::DigitsLower) == Value;
+            Out.IsValid() && Out.ToString(EGuidFormats::DigitsLower).Equals(Value, ESearchCase::CaseSensitive);
     }
 
     bool OptionalGuidField(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, FGuid& Out)
@@ -62,13 +62,13 @@ namespace
             !StringField(Item, TEXT("definition_id"), Definition) || !CanonicalId(Definition) ||
             !PositiveIntegerField(Item, TEXT("quantity"), MAX_int32, Quantity) ||
             !GuidField(Item, TEXT("raid_instance_id"), Out.RaidInstanceId) || Out.RaidInstanceId != RaidId ||
-            !StringField(Item, TEXT("provenance_source"), Source) || Source != TEXT("NpcEquipment") ||
+            !StringField(Item, TEXT("provenance_source"), Source) || !Source.Equals(TEXT("NpcEquipment"), ESearchCase::CaseSensitive) ||
             !Item->TryGetArrayField(TEXT("transfer_history"), History) || !History || !History->IsEmpty())
             return false;
         const FName DefinitionName(*Definition);
         const FString* Canonical = CanonicalItemIds.Find(DefinitionName);
         const int32* Limit = ItemLimits.Find(DefinitionName);
-        if (!Canonical || *Canonical != Definition || !Limit || *Limit < 1 || Quantity > static_cast<uint64>(*Limit))
+        if (!Canonical || !Canonical->Equals(Definition, ESearchCase::CaseSensitive) || !Limit || *Limit < 1 || Quantity > static_cast<uint64>(*Limit))
             return false;
         Out.DefinitionId = DefinitionName;
         Out.Quantity = static_cast<int32>(Quantity);
@@ -100,7 +100,7 @@ bool ProximaNpcRecovery::DecodeLocalIdentitySnapshot(const TSharedPtr<FJsonObjec
     if (!PositiveIntegerField(*Snapshot, TEXT("schema_version"), MaxSafeJsonInteger, Schema) || Schema != 1 ||
         !GuidField(*Snapshot, TEXT("raid_instance_id"), Parsed.RaidInstanceId) ||
         !StringField(*Snapshot, TEXT("catalog_digest"), Parsed.CatalogDigest) ||
-        !StringField(*Snapshot, TEXT("manifest_id"), ManifestId) || ManifestId != ExpectedManifestId ||
+        !StringField(*Snapshot, TEXT("manifest_id"), ManifestId) || !ManifestId.Equals(ExpectedManifestId, ESearchCase::CaseSensitive) ||
         !PositiveIntegerField(*Snapshot, TEXT("revision"), MaxSafeJsonInteger, Parsed.Revision) ||
         Parsed.Revision < MinimumRevision ||
         !PositiveIntegerField(*Snapshot, TEXT("lease_epoch"), MaxSafeJsonInteger, Lease) || Lease != ExpectedLeaseEpoch ||
@@ -123,11 +123,11 @@ bool ProximaNpcRecovery::DecodeLocalIdentitySnapshot(const TSharedPtr<FJsonObjec
             !Record->TryGetArrayField(TEXT("original_equipment"), Equipment) || !Equipment || Equipment->Num() > 64 ||
             !StringField(Record, TEXT("lifecycle"), Lifecycle) ||
             !OptionalGuidField(Record, TEXT("death_event_id"), Identity.DeathEventId)) return false;
-        if (Role == TEXT("GUARD")) Identity.Role = EProximaNpcRole::Combatant;
-        else if (Role == TEXT("CIVILIAN")) Identity.Role = EProximaNpcRole::Civilian;
+        if (Role.Equals(TEXT("GUARD"), ESearchCase::CaseSensitive)) Identity.Role = EProximaNpcRole::Combatant;
+        else if (Role.Equals(TEXT("CIVILIAN"), ESearchCase::CaseSensitive)) Identity.Role = EProximaNpcRole::Civilian;
         else return false;
-        if (Lifecycle == TEXT("ALIVE")) Identity.Lifecycle = EProximaNpcRecoveryLifecycle::Alive;
-        else if (Lifecycle == TEXT("DEATH_PENDING")) Identity.Lifecycle = EProximaNpcRecoveryLifecycle::DeathPending;
+        if (Lifecycle.Equals(TEXT("ALIVE"), ESearchCase::CaseSensitive)) Identity.Lifecycle = EProximaNpcRecoveryLifecycle::Alive;
+        else if (Lifecycle.Equals(TEXT("DEATH_PENDING"), ESearchCase::CaseSensitive)) Identity.Lifecycle = EProximaNpcRecoveryLifecycle::DeathPending;
         else return false;
 
         for (const TSharedPtr<FJsonValue>& ItemValue : *Equipment)

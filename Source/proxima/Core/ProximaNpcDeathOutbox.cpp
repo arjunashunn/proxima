@@ -38,7 +38,7 @@ namespace
 		{
 			return false;
 		}
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : Left->Values)
+		for (const auto& Entry : Left->Values)
 		{
 			const TSharedPtr<FJsonValue>* Other = Right->Values.Find(Entry.Key);
 			if (!Other || !EqualValue(Entry.Value, *Other))
@@ -403,6 +403,37 @@ bool UProximaGameApiSubsystem::GetNpcDeathOutboxEvents(const FString& RaidId, co
 		if (SavedRaid.Equals(RaidId, ESearchCase::CaseSensitive) && SavedRaidId == RaidInstanceId)
 			OutEventIds.Add(EventId);
 	}
+	return true;
+}
+
+bool UProximaGameApiSubsystem::GetNpcDeathOutboxVictimEntityIds(const FString& RaidId, const FGuid& RaidInstanceId,
+	TSet<FGuid>& OutVictimEntityIds, FString& OutFailureReason) const
+{
+	OutVictimEntityIds.Reset();
+	TArray<FGuid> EventIds;
+	if (!GetNpcDeathOutboxEvents(RaidId, RaidInstanceId, EventIds, OutFailureReason))
+	{
+		return false;
+	}
+	for (const FGuid& EventId : EventIds)
+	{
+		TSharedPtr<FJsonObject> Journal;
+		const TSharedPtr<FJsonObject>* Request = nullptr;
+		const TSharedPtr<FJsonObject>* Victim = nullptr;
+		FString VictimEntityIdText;
+		FGuid VictimEntityId;
+		if (!LoadNpcDeathOutbox(RaidId, RaidInstanceId, EventId, Journal, OutFailureReason) ||
+			!Journal->TryGetObjectField(TEXT("request"), Request) || !Request || !Request->IsValid() ||
+			!(*Request)->TryGetObjectField(TEXT("victim"), Victim) || !Victim || !Victim->IsValid() ||
+			!(*Victim)->TryGetStringField(TEXT("entity_id"), VictimEntityIdText) ||
+			!CanonicalGuid(VictimEntityIdText, VictimEntityId))
+		{
+			OutVictimEntityIds.Reset();
+			return false;
+		}
+		OutVictimEntityIds.Add(VictimEntityId);
+	}
+	OutFailureReason.Reset();
 	return true;
 }
 

@@ -280,7 +280,7 @@ bool AProximaGameMode::TransitionRaidPhase(EProximaRaidPhase NewPhase)
 			(UProximaRaidMapCatalog::IsApprovedRaidMapPackage(
 				GetWorld() && GetWorld()->GetOutermost() ? GetWorld()->GetOutermost()->GetName() : FString()) &&
 				!bNativeMapRuntimeBindingsValidated) ||
-			!bServiceWeaponStateVerified || !HasEligibleParticipant()))
+			(bLocalRaidStartupFlowStarted && !bServiceWeaponStateVerified) || !HasEligibleParticipant()))
 	{
 		return false;
 	}
@@ -292,6 +292,7 @@ bool AProximaGameMode::TransitionRaidPhase(EProximaRaidPhase NewPhase)
 		{
 			RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Raid);
 		}
+		RefreshProviderReadiness();
 	}
 	return bTransitioned;
 }
@@ -707,6 +708,12 @@ bool AProximaGameMode::RequestLocalRaidAdmission(
 					GameMode->ServiceAdmittedParticipantId = ParticipantId;
 					GameMode->ServiceAdmittedMapId = MapId;
 					GameMode->ServiceAdmissionId = ReturnedAdmissionId;
+					GameMode->ServiceAdmittedAccountId.Reset();
+					GameMode->ServiceAdmittedCharacterId.Reset();
+					Body->TryGetStringField(TEXT("account_id"), GameMode->ServiceAdmittedAccountId);
+					Body->TryGetStringField(TEXT("character_id"), GameMode->ServiceAdmittedCharacterId);
+					GameMode->AdmittedWeaponLoadedRounds = -1;
+					GameMode->bServiceWeaponStateVerified = false;
 					bool bReplayedAdmission = true;
 					Body->TryGetBoolField(TEXT("replayed"), bReplayedAdmission);
 					GameMode->bServiceAdmissionResumed = Response.bResumedAdmission || bReplayedAdmission;
@@ -864,7 +871,18 @@ FProximaNpcDeathReceipt AProximaGameMode::HandleNpcDeathOnServer(const FProximaN
 	{
 		UE_LOG(LogProxima, Error, TEXT("NPC death event %s remains pending: durable death service is unavailable."),
 			*DeathEvent.EventId.ToString());
+		if (DeathEvent.VictimRole == EProximaNpcRole::Civilian)
+		{
+			NotifyCivilianHarmOnServer(DeathEvent);
+			RefreshProviderReadiness();
+		}
 		return FProximaNpcDeathReceipt();
+	}
+
+	if (DeathEvent.VictimRole == EProximaNpcRole::Civilian)
+	{
+		NotifyCivilianHarmOnServer(DeathEvent);
+		RefreshProviderReadiness();
 	}
 
 	PendingNpcDeathEventIds.Add(DeathEvent.EventId);
@@ -1435,7 +1453,7 @@ bool AProximaGameMode::RecordExtractionOutcome(UProximaExtractionComponent* Part
 	{
 		return false;
 	}
-	if (!bServiceWeaponStateVerified)
+	if (bLocalRaidStartupFlowStarted && !bServiceWeaponStateVerified)
 	{
 		Participant->CancellationReason = TEXT("Extraction blocked: durable weapon magazine custody is unavailable.");
 		return false;

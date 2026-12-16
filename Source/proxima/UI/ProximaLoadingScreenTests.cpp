@@ -40,6 +40,22 @@ bool FProximaLoadingScreenIntentTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Travel can be armed after invalid input"), Intent.Arm(First, Destination));
 	Intent.Reset();
 	TestFalse(TEXT("Reset clears pending presentation"), Intent.Consume(First, Destination));
+
+	const FProximaLoadingScreenBriefing Maintenance =
+		FProximaLoadingScreenBriefing::ForDestinationPackage(TEXT("/Game/ShipLayouts/Maps/L_MaintenanceBayRaid"));
+	TestTrue(TEXT("Maintenance Bay briefing resolves sector title and controls hint"),
+		Maintenance.SectorTitle.Contains(TEXT("MAINTENANCE BAY")) &&
+		!Maintenance.BriefingLine.IsEmpty() &&
+		Maintenance.ControlsHint.Contains(TEXT("WASD")));
+	const FProximaLoadingScreenBriefing Transit =
+		FProximaLoadingScreenBriefing::ForDestinationPackage(TEXT("/Game/ShipLayouts/Maps/L_TransitConcourseRaid"));
+	TestTrue(TEXT("Transit Concourse briefing resolves sector title"),
+		Transit.SectorTitle.Contains(TEXT("TRANSIT CONCOURSE")));
+	const FProximaLoadingScreenBriefing Reclamation =
+		FProximaLoadingScreenBriefing::ForDestinationPackage(TEXT("/Game/ShipLayouts/Maps/L_ReclamationPlantRaid"));
+	TestTrue(TEXT("Reclamation Plant briefing resolves sector title"),
+		Reclamation.SectorTitle.Contains(TEXT("RECLAMATION PLANT")));
+
 	First->DestroyWorld(false);
 	Second->DestroyWorld(false);
 	return true;

@@ -93,8 +93,8 @@ public:
     UFUNCTION(BlueprintPure, Category="Proxima|Guard")
     USkeletalMeshComponent* GetGuardVisualMesh() const { return Visual; }
 
-    // Corpse presentation is blocked until fenced custody and unique placement exist.
-    AProximaLootSource* GetCommittedLootSource() const { return nullptr; }
+    UFUNCTION(BlueprintPure, Category="Proxima|Guard")
+    AProximaLootSource* GetCommittedLootSource() const { return CommittedLootSource.Get(); }
 
     bool IsGuardConfigured() const { return bConfigured; }
 
@@ -132,6 +132,12 @@ private:
     UPROPERTY(ReplicatedUsing=OnRep_GuardPresentation)
     FTransform ReplicatedMeshRelativeTransform = FTransform::Identity;
 
+    UPROPERTY(ReplicatedUsing=OnRep_GuardEliminated)
+    bool bReplicatedEliminated = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<AProximaLootSource> CommittedLootSource;
+
     UPROPERTY(VisibleAnywhere, Category="Proxima|Guard")
     TObjectPtr<UProximaHitscanComponent> Hitscan;
 
@@ -164,12 +170,18 @@ private:
     void CommitLethalDamageOnServer(const FProximaDamageResult& Damage);
     static bool ResolveCorpsePlacementCandidateOnServer(const AActor* Guard, const FVector2D& Offset,
         float Radius, FVector& OutCandidate);
+    static bool FindCorpsePlacementLocationOnServer(const AActor* Guard, float Radius, FVector& OutLocation);
+    bool TryPublishCorpseLootSourceOnServer(const struct FProximaLootCustodyCommitReceipt& CustodyReceipt);
     void RetryCorpsePlacementOnServer();
     void ApplyReplicatedPresentation();
+    void ApplyDeathPresentation();
     void DisableGuard();
 
     UFUNCTION()
     void OnRep_GuardPresentation();
+
+    UFUNCTION()
+    void OnRep_GuardEliminated();
 
     UFUNCTION()
     void HandleEliminated(AActor* DamageSource);

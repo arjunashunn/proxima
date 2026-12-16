@@ -142,15 +142,15 @@ bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Menu starts on its first option"), State.SelectedOption, 0);
 
 	State.Move(-1);
-	TestEqual(TEXT("Main menu selection wraps upward to social"), State.SelectedOption, 5);
+	TestEqual(TEXT("Main menu selection wraps upward to quit"), State.SelectedOption, 5);
+	TestTrue(TEXT("Quit is a local menu action"), State.Confirm() == EProximaPrimaryMenuAction::Exit);
+	TestTrue(TEXT("Quit does not invent a gameplay transition"), State.Page == EProximaPrimaryMenuPage::Main);
+	State.SelectedOption = 4;
 	TestTrue(TEXT("Social opens the social page"), State.Confirm() == EProximaPrimaryMenuAction::Social &&
 		State.Page == EProximaPrimaryMenuPage::Social);
 	State.Back();
-	State.SelectedOption = 4;
-	TestTrue(TEXT("Exit is a local menu action"), State.Confirm() == EProximaPrimaryMenuAction::Exit);
-	TestTrue(TEXT("Exit does not invent a gameplay transition"), State.Page == EProximaPrimaryMenuPage::Main);
 
-	State.SelectedOption = 0;
+	State.SelectedOption = 1;
 	TestTrue(TEXT("Character entry opens its view"),
 		State.Confirm() == EProximaPrimaryMenuAction::CharacterLoadout);
 	TestTrue(TEXT("Character view is selected"), State.Page == EProximaPrimaryMenuPage::CharacterLoadout);
@@ -159,8 +159,8 @@ bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
 	State.Back();
 	TestTrue(TEXT("Back returns to the title menu"), State.Page == EProximaPrimaryMenuPage::Main);
 
-	State.SelectedOption = 2;
-	TestTrue(TEXT("Raid entry opens catalog selection"),
+	State.SelectedOption = 0;
+	TestTrue(TEXT("Deploy entry opens 3-sector raid selection"),
 		State.Confirm() == EProximaPrimaryMenuAction::RaidSelection);
 	TestEqual(TEXT("Raid catalog selection starts at its first real option"), State.SelectedOption, 0);
 	State.Move(-1, 3);
@@ -175,6 +175,12 @@ bool FProximaPrimaryMenuNavigationTest::RunTest(const FString& Parameters)
 	State.SelectedOption = 2;
 	State.Move(1, 0);
 	TestEqual(TEXT("An empty catalog clears a stale selection"), State.SelectedOption, 0);
+	TestEqual(TEXT("Live NPC status text reports On Station"),
+		FProximaRaidHUDStatus::ShipboardNpcStatusText(EProximaShipboardNpcStatus::OnStation),
+		FString(TEXT("Shipboard Dispatch: Iven Daro ON STATION")));
+	TestEqual(TEXT("Eliminated NPC status text reports Security Probation"),
+		FProximaRaidHUDStatus::ShipboardNpcStatusText(EProximaShipboardNpcStatus::Eliminated),
+		FString(TEXT("Shipboard Dispatch: Iven Daro ELIMINATED (Security Probation)")));
 	return true;
 }
 
@@ -245,7 +251,7 @@ bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 	auto SetPresentationFixture = [StateProperty, AmmoProperty](UProximaWeaponComponent* Weapon, int32 LoadedAmmo)
 	{
 		StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
-			StateProperty->ContainerPtrToValuePtr<void>(Weapon), static_cast<uint8>(EProximaWeaponState::Ready));
+			StateProperty->ContainerPtrToValuePtr<void>(Weapon), static_cast<int64>(EProximaWeaponState::Ready));
 		AmmoProperty->SetPropertyValue_InContainer(Weapon, LoadedAmmo);
 	};
 	SetPresentationFixture(FirstWeapon, 3);
@@ -280,11 +286,11 @@ bool FProximaRaidHUDWeaponTest::RunTest(const FString& Parameters)
 		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText(),
 		FString(TEXT("Reload: local operation unresolved; no outcome confirmed.")));
 	StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
-		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint8>(EProximaWeaponState::Disabled));
+		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<int64>(EProximaWeaponState::Disabled));
 	TestFalse(TEXT("Disabled weapon still shows its unresolved reload ID"),
 		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
 	StateProperty->GetUnderlyingProperty()->SetIntPropertyValue(
-		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<uint8>(EProximaWeaponState::Unconfigured));
+		StateProperty->ContainerPtrToValuePtr<void>(FirstWeapon), static_cast<int64>(EProximaWeaponState::Unconfigured));
 	TestFalse(TEXT("Unconfigured weapon still shows its unresolved reload ID"),
 		FProximaRaidHUDStatus::ReadLocal(Controller).ReloadResolutionText().IsEmpty());
 	SetPresentationFixture(FirstWeapon, 3);

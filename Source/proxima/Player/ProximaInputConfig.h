@@ -45,4 +45,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Locomotion")
 	TObjectPtr<UInputAction> StandAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Utility")
+	TObjectPtr<UInputAction> UseMedicalAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Utility")
+	TObjectPtr<UInputAction> ToggleHandlampAction;
 };

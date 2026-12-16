@@ -7,6 +7,7 @@
 #include "Misc/App.h"
 #include "Misc/PackageName.h"
 #include "MoviePlayer.h"
+#include "Raid/ProximaRaidMapCatalog.h"
 #include "Styling/CoreStyle.h"
 #include "UObject/UObjectGlobals.h"
 #include "Widgets/Layout/SBorder.h"
@@ -15,6 +16,39 @@
 #include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "ProximaLoadingScreen"
+
+FProximaLoadingScreenBriefing FProximaLoadingScreenBriefing::ForDestinationPackage(const FString& DestinationPackage)
+{
+	FProximaLoadingScreenBriefing Info;
+	Info.ControlsHint = TEXT("WASD Move  |  Shift Sprint  |  C Crouch  |  Z Prone  |  E Interact  |  LMB Fire  |  R Reload  |  Tab Loot  |  Esc Pause");
+
+	FName MapId = NAME_None;
+	if (UProximaRaidMapCatalog::TryGetRaidMapIdForPackage(DestinationPackage, MapId))
+	{
+		if (MapId == FName(TEXT("ship_maintenance_bay")))
+		{
+			Info.SectorTitle = TEXT("MAINTENANCE BAY — DECK 04");
+			Info.BriefingLine = TEXT("Pressurized repair yard and parcel station. Security watch active; Iven Daro holds the dispatch post.");
+			return Info;
+		}
+		if (MapId == FName(TEXT("ship_transit_concourse")))
+		{
+			Info.SectorTitle = TEXT("TRANSIT CONCOURSE — DECK 02");
+			Info.BriefingLine = TEXT("Inter-deck passenger corridor and dispatch lockers. Long sightlines with armed concourse watch.");
+			return Info;
+		}
+		if (MapId == FName(TEXT("ship_reclamation_plant")))
+		{
+			Info.SectorTitle = TEXT("RECLAMATION PLANT — DECK 06");
+			Info.BriefingLine = TEXT("Air-loop filtration bays and lithium recovery racks. Tight industrial cover and dense salvage.");
+			return Info;
+		}
+	}
+
+	Info.SectorTitle = TEXT("SHIPBOARD SECTOR TRANSIT");
+	Info.BriefingLine = TEXT("Pressurizing inter-deck transfer corridor aboard Generation Ship Proxima.");
+	return Info;
+}
 
 bool FProximaLoadingScreenIntent::Arm(UWorld* World, const FString& Destination)
 {
@@ -65,18 +99,43 @@ void UProximaLoadingScreenSubsystem::Deinitialize()
 	FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(PostLoadHandle);
 	ClearPrepareCallback();
 	Intent.Reset();
+	ClearFallbackBanner();
 	Super::Deinitialize();
 }
 
 void UProximaLoadingScreenSubsystem::ArmLocalTravel(UWorld* SourceWorld, const FString& DestinationPackage)
 {
 	Intent.Reset();
+	ClearFallbackBanner();
 	if (!IsValid(SourceWorld) || SourceWorld->GetGameInstance() != GetGameInstance() ||
 		(SourceWorld->GetNetMode() != NM_Standalone && SourceWorld->GetNetMode() != NM_ListenServer))
 	{
 		return;
 	}
-	Intent.Arm(SourceWorld, DestinationPackage);
+	if (Intent.Arm(SourceWorld, DestinationPackage))
+	{
+		ActiveBriefing = FProximaLoadingScreenBriefing::ForDestinationPackage(DestinationPackage);
+		bFallbackBannerActive = true;
+	}
+}
+
+bool UProximaLoadingScreenSubsystem::GetActiveFallbackBanner(
+	FString& OutSectorTitle, FString& OutBriefing, FString& OutControlsHint) const
+{
+	if (!bFallbackBannerActive || ActiveBriefing.SectorTitle.IsEmpty())
+	{
+		return false;
+	}
+	OutSectorTitle = ActiveBriefing.SectorTitle;
+	OutBriefing = ActiveBriefing.BriefingLine;
+	OutControlsHint = ActiveBriefing.ControlsHint;
+	return true;
+}
+
+void UProximaLoadingScreenSubsystem::ClearFallbackBanner()
+{
+	bFallbackBannerActive = false;
+	ActiveBriefing = FProximaLoadingScreenBriefing();
 }
 
 void UProximaLoadingScreenSubsystem::HandlePreLoadMap(const FWorldContext& Context, const FString& MapName)
@@ -85,6 +144,8 @@ void UProximaLoadingScreenSubsystem::HandlePreLoadMap(const FWorldContext& Conte
 	{
 		return;
 	}
+	ActiveBriefing = FProximaLoadingScreenBriefing::ForDestinationPackage(MapName);
+	bFallbackBannerActive = true;
 	ClearPrepareCallback();
 	if (!FApp::CanEverRender() || !IsMoviePlayerEnabled() || FPlatformMisc::NumberOfCores() <= 1)
 	{
@@ -116,6 +177,10 @@ void UProximaLoadingScreenSubsystem::ClearPrepareCallback()
 void UProximaLoadingScreenSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 {
 	ClearPrepareCallback();
+	if (IsValid(LoadedWorld) && LoadedWorld->GetGameInstance() == GetGameInstance())
+	{
+		ClearFallbackBanner();
+	}
 }
 
 void UProximaLoadingScreenSubsystem::HandlePrepareLoadingScreen()
@@ -129,6 +194,15 @@ void UProximaLoadingScreenSubsystem::HandlePrepareLoadingScreen()
 	{
 		return;
 	}
+	const FText SectorText = FText::FromString(ActiveBriefing.SectorTitle.IsEmpty()
+		? FString(TEXT("SHIPBOARD SECTOR TRANSIT")) : ActiveBriefing.SectorTitle);
+	const FText BriefingText = FText::FromString(ActiveBriefing.BriefingLine.IsEmpty()
+		? FString(TEXT("Pressurizing inter-deck transfer corridor aboard Generation Ship Proxima."))
+		: ActiveBriefing.BriefingLine);
+	const FText ControlsText = FText::FromString(ActiveBriefing.ControlsHint.IsEmpty()
+		? FString(TEXT("WASD Move  |  Shift Sprint  |  C Crouch  |  Z Prone  |  E Interact  |  LMB Fire  |  R Reload  |  Tab Loot"))
+		: ActiveBriefing.ControlsHint);
+
 	FLoadingScreenAttributes Attributes;
 	Attributes.bAutoCompleteWhenLoadingCompletes = true;
 	Attributes.bWaitForManualStop = false;
@@ -136,34 +210,48 @@ void UProximaLoadingScreenSubsystem::HandlePrepareLoadingScreen()
 	Attributes.WidgetLoadingScreen =
 		SNew(SBorder)
 		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.012f, 0.020f, 0.028f, 1.0f))
-		.Padding(24.0f)
+		.BorderBackgroundColor(FLinearColor(0.010f, 0.016f, 0.022f, 1.0f))
+		.Padding(36.0f)
 		[
 			SNew(SBox)
 			.HAlign(HAlign_Center)
 			.VAlign(VAlign_Center)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 16.0f)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 8.0f)
 				[
 					SNew(STextBlock)
-					.Text(LOCTEXT("Title", "PROXIMA"))
-					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 32))
+					.Text(LOCTEXT("Title", "PROXIMA  //  GENERATION SHIP OPERATIONS"))
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 28))
 					.ColorAndOpacity(FLinearColor(0.95f, 0.63f, 0.24f, 1.0f))
 				]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 4.0f, 0.0f, 14.0f)
 				[
 					SNew(STextBlock)
-					.Text(LOCTEXT("Loading", "LOADING MAP"))
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 20))
-					.ColorAndOpacity(FLinearColor(0.92f, 0.95f, 0.94f, 1.0f))
+					.Text(SectorText)
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 22))
+					.ColorAndOpacity(FLinearColor(0.92f, 0.96f, 0.96f, 1.0f))
 				]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 12.0f, 0.0f, 0.0f)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 0.0f, 0.0f, 20.0f)
+				[
+					SNew(STextBlock)
+					.Text(BriefingText)
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 15))
+					.ColorAndOpacity(FLinearColor(0.45f, 0.80f, 0.88f, 1.0f))
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 8.0f, 0.0f, 16.0f)
+				[
+					SNew(STextBlock)
+					.Text(ControlsText)
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+					.ColorAndOpacity(FLinearColor(0.76f, 0.82f, 0.84f, 1.0f))
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 8.0f, 0.0f, 0.0f)
 				[
 					SNew(STextBlock)
 					.Text(LOCTEXT("Admission", "Map loading does not confirm raid admission."))
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
-					.ColorAndOpacity(FLinearColor(0.66f, 0.73f, 0.74f, 1.0f))
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+					.ColorAndOpacity(FLinearColor(0.56f, 0.64f, 0.66f, 1.0f))
 				]
 			]
 		];

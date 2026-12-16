@@ -32,13 +32,19 @@ struct PROXIMA_API FProximaPlayerGraphicsSettings
 
 namespace ProximaPlayerSettings
 {
+	inline constexpr float DefaultMouseSensitivity = 1.0f;
+	inline constexpr float MinMouseSensitivity = 0.1f;
+	inline constexpr float MaxMouseSensitivity = 5.0f;
+
 	PROXIMA_API FProximaPlayerGraphicsSettings Read(const UGameUserSettings& Settings);
 	// Validates the entire request before mutating Settings; does not apply or save it.
 	PROXIMA_API bool Stage(UGameUserSettings& Settings, const FProximaPlayerGraphicsSettings& Requested);
+	PROXIMA_API float ReadMouseSensitivity();
+	PROXIMA_API bool SaveMouseSensitivity(float InSensitivity, float& OutClamped);
 }
 
 /**
- * Local, machine-wide graphics preferences backed by the engine's user settings.
+ * Local, machine-wide graphics and control preferences backed by the engine's user settings.
  * The return value from ApplyAndSave means accepted, not verified persistence.
  */
 UCLASS()
@@ -48,6 +54,7 @@ class PROXIMA_API UProximaPlayerSettingsSubsystem : public UGameInstanceSubsyste
 
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Proxima|Settings")
 	bool ReadGraphicsSettings(FProximaPlayerGraphicsSettings& OutSettings) const;
@@ -55,6 +62,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Proxima|Settings")
 	bool ApplyAndSaveGraphicsSettings(const FProximaPlayerGraphicsSettings& Requested);
 
+	UFUNCTION(BlueprintPure, Category = "Proxima|Settings")
+	float GetMouseSensitivity() const { return MouseSensitivity; }
+
+	UFUNCTION(BlueprintCallable, Category = "Proxima|Settings")
+	bool SetMouseSensitivity(float InSensitivity);
+
 private:
 	UGameUserSettings* GetLocalSettings() const;
+	float MouseSensitivity = ProximaPlayerSettings::DefaultMouseSensitivity;
 };

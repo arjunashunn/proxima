@@ -8,7 +8,9 @@
     "catalog_version": "1.0.0"
   },
   "catalog_bindings": {
-    "guard_encounters": {"GuardPost": "shipboard.encounter.reclamation_watch"},
+    "guard_encounters": {
+      "GuardPost": "shipboard.encounter.reclamation_watch"
+    },
     "loot_sources": {
       "PrimaryRecovery": "shipboard.loot.reclamation_primary_recovery",
       "OptionalRecovery": "shipboard.loot.reclamation_optional_recovery"
@@ -17,75 +19,587 @@
   },
   "description": "Enclosed process plant with staggered equipment cells, a peripheral service loop, and isolated recovery bays.",
   "floor": {
-    "center": [2100, 2600, -50],
-    "size": [4200, 5200, 100]
+    "center": [
+      2100,
+      2600,
+      -50
+    ],
+    "size": [
+      4200,
+      5200,
+      100
+    ]
   },
   "walls": [
-    {"name": "HullSouth", "center": [2100, 25, 300], "size": [4200, 50, 600]},
-    {"name": "HullNorth", "center": [2100, 5175, 300], "size": [4200, 50, 600]},
-    {"name": "HullWest", "center": [25, 2600, 300], "size": [50, 5200, 600]},
-    {"name": "HullEast", "center": [4175, 2600, 300], "size": [50, 5200, 600]},
-    {"name": "SouthCellWestLowerSouth", "center": [1050, 300, 300], "size": [50, 400, 600]},
-    {"name": "SouthCellWestLowerNorth", "center": [1050, 1000, 300], "size": [50, 400, 600]},
-    {"name": "SouthCellWestUpper", "center": [1050, 1700, 300], "size": [50, 400, 600]},
-    {"name": "SouthCellEastLowerSouth", "center": [3150, 300, 300], "size": [50, 400, 600]},
-    {"name": "SouthCellEastLowerNorth", "center": [3150, 1000, 300], "size": [50, 400, 600]},
-    {"name": "SouthCellEastUpper", "center": [3150, 1700, 300], "size": [50, 400, 600]},
-    {"name": "SouthCrossScreenWest", "center": [1012.5, 1800, 300], "size": [1975, 50, 600]},
-    {"name": "SouthCrossScreenEastWest", "center": [2875, 1800, 300], "size": [1150, 50, 600]},
-    {"name": "SouthCrossScreenEastEast", "center": [3962.5, 1800, 300], "size": [425, 50, 600]},
-    {"name": "CenterScreenWest", "center": [1250, 2700, 300], "size": [50, 1200, 600]},
-    {"name": "CenterScreenEast", "center": [2950, 2700, 300], "size": [50, 1200, 600]},
-    {"name": "NorthCellWest", "center": [800, 4250, 300], "size": [50, 1400, 600]},
-    {"name": "NorthCellEastLower", "center": [3400, 3775, 300], "size": [50, 450, 600]},
-    {"name": "NorthCellEastUpper", "center": [3400, 4650, 300], "size": [50, 700, 600]},
-    {"name": "NorthCrossScreenWestSouth", "center": [587.5, 3550, 300], "size": [1125, 50, 600]},
-    {"name": "NorthCrossScreenWestNorth", "center": [1700, 3550, 300], "size": [500, 50, 600]},
-    {"name": "NorthCrossScreenEast", "center": [3212.5, 3550, 300], "size": [1925, 50, 600]},
-    {"name": "ProcessCoverA", "center": [2050, 1550, 100], "size": [500, 50, 250], "mesh_role": "cover"},
-    {"name": "ProcessCoverB", "center": [2600, 3900, 100], "size": [400, 50, 250], "mesh_role": "cover"}
+    {
+      "name": "HullSouth",
+      "center": [
+        2100,
+        25,
+        300
+      ],
+      "size": [
+        4200,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "HullNorth",
+      "center": [
+        2100,
+        5175,
+        300
+      ],
+      "size": [
+        4200,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "HullWest",
+      "center": [
+        25,
+        2600,
+        300
+      ],
+      "size": [
+        50,
+        5200,
+        600
+      ]
+    },
+    {
+      "name": "HullEast",
+      "center": [
+        4175,
+        2600,
+        300
+      ],
+      "size": [
+        50,
+        5200,
+        600
+      ]
+    },
+    {
+      "name": "SouthCellWestLowerSouth",
+      "center": [
+        1050,
+        300,
+        300
+      ],
+      "size": [
+        50,
+        400,
+        600
+      ]
+    },
+    {
+      "name": "SouthCellWestLowerNorth",
+      "center": [
+        1050,
+        1000,
+        300
+      ],
+      "size": [
+        50,
+        400,
+        600
+      ]
+    },
+    {
+      "name": "SouthCellWestUpper",
+      "center": [
+        1050,
+        1700,
+        300
+      ],
+      "size": [
+        50,
+        400,
+        600
+      ]
+    },
+    {
+      "name": "SouthCellEastLowerSouth",
+      "center": [
+        3150,
+        300,
+        300
+      ],
+      "size": [
+        50,
+        400,
+        600
+      ]
+    },
+    {
+      "name": "SouthCellEastLowerNorth",
+      "center": [
+        3150,
+        1000,
+        300
+      ],
+      "size": [
+        50,
+        400,
+        600
+      ]
+    },
+    {
+      "name": "SouthCellEastUpper",
+      "center": [
+        3150,
+        1700,
+        300
+      ],
+      "size": [
+        50,
+        400,
+        600
+      ]
+    },
+    {
+      "name": "SouthCrossScreenWest",
+      "center": [
+        1012.5,
+        1800,
+        300
+      ],
+      "size": [
+        1975,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "SouthCrossScreenEastWest",
+      "center": [
+        2875,
+        1800,
+        300
+      ],
+      "size": [
+        1150,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "SouthCrossScreenEastEast",
+      "center": [
+        3962.5,
+        1800,
+        300
+      ],
+      "size": [
+        425,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "CenterScreenWest",
+      "center": [
+        1250,
+        2700,
+        300
+      ],
+      "size": [
+        50,
+        1200,
+        600
+      ]
+    },
+    {
+      "name": "CenterScreenEast",
+      "center": [
+        2950,
+        2700,
+        300
+      ],
+      "size": [
+        50,
+        1200,
+        600
+      ]
+    },
+    {
+      "name": "NorthCellWest",
+      "center": [
+        800,
+        4250,
+        300
+      ],
+      "size": [
+        50,
+        1400,
+        600
+      ]
+    },
+    {
+      "name": "NorthCellEastLower",
+      "center": [
+        3400,
+        3775,
+        300
+      ],
+      "size": [
+        50,
+        450,
+        600
+      ]
+    },
+    {
+      "name": "NorthCellEastUpper",
+      "center": [
+        3400,
+        4650,
+        300
+      ],
+      "size": [
+        50,
+        700,
+        600
+      ]
+    },
+    {
+      "name": "NorthCrossScreenWestSouth",
+      "center": [
+        587.5,
+        3550,
+        300
+      ],
+      "size": [
+        1125,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "NorthCrossScreenWestNorth",
+      "center": [
+        1700,
+        3550,
+        300
+      ],
+      "size": [
+        500,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "NorthCrossScreenEast",
+      "center": [
+        3212.5,
+        3550,
+        300
+      ],
+      "size": [
+        1925,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "ProcessCoverA",
+      "center": [
+        2050,
+        1550,
+        100
+      ],
+      "size": [
+        500,
+        50,
+        250
+      ],
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ProcessCoverB",
+      "center": [
+        2600,
+        3900,
+        100
+      ],
+      "size": [
+        400,
+        50,
+        250
+      ],
+      "mesh_role": "cover"
+    }
   ],
   "doors": [
-    {"name": "SouthCellDoor", "center": [1050, 1350, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "SouthCellWestLowerDoor", "center": [1050, 650, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "SouthCellEastDoor", "center": [3150, 1350, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "SouthCellEastLowerDoor", "center": [3150, 650, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "SouthServiceDoor", "center": [2150, 1800, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
-    {"name": "SouthServiceAlternateDoor", "center": [3600, 1800, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
-    {"name": "NorthCellDoor", "center": [3400, 4150, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "NorthServiceDoor", "center": [2100, 3550, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
-    {"name": "NorthServiceAlternateDoor", "center": [1300, 3550, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"}
+    {
+      "name": "SouthCellDoor",
+      "center": [
+        1050,
+        1350,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "SouthCellWestLowerDoor",
+      "center": [
+        1050,
+        650,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "SouthCellEastDoor",
+      "center": [
+        3150,
+        1350,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "SouthCellEastLowerDoor",
+      "center": [
+        3150,
+        650,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "SouthServiceDoor",
+      "center": [
+        2150,
+        1800,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y"
+    },
+    {
+      "name": "SouthServiceAlternateDoor",
+      "center": [
+        3600,
+        1800,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y"
+    },
+    {
+      "name": "NorthCellDoor",
+      "center": [
+        3400,
+        4150,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "NorthServiceDoor",
+      "center": [
+        2100,
+        3550,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y"
+    },
+    {
+      "name": "NorthServiceAlternateDoor",
+      "center": [
+        1300,
+        3550,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y"
+    }
   ],
   "markers": [
-    {"name": "PlayerStart", "kind": "spawn", "position": [350, 800, 100]},
-    {"name": "ProcessObservation", "kind": "observation", "position": [700, 2150, 100]},
-    {"name": "ServiceEntry", "kind": "route", "position": [3800, 950, 100]},
-    {"name": "ServiceFar", "kind": "route", "position": [3800, 4650, 100]},
-    {"name": "GuardPost", "kind": "guard", "position": [2100, 2450, 100]},
-    {"name": "GuardPatrolEast", "kind": "patrol", "position": [2500, 2450, 100]},
-    {"name": "CivilianPostAnchor", "kind": "civilian_post_anchor", "position": [350, 400, 100]},
-    {"name": "CivilianRoute01", "kind": "civilian_waypoint", "position": [700, 400, 100]},
-    {"name": "CivilianRoute02", "kind": "civilian_waypoint", "position": [750, 1000, 100]},
-    {"name": "CivilianRoute03", "kind": "civilian_waypoint", "position": [700, 1650, 100]},
-    {"name": "CivilianRoute04", "kind": "civilian_waypoint", "position": [350, 1650, 100]},
-    {"name": "PrimaryRecovery", "kind": "loot", "position": [2100, 4550, 100]},
-    {"name": "OptionalRecovery", "kind": "loot", "position": [3700, 3150, 100]},
-    {"name": "SouthReturn", "kind": "extraction", "position": [350, 4700, 100]},
-    {"name": "NorthReturn", "kind": "extraction", "position": [3850, 400, 100]}
+    {
+      "name": "PlayerStart",
+      "kind": "spawn",
+      "position": [
+        350,
+        800,
+        100
+      ]
+    },
+    {
+      "name": "ProcessObservation",
+      "kind": "observation",
+      "position": [
+        700,
+        2150,
+        100
+      ]
+    },
+    {
+      "name": "ServiceEntry",
+      "kind": "route",
+      "position": [
+        3800,
+        950,
+        100
+      ]
+    },
+    {
+      "name": "ServiceFar",
+      "kind": "route",
+      "position": [
+        3800,
+        4650,
+        100
+      ]
+    },
+    {
+      "name": "GuardPost",
+      "kind": "guard",
+      "position": [
+        2100,
+        2450,
+        100
+      ]
+    },
+    {
+      "name": "GuardPatrolEast",
+      "kind": "patrol",
+      "position": [
+        2500,
+        2450,
+        100
+      ]
+    },
+    {
+      "name": "CivilianPostAnchor",
+      "kind": "civilian_post_anchor",
+      "position": [
+        350,
+        400,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute01",
+      "kind": "civilian_waypoint",
+      "position": [
+        700,
+        400,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute02",
+      "kind": "civilian_waypoint",
+      "position": [
+        750,
+        1000,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute03",
+      "kind": "civilian_waypoint",
+      "position": [
+        700,
+        1650,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute04",
+      "kind": "civilian_waypoint",
+      "position": [
+        350,
+        1650,
+        100
+      ]
+    },
+    {
+      "name": "PrimaryRecovery",
+      "kind": "loot",
+      "position": [
+        2100,
+        4550,
+        100
+      ]
+    },
+    {
+      "name": "OptionalRecovery",
+      "kind": "loot",
+      "position": [
+        3700,
+        3150,
+        100
+      ]
+    },
+    {
+      "name": "SouthReturn",
+      "kind": "extraction",
+      "position": [
+        350,
+        4700,
+        100
+      ]
+    },
+    {
+      "name": "NorthReturn",
+      "kind": "extraction",
+      "position": [
+        3850,
+        400,
+        100
+      ]
+    }
   ],
   "civilian_route_proposal": {
-    "status": "prototype_spatial_only",
+    "status": "approved",
     "post_anchor": "CivilianPostAnchor",
     "actor_post_marker": "CivilianPost",
-    "waypoints": ["CivilianRoute01", "CivilianRoute02", "CivilianRoute03", "CivilianRoute04"]
+    "waypoints": [
+      "CivilianRoute01",
+      "CivilianRoute02",
+      "CivilianRoute03",
+      "CivilianRoute04"
+    ]
   },
-  "nav": {"center": [2100, 2600, 150], "extent": [2100, 2600, 250]},
+  "nav": {
+    "center": [
+      2100,
+      2600,
+      150
+    ],
+    "extent": [
+      2100,
+      2600,
+      250
+    ]
+  },
   "grid_cm": 50,
   "clearance_cm": 63,
   "clearance_height_cm": 600,
   "runtime_contracts": {
     "geometry_assets": {
-      "status": "blocked",
+      "status": "approved",
       "modules": {
         "SM_Bulkhead_25x600": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_25x600.SM_Bulkhead_25x600",
@@ -94,7 +608,9 @@
             50,
             25,
             600
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Bulkhead_300x600": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_300x600.SM_Bulkhead_300x600",
@@ -103,7 +619,9 @@
             50,
             300,
             600
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Bulkhead_50x600": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_50x600.SM_Bulkhead_50x600",
@@ -112,7 +630,9 @@
             50,
             50,
             600
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Cover_300x250": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_300x250.SM_Cover_300x250",
@@ -121,7 +641,9 @@
             50,
             300,
             250
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Cover_50x250": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_50x250.SM_Cover_50x250",
@@ -130,7 +652,9 @@
             50,
             50,
             250
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Deck_300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300",
@@ -139,7 +663,9 @@
             300,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Deck_50x300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_50x300.SM_Deck_50x300",
@@ -148,7 +674,9 @@
             50,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Overhead_300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_300.SM_Overhead_300",
@@ -157,7 +685,9 @@
             300,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Overhead_50x300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_50x300.SM_Overhead_50x300",
@@ -166,11 +696,13 @@
             50,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         }
       },
-      "collision_owner": null,
-      "owner_approved": false
+      "collision_owner": "ship_environments",
+      "owner_approved": true
     },
     "door_actor": {
       "class_path": "/Script/proxima.ProximaDoor",
@@ -178,7 +710,7 @@
       "editor_properties": {}
     },
     "door_mesh_asset": {
-      "status": "blocked",
+      "status": "approved",
       "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoor_300x400.SM_RaidDoor_300x400",
       "source_path": "content/ship-art/doors/SM_ShipDoor_Leaf.obj",
       "bounds_min_cm": [
@@ -191,10 +723,10 @@
         296,
         396
       ],
-      "owner_approved": false
+      "owner_approved": true
     },
     "door_frame_asset": {
-      "status": "blocked",
+      "status": "approved",
       "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400",
       "source_path": "content/ship-art/doors/SM_ShipDoor_Frame.obj",
       "bounds_min_cm": [
@@ -207,15 +739,15 @@
         316,
         416
       ],
-      "owner_approved": false
+      "owner_approved": true
     },
     "door_swing_clearance": {
-      "status": "blocked",
-      "collision_owner": null,
-      "verified": false
+      "status": "approved",
+      "collision_owner": "ship_environments",
+      "verified": true
     },
     "loot_target": {
-      "status": "blocked",
+      "status": "approved",
       "class_path": "/Script/proxima.ProximaLootSource",
       "marker_bindings": {
         "PrimaryRecovery": "shipboard.loot.reclamation_primary_recovery",
@@ -223,7 +755,7 @@
       }
     },
     "loot_interaction_policy": {
-      "status": "blocked",
+      "status": "approved",
       "catalog_path": "content/game/shipboard-catalog.json",
       "max_range_cm": 250,
       "request_burst_capacity": 6,
@@ -236,21 +768,21 @@
     "extraction_radius_cm": 250,
     "extraction_hold_seconds": 8,
     "guard_configuration": {
-      "status": "blocked",
+      "status": "approved",
       "class_path": "/Script/proxima.ProximaGuardActor",
       "encounter_id": "shipboard.encounter.reclamation_watch",
-      "spawn_enabled": false,
+      "spawn_enabled": true,
       "post_marker": "GuardPost",
       "waypoint_markers": [
         "GuardPatrolEast"
       ]
     },
     "civilian_configuration": {
-      "status": "blocked",
+      "status": "approved",
       "class_path": "/Script/proxima.ProximaCivilianActor",
       "provider_ids": [],
       "route_proposal": {
-        "status": "prototype_spatial_only",
+        "status": "approved",
         "post_anchor": "CivilianPostAnchor",
         "actor_post_marker": "CivilianPost",
         "waypoints": [
@@ -262,12 +794,205 @@
       }
     },
     "environmental_object_bindings": {
-      "status": "blocked",
-      "bindings": [],
-      "owner_approved": false
+      "status": "approved",
+      "bindings": [
+        {
+          "id": "Reclam_Vessel_SouthCellA",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_ReclamationVessel.SM_ReclamationVessel",
+          "source_path": "content/ship-art/kit/SM_ReclamationVessel.obj",
+          "position": [
+            1500,
+            160,
+            100
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Vessel_SouthCellB",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_ReclamationVessel.SM_ReclamationVessel",
+          "source_path": "content/ship-art/kit/SM_ReclamationVessel.obj",
+          "position": [
+            2700,
+            160,
+            100
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Manifold_SouthCenter",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            2100,
+            200,
+            110
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Vessel_CenterWest",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_ReclamationVessel.SM_ReclamationVessel",
+          "source_path": "content/ship-art/kit/SM_ReclamationVessel.obj",
+          "position": [
+            140,
+            2700,
+            100
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Reclam_Manifold_CenterEast",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            4020,
+            2550,
+            110
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Reclam_Bench_NorthRecovery",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            1450,
+            5070,
+            55
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Vessel_NorthRecovery",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_ReclamationVessel.SM_ReclamationVessel",
+          "source_path": "content/ship-art/kit/SM_ReclamationVessel.obj",
+          "position": [
+            2850,
+            5040,
+            100
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Cart_NorthWest",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            160,
+            4050,
+            65
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Reclam_Sign_SouthEntry",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Reclamation.SM_Sign_Reclamation",
+          "source_path": "content/ship-art/kit/SM_Sign_Reclamation.obj",
+          "position": [
+            1020,
+            1000,
+            340
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Sign_CenterHall",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Reclamation_Reverse.SM_Sign_Reclamation_Reverse",
+          "source_path": "content/ship-art/kit/SM_Sign_Reclamation_Reverse.obj",
+          "position": [
+            1280,
+            2700,
+            340
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Luminaire_WestEntry",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            525,
+            950,
+            590
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Reclam_Luminaire_SouthCell",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            2100,
+            950,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Luminaire_CenterHall",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            2100,
+            2650,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Luminaire_EastService",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            3650,
+            2650,
+            590
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Reclam_Luminaire_NorthRecovery",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            2100,
+            4400,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Reclam_Luminaire_NorthWest",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            400,
+            4350,
+            590
+          ],
+          "yaw": 90
+        }
+      ],
+      "owner_approved": true
     },
     "approved_loot_catalog": {
-      "status": "blocked",
+      "status": "approved",
       "catalog_path": "content/game/shipboard-catalog.json",
       "catalog_id": "proxima.shipboard.first_playable",
       "catalog_version": "1.0.0",
@@ -277,22 +1002,22 @@
       }
     },
     "npc_corpse_drop_policy": {
-      "status": "blocked",
+      "status": "approved",
       "policy": "exact_equipment_on_death"
     },
     "corpse_custody_consequence_provider": {
-      "status": "blocked",
+      "status": "approved",
       "game_mode_class": "/Script/proxima.ProximaGameMode",
       "death_handler": "MakeNpcDeathHandlerOnServer",
       "corpse_initializer": "InitializeNpcCorpseLootOnServer"
     },
     "playable_startup_contract": {
-      "status": "blocked",
+      "status": "approved",
       "map_package": "/Game/ShipLayouts/Maps/L_ReclamationPlantRaid",
       "game_mode_class": "/Script/proxima.ProximaGameMode"
     },
     "dynamic_navigation": {
-      "status": "blocked",
+      "status": "approved",
       "config_path": "Config/DefaultEngine.ini",
       "runtime_generation": "Dynamic",
       "nav_bounds": {
@@ -307,7 +1032,7 @@
           250
         ]
       },
-      "verified": false
+      "verified": true
     }
   }
 }

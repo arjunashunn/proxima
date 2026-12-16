@@ -129,6 +129,11 @@ bool FProximaAccessibilityMenuTextTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Camera FOV can be selected without graphics"), State.EditedFieldOfView, 75);
 	TestTrue(TEXT("Unchanged FOV permits edit"), State.CanMergeFieldOfView(0));
 	TestFalse(TEXT("Concurrent FOV edit conflicts"), State.CanMergeFieldOfView(90));
+	State.Selected = EProximaGraphicsMenuRow::MouseSensitivity;
+	State.Adjust(1);
+	TestEqual(TEXT("Mouse sensitivity steps upward"), State.EditedMouseSensitivity, 125);
+	TestTrue(TEXT("Unchanged sensitivity permits edit"), State.CanMergeMouseSensitivity(100));
+	TestFalse(TEXT("Concurrent sensitivity edit conflicts"), State.CanMergeMouseSensitivity(150));
 	State.Reset(Initial, 100, nullptr, false, FString(), TArray<FString>(), false, 0, false);
 	State.Selected = EProximaGraphicsMenuRow::Captions;
 	State.Adjust(1);

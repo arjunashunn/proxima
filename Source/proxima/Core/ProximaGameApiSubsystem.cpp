@@ -376,6 +376,66 @@ bool UProximaGameApiSubsystem::GetProfileSecurityIncidents(
 		ECredentialScope::Player, MoveTemp(Completion), OutFailureReason);
 }
 
+bool UProximaGameApiSubsystem::TryDecodeSecurityProbation(
+	const TSharedPtr<FJsonObject>& Body,
+	FProximaSecurityProbationState& OutState)
+{
+	OutState = FProximaSecurityProbationState();
+	if (!Body.IsValid())
+	{
+		return false;
+	}
+
+	const TSharedPtr<FJsonObject>* ProbationObject = nullptr;
+	if (!Body->TryGetObjectField(TEXT("security_probation"), ProbationObject) || !ProbationObject || !ProbationObject->IsValid())
+	{
+		if (!Body->TryGetObjectField(TEXT("probation"), ProbationObject) || !ProbationObject || !ProbationObject->IsValid())
+		{
+			return false;
+		}
+	}
+
+	const TSharedPtr<FJsonObject>& Probation = *ProbationObject;
+	bool bActive = false;
+	if (Probation->TryGetBoolField(TEXT("active"), bActive))
+	{
+		OutState.bActive = bActive;
+	}
+	if (Probation->TryGetStringField(TEXT("status"), OutState.Status))
+	{
+		if (!Probation->HasTypedField<EJson::Boolean>(TEXT("active")))
+		{
+			OutState.bActive = OutState.Status.Equals(TEXT("ACTIVE"), ESearchCase::IgnoreCase);
+		}
+	}
+	Probation->TryGetStringField(TEXT("consequence_id"), OutState.ConsequenceId);
+	Probation->TryGetStringField(TEXT("effect"), OutState.Effect);
+	if (!Probation->TryGetStringField(TEXT("recovery_requirement"), OutState.RecoveryRequirement))
+	{
+		Probation->TryGetStringField(TEXT("recovery_condition"), OutState.RecoveryRequirement);
+	}
+	return true;
+}
+
+bool UProximaGameApiSubsystem::TryDecodeMissionAvailability(
+	const TSharedPtr<FJsonObject>& MissionObject,
+	FProximaMissionAvailability& OutAvailability)
+{
+	OutAvailability = FProximaMissionAvailability();
+	if (!MissionObject.IsValid() || !MissionObject->TryGetStringField(TEXT("mission_id"), OutAvailability.MissionId) ||
+		OutAvailability.MissionId.IsEmpty())
+	{
+		return false;
+	}
+	bool bAvailable = true;
+	if (MissionObject->TryGetBoolField(TEXT("available"), bAvailable))
+	{
+		OutAvailability.bAvailable = bAvailable;
+	}
+	MissionObject->TryGetStringField(TEXT("unavailable_reason"), OutAvailability.UnavailableReason);
+	return true;
+}
+
 bool UProximaGameApiSubsystem::AcceptMission(
 	const FString& MissionId,
 	const FString& ExpectedAccountId,

@@ -1508,8 +1508,18 @@ bool UProximaInventoryComponent::ReserveAmmo(const FName DefinitionId, const int
 bool UProximaInventoryComponent::CommitAmmoReservation(const FGuid& OperationId, int32& OutCommittedQuantity)
 {
     OutCommittedQuantity = 0;
+    if (AuthenticatedParticipantId.IsValid())
+    {
+        return false;
+    }
+    return CommitVerifiedAmmoReservationOnServer(OperationId, OutCommittedQuantity);
+}
+
+bool UProximaInventoryComponent::CommitVerifiedAmmoReservationOnServer(const FGuid& OperationId, int32& OutCommittedQuantity)
+{
+    OutCommittedQuantity = 0;
     if (!IsInGameThread() || !GetOwner() || !GetOwner()->HasAuthority() || bTransferInProgress ||
-        HasOwnedInventoryFence(GetOwner()) || AuthenticatedParticipantId.IsValid())
+        HasOwnedInventoryFence(GetOwner()))
     {
         return false;
     }
@@ -1593,6 +1603,108 @@ bool UProximaInventoryComponent::CommitAmmoReservation(const FGuid& OperationId,
         PublishOrDefer(Weak.Get());
     }
     return bCommitted;
+}
+
+bool UProximaInventoryComponent::ConsumeVerifiedItemQuantityOnServer(
+    const FName DefinitionId, const int32 RequestedQuantity, int32& OutConsumedQuantity)
+{
+    OutConsumedQuantity = 0;
+    if (!IsInGameThread() || !GetOwner() || !GetOwner()->HasAuthority() || bTransferInProgress ||
+        HasOwnedInventoryFence(GetOwner()) || DefinitionId.IsNone() || RequestedQuantity <= 0)
+    {
+        return false;
+    }
+
+    const AActor* Participant = GetOwner();
+    int64 Available = 0;
+    for (const UProximaInventoryContainerComponent* Container : Containers)
+    {
+        if (IsValid(Container) && !Container->IsLootClaimOnly() && Container->CanMutateContent() &&
+            Container->CanParticipantAccess(Participant))
+        {
+            for (const FProximaInventoryItem& Item : Container->Items)
+            {
+                if (Item.DefinitionId == DefinitionId)
+                {
+                    Available = FMath::Min<int64>(MAX_int32, Available + Item.Quantity);
+                }
+            }
+        }
+    }
+    if (Available < RequestedQuantity)
+    {
+        return false;
+    }
+
+    int32 Remaining = RequestedQuantity;
+    TArray<TWeakObjectPtr<UProximaInventoryContainerComponent>> Mutated;
+    for (UProximaInventoryContainerComponent* Container : Containers)
+    {
+        if (!IsValid(Container) || Container->IsLootClaimOnly() || !Container->CanMutateContent() ||
+            !Container->CanParticipantAccess(Participant))
+        {
+            continue;
+        }
+        bool bTouched = false;
+        for (int32 Index = Container->Items.Num() - 1; Index >= 0 && Remaining > 0; --Index)
+        {
+            FProximaInventoryItem& Item = Container->Items[Index];
+            if (Item.DefinitionId != DefinitionId)
+            {
+                continue;
+            }
+            const int32 Removed = FMath::Min(Item.Quantity, Remaining);
+            Item.Quantity -= Removed;
+            Remaining -= Removed;
+            if (Item.Quantity == 0)
+            {
+                Container->Items.RemoveAt(Index);
+            }
+            ++Container->StateVersion;
+            bTouched = true;
+        }
+        if (bTouched)
+        {
+            Container->MarkContentMutated();
+            Mutated.AddUnique(Container);
+            Container->GetOwner()->ForceNetUpdate();
+        }
+    }
+
+    const bool bConsumed = Remaining == 0;
+    if (bConsumed)
+    {
+        OutConsumedQuantity = RequestedQuantity;
+    }
+    for (const TWeakObjectPtr<UProximaInventoryContainerComponent>& Weak : Mutated)
+    {
+        PublishOrDefer(Weak.Get());
+    }
+    return bConsumed;
+}
+
+int32 UProximaInventoryComponent::GetAccessibleItemQuantity(const FName DefinitionId) const
+{
+    if (DefinitionId.IsNone() || !IsValid(GetOwner()))
+    {
+        return 0;
+    }
+    const AActor* Participant = GetOwner();
+    int64 Total = 0;
+    for (const UProximaInventoryContainerComponent* Container : Containers)
+    {
+        if (IsValid(Container) && !Container->IsLootClaimOnly() && Container->CanParticipantAccess(Participant))
+        {
+            for (const FProximaInventoryItem& Item : Container->Items)
+            {
+                if (Item.DefinitionId == DefinitionId)
+                {
+                    Total = FMath::Min<int64>(MAX_int32, Total + Item.Quantity);
+                }
+            }
+        }
+    }
+    return static_cast<int32>(Total);
 }
 
 void UProximaInventoryComponent::PublishOrDefer(UProximaInventoryContainerComponent* Container)

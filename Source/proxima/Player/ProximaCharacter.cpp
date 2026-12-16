@@ -1,14 +1,21 @@
 #include "Player/ProximaCharacter.h"
 
 #include "Accessibility/ProximaAccessibilitySettings.h"
+#include "AI/ProximaCivilianActor.h"
+#include "AI/ProximaGuardActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Components/InputComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputCoreTypes.h"
@@ -21,9 +28,11 @@
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Inventory/ProximaInventoryComponent.h"
 #include "Loot/ProximaLootSource.h"
+#include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/ProximaInputConfig.h"
 #include "Player/ProximaCharacterMovement.h"
+#include "Player/ProximaPlayerSettingsSubsystem.h"
 #include "Player/ProximaThreatWarningComponent.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameMode.h"
@@ -31,9 +40,19 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogProximaPlayer, Log, All);
 
+namespace
+{
+	const FVector FirstPersonWeaponBaseLocation(38.0f, 16.0f, -15.0f);
+	const TCHAR* FirstPersonWeaponPackagePath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine");
+	const TCHAR* FirstPersonWeaponAssetPath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine.SM_PressureRivetCarbine");
+	const FName MedicalSealPatchDefinitionId(TEXT("shipboard.medical.seal_patch"));
+	constexpr float MedicalSealPatchHealAmount = 35.0f;
+}
+
 AProximaCharacter::AProximaCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UProximaCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
+	PrimaryActorTick.bCanEverTick = true;
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationRoll = false;
@@ -42,6 +61,38 @@ AProximaCharacter::AProximaCharacter(const FObjectInitializer& ObjectInitializer
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
 	FirstPersonCamera->SetRelativeLocation(FVector::ZeroVector);
 	FirstPersonCamera->bUsePawnControlRotation = true;
+
+	FirstPersonWeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonWeaponMesh"));
+	FirstPersonWeaponMesh->SetupAttachment(FirstPersonCamera);
+	FirstPersonWeaponMesh->SetRelativeLocation(FirstPersonWeaponBaseLocation);
+	FirstPersonWeaponMesh->SetOnlyOwnerSee(true);
+	FirstPersonWeaponMesh->SetCastShadow(false);
+	FirstPersonWeaponMesh->bCastDynamicShadow = false;
+	FirstPersonWeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FirstPersonWeaponMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	FirstPersonWeaponMesh->SetCanEverAffectNavigation(false);
+	FirstPersonWeaponMesh->SetVisibility(false, true);
+
+	MuzzleFlashLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("MuzzleFlashLight"));
+	MuzzleFlashLight->SetupAttachment(FirstPersonWeaponMesh);
+	MuzzleFlashLight->SetRelativeLocation(FVector(35.0f, 0.0f, 5.0f));
+	MuzzleFlashLight->SetIntensity(4500.0f);
+	MuzzleFlashLight->SetAttenuationRadius(350.0f);
+	MuzzleFlashLight->SetLightColor(FLinearColor(1.0f, 0.72f, 0.35f));
+	MuzzleFlashLight->SetCastShadows(false);
+	MuzzleFlashLight->SetVisibility(false);
+
+	HandlampLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HandlampLight"));
+	HandlampLight->SetupAttachment(FirstPersonCamera);
+	HandlampLight->SetRelativeLocation(FVector(12.0f, -10.0f, -6.0f));
+	HandlampLight->SetIntensity(6500.0f);
+	HandlampLight->SetAttenuationRadius(2600.0f);
+	HandlampLight->SetInnerConeAngle(14.0f);
+	HandlampLight->SetOuterConeAngle(28.0f);
+	HandlampLight->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
+	HandlampLight->SetVolumetricScatteringIntensity(1.5f);
+	HandlampLight->SetCastShadows(true);
+	HandlampLight->SetVisibility(false);
 
 	StandingCapsuleRadius = GetCapsuleComponent()->GetUnscaledCapsuleRadius();
 	StandingCapsuleHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
@@ -201,12 +252,224 @@ bool AProximaCharacter::HasSafeAuthoritativePlacementAt(const FVector& Position,
 	return ResolveViewOriginAt(Position, ViewOrigin);
 }
 
+void AProximaCharacter::Tick(const float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UpdateFirstPersonWeaponPresentation(DeltaTime);
+}
+
+void AProximaCharacter::EnsureFirstPersonWeaponMeshLoaded()
+{
+	if (bAttemptedWeaponMeshLoad || IsRunningDedicatedServer() || !IsValid(FirstPersonWeaponMesh) ||
+		FirstPersonWeaponMesh->GetStaticMesh() != nullptr)
+	{
+		return;
+	}
+	bAttemptedWeaponMeshLoad = true;
+	if (FPackageName::DoesPackageExist(FirstPersonWeaponPackagePath))
+	{
+		if (UStaticMesh* MeshAsset = LoadObject<UStaticMesh>(nullptr, FirstPersonWeaponAssetPath))
+		{
+			FirstPersonWeaponMesh->SetStaticMesh(MeshAsset);
+		}
+	}
+}
+
+void AProximaCharacter::UpdateFirstPersonWeaponPresentation(const float DeltaTime)
+{
+	if (IsRunningDedicatedServer() || !IsValid(FirstPersonWeaponMesh))
+	{
+		return;
+	}
+
+	const bool bLocalLiving = IsLocallyControlled() && (!HealthComponent || !HealthComponent->IsEliminated());
+	const EProximaWeaponState WeaponState = WeaponComponent ? WeaponComponent->GetWeaponState() : EProximaWeaponState::Unconfigured;
+	const bool bShouldShowWeapon = bLocalLiving &&
+		(WeaponState == EProximaWeaponState::Ready || WeaponState == EProximaWeaponState::Reloading);
+
+	if (bShouldShowWeapon)
+	{
+		EnsureFirstPersonWeaponMeshLoaded();
+	}
+	const bool bHasMesh = FirstPersonWeaponMesh->GetStaticMesh() != nullptr;
+	if (FirstPersonWeaponMesh->IsVisible() != (bShouldShowWeapon && bHasMesh))
+	{
+		FirstPersonWeaponMesh->SetVisibility(bShouldShowWeapon && bHasMesh, false);
+	}
+
+	if (!bLocalLiving)
+	{
+		if (IsValid(MuzzleFlashLight) && MuzzleFlashLight->IsVisible())
+		{
+			MuzzleFlashLight->SetVisibility(false);
+		}
+		MuzzleFlashRemainingSeconds = 0.0f;
+		return;
+	}
+
+	const float ClampedDelta = FMath::Clamp(DeltaTime, 0.0f, 0.1f);
+	WeaponRecoilOffset = FMath::FInterpTo(WeaponRecoilOffset, 0.0f, ClampedDelta, 14.0f);
+	WeaponRecoilPitch = FMath::FInterpTo(WeaponRecoilPitch, 0.0f, ClampedDelta, 14.0f);
+	const float TargetReloadDip = WeaponState == EProximaWeaponState::Reloading ? 1.0f : 0.0f;
+	WeaponReloadDipAlpha = FMath::FInterpTo(WeaponReloadDipAlpha, TargetReloadDip, ClampedDelta, 8.0f);
+
+	const FVector AnimatedLocation = FirstPersonWeaponBaseLocation +
+		FVector(-WeaponRecoilOffset, 0.0f, -8.0f * WeaponReloadDipAlpha);
+	const FRotator AnimatedRotation(WeaponRecoilPitch - 24.0f * WeaponReloadDipAlpha, 0.0f, -10.0f * WeaponReloadDipAlpha);
+	FirstPersonWeaponMesh->SetRelativeLocationAndRotation(AnimatedLocation, AnimatedRotation);
+
+	if (MuzzleFlashRemainingSeconds > 0.0f)
+	{
+		MuzzleFlashRemainingSeconds -= ClampedDelta;
+		if (MuzzleFlashRemainingSeconds <= 0.0f && IsValid(MuzzleFlashLight))
+		{
+			MuzzleFlashRemainingSeconds = 0.0f;
+			MuzzleFlashLight->SetVisibility(false);
+		}
+	}
+}
+
+void AProximaCharacter::HandleWeaponActionResolved(const FGuid RequestId, const FName Result)
+{
+	if (IsRunningDedicatedServer() || !IsLocallyControlled())
+	{
+		return;
+	}
+	if (Result == FName(TEXT("Accepted")))
+	{
+		WeaponRecoilOffset = 8.0f;
+		WeaponRecoilPitch = 4.0f;
+		MuzzleFlashRemainingSeconds = 0.06f;
+		if (IsValid(MuzzleFlashLight))
+		{
+			MuzzleFlashLight->SetVisibility(true);
+		}
+	}
+}
+
+int32 AProximaCharacter::GetReserveAmmoCount() const
+{
+	if (!IsValid(InventoryComponent) || !IsValid(WeaponComponent))
+	{
+		return 0;
+	}
+	return InventoryComponent->GetAccessibleItemQuantity(WeaponComponent->GetAmmoDefinitionId());
+}
+
+int32 AProximaCharacter::GetMedicalPatchCount() const
+{
+	if (!IsValid(InventoryComponent))
+	{
+		return 0;
+	}
+	return InventoryComponent->GetAccessibleItemQuantity(MedicalSealPatchDefinitionId);
+}
+
+void AProximaCharacter::ToggleHandlamp()
+{
+	if (HealthComponent && HealthComponent->IsEliminated())
+	{
+		bHandlampActive = false;
+	}
+	else
+	{
+		bHandlampActive = !bHandlampActive;
+	}
+	if (IsValid(HandlampLight))
+	{
+		HandlampLight->SetVisibility(bHandlampActive);
+	}
+}
+
+float AProximaCharacter::ResolveMouseSensitivity() const
+{
+	if (const UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (const UProximaPlayerSettingsSubsystem* Settings = GameInstance->GetSubsystem<UProximaPlayerSettingsSubsystem>())
+		{
+			return FMath::Clamp(Settings->GetMouseSensitivity(),
+				ProximaPlayerSettings::MinMouseSensitivity, ProximaPlayerSettings::MaxMouseSensitivity);
+		}
+	}
+	return ProximaPlayerSettings::DefaultMouseSensitivity;
+}
+
+bool AProximaCharacter::IsViewPenetratingSolidWorldGeometry() const
+{
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const UWorld* World = GetWorld();
+	if (!IsValid(Capsule) || !Capsule->IsRegistered() || !World || !World->GetPhysicsScene())
+	{
+		return false;
+	}
+	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	const float Scale = Capsule->GetShapeScale();
+	constexpr float Clearance = 5.0f;
+	const FVector Center = Capsule->GetComponentLocation();
+	if (Center.ContainsNaN() || !FMath::IsFinite(HalfHeight) || !FMath::IsFinite(Scale) ||
+		Scale <= 0.0f || HalfHeight < Clearance)
+	{
+		return false;
+	}
+	const float HeightAboveFeet = MovementStance == EProximaPlayerStance::Standing ? 160.0f :
+		MovementStance == EProximaPlayerStance::Crouched ? 105.0f : 50.0f;
+	const float Offset = FMath::Clamp(HeightAboveFeet * Scale - HalfHeight, -HalfHeight + Clearance, HalfHeight - Clearance);
+	const FVector Desired = Center + FVector(0.0f, 0.0f, Offset);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ProximaSolidWorldClearance), false, this);
+	const FCollisionShape Shape = FCollisionShape::MakeSphere(Clearance);
+
+	auto CheckChannel = [&](const ECollisionChannel Channel) -> bool
+	{
+		FCollisionQueryParams ChannelParams = Params;
+		for (int32 Ignored = 0; Ignored < 32; ++Ignored)
+		{
+			FHitResult Hit;
+			if (!World->SweepSingleByChannel(Hit, Center, Desired, FQuat::Identity, Channel, Shape, ChannelParams))
+			{
+				return false;
+			}
+			const AActor* HitActor = Hit.GetActor();
+			if (const AProximaLootSource* Loot = Cast<AProximaLootSource>(HitActor);
+				IsValid(Loot) && Hit.GetComponent() == Loot->GetLootInteractionCollision())
+			{
+				ChannelParams.AddIgnoredComponent(Hit.GetComponent());
+				continue;
+			}
+			if (IsValid(HitActor) && (HitActor->IsA<AProximaCivilianActor>() || HitActor->IsA<AProximaGuardActor>()))
+			{
+				ChannelParams.AddIgnoredActor(HitActor);
+				continue;
+			}
+			return Hit.bStartPenetrating;
+		}
+		return false;
+	};
+
+	return CheckChannel(ECC_Camera) || CheckChannel(ECC_Visibility);
+}
+
 void AProximaCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
 	FVector Origin;
 	const bool bResolved = ResolveTrustedViewOrigin(Origin);
-	OutResult.Location = bResolved ? Origin : GetActorLocation();
+	if (bResolved)
+	{
+		OutResult.Location = Origin;
+	}
+	else if (const UCapsuleComponent* Capsule = GetCapsuleComponent(); IsValid(Capsule))
+	{
+		const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+		const float Scale = FMath::Max(0.01f, Capsule->GetShapeScale());
+		const float HeightAboveFeet = MovementStance == EProximaPlayerStance::Standing ? 160.0f :
+			MovementStance == EProximaPlayerStance::Crouched ? 105.0f : 50.0f;
+		const float Offset = FMath::Clamp(HeightAboveFeet * Scale - HalfHeight, -HalfHeight + 5.0f, HalfHeight - 5.0f);
+		OutResult.Location = Capsule->GetComponentLocation() + FVector(0.0f, 0.0f, Offset);
+	}
+	else
+	{
+		OutResult.Location = GetActorLocation();
+	}
 	APlayerController* PlayerController = Cast<APlayerController>(GetController());
 	if (IsValid(PlayerController) && PlayerController->IsLocalController())
 	{
@@ -214,7 +477,8 @@ void AProximaCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	}
 	APlayerCameraManager* CameraManager = IsValid(PlayerController) && PlayerController->IsLocalController()
 		? PlayerController->PlayerCameraManager : nullptr;
-	if (bResolved || !IsValid(CameraManager))
+	const bool bShouldFadeForWorldGeometry = !bResolved && IsViewPenetratingSolidWorldGeometry();
+	if (!bShouldFadeForWorldGeometry || !IsValid(CameraManager))
 	{
 		ClearObstructedViewFade();
 	}
@@ -587,6 +851,10 @@ void AProximaCharacter::PostInitializeComponents()
 	{
 		HealthComponent->OnEliminated.AddUniqueDynamic(this, &AProximaCharacter::HandleEliminated);
 	}
+	if (WeaponComponent)
+	{
+		WeaponComponent->OnActionResolved.AddUniqueDynamic(this, &AProximaCharacter::HandleWeaponActionResolved);
+	}
 	if (HasAuthority() && WeaponComponent &&
 		!WeaponComponent->InstallRequiredEligibilityValidator(FProximaWeaponEligibilityCheck::CreateUObject(this, &AProximaCharacter::IsRaidWeaponEligible)))
 	{
@@ -690,6 +958,19 @@ void AProximaCharacter::ApplyEliminationRestrictions()
 	{
 		InteractionComponent->ClearInteractionTarget();
 	}
+	bHandlampActive = false;
+	if (IsValid(HandlampLight))
+	{
+		HandlampLight->SetVisibility(false);
+	}
+	if (IsValid(FirstPersonWeaponMesh))
+	{
+		FirstPersonWeaponMesh->SetVisibility(false, true);
+	}
+	if (IsValid(MuzzleFlashLight))
+	{
+		MuzzleFlashLight->SetVisibility(false);
+	}
 	StopJumping();
 	ConsumeMovementInputVector();
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
@@ -786,7 +1067,13 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 		PlayerInputComponent->BindKey(EKeys::LeftAlt, IE_Pressed, this, &AProximaCharacter::RequestWalk);
 		PlayerInputComponent->BindKey(EKeys::C, IE_Pressed, this, &AProximaCharacter::RequestCrouchToggle);
 		PlayerInputComponent->BindKey(EKeys::Z, IE_Pressed, this, &AProximaCharacter::RequestProneToggle);
+		PlayerInputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &AProximaCharacter::RequestProneToggle);
 		PlayerInputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AProximaCharacter::RequestStand);
+		PlayerInputComponent->BindKey(EKeys::X, IE_Pressed, this, &AProximaCharacter::RequestStand);
+		PlayerInputComponent->BindKey(EKeys::H, IE_Pressed, this, &AProximaCharacter::RequestUseMedicalItem);
+		PlayerInputComponent->BindKey(EKeys::Four, IE_Pressed, this, &AProximaCharacter::RequestUseMedicalItem);
+		PlayerInputComponent->BindKey(EKeys::L, IE_Pressed, this, &AProximaCharacter::RequestToggleHandlamp);
+		PlayerInputComponent->BindKey(EKeys::T, IE_Pressed, this, &AProximaCharacter::RequestToggleHandlamp);
 		BoundPlayerInputComponent = PlayerInputComponent;
 		BoundInputConfig.Reset();
 		bBoundNativeInput = true;
@@ -914,6 +1201,16 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	{
 		UE_LOG(LogProximaPlayer, Warning, TEXT("%s has no boolean stand action."), *GetName());
 	}
+
+	if (InputConfig->UseMedicalAction && InputConfig->UseMedicalAction->ValueType == EInputActionValueType::Boolean)
+	{
+		EnhancedInput->BindAction(InputConfig->UseMedicalAction, ETriggerEvent::Started, this, &AProximaCharacter::RequestUseMedicalItem);
+	}
+
+	if (InputConfig->ToggleHandlampAction && InputConfig->ToggleHandlampAction->ValueType == EInputActionValueType::Boolean)
+	{
+		EnhancedInput->BindAction(InputConfig->ToggleHandlampAction, ETriggerEvent::Started, this, &AProximaCharacter::RequestToggleHandlamp);
+	}
 	BoundPlayerInputComponent = PlayerInputComponent;
 	BoundInputConfig = InputConfig;
 	bBoundNativeInput = false;
@@ -975,19 +1272,19 @@ void AProximaCharacter::NativeMoveRight(float Value)
 
 void AProximaCharacter::NativeLookYaw(float Value)
 {
-	AddControllerYawInput(Value);
+	AddControllerYawInput(Value * ResolveMouseSensitivity());
 }
 
 void AProximaCharacter::NativeLookPitch(float Value)
 {
-	AddControllerPitchInput(-Value);
+	AddControllerPitchInput(-Value * ResolveMouseSensitivity());
 }
 
 void AProximaCharacter::NativeGamepadLookYaw(float Value)
 {
 	if (GetWorld())
 	{
-		AddControllerYawInput(Value * 45.0f * GetWorld()->GetDeltaSeconds());
+		AddControllerYawInput(Value * 45.0f * ResolveMouseSensitivity() * GetWorld()->GetDeltaSeconds());
 	}
 }
 
@@ -995,7 +1292,7 @@ void AProximaCharacter::NativeGamepadLookPitch(float Value)
 {
 	if (GetWorld())
 	{
-		AddControllerPitchInput(-Value * 45.0f * GetWorld()->GetDeltaSeconds());
+		AddControllerPitchInput(-Value * 45.0f * ResolveMouseSensitivity() * GetWorld()->GetDeltaSeconds());
 	}
 }
 
@@ -1009,8 +1306,9 @@ void AProximaCharacter::Move(const FInputActionValue& Value)
 void AProximaCharacter::Look(const FInputActionValue& Value)
 {
 	const FVector2D LookAxis = Value.Get<FVector2D>();
-	AddControllerYawInput(LookAxis.X);
-	AddControllerPitchInput(LookAxis.Y);
+	const float Sensitivity = ResolveMouseSensitivity();
+	AddControllerYawInput(LookAxis.X * Sensitivity);
+	AddControllerPitchInput(LookAxis.Y * Sensitivity);
 }
 
 void AProximaCharacter::RequestInteraction()
@@ -1025,7 +1323,8 @@ void AProximaCharacter::RequestFire()
 {
 	if (WeaponComponent)
 	{
-		WeaponComponent->RequestFire(FGuid::NewGuid(), FVector::ZeroVector);
+		const FVector Aim = GetControlRotation().Vector().GetSafeNormal();
+		WeaponComponent->RequestFire(FGuid::NewGuid(), FVector_NetQuantizeNormal(Aim));
 	}
 }
 
@@ -1034,6 +1333,52 @@ void AProximaCharacter::RequestReload()
 	if (WeaponComponent)
 	{
 		WeaponComponent->RequestReload(FGuid::NewGuid());
+	}
+}
+
+void AProximaCharacter::RequestUseMedicalItem()
+{
+	if (!IsLocallyControlled() || (HealthComponent && HealthComponent->IsEliminated()))
+	{
+		return;
+	}
+	if (HasAuthority())
+	{
+		ServerRequestUseMedicalItem_Implementation();
+	}
+	else
+	{
+		ServerRequestUseMedicalItem();
+	}
+}
+
+void AProximaCharacter::ServerRequestUseMedicalItem_Implementation()
+{
+	const UWorld* World = GetWorld();
+	const AProximaGameMode* GameMode = World ? World->GetAuthGameMode<AProximaGameMode>() : nullptr;
+	if (!HasAuthority() || !GameMode || !GameMode->IsActiveParticipant(this) ||
+		!IsValid(HealthComponent) || !HealthComponent->HasAuthoritativeHealthPolicy() ||
+		HealthComponent->IsEliminated() ||
+		HealthComponent->GetHealth() <= 0.0f || HealthComponent->GetHealth() >= HealthComponent->GetMaxHealth() ||
+		!IsValid(InventoryComponent))
+	{
+		return;
+	}
+
+	int32 Consumed = 0;
+	if (!InventoryComponent->ConsumeVerifiedItemQuantityOnServer(MedicalSealPatchDefinitionId, 1, Consumed) || Consumed != 1)
+	{
+		return;
+	}
+
+	HealthComponent->ApplyMedicalRecoveryOnServer(FGuid::NewGuid(), MedicalSealPatchHealAmount);
+}
+
+void AProximaCharacter::RequestToggleHandlamp()
+{
+	if (IsLocallyControlled())
+	{
+		ToggleHandlamp();
 	}
 }
 

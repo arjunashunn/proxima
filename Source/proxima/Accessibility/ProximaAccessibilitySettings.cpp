@@ -78,3 +78,33 @@ float ProximaAccessibility::ResolveFieldOfView(float CameraFOV, bool bLocalView,
 {
 	return bLocalView && Requested != 0 && IsValidFieldOfView(Requested) ? static_cast<float>(Requested) : CameraFOV;
 }
+
+bool ProximaAccessibility::IsValidMouseSensitivity(int32 Percent)
+{
+	return Percent == 25 || Percent == 50 || Percent == 75 || Percent == 100 ||
+		Percent == 125 || Percent == 150 || Percent == 200;
+}
+
+int32 ProximaAccessibility::ReadMouseSensitivity()
+{
+	const int32 Percent = GetSettings()->MouseSensitivityPercent;
+	return IsValidMouseSensitivity(Percent) ? Percent : 100;
+}
+
+bool ProximaAccessibility::SaveMouseSensitivity(int32 Percent)
+{
+	if (!IsValidMouseSensitivity(Percent) || IsRunningDedicatedServer() || !GConfig || GGameUserSettingsIni.IsEmpty())
+	{
+		return false;
+	}
+	UProximaAccessibilitySettings* Settings = GetSettings();
+	Settings->MouseSensitivityPercent = Percent;
+	Settings->SaveConfig(CPF_Config, *GGameUserSettingsIni);
+	return true;
+}
+
+float ProximaAccessibility::ResolveMouseSensitivity(int32 Percent)
+{
+	const int32 SafePercent = IsValidMouseSensitivity(Percent) ? Percent : 100;
+	return 0.07f * (static_cast<float>(SafePercent) / 100.0f);
+}

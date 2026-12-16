@@ -3,6 +3,39 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Misc/ConfigCacheIni.h"
+
+namespace
+{
+	const TCHAR* ControlsSettingsSection = TEXT("Proxima.Controls");
+	const TCHAR* MouseSensitivityKey = TEXT("MouseSensitivity");
+}
+
+float ProximaPlayerSettings::ReadMouseSensitivity()
+{
+	float Loaded = DefaultMouseSensitivity;
+	if (GConfig && GConfig->GetFloat(ControlsSettingsSection, MouseSensitivityKey, Loaded, GGameUserSettingsIni) &&
+		FMath::IsFinite(Loaded))
+	{
+		return FMath::Clamp(Loaded, MinMouseSensitivity, MaxMouseSensitivity);
+	}
+	return DefaultMouseSensitivity;
+}
+
+bool ProximaPlayerSettings::SaveMouseSensitivity(const float InSensitivity, float& OutClamped)
+{
+	if (!FMath::IsFinite(InSensitivity))
+	{
+		return false;
+	}
+	OutClamped = FMath::Clamp(InSensitivity, MinMouseSensitivity, MaxMouseSensitivity);
+	if (GConfig)
+	{
+		GConfig->SetFloat(ControlsSettingsSection, MouseSensitivityKey, OutClamped, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	return true;
+}
 
 FProximaPlayerGraphicsSettings ProximaPlayerSettings::Read(const UGameUserSettings& Settings)
 {
@@ -45,6 +78,23 @@ bool ProximaPlayerSettings::Stage(UGameUserSettings& Settings, const FProximaPla
 bool UProximaPlayerSettingsSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	return !IsRunningDedicatedServer() && Super::ShouldCreateSubsystem(Outer);
+}
+
+void UProximaPlayerSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	MouseSensitivity = ProximaPlayerSettings::ReadMouseSensitivity();
+}
+
+bool UProximaPlayerSettingsSubsystem::SetMouseSensitivity(const float InSensitivity)
+{
+	float Clamped = MouseSensitivity;
+	if (!ProximaPlayerSettings::SaveMouseSensitivity(InSensitivity, Clamped))
+	{
+		return false;
+	}
+	MouseSensitivity = Clamped;
+	return true;
 }
 
 UGameUserSettings* UProximaPlayerSettingsSubsystem::GetLocalSettings() const

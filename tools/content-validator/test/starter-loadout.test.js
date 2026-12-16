@@ -49,16 +49,15 @@ test('local starter grant seeds canonical slots and reserve once and survives re
   }
 });
 
-test('starter weapon admission remains fail-closed in all authored areas without magazine authority', () => {
+test('starter weapon admission succeeds with durable magazine custody in all authored areas', () => {
   const catalog = loadShipboardCatalog();
-  const filename = join(root, 'tools', 'content-validator', 'test', `.starter-contract-${randomUUID()}.sqlite`);
-  let store;
-  try {
-    store = createLocalPlayerStore(filename, { catalog });
-    const accountId = 'starter-admission-account';
-    assert.equal(store.ensureStarterGrant(accountId).ok, true);
-    const before = store.getProfile(accountId);
-    for (const [index, mission] of catalog.document.missions.entries()) {
+  for (const [index, mission] of catalog.document.missions.entries()) {
+    const filename = join(root, 'tools', 'content-validator', 'test', `.starter-contract-${randomUUID()}.sqlite`);
+    let store;
+    try {
+      store = createLocalPlayerStore(filename, { catalog });
+      const accountId = `starter-admission-account-${index}`;
+      assert.equal(store.ensureStarterGrant(accountId).ok, true);
       const request = {
         raid_id: mission.map_id, raid_instance_id: `${index + 1}`.padStart(32, '0'),
         participant_id: 'starter-participant', idempotency_key: `admission-${index}`,
@@ -66,16 +65,30 @@ test('starter weapon admission remains fail-closed in all authored areas without
         map_id: mission.map_id, map_package: mission.map_package,
         catalog_id: catalog.catalogId, catalog_version: catalog.catalogVersion,
       };
-      assert.equal(store.recordAdmission(request).code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
-      assert.equal(store.recordAdmission(request).code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
+      const admitted = store.recordAdmission(request);
+      assert.equal(admitted.ok, true);
+      assert.equal(admitted.replayed, false);
+      assert.equal(admitted.weapon_state_verified, true);
+      assert.equal(admitted.loadout_items.length, catalog.starterGrant.items.length);
+      const weaponItem = admitted.loadout_items.find((entry) => entry.slot_id === catalog.document.selected_weapon_slot_id);
+      const weaponDef = catalog.items.get(weaponItem.definition_id).weapon;
+      assert.deepEqual(admitted.magazines, [{
+        weapon_instance_id: weaponItem.instance_id,
+        ammo_definition_id: weaponDef.ammo_definition_id,
+        capacity: weaponDef.capacity,
+        loaded_rounds: weaponDef.initial_ammo,
+        revision: 1,
+      }]);
+      const replay = store.recordAdmission(request);
+      assert.equal(replay.ok, true);
+      assert.equal(replay.replayed, true);
+      assert.equal(replay.weapon_state_verified, true);
+      assert.deepEqual(replay.magazines, admitted.magazines);
+      assert.equal(store.getProfile(accountId).stash.length, 0);
+    } finally {
+      store?.close();
+      for (const suffix of ['', '-journal', '-wal', '-shm']) rmSync(filename + suffix, { force: true });
     }
-    const after = store.getProfile(accountId);
-    assert.equal(after.revision, before.revision);
-    assert.deepEqual(after.stash, before.stash);
-    assert.deepEqual(after.slots, before.slots);
-  } finally {
-    store?.close();
-    for (const suffix of ['', '-journal', '-wal', '-shm']) rmSync(filename + suffix, { force: true });
   }
 });
 

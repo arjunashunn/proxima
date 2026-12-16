@@ -142,7 +142,16 @@ bool FProximaProviderReadinessResetTest::RunTest(const FString& Parameters)
 	Ready.Status = EProximaProviderReadiness::Available;
 	Ready.RaidInstanceId = First.Value;
 	Ready.ProviderId = TEXT("provider.test");
+	Ready.DisplayName = TEXT("Iven Daro");
 	State->SetAuthoritativeProviderReadiness(Ready);
+	TestEqual(TEXT("Active provider ID is exposed"), State->GetActiveProviderId(), FString(TEXT("provider.test")));
+	TestEqual(TEXT("Active provider display name is exposed"), State->GetActiveProviderDisplayName(), FString(TEXT("Iven Daro")));
+	State->SetAuthoritativeCivilianHarmAlert(true, TEXT("SECURITY ALERT: Civilian harmed"));
+	TestTrue(TEXT("Civilian harm alert activates"), State->IsCivilianHarmAlertActive());
+	Ready.Status = EProximaProviderReadiness::Eliminated;
+	State->SetAuthoritativeProviderReadiness(Ready);
+	TestTrue(TEXT("Eliminated provider status replicates"),
+		State->GetProviderReadinessStatus() == EProximaProviderReadiness::Eliminated);
 	State->SetAuthoritativeRaidState(First, EProximaRaidPhase::Closing, 2);
 	TestTrue(TEXT("Closing resets readiness to unknown"),
 		State->ProviderReadiness.Status == EProximaProviderReadiness::Unknown);
@@ -150,9 +159,12 @@ bool FProximaProviderReadinessResetTest::RunTest(const FString& Parameters)
 	FProximaRaidId Second;
 	Second.Value = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
 	State->SetAuthoritativeRaidState(Second, EProximaRaidPhase::Active, 1);
-	TestTrue(TEXT("A new raid cannot inherit old availability"),
+	TestTrue(TEXT("A new raid cannot inherit old availability or civilian harm alert"),
 		State->ProviderReadiness.Status == EProximaProviderReadiness::Unknown &&
-		State->ProviderReadiness.RaidInstanceId.IsEmpty());
+		State->ProviderReadiness.RaidInstanceId.IsEmpty() &&
+		State->GetActiveProviderId().IsEmpty() &&
+		State->GetActiveProviderDisplayName().IsEmpty() &&
+		!State->IsCivilianHarmAlertActive());
 	return true;
 }
 

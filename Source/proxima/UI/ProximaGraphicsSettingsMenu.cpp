@@ -7,6 +7,7 @@
 #include "Engine/Font.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
 #include "Localization/ProximaLocalizationSubsystem.h"
 #include "Misc/App.h"
@@ -21,6 +22,31 @@ namespace
 	constexpr float FrameLimits[] = { 0.0f, 30.0f, 60.0f, 120.0f, 144.0f, 240.0f };
 	constexpr int32 MenuTextScales[] = { 100, 125, 150, 200 };
 	constexpr int32 FieldOfViews[] = { 0, 75, 90, 100, 110 };
+	constexpr int32 MouseSensitivities[] = { 25, 50, 75, 100, 125, 150, 200 };
+
+	struct FProximaControlBindingLine
+	{
+		const TCHAR* Key;
+		const TCHAR* Action;
+	};
+
+	const FProximaControlBindingLine ShipboardControls[] = {
+		{ TEXT("W A S D"), TEXT("Move") },
+		{ TEXT("Mouse"), TEXT("Look / Aim") },
+		{ TEXT("Left Shift"), TEXT("Run / Sprint") },
+		{ TEXT("Left Alt"), TEXT("Walk") },
+		{ TEXT("C"), TEXT("Crouch Toggle") },
+		{ TEXT("Z / Ctrl"), TEXT("Prone / Crawl") },
+		{ TEXT("Space"), TEXT("Stand Up") },
+		{ TEXT("E"), TEXT("Interact / Doors / Talk") },
+		{ TEXT("LMB"), TEXT("Fire Weapon") },
+		{ TEXT("R"), TEXT("Reload") },
+		{ TEXT("L"), TEXT("Toggle Handlamp") },
+		{ TEXT("H"), TEXT("Apply Seal Patch") },
+		{ TEXT("F / Tab"), TEXT("Loot Container Panel") },
+		{ TEXT("F1"), TEXT("Settings & Controls") },
+		{ TEXT("Esc"), TEXT("Pause Menu / Back") }
+	};
 
 	bool SameFrameLimit(float A, float B)
 	{
@@ -57,7 +83,7 @@ namespace
 
 void FProximaGraphicsMenuState::Reset(const FProximaPlayerGraphicsSettings& Current, int32 MenuTextScale,
 	const FProximaAudioSettings* Audio, bool bHasGraphics, const FString& Language, const TArray<FString>& Languages,
-	bool bCaptions, int32 FieldOfView, bool bCaptionSupported)
+	bool bCaptions, int32 FieldOfView, bool bCaptionSupported, int32 MouseSensitivity)
 {
 	Original = Edited = Current;
 	OriginalMenuTextScale = EditedMenuTextScale = ProximaAccessibility::IsValidMenuTextScale(MenuTextScale) ? MenuTextScale : 100;
@@ -69,6 +95,8 @@ void FProximaGraphicsMenuState::Reset(const FProximaPlayerGraphicsSettings& Curr
 	bOriginalCaptions = bEditedCaptions = bCaptions;
 	bCaptionsAvailable = bCaptionSupported;
 	OriginalFieldOfView = EditedFieldOfView = ProximaAccessibility::IsValidFieldOfView(FieldOfView) ? FieldOfView : 0;
+	OriginalMouseSensitivity = EditedMouseSensitivity =
+		ProximaAccessibility::IsValidMouseSensitivity(MouseSensitivity) ? MouseSensitivity : 100;
 	Selected = EProximaGraphicsMenuRow::VSync;
 }
 
@@ -162,6 +190,16 @@ void FProximaGraphicsMenuState::Adjust(int32 Direction)
 		EditedFieldOfView = FieldOfViews[(Index + Step + UE_ARRAY_COUNT(FieldOfViews)) % UE_ARRAY_COUNT(FieldOfViews)];
 		break;
 	}
+	case EProximaGraphicsMenuRow::MouseSensitivity:
+	{
+		int32 Index = 3;
+		for (int32 I = 0; I < UE_ARRAY_COUNT(MouseSensitivities); ++I)
+		{
+			if (MouseSensitivities[I] == EditedMouseSensitivity) { Index = I; break; }
+		}
+		EditedMouseSensitivity = MouseSensitivities[(Index + Step + UE_ARRAY_COUNT(MouseSensitivities)) % UE_ARRAY_COUNT(MouseSensitivities)];
+		break;
+	}
 	case EProximaGraphicsMenuRow::Language:
 	{
 		const int32 Index = AvailableLanguages.IndexOfByKey(EditedLanguage);
@@ -180,7 +218,7 @@ bool FProximaGraphicsMenuState::HasChanges() const
 {
 	return HasGraphicsChanges() || HasAudioChanges() || HasLanguageChanges() ||
 		EditedMenuTextScale != OriginalMenuTextScale || bEditedCaptions != bOriginalCaptions ||
-		EditedFieldOfView != OriginalFieldOfView;
+		EditedFieldOfView != OriginalFieldOfView || EditedMouseSensitivity != OriginalMouseSensitivity;
 }
 
 bool FProximaGraphicsMenuState::HasGraphicsChanges() const
@@ -203,6 +241,11 @@ bool FProximaGraphicsMenuState::CanMergeCaptions(bool bCurrent) const
 bool FProximaGraphicsMenuState::CanMergeFieldOfView(int32 Current) const
 {
 	return EditedFieldOfView == OriginalFieldOfView || Current == OriginalFieldOfView;
+}
+
+bool FProximaGraphicsMenuState::CanMergeMouseSensitivity(int32 Current) const
+{
+	return EditedMouseSensitivity == OriginalMouseSensitivity || Current == OriginalMouseSensitivity;
 }
 
 bool FProximaGraphicsMenuState::HasLanguageChanges() const
@@ -298,6 +341,7 @@ void UProximaGraphicsSettingsMenu::RefreshInput()
 			if (AProximaRaidHUD* MutableHUD = Cast<AProximaRaidHUD>(GetOwner()))
 			{
 				MutableHUD->CloseLootView();
+				MutableHUD->ClosePauseMenu();
 			}
 			Controller->PushInputComponent(MenuInput);
 		}
@@ -316,9 +360,11 @@ void UProximaGraphicsSettingsMenu::RefreshInput()
 	Bind(EKeys::F1, &UProximaGraphicsSettingsMenu::Toggle, true);
 	Bind(EKeys::Gamepad_Special_Right, &UProximaGraphicsSettingsMenu::Toggle, true);
 	Bind(EKeys::Tab, &UProximaGraphicsSettingsMenu::ToggleLoot, true);
+	Bind(EKeys::F, &UProximaGraphicsSettingsMenu::ToggleLoot, false);
 	Bind(EKeys::Gamepad_Special_Left, &UProximaGraphicsSettingsMenu::ToggleLoot, true);
-	Bind(EKeys::Escape, &UProximaGraphicsSettingsMenu::Dismiss, false);
+	Bind(EKeys::Escape, &UProximaGraphicsSettingsMenu::DismissEscape, false);
 	Bind(EKeys::Gamepad_FaceButton_Right, &UProximaGraphicsSettingsMenu::Dismiss, false);
+	Bind(EKeys::LeftMouseButton, &UProximaGraphicsSettingsMenu::PointerClick, false);
 	Bind(EKeys::Up, &UProximaGraphicsSettingsMenu::Up, false);
 	Bind(EKeys::Down, &UProximaGraphicsSettingsMenu::Down, false);
 	Bind(EKeys::Left, &UProximaGraphicsSettingsMenu::Left, false);
@@ -339,6 +385,7 @@ void UProximaGraphicsSettingsMenu::RemoveInput()
 	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
 	{
 		HUD->CloseLootView();
+		HUD->ClosePauseMenu();
 	}
 	if (APlayerController* Controller = InputOwner.Get())
 	{
@@ -393,6 +440,7 @@ void UProximaGraphicsSettingsMenu::Toggle()
 	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
 	{
 		HUD->CloseLootView();
+		HUD->ClosePauseMenu();
 	}
 	CancelHeldRunInput();
 	bOpen = true;
@@ -411,7 +459,8 @@ void UProximaGraphicsSettingsMenu::Toggle()
 		State.Reset(Current, ProximaAccessibility::ReadMenuTextScale(), Audio ? &AudioSettings : nullptr, bGraphicsAvailable,
 			Localization ? Localization->GetCurrentLanguage() : FString(),
 			Localization ? Localization->GetAvailableLanguages() : TArray<FString>(), ProximaAccessibility::ReadCaptionsEnabled(),
-			ProximaAccessibility::ReadFieldOfView(), Audio && Controller->GetGameInstance()->GetNumLocalPlayers() == 1);
+			ProximaAccessibility::ReadFieldOfView(), Audio && Controller->GetGameInstance()->GetNumLocalPlayers() == 1,
+			ProximaAccessibility::ReadMouseSensitivity());
 		Feedback = LOCTEXT("NotPaused", "The raid continues while this menu is open.");
 	}
 	else
@@ -443,7 +492,17 @@ void UProximaGraphicsSettingsMenu::OnLootViewClosed()
 {
 	if (MenuInput)
 	{
-		MenuInput->bBlockInput = bOpen;
+		const AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner());
+		MenuInput->bBlockInput = bOpen || (HUD && HUD->IsPauseMenuOpen());
+	}
+}
+
+void UProximaGraphicsSettingsMenu::OnPauseMenuStateChanged(bool bPaused)
+{
+	if (MenuInput)
+	{
+		const AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner());
+		MenuInput->bBlockInput = bOpen || bPaused || (HUD && HUD->IsLootViewOpen());
 	}
 }
 
@@ -455,6 +514,10 @@ void UProximaGraphicsSettingsMenu::ToggleLoot()
 	}
 	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
 	{
+		if (HUD->IsPrimaryMenuContext() || HUD->IsPauseMenuOpen())
+		{
+			return;
+		}
 		HUD->ToggleLootView();
 		if (HUD->IsLootViewOpen()) { CancelHeldRunInput(); }
 		MenuInput->bBlockInput = HUD->IsLootViewOpen();
@@ -468,6 +531,34 @@ void UProximaGraphicsSettingsMenu::CancelHeldRunInput() const
 	{
 		Character->CancelHeldRunInput();
 	}
+}
+
+void UProximaGraphicsSettingsMenu::DismissEscape()
+{
+	if (bOpen)
+	{
+		Dismiss();
+		return;
+	}
+	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+	{
+		if (HUD->IsLootViewOpen())
+		{
+			HUD->CloseLootView();
+			if (MenuInput) { MenuInput->bBlockInput = false; }
+			return;
+		}
+		if (!HUD->IsPrimaryMenuContext())
+		{
+			HUD->TogglePauseMenu();
+			if (HUD->IsPauseMenuOpen())
+			{
+				CancelHeldRunInput();
+			}
+			return;
+		}
+	}
+	Dismiss();
 }
 
 void UProximaGraphicsSettingsMenu::Dismiss()
@@ -485,11 +576,30 @@ void UProximaGraphicsSettingsMenu::Dismiss()
 	}
 	if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
 	{
+		if (HUD->IsPauseMenuOpen())
+		{
+			HUD->ClosePauseMenu();
+			return;
+		}
 		HUD->CloseLootView();
 	}
 	if (MenuInput)
 	{
 		MenuInput->bBlockInput = false;
+	}
+}
+
+void UProximaGraphicsSettingsMenu::PointerClick()
+{
+	if (!bOpen)
+	{
+		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+		{
+			if (HUD->IsPauseMenuOpen())
+			{
+				HUD->HandlePauseMenuClick();
+			}
+		}
 	}
 }
 
@@ -500,7 +610,8 @@ void UProximaGraphicsSettingsMenu::Close()
 	bDiscardConfirmationPending = false;
 	if (MenuInput)
 	{
-		MenuInput->bBlockInput = false;
+		const AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner());
+		MenuInput->bBlockInput = HUD && (HUD->IsLootViewOpen() || HUD->IsPauseMenuOpen());
 	}
 }
 
@@ -529,13 +640,27 @@ void UProximaGraphicsSettingsMenu::Up()
 {
 	CancelDiscardConfirmation();
 	if (bOpen && bAvailable) { State.Move(-1); }
-	else if (!bOpen) { if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->MoveLootSelection(-1); } }
+	else if (!bOpen)
+	{
+		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+		{
+			if (HUD->IsPauseMenuOpen()) { HUD->MovePauseMenu(-1); }
+			else { HUD->MoveLootSelection(-1); }
+		}
+	}
 }
 void UProximaGraphicsSettingsMenu::Down()
 {
 	CancelDiscardConfirmation();
 	if (bOpen && bAvailable) { State.Move(1); }
-	else if (!bOpen) { if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->MoveLootSelection(1); } }
+	else if (!bOpen)
+	{
+		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+		{
+			if (HUD->IsPauseMenuOpen()) { HUD->MovePauseMenu(1); }
+			else { HUD->MoveLootSelection(1); }
+		}
+	}
 }
 void UProximaGraphicsSettingsMenu::Left()
 {
@@ -555,7 +680,11 @@ void UProximaGraphicsSettingsMenu::Accept()
 	CancelDiscardConfirmation();
 	if (!bOpen)
 	{
-		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->RequestSelectedLootTake(); }
+		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+		{
+			if (HUD->IsPauseMenuOpen()) { HUD->AcceptPauseMenuSelection(); }
+			else { HUD->RequestSelectedLootTake(); }
+		}
 		return;
 	}
 	if (!bAvailable)
@@ -594,6 +723,11 @@ void UProximaGraphicsSettingsMenu::Accept()
 	if (!State.CanMergeFieldOfView(ProximaAccessibility::ReadFieldOfView()))
 	{
 		Feedback = LOCTEXT("FOVConflict", "Field of view changed elsewhere. Close and reopen to reload.");
+		return;
+	}
+	if (!State.CanMergeMouseSensitivity(ProximaAccessibility::ReadMouseSensitivity()))
+	{
+		Feedback = LOCTEXT("SensitivityConflict", "Mouse sensitivity changed elsewhere. Close and reopen to reload.");
 		return;
 	}
 	UProximaAudioSubsystem* Audio = GetAudio();
@@ -650,6 +784,18 @@ void UProximaGraphicsSettingsMenu::Accept()
 		Feedback = LOCTEXT("FOVFailed", "Field of view not saved. Earlier settings may already be applied.");
 		return;
 	}
+	if (State.EditedMouseSensitivity != State.OriginalMouseSensitivity)
+	{
+		if (!ProximaAccessibility::SaveMouseSensitivity(State.EditedMouseSensitivity))
+		{
+			Feedback = LOCTEXT("SensitivityFailed", "Mouse sensitivity not saved. Earlier settings may already be applied.");
+			return;
+		}
+		if (Settings)
+		{
+			Settings->SetMouseSensitivity(static_cast<float>(State.EditedMouseSensitivity) / 100.0f);
+		}
+	}
 	const APlayerController* Controller = InputOwner.Get();
 	if (Controller && Controller->GetGameInstance())
 	{
@@ -658,7 +804,8 @@ void UProximaGraphicsSettingsMenu::Accept()
 		State.Reset(Current, ProximaAccessibility::ReadMenuTextScale(), Audio ? &AudioSettings : nullptr, bGraphicsAvailable,
 			Localization ? Localization->GetCurrentLanguage() : FString(),
 			Localization ? Localization->GetAvailableLanguages() : TArray<FString>(), ProximaAccessibility::ReadCaptionsEnabled(),
-			ProximaAccessibility::ReadFieldOfView(), Audio && Controller->GetGameInstance()->GetNumLocalPlayers() == 1);
+			ProximaAccessibility::ReadFieldOfView(), Audio && Controller->GetGameInstance()->GetNumLocalPlayers() == 1,
+			ProximaAccessibility::ReadMouseSensitivity());
 	}
 	else
 	{
@@ -673,70 +820,80 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 	{
 		return;
 	}
-	UFont* Font = GEngine->GetMediumFont();
-	TArray<FText> Lines;
-	Lines.Add(LOCTEXT("Title", "SETTINGS"));
 	if (!bOpen)
 	{
-		Lines.Add(LOCTEXT("OpenHint", "F1 / Menu button: open settings"));
-	}
-	else
-	{
-		Lines.Add(LOCTEXT("Controls", "Arrows / D-pad: select and change"));
-		Lines.Add(LOCTEXT("Actions", "Enter / South: select   Esc / East: close"));
-		if (bAvailable)
-		{
-			UProximaLocalizationSubsystem* Localization = GetLocalization();
-			FText LanguageLabel = Localization ? Localization->GetLocalizedText(TEXT("menu.language")) : LOCTEXT("LanguageLabel", "Language");
-			if (LanguageLabel.ToString() == TEXT("menu.language")) { LanguageLabel = LOCTEXT("LanguageFallback", "Language"); }
-			const FText Values[] = {
-				State.bGraphicsAvailable ? FText::Format(LOCTEXT("VSyncValue", "VSync: {0}"), State.Edited.bVSync ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off")) : LOCTEXT("VSyncUnavailable", "VSync: unavailable"),
-				State.bGraphicsAvailable ? FText::Format(LOCTEXT("FrameValue", "Frame limit: {0}"),
-					!FMath::IsFinite(State.Edited.FrameRateLimit) || State.Edited.FrameRateLimit < 0.0f ||
-					(State.Edited.FrameRateLimit > 0.0f && State.Edited.FrameRateLimit < 1.0f)
-					? LOCTEXT("InvalidFrameLimit", "Invalid - change to repair")
-					: State.Edited.FrameRateLimit == 0.0f ? LOCTEXT("Unlimited", "Unlimited")
-					: FText::Format(LOCTEXT("FramesPerSecond", "{0} FPS"), FText::AsNumber(State.Edited.FrameRateLimit))) : LOCTEXT("FrameUnavailable", "Frame limit: unavailable"),
-				State.bGraphicsAvailable ? FText::Format(LOCTEXT("QualityValue", "Quality: {0}"), QualityText(State.Edited.OverallQuality)) : LOCTEXT("QualityUnavailable", "Quality: unavailable"),
-				State.bAudioAvailable ? FText::Format(LOCTEXT("MasterValue", "Audio master: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.Master * 100.0f))) : LOCTEXT("MasterUnavailable", "Audio master: unavailable"),
-				State.bAudioAvailable ? FText::Format(LOCTEXT("UIValue", "Audio UI: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.UI * 100.0f))) : LOCTEXT("UIUnavailable", "Audio UI: unavailable"),
-				State.bAudioAvailable ? FText::Format(LOCTEXT("WorldValue", "Audio world: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.World * 100.0f))) : LOCTEXT("WorldUnavailable", "Audio world: unavailable"),
-				FText::Format(LOCTEXT("FOVValue", "First-person field of view: {0}"), State.EditedFieldOfView == 0
-					? LOCTEXT("DefaultFOV", "Default") : FText::AsNumber(State.EditedFieldOfView)),
-				State.bCaptionsAvailable ? FText::Format(LOCTEXT("CaptionsValue", "Sound captions (partial): {0}"),
-					State.bEditedCaptions ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off"))
-					: LOCTEXT("CaptionsValueUnavailable", "Sound captions: unavailable"),
-				FText::Format(LOCTEXT("TextScaleValue", "Text size (supported screens): {0}%"), FText::AsNumber(State.EditedMenuTextScale)),
-				FText::Format(LOCTEXT("LanguageValue", "{0}: {1} (partial, unreviewed)"), LanguageLabel,
-					LanguageText(Localization, State.EditedLanguage)),
-				LOCTEXT("Apply", "Apply changes")
-			};
-			static_assert(UE_ARRAY_COUNT(Values) == static_cast<int32>(EProximaGraphicsMenuRow::Count),
-				"Every settings row needs a display value");
-			for (int32 I = 0; I < UE_ARRAY_COUNT(Values); ++I)
-			{
-				Lines.Add(FText::Format(LOCTEXT("Selection", "{0} {1}"),
-					I == static_cast<int32>(State.Selected) ? LOCTEXT("Selected", ">") : LOCTEXT("NotSelected", " "), Values[I]));
-				if (I == static_cast<int32>(State.Selected) && !Feedback.IsEmpty())
-				{
-					Lines.Add(Feedback);
-				}
-			}
-			Lines.Add(State.HasChanges() ? LOCTEXT("Unsaved", "Changes not applied.") : LOCTEXT("Unchanged", "No pending changes."));
-			if (!State.OriginalLanguage.IsEmpty())
-			{
-				Lines.Add(LOCTEXT("LanguagePreview", "Language is a partial, unreviewed preview; most text stays in English."));
-			}
-		}
-		if (!bAvailable && !Feedback.IsEmpty())
-		{
-			Lines.Add(Feedback);
-		}
-		Lines.Add(LOCTEXT("CloseHint", "F1 / Menu button also closes without applying."));
+		return;
 	}
 
-	const float AvailableWidth = Canvas.SizeX * 0.9f;
-	const float AvailableHeight = Canvas.SizeY * 0.9f;
+	UFont* Font = GEngine->GetMediumFont();
+	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
+	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
+	const FLinearColor Accent(0.95f, 0.63f, 0.24f, 1.0f);
+	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
+
+	TArray<FText> Lines;
+	Lines.Add(LOCTEXT("Title", "SETTINGS & CONTROLS"));
+	Lines.Add(LOCTEXT("Controls", "Arrows / D-pad: select and change"));
+	Lines.Add(LOCTEXT("Actions", "Enter / South: apply   Esc / East: close"));
+	if (bAvailable)
+	{
+		UProximaLocalizationSubsystem* Localization = GetLocalization();
+		FText LanguageLabel = Localization ? Localization->GetLocalizedText(TEXT("menu.language")) : LOCTEXT("LanguageLabel", "Language");
+		if (LanguageLabel.ToString() == TEXT("menu.language")) { LanguageLabel = LOCTEXT("LanguageFallback", "Language"); }
+		const FText Values[] = {
+			State.bGraphicsAvailable ? FText::Format(LOCTEXT("VSyncValue", "VSync: {0}"), State.Edited.bVSync ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off")) : LOCTEXT("VSyncUnavailable", "VSync: unavailable"),
+			State.bGraphicsAvailable ? FText::Format(LOCTEXT("FrameValue", "Frame limit: {0}"),
+				!FMath::IsFinite(State.Edited.FrameRateLimit) || State.Edited.FrameRateLimit < 0.0f ||
+				(State.Edited.FrameRateLimit > 0.0f && State.Edited.FrameRateLimit < 1.0f)
+				? LOCTEXT("InvalidFrameLimit", "Invalid - change to repair")
+				: State.Edited.FrameRateLimit == 0.0f ? LOCTEXT("Unlimited", "Unlimited")
+				: FText::Format(LOCTEXT("FramesPerSecond", "{0} FPS"), FText::AsNumber(State.Edited.FrameRateLimit))) : LOCTEXT("FrameUnavailable", "Frame limit: unavailable"),
+			State.bGraphicsAvailable ? FText::Format(LOCTEXT("QualityValue", "Quality: {0}"), QualityText(State.Edited.OverallQuality)) : LOCTEXT("QualityUnavailable", "Quality: unavailable"),
+			State.bAudioAvailable ? FText::Format(LOCTEXT("MasterValue", "Audio master: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.Master * 100.0f))) : LOCTEXT("MasterUnavailable", "Audio master: unavailable"),
+			State.bAudioAvailable ? FText::Format(LOCTEXT("UIValue", "Audio UI: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.UI * 100.0f))) : LOCTEXT("UIUnavailable", "Audio UI: unavailable"),
+			State.bAudioAvailable ? FText::Format(LOCTEXT("WorldValue", "Audio world: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.World * 100.0f))) : LOCTEXT("WorldUnavailable", "Audio world: unavailable"),
+			FText::Format(LOCTEXT("FOVValue", "First-person field of view: {0}"), State.EditedFieldOfView == 0
+				? LOCTEXT("DefaultFOV", "Default") : FText::AsNumber(State.EditedFieldOfView)),
+			FText::Format(LOCTEXT("MouseSensValue", "Mouse sensitivity: {0}%"), FText::AsNumber(State.EditedMouseSensitivity)),
+			State.bCaptionsAvailable ? FText::Format(LOCTEXT("CaptionsValue", "Sound captions (partial): {0}"),
+				State.bEditedCaptions ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off"))
+				: LOCTEXT("CaptionsValueUnavailable", "Sound captions: unavailable"),
+			FText::Format(LOCTEXT("TextScaleValue", "Text size (supported screens): {0}%"), FText::AsNumber(State.EditedMenuTextScale)),
+			FText::Format(LOCTEXT("LanguageValue", "{0}: {1} (partial, unreviewed)"), LanguageLabel,
+				LanguageText(Localization, State.EditedLanguage)),
+			LOCTEXT("Apply", "[ APPLY CHANGES ]")
+		};
+		static_assert(UE_ARRAY_COUNT(Values) == static_cast<int32>(EProximaGraphicsMenuRow::Count),
+			"Every settings row needs a display value");
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Values); ++I)
+		{
+			Lines.Add(FText::Format(LOCTEXT("Selection", "{0} {1}"),
+				I == static_cast<int32>(State.Selected) ? LOCTEXT("Selected", ">") : LOCTEXT("NotSelected", " "), Values[I]));
+			if (I == static_cast<int32>(State.Selected) && !Feedback.IsEmpty())
+			{
+				Lines.Add(Feedback);
+			}
+		}
+		Lines.Add(State.HasChanges() ? LOCTEXT("Unsaved", "Changes not applied.") : LOCTEXT("Unchanged", "No pending changes."));
+		if (!State.OriginalLanguage.IsEmpty())
+		{
+			Lines.Add(LOCTEXT("LanguagePreview", "Language is a partial, unreviewed preview; most text stays in English."));
+		}
+	}
+	if (!bAvailable && !Feedback.IsEmpty())
+	{
+		Lines.Add(Feedback);
+	}
+	Lines.Add(LOCTEXT("CloseHint", "F1 / Menu button also closes without applying."));
+
+	// Translucent dark backdrop so settings & controls read cleanly over both title and raid views.
+	HUD.DrawRect(FLinearColor(0.008f, 0.014f, 0.020f, 0.86f), 0.0f, 0.0f, Canvas.SizeX, Canvas.SizeY);
+
+	const float LeftX = Canvas.SizeX * 0.06f;
+	const float AvailableWidth = Canvas.SizeX * 0.52f;
+	const float AvailableHeight = Canvas.SizeY * 0.88f;
+	const float TopY = Canvas.SizeY * 0.06f;
+
 	float LineHeight = 0.0f;
 	for (const FText& Line : Lines)
 	{
@@ -749,8 +906,8 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 	{
 		return;
 	}
-	const float Scale = (bOpen && bAvailable ? State.EditedMenuTextScale : ProximaAccessibility::ReadMenuTextScale()) / 100.0f;
-	const int32 VisibleLines = FMath::FloorToInt((AvailableHeight - 16.0f) / (LineHeight * Scale));
+	const float Scale = (bAvailable ? State.EditedMenuTextScale : ProximaAccessibility::ReadMenuTextScale()) / 100.0f;
+	const int32 VisibleLines = FMath::FloorToInt((AvailableHeight - 24.0f) / (LineHeight * Scale));
 	if (VisibleLines < 1)
 	{
 		return;
@@ -759,7 +916,7 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 	int32 SelectedLine = 0;
 	for (int32 LineIndex = 0; LineIndex < Lines.Num(); ++LineIndex)
 	{
-		if (bOpen && bAvailable && LineIndex == 3 + static_cast<int32>(State.Selected))
+		if (bAvailable && LineIndex == 3 + static_cast<int32>(State.Selected))
 		{
 			SelectedLine = Wrapped.Num();
 		}
@@ -771,7 +928,7 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 			const FString Candidate = CurrentLine.IsEmpty() ? Word : CurrentLine + TEXT(" ") + Word;
 			float Width = 0.0f, Height = 0.0f;
 			HUD.GetTextSize(Candidate, Width, Height, Font);
-			if (!CurrentLine.IsEmpty() && Width * Scale > AvailableWidth - 16.0f)
+			if (!CurrentLine.IsEmpty() && Width * Scale > AvailableWidth - 24.0f)
 			{
 				Wrapped.Add(CurrentLine);
 				CurrentLine = Word;
@@ -784,20 +941,51 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 		Wrapped.Add(CurrentLine);
 	}
 	const int32 LastPage = FMath::Max(0, Wrapped.Num() - VisibleLines);
-	const int32 Start = bOpen && bAvailable && State.Selected == EProximaGraphicsMenuRow::Apply
+	const int32 Start = bAvailable && State.Selected == EProximaGraphicsMenuRow::Apply
 		? FMath::Min(SelectedLine, LastPage)
 		: FMath::Clamp(SelectedLine - VisibleLines / 2, 0, LastPage);
 	const int32 End = FMath::Min(Start + VisibleLines, Wrapped.Num());
-	const float X = Canvas.SizeX - AvailableWidth;
-	const float Y = Canvas.SizeY * 0.05f;
-	HUD.DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.95f), X, Y, AvailableWidth,
-		LineHeight * Scale * (End - Start) + 16.0f);
+	const float PanelH = FMath::Max(LineHeight * Scale * (End - Start) + 28.0f, Canvas.SizeY * 0.72f);
+
+	HUD.DrawRect(FLinearColor(0.022f, 0.036f, 0.046f, 0.98f), LeftX, TopY, AvailableWidth, PanelH);
+	HUD.DrawRect(Accent, LeftX, TopY, 4.0f, PanelH);
 	for (int32 I = Start; I < End; ++I)
 	{
 		float Width = 0.0f, Height = 0.0f;
 		HUD.GetTextSize(Wrapped[I], Width, Height, Font);
-		const float LineScale = Width > 0.0f ? FMath::Min(Scale, (AvailableWidth - 16.0f) / Width) : Scale;
-		HUD.DrawText(Wrapped[I], FLinearColor::White, X + 8.0f, Y + 8.0f + (I - Start) * LineHeight * Scale, Font, LineScale);
+		const float LineScale = Width > 0.0f ? FMath::Min(Scale, (AvailableWidth - 24.0f) / Width) : Scale;
+		const bool bIsSelectedLine = bAvailable && I == SelectedLine;
+		const float RowY = TopY + 12.0f + (I - Start) * LineHeight * Scale;
+		if (bIsSelectedLine)
+		{
+			HUD.DrawRect(FLinearColor(0.20f, 0.13f, 0.05f, 0.95f), LeftX + 6.0f, RowY - 2.0f, AvailableWidth - 12.0f, LineHeight * Scale);
+		}
+		const FLinearColor RowColor = I == 0 ? Accent : (bIsSelectedLine ? Accent : Primary);
+		HUD.DrawText(Wrapped[I], RowColor, LeftX + 14.0f, RowY, Font, LineScale);
+	}
+
+	// Right-hand Controls Reference panel.
+	const float CtrlX = Canvas.SizeX * 0.60f;
+	const float CtrlW = Canvas.SizeX * 0.34f;
+	const float CtrlH = PanelH;
+	const float UiScale = FMath::Clamp(Canvas.SizeY / 900.0f, 0.65f, 1.15f);
+	HUD.DrawRect(FLinearColor(0.018f, 0.030f, 0.038f, 0.98f), CtrlX, TopY, CtrlW, CtrlH);
+	HUD.DrawRect(Cyan, CtrlX, TopY, CtrlW, 3.0f);
+	HUD.DrawText(TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 14.0f, TopY + 12.0f, Font, UiScale * 0.78f);
+	HUD.DrawText(TEXT("SHIPBOARD OPERATOR KEYBINDS"), Muted, CtrlX + 14.0f, TopY + 38.0f * UiScale, Font, UiScale * 0.50f);
+
+	float Cy = TopY + 68.0f * UiScale;
+	const float RowStep = FMath::Min(30.0f * UiScale, (CtrlH - 90.0f * UiScale) / static_cast<float>(UE_ARRAY_COUNT(ShipboardControls)));
+	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(ShipboardControls); ++Idx)
+	{
+		if (Cy + RowStep > TopY + CtrlH - 12.0f) { break; }
+		if (Idx % 2 == 0)
+		{
+			HUD.DrawRect(FLinearColor(0.028f, 0.044f, 0.056f, 0.85f), CtrlX + 10.0f, Cy - 2.0f, CtrlW - 20.0f, RowStep - 2.0f);
+		}
+		HUD.DrawText(ShipboardControls[Idx].Key, Accent, CtrlX + 16.0f, Cy, Font, UiScale * 0.56f);
+		HUD.DrawText(ShipboardControls[Idx].Action, Primary, CtrlX + CtrlW * 0.42f, Cy, Font, UiScale * 0.56f);
+		Cy += RowStep;
 	}
 }
 

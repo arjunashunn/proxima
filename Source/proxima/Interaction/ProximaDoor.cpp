@@ -10,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/GameInstance.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -379,7 +380,7 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 	}
 	const auto BlocksLeaf = [this](const UPrimitiveComponent* Other)
 	{
-		return IsValid(Other) &&
+		return IsValid(Other) && Other->GetOwner() != this &&
 			LeafCollision->GetCollisionResponseToChannel(Other->GetCollisionObjectType()) == ECR_Block &&
 			Other->GetCollisionResponseToChannel(LeafCollision->GetCollisionObjectType()) == ECR_Block;
 	};
@@ -483,6 +484,10 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 		}
 	}
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ProximaDoorMotion), false, this);
+	QueryParams.AddIgnoredComponent(LeafCollision.Get());
+	QueryParams.AddIgnoredComponent(FrameLeftCollision.Get());
+	QueryParams.AddIgnoredComponent(FrameRightCollision.Get());
+	QueryParams.AddIgnoredComponent(FrameHeaderCollision.Get());
 	const FCollisionObjectQueryParams ObjectTypes(FCollisionObjectQueryParams::AllObjects);
 	const FVector SwingAxis = RootTransform.GetRotation().GetUpVector();
 	for (int32 Index = 0; Index < Steps; ++Index)
@@ -597,5 +602,20 @@ void AProximaDoor::ApplyDoorState()
 	if (IsValid(NavigationModifier))
 	{
 		NavigationModifier->SetAreaClass(bIsOpen ? UNavArea_Default::StaticClass() : UNavArea_Null::StaticClass());
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
+		{
+			if (IsValid(LeafCollision) && LeafCollision->IsRegistered())
+			{
+				UNavigationSystemV1::UpdateComponentInNavOctree(*LeafCollision);
+			}
+			if (IsValid(NavigationModifier) && NavigationModifier->IsRegistered())
+			{
+				UNavigationSystemV1::UpdateComponentInNavOctree(*NavigationModifier);
+			}
+			UNavigationSystemV1::UpdateActorInNavOctree(*this);
+		}
 	}
 }

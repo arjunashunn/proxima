@@ -224,6 +224,7 @@ bool FProximaRaidWeaponReplayIntegrationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	TestTrue(TEXT("Weapon durable authority verified"), Weapon->SetDurableAmmoAuthorityVerifiedOnServer(true));
 	TestTrue(TEXT("Weapon is configured for the current raid"), Weapon->ConfigureWeapon(RaidId, WeaponId,
 		TEXT("TestRifle"), 3, 2, 0.1f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
 	TestTrue(TEXT("Hitscan is bound to the configured weapon"), Hitscan->ConfigureHitscan(Weapon, RaidId, WeaponId,

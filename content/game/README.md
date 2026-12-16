@@ -60,13 +60,16 @@ Both policy revisions are pinned to catalog `proxima.shipboard.first_playable`
 
 The starter issue contains the selected `weapon_primary` weapon, reserve
 ammunition, utility lamp, and two seal patches. The 18-round reserve is a
-persisted inventory stack; the weapon's configured six-round initial magazine
-is not yet backed by durable ammo custody and must not be added to that
-reserve as verified supply. The seal patch is described as material for
-repairing a suit or glove seal; neither suit repair nor healing is implemented
-for it. The `medical` category and slot grant no effect or use action. There
-is no durable consumable debit or health-effect recovery path, and the UI
-does not offer patch use. Starter content alone does not establish
+persisted inventory stack, and the weapon's configured six-round initial
+magazine is tracked durably in `local_weapon_magazines` on starter grant and
+raid admission (kept separate from the reserve stack). Firing, reloading from
+reserve, extraction, and re-admission preserve the durable magazine and reserve
+state in SQLite, while unknown/unrecognized categories or weapons lacking
+verified magazine custody remain fail-closed. The seal patch is described as
+material for repairing a suit or glove seal; neither suit repair nor healing is
+implemented for it. The `medical` category and slot grant no effect or use
+action. There is no durable consumable debit or health-effect recovery path,
+and the UI does not offer patch use. Starter content alone does not establish
 survivability or a playable raid.
 
 Mission goals advance only from the existing,
@@ -122,13 +125,17 @@ NPC `presentation.mesh_relative_transform` arrays are ordered as translation
 `[x_cm, y_cm, z_cm]`, Unreal `FRotator` `[pitch_deg, yaw_deg, roll_deg]`, then
 one uniform scale. Identity is `[0, 0, 0, 0, 0, 0, 1]`.
 
-Guard and civilian actor/routine values are authored, but all guard encounters
-and the mission-provider actor are deliberately `spawn_enabled: false`: there are no
-approved mounted character mesh or animation assets in this scope. The catalog
-records their presentation fields as `null`. The validator rejects enabled
-NPCs without valid source asset references and existing `.uasset` files. This
-catalog validation does not establish navigation, map-editor binding, server
-composition, runtime playability, or beta readiness.
+Guard encounters and the civilian mission-provider actor (`Iven Daro`) are
+`spawn_enabled: true` using the mounted `CharactersHigh` mannequin assets
+(`/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple`,
+`/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple`, and
+`/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C`) with
+`mesh_relative_transform` `[0, 0, -50, 0, -90, 0, 1]` matching the 50 cm
+`nav_surface_offset_cm` root height and UE5 mannequin forward axis. The
+validator rejects enabled NPCs without valid source asset references and
+existing `.uasset` files. This catalog validation does not establish
+navigation, map-editor binding, server composition, runtime playability, or
+beta readiness.
 
 This is a bounded first-playable slice, not the full content scope or beta.
 Eleven catalog item icon sources and their proposed, non-runtime metadata are

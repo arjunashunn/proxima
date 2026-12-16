@@ -1,5 +1,6 @@
 #include "UI/ProximaRaidHUD.h"
 #include "AI/ProximaCivilianActor.h"
+#include "AI/ProximaNpcHealthComponent.h"
 
 #include "Accessibility/ProximaCaptionsComponent.h"
 #include "Accessibility/ProximaAccessibilitySettings.h"
@@ -12,15 +13,21 @@
 #include "Engine/Font.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Components/InputComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
+#include "Inventory/ProximaInventoryComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Localization/ProximaLocalizationSubsystem.h"
+#include "Loot/ProximaLootSource.h"
 #include "Misc/App.h"
 #include "Player/ProximaCharacter.h"
+#include "Player/ProximaPlayerSettingsSubsystem.h"
 #include "Player/ProximaThreatWarningComponent.h"
 #include "Raid/ProximaExtractionZone.h"
 #include "Raid/ProximaGameMode.h"
@@ -28,6 +35,7 @@
 #include "Weapons/ProximaWeaponComponent.h"
 #include "UI/ProximaGraphicsSettingsMenu.h"
 #include "UI/ProximaFrontendIcons.h"
+#include "UI/ProximaLoadingScreenSubsystem.h"
 
 namespace
 {
@@ -332,6 +340,7 @@ FProximaRaidHUDStatus FProximaRaidHUDStatus::ReadLocal(const APlayerController* 
 		{
 			Status.bHasHealth = true;
 			Status.Health = Health->GetHealth();
+			Status.MaxHealth = Health->GetMaxHealth() > 0.0f ? Health->GetMaxHealth() : 100.0f;
 			Status.bEliminated = Health->IsEliminated();
 		}
 	}
@@ -493,6 +502,56 @@ FString FProximaRaidHUDStatus::ProviderReadinessText(const AProximaGameState* St
 		return TEXT("Shipboard provider: unavailable");
 	}
 	return TEXT("Shipboard provider: status unknown");
+}
+
+EProximaShipboardNpcStatus FProximaRaidHUDStatus::QueryShipboardNpcStatus(
+	const UWorld* World, const FString& ExpectedProviderId)
+{
+	if (!IsValid(World))
+	{
+		return EProximaShipboardNpcStatus::Unknown;
+	}
+	bool bFoundEliminated = false;
+	for (TActorIterator<AProximaCivilianActor> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		const AProximaCivilianActor* Civilian = *It;
+		if (!IsValid(Civilian))
+		{
+			continue;
+		}
+		const FString ProviderId = Civilian->GetMissionProviderId();
+		if (ProviderId.TrimStartAndEnd().IsEmpty())
+		{
+			continue;
+		}
+		if (!ExpectedProviderId.IsEmpty() && ProviderId != ExpectedProviderId)
+		{
+			continue;
+		}
+		const UProximaNpcHealthComponent* Health = Civilian->GetCivilianHealthComponent();
+		if (IsValid(Health) && Health->IsEliminated())
+		{
+			bFoundEliminated = true;
+		}
+		else
+		{
+			return EProximaShipboardNpcStatus::OnStation;
+		}
+	}
+	return bFoundEliminated ? EProximaShipboardNpcStatus::Eliminated : EProximaShipboardNpcStatus::Unknown;
+}
+
+FString FProximaRaidHUDStatus::ShipboardNpcStatusText(EProximaShipboardNpcStatus Status)
+{
+	switch (Status)
+	{
+	case EProximaShipboardNpcStatus::OnStation:
+		return TEXT("Shipboard Dispatch: Iven Daro ON STATION");
+	case EProximaShipboardNpcStatus::Eliminated:
+		return TEXT("Shipboard Dispatch: Iven Daro ELIMINATED (Security Probation)");
+	default:
+		return TEXT("Shipboard Dispatch: Iven Daro (Maintenance Bay)");
+	}
 }
 
 AProximaRaidHUD::AProximaRaidHUD()
@@ -695,6 +754,11 @@ void AProximaRaidHUD::HandleWeaponActionResolved(const FGuid RequestId, const FN
 		return;
 	}
 
+	if (Result == TEXT("Accepted"))
+	{
+		CrosshairFireImpulse = 1.0f;
+		HitConfirmTimer = 0.16f;
+	}
 	LastWeaponFeedback = FProximaRaidHUDStatus::WeaponActionText(Result);
 }
 
@@ -1174,6 +1238,220 @@ void AProximaRaidHUD::HandleLootTakeResult(FGuid OperationId, bool bAccepted, FN
 	LastLootFeedback = bAccepted ? TEXT("Last loot take: accepted") : TEXT("Last loot take: unavailable");
 }
 
+void AProximaRaidHUD::RefreshRaidScopedStatus(float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	const AProximaGameState* GameState = World ? World->GetGameState<AProximaGameState>() : nullptr;
+	const FString CurrentRaidId = GameState ? GameState->RaidInstanceId.Value : FString();
+
+	if (TrackedRaidWorld.Get() != World || TrackedRaidInstanceId != CurrentRaidId)
+	{
+		TrackedRaidWorld = World;
+		TrackedRaidInstanceId = CurrentRaidId;
+		bCivilianEliminatedThisRaid = false;
+		CrosshairFireImpulse = 0.0f;
+		HitConfirmTimer = 0.0f;
+		ReloadElapsedSeconds = 0.0f;
+		bWasWeaponReloading = false;
+		ClosePauseMenu();
+	}
+
+	if (!IsPrimaryMenuContext() && World)
+	{
+		const EProximaShipboardNpcStatus LiveStatus = FProximaRaidHUDStatus::QueryShipboardNpcStatus(World);
+		if (LiveStatus == EProximaShipboardNpcStatus::Eliminated)
+		{
+			bCivilianEliminatedThisRaid = true;
+		}
+	}
+
+	if (DeltaSeconds > 0.0f)
+	{
+		CrosshairFireImpulse = FMath::Max(0.0f, CrosshairFireImpulse - DeltaSeconds * 4.5f);
+		HitConfirmTimer = FMath::Max(0.0f, HitConfirmTimer - DeltaSeconds);
+		const UProximaWeaponComponent* Weapon = BoundWeapon.Get();
+		const bool bReloading = IsValid(Weapon) && Weapon->GetWeaponState() == EProximaWeaponState::Reloading;
+		if (bReloading)
+		{
+			ReloadElapsedSeconds = bWasWeaponReloading ? (ReloadElapsedSeconds + DeltaSeconds) : 0.0f;
+		}
+		else
+		{
+			ReloadElapsedSeconds = 0.0f;
+		}
+		bWasWeaponReloading = bReloading;
+	}
+}
+
+void AProximaRaidHUD::ApplySavedMouseSensitivity()
+{
+	if (!IsValid(PlayerOwner) || !PlayerOwner->IsLocalController())
+	{
+		return;
+	}
+	const int32 DesiredPercent = ProximaAccessibility::ReadMouseSensitivity();
+	if (AppliedMouseSensitivityPercent != DesiredPercent)
+	{
+		AppliedMouseSensitivityPercent = DesiredPercent;
+		if (UGameInstance* GI = GetGameInstance())
+		{
+			if (UProximaPlayerSettingsSubsystem* PlayerSettings = GI->GetSubsystem<UProximaPlayerSettingsSubsystem>())
+			{
+				PlayerSettings->SetMouseSensitivity(static_cast<float>(DesiredPercent) / 100.0f);
+			}
+		}
+	}
+}
+
+void AProximaRaidHUD::TogglePauseMenu()
+{
+	if (IsPrimaryMenuContext())
+	{
+		ClosePauseMenu();
+		return;
+	}
+	if (bPauseMenuOpen)
+	{
+		ClosePauseMenu();
+		return;
+	}
+	CloseLootView();
+	bPauseMenuOpen = true;
+	bPauseMenuShowControls = false;
+	bPauseReturnConfirm = false;
+	PauseMenuSelectedOption = 0;
+	PauseMenuFeedback.Reset();
+	if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController())
+	{
+		bPausePreviousMouseCursor = PlayerOwner->bShowMouseCursor;
+		PlayerOwner->bShowMouseCursor = true;
+	}
+	if (GraphicsSettingsMenu)
+	{
+		GraphicsSettingsMenu->OnPauseMenuStateChanged(true);
+	}
+}
+
+void AProximaRaidHUD::ClosePauseMenu()
+{
+	if (!bPauseMenuOpen)
+	{
+		return;
+	}
+	bPauseMenuOpen = false;
+	bPauseMenuShowControls = false;
+	bPauseReturnConfirm = false;
+	PauseMenuFeedback.Reset();
+	PauseMenuButtonBounds.Reset();
+	if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController() && !IsPrimaryMenuContext())
+	{
+		PlayerOwner->bShowMouseCursor = bPausePreviousMouseCursor;
+	}
+	if (GraphicsSettingsMenu)
+	{
+		GraphicsSettingsMenu->OnPauseMenuStateChanged(false);
+	}
+}
+
+void AProximaRaidHUD::MovePauseMenu(int32 Direction)
+{
+	if (!bPauseMenuOpen || Direction == 0)
+	{
+		return;
+	}
+	bPauseReturnConfirm = false;
+	PauseMenuFeedback.Reset();
+	constexpr int32 PauseOptionCount = 4;
+	const int32 Step = Direction > 0 ? 1 : -1;
+	PauseMenuSelectedOption = (PauseMenuSelectedOption + Step + PauseOptionCount) % PauseOptionCount;
+}
+
+void AProximaRaidHUD::AcceptPauseMenuSelection()
+{
+	if (!bPauseMenuOpen)
+	{
+		return;
+	}
+	switch (PauseMenuSelectedOption)
+	{
+	case 0: // RESUME RAID
+		ClosePauseMenu();
+		break;
+	case 1: // SETTINGS
+		ClosePauseMenu();
+		if (GraphicsSettingsMenu)
+		{
+			GraphicsSettingsMenu->OpenFromMenu();
+		}
+		break;
+	case 2: // CONTROLS
+		bPauseReturnConfirm = false;
+		bPauseMenuShowControls = !bPauseMenuShowControls;
+		break;
+	case 3: // RETURN TO SHIP HUB
+		if (!bPauseReturnConfirm)
+		{
+			bPauseReturnConfirm = true;
+			PauseMenuFeedback = TEXT("Abort raid and return to Ship Hub? Confirm again to proceed.");
+			return;
+		}
+		bPauseReturnConfirm = false;
+		if (AProximaGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AProximaGameMode>() : nullptr)
+		{
+			FProximaRaidMapOption StartupMap;
+			if (UProximaRaidMapCatalog::TryGetRaidMapOption(FName(TEXT("ship_maintenance_bay")), StartupMap))
+			{
+				if (UGameInstance* GI = GetGameInstance())
+				{
+					if (UProximaLoadingScreenSubsystem* Loading = GI->GetSubsystem<UProximaLoadingScreenSubsystem>())
+					{
+						Loading->ArmLocalTravel(GetWorld(), StartupMap.LongPackageName);
+					}
+				}
+			}
+			ClosePauseMenu();
+			GameMode->RequestReturnToLocalFrontend();
+		}
+		else
+		{
+			PauseMenuFeedback = TEXT("Return to Ship Hub requires the local host.");
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+void AProximaRaidHUD::HandlePauseMenuClick()
+{
+	if (!bPauseMenuOpen || !IsValid(PlayerOwner) || !PlayerOwner->GetLocalPlayer() ||
+		PauseMenuCanvasSize.X <= 0.0 || PauseMenuCanvasSize.Y <= 0.0)
+	{
+		return;
+	}
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	int32 ViewportX = 0;
+	int32 ViewportY = 0;
+	PlayerOwner->GetViewportSize(ViewportX, ViewportY);
+	FVector2D Local;
+	if (!PlayerOwner->GetMousePosition(MouseX, MouseY) ||
+		!FProximaFrontendLayout::ViewportToCanvas(FVector2D(MouseX, MouseY), FVector2D(ViewportX, ViewportY),
+			PlayerOwner->GetLocalPlayer()->Origin, PlayerOwner->GetLocalPlayer()->Size, PauseMenuCanvasSize, Local))
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < PauseMenuButtonBounds.Num(); ++Index)
+	{
+		if (PauseMenuButtonBounds[Index].IsInside(Local))
+		{
+			PauseMenuSelectedOption = Index;
+			AcceptPauseMenuSelection();
+			return;
+		}
+	}
+}
+
 void AProximaRaidHUD::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -1181,6 +1459,9 @@ void AProximaRaidHUD::Tick(float DeltaSeconds)
 	RefreshThreatWarningBinding();
 	RefreshInteractionBinding();
 	RefreshWeaponBinding();
+	RefreshRaidScopedStatus(DeltaSeconds);
+	ApplySavedMouseSensitivity();
+	UpdatePreviewPointerDrag();
 }
 
 void AProximaRaidHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -1193,6 +1474,7 @@ void AProximaRaidHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	ClearThreatWarningBinding();
 	ClearInteractionBinding();
 	ClearWeaponBinding();
+	ClosePauseMenu();
 	RemovePrimaryMenuInput();
 	ClearFrontendData();
 	CloseLootView();
@@ -1206,6 +1488,8 @@ void AProximaRaidHUD::DrawHUD()
 	RefreshThreatWarningBinding();
 	RefreshInteractionBinding();
 	RefreshWeaponBinding();
+	RefreshRaidScopedStatus(0.0f);
+	ApplySavedMouseSensitivity();
 	if (!Canvas || !GEngine || !GEngine->GetSmallFont() || !PlayerOwner || !PlayerOwner->IsLocalController())
 	{
 		return;
@@ -1213,6 +1497,7 @@ void AProximaRaidHUD::DrawHUD()
 
 	if (IsPrimaryMenuContext())
 	{
+		ClosePauseMenu();
 		DrawPrimaryMenu();
 		if (GraphicsSettingsMenu && !bLootViewOpen)
 		{
@@ -1230,81 +1515,9 @@ void AProximaRaidHUD::DrawHUD()
 		return;
 	}
 
-	if (GraphicsSettingsMenu && !bLootViewOpen)
-	{
-		GraphicsSettingsMenu->Draw(*this, *Canvas);
-	}
 	const FProximaRaidHUDStatus Status = FProximaRaidHUDStatus::ReadLocal(PlayerOwner);
-	TArray<FProximaLootRecoveryUpdate> RecoveryUpdates;
-	const bool bHasRecoveryUpdates = GetLootRecoveryUpdates(RecoveryUpdates) && !RecoveryUpdates.IsEmpty();
-	const int32 LineCount = 8 + !Status.ExtractionHintText().IsEmpty() + !Status.ExtractionSettlementText().IsEmpty() +
-		!Status.ReloadResolutionText().IsEmpty() + Status.bLocalViewUnavailable + !LastWeaponFeedback.IsEmpty() +
-		bThreatWarningActive + bHasRecoveryUpdates + !LastInteractionFeedback.IsEmpty() + !LastLootFeedback.IsEmpty();
-	const float X = 24.0f;
-	float Y = 24.0f;
-	UFont* StatusFont = GEngine->GetSmallFont();
-	const float TextScale = ProximaAccessibility::HudTextScale(ProximaAccessibility::ReadMenuTextScale() / 100.0f,
-		Canvas->SizeY * 0.78f - Y, StatusFont->GetMaxCharHeight() + 4.0f, LineCount);
-	const float LineHeight = (StatusFont->GetMaxCharHeight() + 4.0f) * TextScale;
-	auto LineScale = [this, StatusFont, TextScale, X](const FString& Text)
-	{
-		if (TextScale <= 1.0f) { return 1.0f; }
-		float Width = 0.0f, Height = 0.0f;
-		GetTextSize(Text, Width, Height, StatusFont);
-		return Width > 0.0f ? FMath::Max(1.0f, FMath::Min(TextScale, (Canvas->SizeX - X * 2.0f) / Width)) : TextScale;
-	};
-	auto DrawHudLine = [this, X, &Y, StatusFont, &LineScale](const FString& Text)
-	{
-		const FString Localized = LocalizeRaidHudText(this, Text);
-		DrawText(Localized, FLinearColor::White, X, Y, StatusFont, LineScale(Localized));
-	};
-	DrawHudLine(Status.RaidText());
-	Y += LineHeight;
-	DrawHudLine(Status.ExtractionText());
-	if (!Status.ExtractionHintText().IsEmpty())
-	{
-		Y += LineHeight;
-		DrawHudLine(Status.ExtractionHintText());
-	}
-	if (!Status.ExtractionSettlementText().IsEmpty())
-	{
-		Y += LineHeight;
-		DrawHudLine(Status.ExtractionSettlementText());
-	}
-	Y += LineHeight;
-	DrawHudLine(Status.HealthText());
-	Y += LineHeight;
-	DrawHudLine(Status.WeaponText());
-	if (!Status.ReloadResolutionText().IsEmpty())
-	{
-		Y += LineHeight;
-		DrawHudLine(Status.ReloadResolutionText());
-	}
-	Y += LineHeight;
-	DrawHudLine(Status.StanceText());
-	if (Status.bLocalViewUnavailable)
-	{
-		Y += LineHeight;
-		DrawHudLine(TEXT("Local view unavailable. Move clear; interaction or firing may be blocked."));
-	}
-	if (!LastWeaponFeedback.IsEmpty())
-	{
-		Y += LineHeight;
-		DrawHudLine(LastWeaponFeedback);
-	}
-	if (bThreatWarningActive)
-	{
-		Y += LineHeight;
-		const FString WarningText = LocalizeRaidHudText(this, TEXT("WARNING: Threat detected"));
-		float Width = 0.0f;
-		float Height = 0.0f;
-		Canvas->StrLen(StatusFont, WarningText, Width, Height);
-		const float WarningScale = LineScale(WarningText);
-		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f), X - 4.0f, Y - 2.0f,
-			Width * WarningScale + 8.0f, Height * WarningScale + 4.0f);
-		DrawHudLine(WarningText);
-	}
-	Y += LineHeight;
+
+	// Keep loot snapshot synced cleanly before drawing panels.
 	if (const UProximaInteractionComponent* Interaction = BoundInteraction.Get())
 	{
 		AProximaLootSource* SnapshotTarget = nullptr;
@@ -1320,128 +1533,626 @@ void AProximaRaidHUD::DrawHUD()
 		{
 			LootSnapshotItems = SnapshotItems;
 		}
-		const FString Prompt = Interaction->GetInteractionPrompt().ToString();
-		if (!Prompt.IsEmpty())
-		{
-			DrawHudLine(FString::Printf(TEXT("Interact: %s (local target; server checks)"), *Prompt.Left(160)));
-		}
-		else
-		{
-			DrawHudLine(TEXT("Interaction: no prompt"));
-		}
 	}
-	else
+
+	DrawTacticalRaidHud(*Canvas, Status);
+	if (!bLootViewOpen && !bPauseMenuOpen && !IsGraphicsSettingsOpen())
 	{
-		DrawHudLine(TEXT("Interaction: unavailable"));
-	}
-	Y += LineHeight;
-	DrawHudLine(TEXT("Loot: interact to search; Tab / Back opens view"));
-	Y += LineHeight;
-	DrawHudLine(FProximaRaidHUDStatus::ProviderReadinessText(
-		GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr));
-	if (bHasRecoveryUpdates)
-	{
-		Y += LineHeight;
-		DrawHudLine(FString::Printf(TEXT("Loot recovery: %d update(s); open loot to review"), RecoveryUpdates.Num()));
-	}
-	if (!LastInteractionFeedback.IsEmpty())
-	{
-		Y += LineHeight;
-		DrawHudLine(LastInteractionFeedback);
-	}
-	if (!LastLootFeedback.IsEmpty())
-	{
-		Y += LineHeight;
-		DrawHudLine(LastLootFeedback);
+		DrawCrosshair(*Canvas, Status);
 	}
 	if (bLootViewOpen) { DrawLootView(*Canvas); }
+	if (bPauseMenuOpen && !IsGraphicsSettingsOpen()) { DrawPauseMenu(*Canvas); }
+	if (GraphicsSettingsMenu && !bLootViewOpen) { GraphicsSettingsMenu->Draw(*this, *Canvas); }
+	DrawLoadingFallbackBanner(*Canvas);
 	if (Captions && !IsGraphicsSettingsOpen()) { Captions->Draw(*this, *Canvas); }
+}
+
+void AProximaRaidHUD::DrawCrosshair(UCanvas& InCanvas, const FProximaRaidHUDStatus& Status)
+{
+	if (Status.bEliminated || Status.bLocalViewUnavailable)
+	{
+		return;
+	}
+	UFont* Font = GEngine ? GEngine->GetSmallFont() : nullptr;
+	const float Cx = InCanvas.SizeX * 0.5f;
+	const float Cy = InCanvas.SizeY * 0.5f;
+
+	float Spread = 6.5f;
+	if (const AProximaCharacter* Character = IsValid(PlayerOwner) ? Cast<AProximaCharacter>(PlayerOwner->GetPawn()) : nullptr)
+	{
+		const float Speed2D = Character->GetVelocity().Size2D();
+		Spread += FMath::Clamp(Speed2D / 45.0f, 0.0f, 12.0f);
+		if (Character->GetMovementStance() == EProximaPlayerStance::Crouched)
+		{
+			Spread = FMath::Max(4.0f, Spread - 2.5f);
+		}
+		else if (Character->GetMovementStance() == EProximaPlayerStance::Prone)
+		{
+			Spread = FMath::Max(3.0f, Spread - 4.0f);
+		}
+	}
+	Spread += CrosshairFireImpulse * 9.0f;
+
+	const float TickLen = 7.0f;
+	const float Thick = 2.0f;
+	const FLinearColor ReticleColor(0.86f, 0.96f, 0.95f, 0.88f);
+	const FLinearColor ShadowColor(0.0f, 0.0f, 0.0f, 0.65f);
+
+	// 4 minimal tactical ticks + center dot.
+	DrawRect(ShadowColor, Cx - Spread - TickLen - 1.0f, Cy - Thick * 0.5f - 1.0f, TickLen + 2.0f, Thick + 2.0f);
+	DrawRect(ShadowColor, Cx + Spread - 1.0f, Cy - Thick * 0.5f - 1.0f, TickLen + 2.0f, Thick + 2.0f);
+	DrawRect(ShadowColor, Cx - Thick * 0.5f - 1.0f, Cy - Spread - TickLen - 1.0f, Thick + 2.0f, TickLen + 2.0f);
+	DrawRect(ShadowColor, Cx - Thick * 0.5f - 1.0f, Cy + Spread - 1.0f, Thick + 2.0f, TickLen + 2.0f);
+
+	DrawRect(ReticleColor, Cx - Spread - TickLen, Cy - Thick * 0.5f, TickLen, Thick);
+	DrawRect(ReticleColor, Cx + Spread, Cy - Thick * 0.5f, TickLen, Thick);
+	DrawRect(ReticleColor, Cx - Thick * 0.5f, Cy - Spread - TickLen, Thick, TickLen);
+	DrawRect(ReticleColor, Cx - Thick * 0.5f, Cy + Spread, Thick, TickLen);
+	DrawRect(FLinearColor(0.95f, 0.63f, 0.24f, 0.92f), Cx - 1.5f, Cy - 1.5f, 3.0f, 3.0f);
+
+	// Brief red/amber hit-confirm ticks on confirmed shot.
+	if (HitConfirmTimer > 0.0f)
+	{
+		const float Alpha = FMath::Clamp(HitConfirmTimer / 0.16f, 0.0f, 1.0f);
+		const FLinearColor HitColor(0.96f, 0.36f, 0.20f, Alpha);
+		const float D = 5.0f;
+		const float L = 6.0f;
+		DrawLine(Cx - D - L, Cy - D - L, Cx - D, Cy - D, HitColor, 2.0f);
+		DrawLine(Cx + D, Cy - D, Cx + D + L, Cy - D - L, HitColor, 2.0f);
+		DrawLine(Cx - D - L, Cy + D + L, Cx - D, Cy + D, HitColor, 2.0f);
+		DrawLine(Cx + D, Cy + D, Cx + D + L, Cy + D + L, HitColor, 2.0f);
+	}
+
+	// Reload progress bar beneath reticle.
+	const UProximaWeaponComponent* Weapon = BoundWeapon.Get();
+	if (IsValid(Weapon) && Weapon->GetWeaponState() == EProximaWeaponState::Reloading)
+	{
+		const float BarW = 96.0f;
+		const float BarH = 5.0f;
+		const float BarX = Cx - BarW * 0.5f;
+		const float BarY = Cy + Spread + TickLen + 14.0f;
+		const float Progress = FMath::Clamp(ReloadElapsedSeconds / 1.8f, 0.05f, 1.0f);
+		DrawRect(FLinearColor(0.015f, 0.025f, 0.032f, 0.88f), BarX - 2.0f, BarY - 2.0f, BarW + 4.0f, BarH + 4.0f);
+		DrawRect(FLinearColor(0.95f, 0.63f, 0.24f, 0.96f), BarX, BarY, BarW * Progress, BarH);
+		if (Font)
+		{
+			DrawText(TEXT("RELOADING"), FLinearColor(0.95f, 0.63f, 0.24f, 0.95f), BarX + 16.0f, BarY + 9.0f, Font, 0.92f);
+		}
+	}
+}
+
+void AProximaRaidHUD::DrawTacticalRaidHud(UCanvas& InCanvas, const FProximaRaidHUDStatus& Status)
+{
+	UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : nullptr;
+	UFont* MedFont = GEngine && GEngine->GetMediumFont() ? GEngine->GetMediumFont() : SmallFont;
+	if (!SmallFont || !MedFont)
+	{
+		return;
+	}
+	const float W = InCanvas.SizeX;
+	const float H = InCanvas.SizeY;
+	const float Scale = FMath::Clamp(H / 900.0f, 0.70f, 1.20f);
+	const FLinearColor PanelBg(0.016f, 0.026f, 0.034f, 0.86f);
+	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
+	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
+	const FLinearColor Amber(0.95f, 0.63f, 0.24f, 1.0f);
+	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
+	const FLinearColor Emerald(0.24f, 0.86f, 0.60f, 1.0f);
+	const FLinearColor Danger(0.94f, 0.26f, 0.22f, 1.0f);
+
+	const AProximaCharacter* Character = IsValid(PlayerOwner) ? Cast<AProximaCharacter>(PlayerOwner->GetPawn()) : nullptr;
+
+	// ---- TOP-CENTER: EXTRACTION HOLD PROGRESS BAR ----
+	float TopCenterY = H * 0.032f;
+	if (Status.bHasExtractionState &&
+		(Status.ExtractionState == EProximaExtractionState::Starting ||
+		 Status.ExtractionState == EProximaExtractionState::Holding ||
+		 Status.ExtractionState == EProximaExtractionState::Settling))
+	{
+		float HoldDuration = 8.0f;
+		float RemainingSeconds = HoldDuration;
+		float Progress = 0.0f;
+		if (const UProximaExtractionComponent* Extraction = Character ? Character->FindComponentByClass<UProximaExtractionComponent>() : nullptr)
+		{
+			if (UWorld* World = GetWorld())
+			{
+				for (TActorIterator<AProximaExtractionZone> It(World); It; ++It)
+				{
+					if (IsValid(*It) && (*It)->EndpointId.Value == Extraction->EndpointId.Value && (*It)->HoldDurationSeconds > 0.0f)
+					{
+						HoldDuration = (*It)->HoldDurationSeconds;
+						break;
+					}
+				}
+				const float RefTime = Extraction->HoldStartedAtServerTime > 0.0f
+					? Extraction->HoldStartedAtServerTime : Extraction->StartedAtServerTime;
+				const float Elapsed = FMath::Max(0.0f, static_cast<float>(World->GetTimeSeconds()) - RefTime);
+				RemainingSeconds = FMath::Max(0.0f, HoldDuration - Elapsed);
+				Progress = HoldDuration > 0.0f ? FMath::Clamp(Elapsed / HoldDuration, 0.0f, 1.0f) : 0.0f;
+			}
+		}
+		const float ExtW = FMath::Clamp(W * 0.34f, 300.0f, 460.0f);
+		const float ExtH = 56.0f * Scale;
+		const float ExtX = (W - ExtW) * 0.5f;
+		DrawRect(FLinearColor(0.012f, 0.042f, 0.046f, 0.92f), ExtX, TopCenterY, ExtW, ExtH);
+		DrawRect(Emerald, ExtX, TopCenterY, ExtW, 3.0f);
+
+		const FString ExtLabel = Status.ExtractionState == EProximaExtractionState::Settling
+			? TEXT("SETTLING EXTRACTION — AWAITING SERVER")
+			: FString::Printf(TEXT("EXTRACTING  —  %.1fs"), RemainingSeconds);
+		DrawText(ExtLabel, Emerald, ExtX + 14.0f, TopCenterY + 8.0f * Scale, MedFont, Scale * 0.72f);
+		DrawText(TEXT("[E] Cancel"), Muted, ExtX + ExtW - 86.0f * Scale, TopCenterY + 11.0f * Scale, SmallFont, Scale * 0.90f);
+
+		const float BarX = ExtX + 14.0f;
+		const float BarY = TopCenterY + 34.0f * Scale;
+		const float BarW = ExtW - 28.0f;
+		const float BarH = 10.0f * Scale;
+		DrawRect(FLinearColor(0.04f, 0.10f, 0.12f, 1.0f), BarX, BarY, BarW, BarH);
+		DrawRect(Cyan, BarX, BarY, BarW * (Status.ExtractionState == EProximaExtractionState::Settling ? 1.0f : Progress), BarH);
+		TopCenterY += ExtH + 10.0f;
+	}
+
+	// ---- TOP-CENTER: CIVILIAN CONSEQUENCE / SECURITY ALERT BANNER ----
+	if (bCivilianEliminatedThisRaid || Frontend.SecurityStatus.Probation == EProximaFrontendProbation::Active)
+	{
+		const float AlertW = FMath::Clamp(W * 0.56f, 440.0f, 760.0f);
+		const float AlertH = 44.0f * Scale;
+		const float AlertX = (W - AlertW) * 0.5f;
+		DrawRect(FLinearColor(0.32f, 0.05f, 0.04f, 0.94f), AlertX, TopCenterY, AlertW, AlertH);
+		DrawRect(Danger, AlertX, TopCenterY, 5.0f, AlertH);
+		DrawRect(Amber, AlertX, TopCenterY, AlertW, 2.0f);
+		DrawText(TEXT("SECURITY VIOLATION: CIVILIAN HARM — GUARDS ALERTED — MISSION DISPATCH SUSPENDED"),
+			FLinearColor(1.0f, 0.82f, 0.72f, 1.0f), AlertX + 14.0f, TopCenterY + 12.0f * Scale, SmallFont, Scale * 0.95f);
+		TopCenterY += AlertH + 8.0f;
+	}
+
+	// ---- TOP-LEFT: COMPACT TELEMETRY & DISPATCH STATUS ----
+	{
+		const float Tx = 20.0f;
+		float Ty = 18.0f;
+		const EProximaShipboardNpcStatus NpcStatus = FProximaRaidHUDStatus::QueryShipboardNpcStatus(GetWorld());
+		const FString DispatchStatus = NpcStatus != EProximaShipboardNpcStatus::Unknown
+			? FProximaRaidHUDStatus::ShipboardNpcStatusText(NpcStatus)
+			: FProximaRaidHUDStatus::ProviderReadinessText(GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr);
+
+		const float BoxW = 340.0f * Scale;
+		const float BoxH = 44.0f * Scale;
+		DrawRect(PanelBg, Tx, Ty, BoxW, BoxH);
+		DrawRect(NpcStatus == EProximaShipboardNpcStatus::Eliminated ? Danger : Cyan, Tx, Ty, 3.0f, BoxH);
+		DrawText(LocalizeRaidHudText(this, Status.RaidText()).ToUpper(), Primary, Tx + 10.0f, Ty + 5.0f * Scale, SmallFont, Scale * 0.90f);
+		DrawText(DispatchStatus, NpcStatus == EProximaShipboardNpcStatus::Eliminated ? Danger : Emerald,
+			Tx + 10.0f, Ty + 22.0f * Scale, SmallFont, Scale * 0.85f);
+		Ty += BoxH + 6.0f;
+
+		if (Status.bLocalViewUnavailable)
+		{
+			DrawRect(FLinearColor(0.30f, 0.14f, 0.04f, 0.92f), Tx, Ty, BoxW, 22.0f * Scale);
+			DrawText(LocalizeRaidHudText(this, TEXT("Local view unavailable. Move clear; interaction or firing may be blocked.")),
+				Amber, Tx + 8.0f, Ty + 3.0f * Scale, SmallFont, Scale * 0.85f);
+			Ty += 26.0f * Scale;
+		}
+		if (!Status.ReloadResolutionText().IsEmpty())
+		{
+			DrawText(LocalizeRaidHudText(this, Status.ReloadResolutionText()), Amber, Tx + 4.0f, Ty, SmallFont, Scale * 0.86f);
+			Ty += 18.0f * Scale;
+		}
+		if (!Status.ExtractionSettlementText().IsEmpty())
+		{
+			DrawText(LocalizeRaidHudText(this, Status.ExtractionSettlementText()), Cyan, Tx + 4.0f, Ty, SmallFont, Scale * 0.86f);
+			Ty += 18.0f * Scale;
+		}
+		if (!LastInteractionFeedback.IsEmpty())
+		{
+			DrawText(LocalizeRaidHudText(this, LastInteractionFeedback), Muted, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
+			Ty += 17.0f * Scale;
+		}
+		if (!LastWeaponFeedback.IsEmpty())
+		{
+			DrawText(LocalizeRaidHudText(this, LastWeaponFeedback), Muted, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
+			Ty += 17.0f * Scale;
+		}
+		if (!LastLootFeedback.IsEmpty())
+		{
+			DrawText(LocalizeRaidHudText(this, LastLootFeedback), Cyan, Tx + 4.0f, Ty, SmallFont, Scale * 0.84f);
+		}
+	}
+
+	// ---- BOTTOM-LEFT: VITAL PANEL (HEALTH BAR + STANCE BADGE + THREAT) ----
+	{
+		const float Vw = 270.0f * Scale;
+		const float Vh = 90.0f * Scale;
+		const float Vx = 24.0f;
+		const float Vy = H - Vh - 24.0f;
+		DrawRect(PanelBg, Vx, Vy, Vw, Vh);
+
+		const float HealthRatio = (Status.bHasHealth && !Status.bEliminated && Status.MaxHealth > 0.0f)
+			? FMath::Clamp(Status.Health / Status.MaxHealth, 0.0f, 1.0f) : 0.0f;
+		const FLinearColor HealthColor = Status.bEliminated || HealthRatio < 0.30f ? Danger
+			: HealthRatio < 0.65f ? Amber : Emerald;
+		DrawRect(HealthColor, Vx, Vy, 4.0f, Vh);
+
+		// Health text + bar.
+		const FString HpText = !Status.bHasHealth ? TEXT("HP  -- / --")
+			: Status.bEliminated ? TEXT("ELIMINATED")
+			: FString::Printf(TEXT("HP  %d / %d"), FMath::RoundToInt(Status.Health), FMath::RoundToInt(Status.MaxHealth));
+		DrawText(HpText, HealthColor, Vx + 14.0f, Vy + 10.0f * Scale, MedFont, Scale * 0.72f);
+
+		const float BarX = Vx + 14.0f;
+		const float BarY = Vy + 38.0f * Scale;
+		const float BarW = Vw - 28.0f;
+		const float BarH = 12.0f * Scale;
+		DrawRect(FLinearColor(0.05f, 0.08f, 0.10f, 1.0f), BarX, BarY, BarW, BarH);
+		if (Status.bHasHealth && !Status.bEliminated)
+		{
+			DrawRect(HealthColor, BarX, BarY, BarW * HealthRatio, BarH);
+		}
+
+		// Stance badge (STANDING / SPRINTING / WALKING / CROUCHED / PRONE / CRAWLING).
+		const TCHAR* StanceBadge = TEXT("STANDING");
+		if (Character)
+		{
+			const float Speed2D = Character->GetVelocity().Size2D();
+			const bool bMoving = Speed2D > 15.0f;
+			switch (Character->GetMovementStance())
+			{
+			case EProximaPlayerStance::Crouched:
+				StanceBadge = TEXT("CROUCHED");
+				break;
+			case EProximaPlayerStance::Prone:
+				StanceBadge = bMoving ? TEXT("CRAWLING") : TEXT("PRONE");
+				break;
+			case EProximaPlayerStance::Standing:
+			default:
+				if (bMoving && Character->GetMovementGait() == EProximaPlayerGait::Run)
+				{
+					StanceBadge = TEXT("SPRINTING");
+				}
+				else if (bMoving)
+				{
+					StanceBadge = TEXT("WALKING");
+				}
+				else
+				{
+					StanceBadge = TEXT("STANDING");
+				}
+				break;
+			}
+		}
+		DrawRect(FLinearColor(0.055f, 0.092f, 0.110f, 0.95f), BarX, Vy + 58.0f * Scale, 108.0f * Scale, 22.0f * Scale);
+		DrawText(StanceBadge, Cyan, BarX + 8.0f, Vy + 61.0f * Scale, SmallFont, Scale * 0.92f);
+
+		if (bThreatWarningActive)
+		{
+			DrawRect(FLinearColor(0.35f, 0.07f, 0.05f, 0.96f), BarX + 116.0f * Scale, Vy + 58.0f * Scale, 126.0f * Scale, 22.0f * Scale);
+			DrawText(TEXT("THREAT DETECTED"), Danger, BarX + 122.0f * Scale, Vy + 61.0f * Scale, SmallFont, Scale * 0.88f);
+		}
+	}
+
+	// ---- BOTTOM-RIGHT: WEAPON & GEAR PANEL ----
+	{
+		const float Gw = 310.0f * Scale;
+		const float Gh = 96.0f * Scale;
+		const float Gx = W - Gw - 24.0f;
+		const float Gy = H - Gh - 24.0f;
+		DrawRect(PanelBg, Gx, Gy, Gw, Gh);
+		DrawRect(Amber, Gx + Gw - 4.0f, Gy, 4.0f, Gh);
+
+		// Read reserve ammo & medical count from replicated participant inventory.
+		int32 ReserveAmmo = 0;
+		int32 SealPatches = 0;
+		bool bHasHandlamp = false;
+		if (Character && IsValid(Character->GetRaidInventoryDestination()))
+		{
+			for (const FProximaInventoryItem& Item : Character->GetRaidInventoryDestination()->GetItems())
+			{
+				if (Item.DefinitionId == FName(TEXT("shipboard.ammo.captive_bolt_round")))
+				{
+					ReserveAmmo += Item.Quantity;
+				}
+				else if (Item.DefinitionId == FName(TEXT("shipboard.medical.seal_patch")))
+				{
+					SealPatches += Item.Quantity;
+				}
+				else if (Item.DefinitionId == FName(TEXT("shipboard.equipment.handlamp")))
+				{
+					bHasHandlamp = true;
+				}
+			}
+		}
+
+		// Weapon icon tile.
+		const float IconSz = 50.0f * Scale;
+		UTexture2D* WeaponIcon = FrontendIconRegistry
+			? FrontendIconRegistry->ResolveForRaidDefinition(FName(TEXT("shipboard.weapon.pressure_rivet_carbine"))) : nullptr;
+		UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, *SmallFont, WeaponIcon,
+			TEXT("shipboard.weapon.pressure_rivet_carbine"), TEXT("weapon"),
+			Gx + 10.0f, Gy + 10.0f * Scale, IconSz);
+
+		const UProximaWeaponComponent* Weapon = BoundWeapon.Get();
+		const bool bWeaponReady = IsValid(Weapon) &&
+			(Weapon->GetWeaponState() == EProximaWeaponState::Ready || Weapon->GetWeaponState() == EProximaWeaponState::Reloading);
+		const int32 LoadedAmmo = IsValid(Weapon) ? Weapon->GetLoadedAmmo() : -1;
+
+		const float InfoX = Gx + IconSz + 20.0f;
+		DrawText(bWeaponReady ? TEXT("PRESSURE RIVET CARBINE") : TEXT("WEAPON STANDBY"),
+			bWeaponReady ? Primary : Muted, InfoX, Gy + 9.0f * Scale, SmallFont, Scale * 0.92f);
+
+		const FString AmmoCounter = (bWeaponReady && LoadedAmmo >= 0)
+			? FString::Printf(TEXT("%d  /  %d"), LoadedAmmo, ReserveAmmo)
+			: TEXT("--  /  --");
+		const FLinearColor AmmoColor = (bWeaponReady && LoadedAmmo == 0) ? Danger : Amber;
+		DrawText(AmmoCounter, AmmoColor, InfoX, Gy + 28.0f * Scale, MedFont, Scale * 0.95f);
+
+		// Bottom quick-key cues strip.
+		const FString Cues = FString::Printf(TEXT("[R] Reload   [L] Lamp%s   [H] Patch (%d)   [Tab] Loot"),
+			bHasHandlamp ? TEXT("") : TEXT(""), SealPatches);
+		DrawRect(FLinearColor(0.024f, 0.040f, 0.050f, 0.95f), Gx + 8.0f, Gy + Gh - 24.0f * Scale, Gw - 16.0f, 20.0f * Scale);
+		DrawText(Cues, Muted, Gx + 12.0f, Gy + Gh - 21.0f * Scale, SmallFont, Scale * 0.80f);
+	}
+
+	// ---- CENTER-BOTTOM: FRAMED INTERACTION PROMPT ----
+	if (!bLootViewOpen && !bPauseMenuOpen && !IsGraphicsSettingsOpen())
+	{
+		if (const UProximaInteractionComponent* Interaction = BoundInteraction.Get())
+		{
+			const FString RawPrompt = Interaction->GetInteractionPrompt().ToString().TrimStartAndEnd();
+			if (!RawPrompt.IsEmpty())
+			{
+				const FString FormattedPrompt = RawPrompt.StartsWith(TEXT("[E]"))
+					? RawPrompt.Left(96)
+					: FString::Printf(TEXT("[E]  %s"), *RawPrompt.Left(92));
+				float Pw = 0.0f;
+				float Ph = 0.0f;
+				GetTextSize(FormattedPrompt, Pw, Ph, MedFont, Scale * 0.72f);
+				const float BoxW = FMath::Clamp(Pw + 44.0f, 200.0f, W * 0.50f);
+				const float BoxH = FMath::Max(Ph + 18.0f, 38.0f * Scale);
+				const float BoxX = (W - BoxW) * 0.5f;
+				const float BoxY = H * 0.76f;
+				DrawRect(FLinearColor(0.016f, 0.030f, 0.038f, 0.92f), BoxX, BoxY, BoxW, BoxH);
+				DrawRect(Amber, BoxX, BoxY, 4.0f, BoxH);
+				DrawRect(Cyan, BoxX + BoxW - 3.0f, BoxY, 3.0f, BoxH);
+				DrawText(FormattedPrompt, Primary, BoxX + (BoxW - Pw) * 0.5f, BoxY + (BoxH - Ph) * 0.5f, MedFont, Scale * 0.72f);
+			}
+		}
+	}
+}
+
+void AProximaRaidHUD::DrawPauseMenu(UCanvas& InCanvas)
+{
+	UFont* Font = GEngine && GEngine->GetMediumFont() ? GEngine->GetMediumFont() : (GEngine ? GEngine->GetSmallFont() : nullptr);
+	UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : Font;
+	if (!Font || !SmallFont)
+	{
+		return;
+	}
+	const float W = InCanvas.SizeX;
+	const float H = InCanvas.SizeY;
+	const float Scale = FMath::Clamp(H / 900.0f, 0.68f, 1.20f);
+	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
+	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
+	const FLinearColor Amber(0.95f, 0.63f, 0.24f, 1.0f);
+	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
+	const FLinearColor Danger(0.94f, 0.28f, 0.24f, 1.0f);
+
+	PauseMenuButtonBounds.Reset();
+	PauseMenuCanvasSize = FVector2D(W, H);
+
+	DrawRect(FLinearColor(0.008f, 0.014f, 0.020f, 0.80f), 0.0f, 0.0f, W, H);
+
+	const float CardW = bPauseMenuShowControls ? W * 0.34f : FMath::Clamp(W * 0.32f, 320.0f, 440.0f);
+	const float CardH = H * 0.46f;
+	const float CardX = bPauseMenuShowControls ? W * 0.14f : (W - CardW) * 0.5f;
+	const float CardY = (H - CardH) * 0.5f;
+
+	DrawRect(FLinearColor(0.022f, 0.036f, 0.046f, 0.98f), CardX, CardY, CardW, CardH);
+	DrawRect(Amber, CardX, CardY, 4.0f, CardH);
+	DrawText(TEXT("RAID PAUSED"), Amber, CardX + 20.0f, CardY + 18.0f * Scale, Font, Scale * 0.92f);
+	DrawText(TEXT("SHIPBOARD OPERATIONS  //  LIVE SESSION"), Muted, CardX + 20.0f, CardY + 46.0f * Scale, SmallFont, Scale * 0.88f);
+
+	const TCHAR* Options[] = {
+		TEXT("RESUME RAID"),
+		TEXT("SETTINGS"),
+		TEXT("CONTROLS"),
+		bPauseReturnConfirm ? TEXT("CONFIRM RETURN TO SHIP HUB") : TEXT("RETURN TO SHIP HUB")
+	};
+	float By = CardY + 86.0f * Scale;
+	const float Bh = 42.0f * Scale;
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Options); ++Index)
+	{
+		const bool bSelected = PauseMenuSelectedOption == Index;
+		const bool bConfirmWarn = (Index == 3 && bPauseReturnConfirm);
+		DrawRect(bConfirmWarn ? FLinearColor(0.32f, 0.08f, 0.06f, 0.98f)
+			: bSelected ? FLinearColor(0.22f, 0.14f, 0.06f, 0.98f)
+			: FLinearColor(0.050f, 0.078f, 0.092f, 0.95f),
+			CardX + 18.0f, By, CardW - 36.0f, Bh);
+		DrawRect(bConfirmWarn ? Danger : (bSelected ? Amber : Cyan), CardX + 18.0f, By, 3.0f, Bh);
+		DrawText(FString::Printf(TEXT("%s %s"), bSelected ? TEXT(">") : TEXT(" "), Options[Index]),
+			bConfirmWarn ? Danger : (bSelected ? Amber : Primary),
+			CardX + 30.0f, By + 10.0f * Scale, Font, Scale * 0.68f);
+		PauseMenuButtonBounds.Add(FBox2D(FVector2D(CardX + 18.0f, By), FVector2D(CardX + CardW - 18.0f, By + Bh)));
+		By += Bh + 10.0f * Scale;
+	}
+	if (!PauseMenuFeedback.IsEmpty())
+	{
+		DrawText(PauseMenuFeedback, Amber, CardX + 20.0f, By + 4.0f, SmallFont, Scale * 0.88f);
+	}
+	DrawText(TEXT("[Esc] Resume   [Up/Down] Select   [Enter / Click] Confirm"),
+		Muted, CardX + 20.0f, CardY + CardH - 26.0f * Scale, SmallFont, Scale * 0.82f);
+
+	if (bPauseMenuShowControls)
+	{
+		const float CtrlX = CardX + CardW + W * 0.03f;
+		const float CtrlW = W * 0.35f;
+		DrawRect(FLinearColor(0.018f, 0.030f, 0.038f, 0.98f), CtrlX, CardY, CtrlW, CardH);
+		DrawRect(Cyan, CtrlX, CardY, CtrlW, 3.0f);
+		DrawText(TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 18.0f, CardY + 18.0f * Scale, Font, Scale * 0.78f);
+		const TCHAR* BindLines[] = {
+			TEXT("WASD  —  Move      |    Mouse  —  Look / Aim"),
+			TEXT("Shift  —  Run      |    Alt  —  Walk"),
+			TEXT("C  —  Crouch       |    Z / Ctrl  —  Prone / Crawl"),
+			TEXT("Space  —  Stand    |    E  —  Interact / Doors / Talk"),
+			TEXT("LMB  —  Fire       |    R  —  Reload"),
+			TEXT("L  —  Handlamp     |    H  —  Seal Patch"),
+			TEXT("F / Tab  —  Loot   |    F1  —  Settings   |   Esc  —  Pause")
+		};
+		float Cy = CardY + 66.0f * Scale;
+		for (const TCHAR* Line : BindLines)
+		{
+			DrawText(Line, Primary, CtrlX + 18.0f, Cy, SmallFont, Scale * 0.92f);
+			Cy += 34.0f * Scale;
+		}
+	}
+}
+
+void AProximaRaidHUD::DrawLoadingFallbackBanner(UCanvas& InCanvas)
+{
+	UGameInstance* GI = GetGameInstance();
+	const UProximaLoadingScreenSubsystem* Loading = GI ? GI->GetSubsystem<UProximaLoadingScreenSubsystem>() : nullptr;
+	FString SectorTitle;
+	FString Briefing;
+	FString ControlsHint;
+	if (!Loading || !Loading->GetActiveFallbackBanner(SectorTitle, Briefing, ControlsHint))
+	{
+		return;
+	}
+	UFont* MedFont = GEngine && GEngine->GetMediumFont() ? GEngine->GetMediumFont() : (GEngine ? GEngine->GetSmallFont() : nullptr);
+	UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : MedFont;
+	if (!MedFont || !SmallFont)
+	{
+		return;
+	}
+	const float W = InCanvas.SizeX;
+	const float H = InCanvas.SizeY;
+	const float Scale = FMath::Clamp(H / 900.0f, 0.68f, 1.15f);
+	const float BannerH = 104.0f * Scale;
+	const float BannerY = H * 0.42f;
+	DrawRect(FLinearColor(0.010f, 0.016f, 0.022f, 0.94f), 0.0f, BannerY, W, BannerH);
+	DrawRect(FLinearColor(0.95f, 0.63f, 0.24f, 1.0f), 0.0f, BannerY, W, 3.0f);
+	DrawRect(FLinearColor(0.32f, 0.78f, 0.90f, 1.0f), 0.0f, BannerY + BannerH - 2.0f, W, 2.0f);
+	DrawText(FString::Printf(TEXT("TRANSIT  //  %s"), *SectorTitle), FLinearColor(0.95f, 0.63f, 0.24f, 1.0f),
+		W * 0.08f, BannerY + 12.0f * Scale, MedFont, Scale * 0.85f);
+	DrawText(Briefing, FLinearColor(0.92f, 0.96f, 0.96f, 1.0f), W * 0.08f, BannerY + 46.0f * Scale, SmallFont, Scale * 0.95f);
+	DrawText(ControlsHint, FLinearColor(0.45f, 0.80f, 0.88f, 1.0f), W * 0.08f, BannerY + 72.0f * Scale, SmallFont, Scale * 0.85f);
 }
 
 void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 {
 	UFont* Font = GEngine ? GEngine->GetSmallFont() : nullptr;
-	if (!Font) { return; }
-	TArray<FString> Lines;
-	Lines.Add(TEXT("LOOT - LAST SERVER VIEW"));
-	Lines.Add(TEXT("Up/Down or D-pad: select"));
-	Lines.Add(TEXT("Enter / South: request take"));
-	Lines.Add(TEXT("Tab / Back / Esc / East: close"));
+	UFont* MedFont = GEngine && GEngine->GetMediumFont() ? GEngine->GetMediumFont() : Font;
+	if (!Font || !MedFont) { return; }
+
+	const float W = InCanvas.SizeX;
+	const float H = InCanvas.SizeY;
+	const float Scale = FMath::Clamp(H / 900.0f, 0.70f, 1.15f);
+	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
+	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
+	const FLinearColor Amber(0.95f, 0.63f, 0.24f, 1.0f);
+	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
+
+	const float PanelW = FMath::Clamp(W * 0.44f, 380.0f, 580.0f);
+	const float MaxPanelH = FMath::Min(H * 0.86f,
+		H * 0.92f - (Captions ? Captions->GetReservedHeight(InCanvas) : 0.0f));
+	const float PanelX = W - PanelW - 24.0f;
+	const float PanelY = H * 0.05f;
+
+	DrawRect(FLinearColor(0.016f, 0.026f, 0.035f, 0.95f), PanelX, PanelY, PanelW, MaxPanelH);
+	DrawRect(Amber, PanelX, PanelY, PanelW, 3.0f);
+
+	float Cy = PanelY + 12.0f * Scale;
+	DrawText(LocalizeRaidHudText(this, TEXT("LOOT - LAST SERVER VIEW")), Amber, PanelX + 14.0f, Cy, MedFont, Scale * 0.76f);
+	Cy += 28.0f * Scale;
+	DrawText(TEXT("[Up/Down] Select   [Enter] Take   [Tab / Esc] Close"), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.85f);
+	Cy += 24.0f * Scale;
+
 	TArray<FProximaLootViewItem> Items;
 	if (!GetLootSnapshot(Items))
 	{
 		SelectedLootItemId.Invalidate();
-		Lines.Add(TEXT("No current view. Close and search again."));
+		DrawText(LocalizeRaidHudText(this, TEXT("No current view. Close and search again.")), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
+		Cy += 28.0f * Scale;
 	}
 	else if (Items.IsEmpty())
 	{
 		SelectedLootItemId.Invalidate();
-		Lines.Add(TEXT("No items in the last server view."));
+		DrawText(LocalizeRaidHudText(this, TEXT("No items in the last server view.")), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
+		Cy += 28.0f * Scale;
 	}
 	else
 	{
 		const int32 SelectedIndex = Items.IndexOfByPredicate([this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; });
 		const int32 First = SelectedIndex == INDEX_NONE ? 0 : (SelectedIndex / 6) * 6;
-		Lines.Add(FString::Printf(TEXT("Items %d-%d of %d"), First + 1, FMath::Min(First + 6, Items.Num()), Items.Num()));
-		for (int32 Index = First; Index < FMath::Min(First + 6, Items.Num()); ++Index)
+		const int32 End = FMath::Min(First + 6, Items.Num());
+		DrawText(LocalizeRaidHudText(this, FString::Printf(TEXT("Items %d-%d of %d"), First + 1, End, Items.Num())),
+			Cyan, PanelX + 14.0f, Cy, Font, Scale * 0.90f);
+		Cy += 22.0f * Scale;
+
+		const float RowH = 54.0f * Scale;
+		const float IconSz = RowH - 10.0f;
+		for (int32 Index = First; Index < End && Cy + RowH < PanelY + MaxPanelH - 96.0f * Scale; ++Index)
 		{
-			Lines.Add(FString::Printf(TEXT("%s %d. %s x%d"), Index == SelectedIndex ? TEXT(">") : TEXT(" "),
-				Index + 1, *Items[Index].DefinitionId.ToString().Left(48), Items[Index].Quantity));
+			const FProximaLootViewItem& Item = Items[Index];
+			const bool bSelected = Index == SelectedIndex;
+			DrawRect(bSelected ? FLinearColor(0.20f, 0.13f, 0.05f, 0.98f) : FLinearColor(0.036f, 0.058f, 0.070f, 0.94f),
+				PanelX + 12.0f, Cy, PanelW - 24.0f, RowH);
+			DrawRect(bSelected ? Amber : FLinearColor(0.16f, 0.28f, 0.34f, 0.9f), PanelX + 12.0f, Cy, 3.0f, RowH);
+
+			UTexture2D* Icon = FrontendIconRegistry
+				? FrontendIconRegistry->ResolveForRaidDefinition(Item.DefinitionId) : nullptr;
+			const FString DefText = Item.DefinitionId.ToString();
+			UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, *Font, Icon, DefText, FString(),
+				PanelX + 20.0f, Cy + 5.0f, IconSz);
+
+			const float TextX = PanelX + 28.0f + IconSz;
+			const FString FriendlyName = UProximaFrontendIconRegistry::FriendlyShipboardDisplayName(Item.DefinitionId);
+			DrawText(FString::Printf(TEXT("%s %s"), bSelected ? TEXT(">") : TEXT(" "), *FriendlyName.Left(42)),
+				bSelected ? Amber : Primary, TextX, Cy + 7.0f * Scale, MedFont, Scale * 0.62f);
+			const FString Cat = UProximaFrontendIconRegistry::FriendlyShipboardCategory(DefText).ToUpper();
+			DrawText(FString::Printf(TEXT("QTY x%d   |   %s"), Item.Quantity, Cat.IsEmpty() ? TEXT("ITEM") : *Cat),
+				bSelected ? Cyan : Muted, TextX, Cy + 30.0f * Scale, Font, Scale * 0.85f);
+
+			Cy += RowH + 6.0f * Scale;
 		}
-		if (SelectedIndex == INDEX_NONE) { Lines.Add(TEXT("Select an item before taking.")); }
+		if (SelectedIndex == INDEX_NONE)
+		{
+			DrawText(LocalizeRaidHudText(this, TEXT("Select an item before taking.")), Amber, PanelX + 14.0f, Cy, Font, Scale * 0.90f);
+			Cy += 20.0f * Scale;
+		}
 	}
-	Lines.Add(PendingLootOperationId.IsValid()
+
+	const FString FooterState = PendingLootOperationId.IsValid()
 		? (bLootRetrySnapshotReady ? TEXT("Enter / South: retry the same operation.")
 			: bLootTakeRetryable ? TEXT("Close loot, search the original source, then reopen to retry.")
 			: TEXT("Waiting for server confirmation."))
-		: TEXT("Take is rechecked by the server."));
-	if (!LastLootFeedback.IsEmpty()) { Lines.Add(LastLootFeedback); }
+		: TEXT("Take is rechecked by the server.");
+	DrawText(LocalizeRaidHudText(this, FooterState), Cyan, PanelX + 14.0f, Cy + 4.0f, Font, Scale * 0.86f);
+	Cy += 22.0f * Scale;
+	if (!LastLootFeedback.IsEmpty())
+	{
+		DrawText(LocalizeRaidHudText(this, LastLootFeedback), Amber, PanelX + 14.0f, Cy, Font, Scale * 0.86f);
+		Cy += 22.0f * Scale;
+	}
+
 	TArray<FProximaLootRecoveryUpdate> Updates;
-	if (GetLootRecoveryUpdates(Updates) && !Updates.IsEmpty())
+	if (GetLootRecoveryUpdates(Updates) && !Updates.IsEmpty() && Cy + 50.0f < PanelY + MaxPanelH)
 	{
 		const int32 LastPage = FMath::Max(0, (Updates.Num() - 1) / 2);
 		LootRecoveryOffset = FMath::Clamp(LootRecoveryOffset, 0, LastPage);
 		const int32 First = LootRecoveryOffset * 2;
-		Lines.Add(FString::Printf(TEXT("RECOVERY %d-%d / %d  (Left/Right: page)"),
-			First + 1, FMath::Min(First + 2, Updates.Num()), Updates.Num()));
-		for (int32 Index = First; Index < FMath::Min(First + 2, Updates.Num()); ++Index)
+		DrawText(LocalizeRaidHudText(this, FString::Printf(TEXT("RECOVERY %d-%d / %d  (Left/Right: page)"),
+			First + 1, FMath::Min(First + 2, Updates.Num()), Updates.Num())),
+			Amber, PanelX + 14.0f, Cy, Font, Scale * 0.84f);
+		Cy += 18.0f * Scale;
+		for (int32 Index = First; Index < FMath::Min(First + 2, Updates.Num()) && Cy + 32.0f < PanelY + MaxPanelH; ++Index)
 		{
 			const FProximaLootRecoveryUpdate& Update = Updates[Index];
 			const TCHAR* State = Update.Status == EProximaLootRecoveryStatus::Pending ? TEXT("pending") :
 				Update.Status == EProximaLootRecoveryStatus::Committed ? TEXT("committed") :
 				Update.Status == EProximaLootRecoveryStatus::Rejected ? TEXT("rejected") : TEXT("conflict; reconciliation required");
-			Lines.Add(FString::Printf(TEXT("Operation %s"), *Update.OperationId.ToString()));
-			Lines.Add(FString::Printf(TEXT("Item %s: %s (%s)"), *Update.ItemId.ToString(), State,
-				Update.Reason.IsNone() ? TEXT("no reason supplied") : *Update.Reason.ToString()));
+			DrawText(FString::Printf(TEXT("Op %s: %s (%s)"),
+				*Update.OperationId.ToString().Left(8), State,
+				Update.Reason.IsNone() ? TEXT("no reason") : *Update.Reason.ToString()),
+				Muted, PanelX + 14.0f, Cy, Font, Scale * 0.80f);
+			Cy += 18.0f * Scale;
 		}
-	}
-
-	for (FString& Line : Lines)
-	{
-		Line = LocalizeRaidHudText(this, Line);
-	}
-
-	const float AvailableWidth = InCanvas.SizeX * 0.53f;
-	const float AvailableHeight = FMath::Min(InCanvas.SizeY * 0.9f,
-		InCanvas.SizeY * 0.95f - (Captions ? Captions->GetReservedHeight(InCanvas) : 0.0f));
-	float MaxWidth = 0.0f;
-	float LineHeight = 0.0f;
-	for (const FString& Line : Lines)
-	{
-		float Width = 0.0f;
-		float Height = 0.0f;
-		GetTextSize(Line, Width, Height, Font);
-		MaxWidth = FMath::Max(MaxWidth, Width);
-		LineHeight = FMath::Max(LineHeight, Height);
-	}
-	if (MaxWidth <= 0.0f || LineHeight <= 0.0f || AvailableWidth <= 16.0f || AvailableHeight <= 16.0f) { return; }
-	const float Scale = ProximaAccessibility::FitContentScale(ProximaAccessibility::ReadMenuTextScale() / 100.0f,
-		AvailableWidth - 16.0f, AvailableHeight - 16.0f, MaxWidth, LineHeight * Lines.Num());
-	const float X = InCanvas.SizeX - AvailableWidth;
-	const float Y = InCanvas.SizeY * 0.05f;
-	DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.95f), X, Y, AvailableWidth, LineHeight * Scale * Lines.Num() + 16.0f);
-	for (int32 Index = 0; Index < Lines.Num(); ++Index)
-	{
-		DrawText(Lines[Index], FLinearColor::White, X + 8.0f, Y + 8.0f + Index * LineHeight * Scale, Font, Scale);
 	}
 }

@@ -48,6 +48,7 @@ class PROXIMA_API UProximaHealthComponent : public UActorComponent
     GENERATED_BODY()
 
     friend class UProximaMedicalComponent;
+    friend class AProximaCharacter;
 
 public:
     UProximaHealthComponent();

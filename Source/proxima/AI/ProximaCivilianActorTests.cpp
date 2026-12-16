@@ -391,9 +391,18 @@ bool FProximaCivilianWitnessDamageTest::RunTest(const FString& Parameters)
     const FBoolProperty* ReactionProperty = FindFProperty<FBoolProperty>(
         AProximaCivilianActor::StaticClass(), TEXT("bReactingToViolence"));
     TestTrue(TEXT("Reaction state replicates"), ReactionProperty && ReactionProperty->HasAnyPropertyFlags(CPF_Net));
-    World->Tick(LEVELTICK_All, 1.0f);
+    const auto AdvanceWorld = [World](float Seconds)
+    {
+        while (Seconds > 0.0f)
+        {
+            const float Step = FMath::Min(Seconds, 0.25f);
+            World->Tick(LEVELTICK_All, Step);
+            Seconds -= Step;
+        }
+    };
+    AdvanceWorld(1.0f);
     TestTrue(TEXT("Replayed damage remains idempotent"), VictimHealth->ApplyDamageTransaction(HitId, nullptr, 2));
-    World->Tick(LEVELTICK_All, 2.1f);
+    AdvanceWorld(2.1f);
     TestFalse(TEXT("Replayed damage does not extend the reaction"), Witness->IsReactingToViolence());
 
     AActor* Cover = World->SpawnActor<AActor>();

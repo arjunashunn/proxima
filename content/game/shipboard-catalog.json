@@ -232,11 +232,11 @@
       "role": "security_guard",
       "post_marker": "GuardPost",
       "waypoint_markers": ["GuardPatrolEast"],
-      "spawn_enabled": false,
+      "spawn_enabled": true,
       "presentation": {
-        "character_mesh_asset": null,
-        "animation_class": null,
-        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
       "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
       "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
@@ -275,11 +275,11 @@
       "role": "security_guard",
       "post_marker": "GuardPost",
       "waypoint_markers": ["GuardPatrolEast"],
-      "spawn_enabled": false,
+      "spawn_enabled": true,
       "presentation": {
-        "character_mesh_asset": null,
-        "animation_class": null,
-        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
       "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
       "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
@@ -317,11 +317,11 @@
       "role": "security_guard",
       "post_marker": "GuardPost",
       "waypoint_markers": ["GuardPatrolEast"],
-      "spawn_enabled": false,
+      "spawn_enabled": true,
       "presentation": {
-        "character_mesh_asset": null,
-        "animation_class": null,
-        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
       "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
       "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
@@ -364,11 +364,11 @@
       "post_anchor_marker": "CivilianPostAnchor",
       "actor_post_marker": "CivilianPost",
       "waypoint_markers": ["CivilianRoute01", "CivilianRoute02", "CivilianRoute03", "CivilianRoute04"],
-      "spawn_enabled": false,
+      "spawn_enabled": true,
       "presentation": {
-        "character_mesh_asset": null,
-        "animation_class": null,
-        "mesh_relative_transform": [0, 0, 0, 0, 0, 0, 1]
+        "character_mesh_asset": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+        "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+        "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
       "actor": {
         "initial_health": 85,

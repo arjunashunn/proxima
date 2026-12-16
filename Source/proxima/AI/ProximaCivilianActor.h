@@ -142,6 +142,9 @@ private:
     UPROPERTY(Replicated)
     bool bReactingToViolence = false;
 
+    UPROPERTY(ReplicatedUsing=OnRep_CivilianEliminated)
+    bool bReplicatedEliminated = false;
+
     FGuid RaidId;
     FGuid NpcEntityId;
     FProximaCivilianActorPolicies BoundPolicies;
@@ -158,6 +161,7 @@ private:
     bool CanReceiveDamageOnServer() const;
     bool CanFollowRoutine() const;
     void ApplyReplicatedPresentation();
+    void ApplyDeathPresentation();
     bool ObserveDamageOnServer(const FProximaDamageResult& Damage);
     void EndViolenceReactionOnServer();
 
@@ -166,4 +170,7 @@ private:
 
     UFUNCTION()
     void OnRep_CivilianPresentation();
+
+    UFUNCTION()
+    void OnRep_CivilianEliminated();
 };

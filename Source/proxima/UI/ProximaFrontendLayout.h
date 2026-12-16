@@ -14,6 +14,7 @@ enum class EProximaFrontendHitAction : uint8
 	Back,
 	Slot,
 	SlotClear,
+	EquipSelected,
 	StashItem,
 	StashPrevious,
 	StashNext,
@@ -49,6 +50,7 @@ struct FProximaFrontendLayout
 	static constexpr int32 StashPageSize = 6;
 	static constexpr int32 ObjectivePageSize = 3;
 	TArray<FProximaFrontendHitRegion> HitRegions;
+	FBox2D PreviewViewportBounds = FBox2D(ForceInit);
 	FVector2D CanvasSize = FVector2D::ZeroVector;
 	int32 PageTag = INDEX_NONE;
 	int32 ModeTag = INDEX_NONE;
@@ -58,9 +60,10 @@ struct FProximaFrontendLayout
 	bool IsCurrent(int32 Page, int32 Mode) const;
 	static bool ViewportToCanvas(const FVector2D& Mouse, const FVector2D& Viewport,
 		const FVector2D& Origin, const FVector2D& PlayerSize, const FVector2D& Canvas, FVector2D& Out);
-	static void DrawShell(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale);
+	static void DrawShell(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale, bool bTranslucentOverlay = false);
 	static void DrawSelectedItem(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale,
-		const FProximaFrontendProfile& Profile, int32 SelectedSlot, int32 SelectedItem);
+		const FProximaFrontendProfile& Profile, const UProximaFrontendIconRegistry* Icons,
+		int32 SelectedSlot, int32 SelectedItem);
 	void DrawInventory(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale,
 		const FProximaFrontendProfile& Profile, const UProximaFrontendIconRegistry* Icons,
 		int32 SelectedSlot, int32 SelectedItem, int32 StashOffset, bool bPending);

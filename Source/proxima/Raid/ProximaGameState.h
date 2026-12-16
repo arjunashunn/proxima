@@ -33,6 +33,7 @@ enum class EProximaProviderReadiness : uint8
 {
 	Unknown,
 	Available,
+	Eliminated,
 	Unavailable
 };
 
@@ -47,6 +48,8 @@ struct PROXIMA_API FProximaProviderReadiness
 	FString RaidInstanceId;
 	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Provider")
 	FString ProviderId;
+	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Provider")
+	FString DisplayName;
 	UPROPERTY(BlueprintReadOnly, Category = "Proxima|Provider")
 	FString Reason;
 };
@@ -80,6 +83,33 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Provider")
 	FProximaProviderReadiness ProviderReadiness;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Provider")
+	FString ActiveProviderId;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Provider")
+	FString ActiveProviderDisplayName;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Security")
+	bool bCivilianHarmAlertActive = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Proxima|Security")
+	FString CivilianHarmAlertMessage;
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Provider")
+	EProximaProviderReadiness GetProviderReadinessStatus() const { return ProviderReadiness.Status; }
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Provider")
+	FString GetActiveProviderId() const { return ActiveProviderId; }
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Provider")
+	FString GetActiveProviderDisplayName() const { return ActiveProviderDisplayName; }
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Security")
+	bool IsCivilianHarmAlertActive() const { return bCivilianHarmAlertActive; }
+
+	UFUNCTION(BlueprintPure, Category = "Proxima|Security")
+	FString GetCivilianHarmAlertMessage() const { return CivilianHarmAlertMessage; }
+
 	// Server-local result history; intentionally not reflected or replicated.
 	TArray<FProximaRaidResult> FinalizedRaidResults;
 
@@ -93,6 +123,7 @@ private:
 		const FString& FailureReason = FString(),
 		const FString& StatusMessage = FString());
 	void SetAuthoritativeProviderReadiness(const FProximaProviderReadiness& Value);
+	void SetAuthoritativeCivilianHarmAlert(bool bActive, const FString& Message = FString());
 	bool AddAuthoritativeRaidResult(const FProximaRaidResult& Result);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

@@ -111,11 +111,33 @@ struct FProximaFrontendMission
 	TArray<FString> Objectives;
 };
 
+enum class EProximaFrontendProbation : uint8
+{
+	Unknown,
+	Loading,
+	Active,
+	Cleared
+};
+
+struct FProximaFrontendSecurityStatus
+{
+	EProximaFrontendProbation Probation = EProximaFrontendProbation::Unknown;
+	FString ConsequenceId;
+	FString Effect;
+	FString RecoveryRequirement;
+	int32 IncidentCount = 0;
+
+	bool Read(const TSharedPtr<FJsonObject>& Body, const FString& ExpectedAccountId);
+	bool ReadProbationObject(const TSharedPtr<FJsonObject>& Details);
+};
+
 struct FProximaFrontendMissions
 {
 	FString AccountId;
 	FString ProviderId;
 	TArray<FProximaFrontendMission> Missions;
+	bool bHasSecurityProbation = false;
+	FProximaFrontendSecurityStatus EmbeddedSecurityStatus;
 
 	bool Read(const TSharedPtr<FJsonObject>& Body);
 	bool MatchesProvider(const FString& ExpectedProviderId) const;
@@ -134,18 +156,4 @@ struct FProximaMissionReceipt
 	bool bReplayed = false;
 	FString DenialReason;
 	bool Read(const TSharedPtr<FJsonObject>& Body, const FString& ExpectedAccountId, const FString& ExpectedMissionId);
-};
-
-enum class EProximaFrontendProbation : uint8
-{
-	Unknown,
-	Loading,
-	Active,
-	Cleared
-};
-
-struct FProximaFrontendSecurityStatus
-{
-	EProximaFrontendProbation Probation = EProximaFrontendProbation::Unknown;
-	bool Read(const TSharedPtr<FJsonObject>& Body, const FString& ExpectedAccountId);
 };

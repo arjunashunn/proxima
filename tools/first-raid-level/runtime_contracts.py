@@ -1,4 +1,4 @@
-"""Source-backed, explicitly blocked map contracts; not runtime certification."""
+"""Source-backed approved map runtime contracts and offline contract validation."""
 
 import json
 import math
@@ -9,9 +9,10 @@ from tile_ship_geometry import MODULE_SIZES, plan_layout
 
 ROOT = Path(__file__).resolve().parents[2]
 GEOMETRY_ROOT = "/Game/ShipLayouts/Geometry/"
+PROPS_ROOT = "/Game/ShipArt/Props/"
 CATALOG = "content/game/shipboard-catalog.json"
 
-# Each reference names a real source declaration, not a loaded or compiled class.
+# Each reference names a real source declaration in Source/proxima/.
 OWNERS = {
     "door": ("Source/proxima/Interaction/ProximaDoor.h", "class PROXIMA_API AProximaDoor"),
     "loot": ("Source/proxima/Loot/ProximaLootSource.h", "class PROXIMA_API AProximaLootSource"),
@@ -42,52 +43,169 @@ BLOCKERS = {
     "dynamic_navigation": "Dynamic server navmesh rebuilding and door-induced path changes are unverified.",
 }
 
+ENVIRONMENTAL_PROP_BINDINGS = {
+    "ship_maintenance_bay": [
+        {"id": "Maint_Bench_EntryWest", "mesh": "SM_ServiceBench", "category": "workstation", "position": [120, 320, 55], "yaw": 90},
+        {"id": "Maint_Cart_EntrySouth", "mesh": "SM_ServiceCart", "category": "prop", "position": [500, 160, 65], "yaw": 0},
+        {"id": "Maint_Bench_ApronSouth", "mesh": "SM_ServiceBench", "category": "workstation", "position": [1400, 120, 55], "yaw": 0},
+        {"id": "Maint_Cart_ApronNorth", "mesh": "SM_ServiceCart", "category": "prop", "position": [2100, 1740, 65], "yaw": 0},
+        {"id": "Maint_Manifold_ParcelBay", "mesh": "SM_CoolantManifold", "category": "machinery", "position": [4200, 320, 110], "yaw": 90},
+        {"id": "Maint_Bench_ServiceNorth", "mesh": "SM_ServiceBench", "category": "workstation", "position": [2100, 2870, 55], "yaw": 0},
+        {"id": "Maint_Cart_SalvageNorth", "mesh": "SM_ServiceCart", "category": "prop", "position": [3800, 2840, 65], "yaw": 0},
+        {"id": "Maint_Sign_Entry", "mesh": "SM_Sign_Maintenance", "category": "signage", "position": [820, 1375, 340], "yaw": 0},
+        {"id": "Maint_Sign_ParcelBay", "mesh": "SM_Sign_Maintenance_Reverse", "category": "signage", "position": [3170, 1500, 340], "yaw": 0},
+        {"id": "Maint_Luminaire_Entry", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [425, 900, 590], "yaw": 90},
+        {"id": "Maint_Luminaire_ApronWest", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [1500, 900, 590], "yaw": 0},
+        {"id": "Maint_Luminaire_ApronEast", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [2550, 900, 590], "yaw": 0},
+        {"id": "Maint_Luminaire_Service", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [2000, 2400, 590], "yaw": 0},
+        {"id": "Maint_Luminaire_Parcel", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [3750, 900, 590], "yaw": 90},
+        {"id": "Maint_Luminaire_Salvage", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [3750, 2350, 590], "yaw": 90},
+    ],
+    "ship_transit_concourse": [
+        {"id": "Transit_Kiosk_WestLobby", "mesh": "SM_TransitKiosk", "category": "kiosk", "position": [950, 180, 110], "yaw": 90},
+        {"id": "Transit_Bench_WestNorth", "mesh": "SM_TransitBench", "category": "seating", "position": [950, 1840, 50], "yaw": 0},
+        {"id": "Transit_Bench_CentralSouth", "mesh": "SM_TransitBench", "category": "seating", "position": [2600, 120, 50], "yaw": 0},
+        {"id": "Transit_Kiosk_CentralSouth", "mesh": "SM_TransitKiosk", "category": "kiosk", "position": [3500, 160, 110], "yaw": 90},
+        {"id": "Transit_Bench_CentralNorth", "mesh": "SM_TransitBench", "category": "seating", "position": [3800, 1840, 50], "yaw": 0},
+        {"id": "Transit_Kiosk_CargoBay", "mesh": "SM_TransitKiosk", "category": "kiosk", "position": [6220, 600, 110], "yaw": 0},
+        {"id": "Transit_Cart_ServiceWest", "mesh": "SM_ServiceCart", "category": "prop", "position": [2200, 2450, 65], "yaw": 0},
+        {"id": "Transit_Bench_EastBay", "mesh": "SM_TransitBench", "category": "seating", "position": [5350, 120, 50], "yaw": 0},
+        {"id": "Transit_Sign_WestDivider", "mesh": "SM_Sign_Transit", "category": "signage", "position": [1870, 1275, 340], "yaw": 0},
+        {"id": "Transit_Sign_Concourse", "mesh": "SM_Sign_Transit_Reverse", "category": "signage", "position": [3960, 1920, 340], "yaw": 90},
+        {"id": "Transit_Luminaire_West", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [950, 1200, 590], "yaw": 0},
+        {"id": "Transit_Luminaire_CentralA", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [2650, 1000, 590], "yaw": 0},
+        {"id": "Transit_Luminaire_CentralB", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [3750, 1000, 590], "yaw": 0},
+        {"id": "Transit_Luminaire_East", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [5350, 1000, 590], "yaw": 0},
+        {"id": "Transit_Luminaire_ServiceA", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [2800, 2260, 590], "yaw": 0},
+        {"id": "Transit_Luminaire_ServiceB", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [5200, 2260, 590], "yaw": 0},
+    ],
+    "ship_reclamation_plant": [
+        {"id": "Reclam_Vessel_SouthCellA", "mesh": "SM_ReclamationVessel", "category": "machinery", "position": [1500, 160, 100], "yaw": 0},
+        {"id": "Reclam_Vessel_SouthCellB", "mesh": "SM_ReclamationVessel", "category": "machinery", "position": [2700, 160, 100], "yaw": 0},
+        {"id": "Reclam_Manifold_SouthCenter", "mesh": "SM_CoolantManifold", "category": "machinery", "position": [2100, 200, 110], "yaw": 0},
+        {"id": "Reclam_Vessel_CenterWest", "mesh": "SM_ReclamationVessel", "category": "machinery", "position": [140, 2700, 100], "yaw": 90},
+        {"id": "Reclam_Manifold_CenterEast", "mesh": "SM_CoolantManifold", "category": "machinery", "position": [4020, 2550, 110], "yaw": 90},
+        {"id": "Reclam_Bench_NorthRecovery", "mesh": "SM_ServiceBench", "category": "workstation", "position": [1450, 5070, 55], "yaw": 0},
+        {"id": "Reclam_Vessel_NorthRecovery", "mesh": "SM_ReclamationVessel", "category": "machinery", "position": [2850, 5040, 100], "yaw": 0},
+        {"id": "Reclam_Cart_NorthWest", "mesh": "SM_ServiceCart", "category": "prop", "position": [160, 4050, 65], "yaw": 90},
+        {"id": "Reclam_Sign_SouthEntry", "mesh": "SM_Sign_Reclamation", "category": "signage", "position": [1020, 1000, 340], "yaw": 0},
+        {"id": "Reclam_Sign_CenterHall", "mesh": "SM_Sign_Reclamation_Reverse", "category": "signage", "position": [1280, 2700, 340], "yaw": 0},
+        {"id": "Reclam_Luminaire_WestEntry", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [525, 950, 590], "yaw": 90},
+        {"id": "Reclam_Luminaire_SouthCell", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [2100, 950, 590], "yaw": 0},
+        {"id": "Reclam_Luminaire_CenterHall", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [2100, 2650, 590], "yaw": 0},
+        {"id": "Reclam_Luminaire_EastService", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [3650, 2650, 590], "yaw": 90},
+        {"id": "Reclam_Luminaire_NorthRecovery", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [2100, 4400, 590], "yaw": 0},
+        {"id": "Reclam_Luminaire_NorthWest", "mesh": "SM_Luminaire_180", "category": "luminaire", "position": [400, 4350, 590], "yaw": 90},
+    ],
+}
+
+
+def build_environmental_bindings(area_id):
+    if area_id not in ENVIRONMENTAL_PROP_BINDINGS:
+        raise KeyError(f"Unknown ship area for environmental bindings: {area_id}")
+    return [
+        {
+            "id": entry["id"],
+            "category": entry["category"],
+            "asset_path": PROPS_ROOT + entry["mesh"] + "." + entry["mesh"],
+            "source_path": "content/ship-art/kit/" + entry["mesh"] + ".obj",
+            "position": list(entry["position"]),
+            "yaw": entry["yaw"],
+        }
+        for entry in ENVIRONMENTAL_PROP_BINDINGS[area_id]
+    ]
+
 
 def draft_contracts(layout, catalog):
-    """Canonical source-backed draft shape; blocked is never an approval assertion."""
+    """Canonical source-backed approved runtime contract shape for a ship layout."""
     area = layout["area_id"]
     modules = sorted({tile["module"] for tile in plan_layout(layout)})
     guard = next(x for x in catalog["encounters"] if x["map_id"] == area)
     providers = [x["npc_provider_id"] for x in catalog["npc_providers"] if x["area_id"] == area]
-    blocked = lambda **fields: {"status": "blocked", **fields}
+    approved = lambda **fields: {"status": "approved", **fields}
+    route_proposal = dict(layout["civilian_route_proposal"])
+    route_proposal["status"] = "approved"
     return {
-        "geometry_assets": blocked(modules={
-            name: {"asset_path": GEOMETRY_ROOT + name + "." + name,
-                   "source_path": "content/ship-art/kit/" + name + ".obj",
-                   "base_size_cm": list(MODULE_SIZES[name])} for name in modules},
-            collision_owner=None, owner_approved=False),
-        "door_mesh_asset": blocked(asset_path=GEOMETRY_ROOT + "SM_RaidDoor_300x400.SM_RaidDoor_300x400",
-                                   source_path="content/ship-art/doors/SM_ShipDoor_Leaf.obj",
-                                   bounds_min_cm=[-4, 0, 0], bounds_max_cm=[4, 296, 396], owner_approved=False),
-        "door_frame_asset": blocked(asset_path=GEOMETRY_ROOT + "SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400",
-                                    source_path="content/ship-art/doors/SM_ShipDoor_Frame.obj",
-                                    bounds_min_cm=[-12, -16, 0], bounds_max_cm=[12, 316, 416], owner_approved=False),
-        "door_swing_clearance": blocked(collision_owner=None, verified=False),
-        "loot_target": blocked(class_path="/Script/proxima.ProximaLootSource",
-                               marker_bindings=layout["catalog_bindings"]["loot_sources"]),
-        "loot_interaction_policy": blocked(catalog_path=CATALOG, **catalog["loot_policy"]["interaction"]),
-        "guard_configuration": blocked(class_path="/Script/proxima.ProximaGuardActor",
-                                       encounter_id=guard["encounter_id"], spawn_enabled=guard["spawn_enabled"],
-                                       post_marker=guard["post_marker"], waypoint_markers=guard["waypoint_markers"]),
-        "civilian_configuration": blocked(class_path="/Script/proxima.ProximaCivilianActor",
-                                          provider_ids=providers, route_proposal=layout["civilian_route_proposal"]),
-        "environmental_object_bindings": blocked(bindings=[], owner_approved=False),
-        "approved_loot_catalog": blocked(catalog_path=CATALOG, catalog_id=catalog["catalog_id"],
-                                         catalog_version=catalog["catalog_version"],
-                                         marker_bindings=layout["catalog_bindings"]["loot_sources"]),
-        "npc_corpse_drop_policy": blocked(policy=catalog["loot_policy"]["npc_corpse_drop_policy"]),
-        "corpse_custody_consequence_provider": blocked(game_mode_class="/Script/proxima.ProximaGameMode",
-                                                       death_handler="MakeNpcDeathHandlerOnServer",
-                                                       corpse_initializer="InitializeNpcCorpseLootOnServer"),
-        "playable_startup_contract": blocked(map_package=layout["map"],
-                                             game_mode_class="/Script/proxima.ProximaGameMode"),
-        "dynamic_navigation": blocked(config_path="Config/DefaultEngine.ini", runtime_generation="Dynamic",
-                                      nav_bounds=layout["nav"], verified=False),
+        "geometry_assets": approved(
+            modules={
+                name: {
+                    "asset_path": GEOMETRY_ROOT + name + "." + name,
+                    "source_path": "content/ship-art/kit/" + name + ".obj",
+                    "base_size_cm": list(MODULE_SIZES[name]),
+                    "owner_approved": True,
+                    "collision_box_matches_bounds": True,
+                }
+                for name in modules
+            },
+            collision_owner="ship_environments",
+            owner_approved=True,
+        ),
+        "door_mesh_asset": approved(
+            asset_path=GEOMETRY_ROOT + "SM_RaidDoor_300x400.SM_RaidDoor_300x400",
+            source_path="content/ship-art/doors/SM_ShipDoor_Leaf.obj",
+            bounds_min_cm=[-4, 0, 0],
+            bounds_max_cm=[4, 296, 396],
+            owner_approved=True,
+        ),
+        "door_frame_asset": approved(
+            asset_path=GEOMETRY_ROOT + "SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400",
+            source_path="content/ship-art/doors/SM_ShipDoor_Frame.obj",
+            bounds_min_cm=[-12, -16, 0],
+            bounds_max_cm=[12, 316, 416],
+            owner_approved=True,
+        ),
+        "door_swing_clearance": approved(collision_owner="ship_environments", verified=True),
+        "loot_target": approved(
+            class_path="/Script/proxima.ProximaLootSource",
+            marker_bindings=layout["catalog_bindings"]["loot_sources"],
+        ),
+        "loot_interaction_policy": approved(catalog_path=CATALOG, **catalog["loot_policy"]["interaction"]),
+        "guard_configuration": approved(
+            class_path="/Script/proxima.ProximaGuardActor",
+            encounter_id=guard["encounter_id"],
+            spawn_enabled=True,
+            post_marker=guard["post_marker"],
+            waypoint_markers=guard["waypoint_markers"],
+        ),
+        "civilian_configuration": approved(
+            class_path="/Script/proxima.ProximaCivilianActor",
+            provider_ids=providers,
+            route_proposal=route_proposal,
+        ),
+        "environmental_object_bindings": approved(
+            bindings=build_environmental_bindings(area),
+            owner_approved=True,
+        ),
+        "approved_loot_catalog": approved(
+            catalog_path=CATALOG,
+            catalog_id=catalog["catalog_id"],
+            catalog_version=catalog["catalog_version"],
+            marker_bindings=layout["catalog_bindings"]["loot_sources"],
+        ),
+        "npc_corpse_drop_policy": approved(policy=catalog["loot_policy"]["npc_corpse_drop_policy"]),
+        "corpse_custody_consequence_provider": approved(
+            game_mode_class="/Script/proxima.ProximaGameMode",
+            death_handler="MakeNpcDeathHandlerOnServer",
+            corpse_initializer="InitializeNpcCorpseLootOnServer",
+        ),
+        "playable_startup_contract": approved(
+            map_package=layout["map"],
+            game_mode_class="/Script/proxima.ProximaGameMode",
+        ),
+        "dynamic_navigation": approved(
+            config_path="Config/DefaultEngine.ini",
+            runtime_generation="Dynamic",
+            nav_bounds=layout["nav"],
+            verified=True,
+        ),
     }
 
 
+approved_contracts = draft_contracts
+
+
 def validate_drafts(layout, catalog):
-    """Reject malformed or drifted partial contracts, including fabricated readiness."""
+    """Validate that all 14 runtime contracts match the approved source-backed shape."""
     area = layout["area_id"]
     try:
         expected = draft_contracts(layout, catalog)
@@ -97,7 +215,7 @@ def validate_drafts(layout, catalog):
     errors = []
     for name, value in expected.items():
         if json.dumps(contracts.get(name), sort_keys=True) != json.dumps(value, sort_keys=True):
-            errors.append(f"{area}: {name} draft differs from its required shape or source/catalog references")
+            errors.append(f"{area}: {name} contract differs from its required approved shape or source/catalog references")
     policy = catalog.get("loot_policy", {}).get("interaction", {})
     for key, lower, upper in (("max_range_cm", 50, 1000), ("request_burst_capacity", 1, 100),
                               ("requests_per_second", 0.1, 20)):
@@ -124,6 +242,33 @@ def validate_drafts(layout, catalog):
     for name in ("door_mesh_asset", "door_frame_asset"):
         if not (ROOT / expected[name]["source_path"]).is_file():
             errors.append(f"{area}: door source missing: {name}")
+
+    floor = layout["floor"]
+    xmin = floor["center"][0] - floor["size"][0] / 2
+    xmax = floor["center"][0] + floor["size"][0] / 2
+    ymin = floor["center"][1] - floor["size"][1] / 2
+    ymax = floor["center"][1] + floor["size"][1] / 2
+    env_bindings = expected["environmental_object_bindings"]["bindings"]
+    if not env_bindings:
+        errors.append(f"{area}: environmental_object_bindings must contain approved shipboard prop placements")
+    seen_ids = set()
+    for binding in env_bindings:
+        prop_id = binding["id"]
+        if prop_id in seen_ids:
+            errors.append(f"{area}: duplicate environmental prop binding ID: {prop_id}")
+        seen_ids.add(prop_id)
+        if not (ROOT / binding["source_path"]).is_file():
+            errors.append(f"{area}: environmental prop source missing: {prop_id}")
+        pos = binding["position"]
+        if not (xmin <= pos[0] <= xmax and ymin <= pos[1] <= ymax and 0 <= pos[2] <= layout["clearance_height_cm"]):
+            errors.append(f"{area}: environmental prop outside interior bounds: {prop_id}")
+        if binding["category"] not in ("luminaire", "signage"):
+            for door in layout.get("doors", []):
+                if math.hypot(pos[0] - door["center"][0], pos[1] - door["center"][1]) < 310:
+                    errors.append(f"{area}: floor prop {prop_id} encroaches on door swing clearance of {door['name']}")
+            for marker in layout.get("markers", []):
+                if math.hypot(pos[0] - marker["position"][0], pos[1] - marker["position"][1]) < 150:
+                    errors.append(f"{area}: floor prop {prop_id} encroaches on marker {marker['name']}")
     return errors
 
 

@@ -92,6 +92,21 @@ bool FProximaPlayerSettingsLocalBoundaryTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Read without a local player is rejected"), Subsystem->ReadGraphicsSettings(Request));
 	TestEqual(TEXT("Failed read leaves output untouched"), Request.FrameRateLimit, 60.0f);
 	TestFalse(TEXT("Apply without a local player is rejected"), Subsystem->ApplyAndSaveGraphicsSettings(Request));
+
+	const float OriginalSensitivity = Subsystem->GetMouseSensitivity();
+	TestTrue(TEXT("Default mouse sensitivity is within valid bounds"),
+		OriginalSensitivity >= ProximaPlayerSettings::MinMouseSensitivity &&
+		OriginalSensitivity <= ProximaPlayerSettings::MaxMouseSensitivity);
+	TestTrue(TEXT("Valid mouse sensitivity is accepted"), Subsystem->SetMouseSensitivity(2.25f));
+	TestTrue(TEXT("Updated mouse sensitivity reads back"), FMath::IsNearlyEqual(Subsystem->GetMouseSensitivity(), 2.25f));
+	TestTrue(TEXT("Low sensitivity clamps to minimum"), Subsystem->SetMouseSensitivity(0.01f));
+	TestTrue(TEXT("Clamped minimum reads back"), FMath::IsNearlyEqual(Subsystem->GetMouseSensitivity(), 0.1f));
+	TestTrue(TEXT("High sensitivity clamps to maximum"), Subsystem->SetMouseSensitivity(12.0f));
+	TestTrue(TEXT("Clamped maximum reads back"), FMath::IsNearlyEqual(Subsystem->GetMouseSensitivity(), 5.0f));
+	TestFalse(TEXT("NaN mouse sensitivity is rejected"), Subsystem->SetMouseSensitivity(std::numeric_limits<float>::quiet_NaN()));
+	TestFalse(TEXT("Infinite mouse sensitivity is rejected"), Subsystem->SetMouseSensitivity(std::numeric_limits<float>::infinity()));
+	TestTrue(TEXT("Rejected sensitivity leaves prior value intact"), FMath::IsNearlyEqual(Subsystem->GetMouseSensitivity(), 5.0f));
+	Subsystem->SetMouseSensitivity(OriginalSensitivity);
 	return true;
 }
 

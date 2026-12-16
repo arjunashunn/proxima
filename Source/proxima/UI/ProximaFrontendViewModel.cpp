@@ -272,6 +272,10 @@ void FProximaFrontendViewModel::ApplyDataResponse(
 			}
 		}
 	}
+	if (!bProfile && FrontendMissions.bHasSecurityProbation)
+	{
+		SecurityStatus = FrontendMissions.EmbeddedSecurityStatus;
+	}
 	PrimaryMenuFeedback = bProfile
 		? TEXT("Profile loaded from service. Changes are saved only after confirmation.")
 		: TEXT("Mission provider data loaded.");
@@ -464,25 +468,25 @@ EProximaPrimaryMenuAction FProximaPrimaryMenuState::Confirm()
 	switch (SelectedOption)
 	{
 	case 0:
-		Page = EProximaPrimaryMenuPage::CharacterLoadout;
-		SelectedOption = 0;
-		return EProximaPrimaryMenuAction::CharacterLoadout;
-	case 1:
-		Page = EProximaPrimaryMenuPage::MissionProviders;
-		SelectedOption = 0;
-		return EProximaPrimaryMenuAction::MissionProviders;
-	case 2:
 		Page = EProximaPrimaryMenuPage::RaidSelection;
 		SelectedOption = 0;
 		return EProximaPrimaryMenuAction::RaidSelection;
+	case 1:
+		Page = EProximaPrimaryMenuPage::CharacterLoadout;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::CharacterLoadout;
+	case 2:
+		Page = EProximaPrimaryMenuPage::MissionProviders;
+		SelectedOption = 0;
+		return EProximaPrimaryMenuAction::MissionProviders;
 	case 3:
 		return EProximaPrimaryMenuAction::OpenGraphicsSettings;
 	case 4:
-		return EProximaPrimaryMenuAction::Exit;
-	case 5:
 		Page = EProximaPrimaryMenuPage::Social;
 		SelectedOption = 0;
 		return EProximaPrimaryMenuAction::Social;
+	case 5:
+		return EProximaPrimaryMenuAction::Exit;
 	default:
 		return EProximaPrimaryMenuAction::None;
 	}

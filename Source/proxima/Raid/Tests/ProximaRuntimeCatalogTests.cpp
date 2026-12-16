@@ -59,7 +59,8 @@ bool FProximaRuntimeCatalogTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Canonical source catalog loads"), FProximaRaidRuntimeCatalog::Load(Source, Failure))) return false;
 	TSharedPtr<FJsonObject> Mutated = Clone(Source.Document);
 	TArray<TSharedPtr<FJsonValue>> Items = Mutated->GetArrayField(TEXT("items"));
-	Items.Add(Items[0]);
+	const TSharedPtr<FJsonValue> DuplicateItem = Items[0];
+	Items.Add(DuplicateItem);
 	Mutated->SetArrayField(TEXT("items"), Items);
 	TestFalse(TEXT("Duplicate item definitions cannot enter the native approval catalog"), Parse(Mutated, Parsed));
 	TestTrue(TEXT("A failed parse exposes no partial approval catalog"), Parsed.ItemLimits.IsEmpty());
@@ -79,7 +80,8 @@ bool FProximaRuntimeCatalogTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Fractional weapon capacity is rejected before integer conversion"), Parse(Mutated, Parsed));
 	Mutated = Clone(Source.Document);
 	TArray<TSharedPtr<FJsonValue>> Endpoints = Mutated->GetArrayField(TEXT("extractions"));
-	Endpoints.Add(Endpoints[0]);
+	const TSharedPtr<FJsonValue> DuplicateEndpoint = Endpoints[0];
+	Endpoints.Add(DuplicateEndpoint);
 	Mutated->SetArrayField(TEXT("extractions"), Endpoints);
 	TestFalse(TEXT("Duplicate endpoint/marker bindings are rejected"), Parse(Mutated, Parsed));
 	return true;
@@ -96,7 +98,7 @@ bool FProximaPlayerHealthPolicyTest::RunTest(const FString& Parameters)
 	FString Json, Failure;
 	FProximaPlayerHealthPolicy Policy;
 	if (!TestTrue(TEXT("Authored health policy exists"), FFileHelper::LoadFileToString(Json,
-		*FPaths::Combine(FPaths::ProjectContentDir(), TEXT("game"), TEXT("player-health-policy.json")))) return false;
+		*FPaths::Combine(FPaths::ProjectContentDir(), TEXT("game"), TEXT("player-health-policy.json"))))) return false;
 	TestTrue(TEXT("Matching policy loads"), FProximaPlayerHealthPolicy::Parse(Json, Catalog, Version, Policy, Failure));
 	TestTrue(TEXT("Authored starting, maximum and damage limits are retained"),
 		Policy.InitialHealth == 100.0f && Policy.MaxHealth == 100.0f && Policy.MaxAcceptedDamage == 100.0f);
@@ -146,8 +148,16 @@ bool FProximaResumedEncounterSafetyTest::RunTest(const FString& Parameters)
 		Catalog.CanComposeEncounters(MapId, false, Failure));
 	Guard->SetBoolField(TEXT("spawn_enabled"), false);
 	Provider->SetBoolField(TEXT("spawn_enabled"), true);
-	TestFalse(TEXT("Resumed civilian cannot regenerate entity IDs"),
+	TestFalse(TEXT("Resumed civilian cannot regenerate entity IDs without deterministic seeds"),
 		Catalog.CanComposeEncounters(MapId, true, Failure));
+	Guard->SetBoolField(TEXT("spawn_enabled"), true);
+	Guard->SetStringField(TEXT("encounter_id"), TEXT("shipboard.encounter.maintenance_watch"));
+	Guard->SetStringField(TEXT("npc_entity_seed"), TEXT("shipboard.npc.maintenance_watch_a"));
+	Provider->SetStringField(TEXT("provider_id"), TEXT("proxima.shipboard-operations"));
+	Provider->SetStringField(TEXT("npc_provider_id"), TEXT("shipboard.npc.iven_daro"));
+	TestTrue(TEXT("Resumed encounters with deterministic seeds are allowed on local host"),
+		Catalog.CanComposeEncounters(MapId, true, Failure));
+	Guard->SetBoolField(TEXT("spawn_enabled"), false);
 	Provider->SetStringField(TEXT("area_id"), TEXT("ship_transit_concourse"));
 	TestTrue(TEXT("Other-map encounter does not block this resume"),
 		Catalog.CanComposeEncounters(MapId, true, Failure));

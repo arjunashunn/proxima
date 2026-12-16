@@ -5,6 +5,7 @@
 
 class AProximaFrontendCharacterPreview;
 class UAnimInstance;
+class UMaterialInterface;
 class USkeletalMesh;
 
 struct PROXIMA_API FProximaFrontendVisibility
@@ -30,9 +31,15 @@ public:
 protected:
 	virtual bool IsPrimaryMenuContext() const override;
 	virtual UTexture* GetFrontendPreviewTexture(const FString& AccountId) const override;
+	virtual void EnsureFrontendCharacterPreview(const FString& AccountId) override;
+	virtual void RotateFrontendCharacterPreview(float DeltaDegrees) override;
 
 private:
+	bool SetCharacterPreviewAppearanceInternal(const FString& AccountId, USkeletalMesh* Mesh,
+		TSubclassOf<UAnimInstance> AnimationClass, UMaterialInterface* MaterialOverride);
+
 	UPROPERTY(Transient)
 	TObjectPtr<AProximaFrontendCharacterPreview> CharacterPreview;
 	FString PreviewAccountId;
+	FString AutoPreviewAttemptedAccountId;
 };

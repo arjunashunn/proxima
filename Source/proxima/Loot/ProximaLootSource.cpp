@@ -2,14 +2,20 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Interaction/ProximaInteractionComponent.h"
+#include "Misc/PackageName.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
 
 namespace
 {
+	const TCHAR* DefaultLootCratePackage = TEXT("/Game/ShipArt/Props/SM_ShipLootCrate");
+	const TCHAR* DefaultLootCrateAsset = TEXT("/Game/ShipArt/Props/SM_ShipLootCrate.SM_ShipLootCrate");
+
 	bool AreInventoryItemsEqual(const FProximaInventoryItem& Left, const FProximaInventoryItem& Right)
 	{
 		return Left.InstanceId == Right.InstanceId && Left.DefinitionId == Right.DefinitionId &&
@@ -43,8 +49,37 @@ AProximaLootSource::AProximaLootSource()
 	LootCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	LootCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
 	LootCollision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+	LootMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LootMesh"));
+	LootMesh->SetupAttachment(LootCollision);
+	LootMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -35.0f));
+	LootMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LootMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	LootMesh->SetCanEverAffectNavigation(false);
+
 	Contents = CreateDefaultSubobject<UProximaInventoryContainerComponent>(TEXT("LootContents"));
 	Contents->SetIsReplicated(false);
+}
+
+void AProximaLootSource::BeginPlay()
+{
+	Super::BeginPlay();
+	EnsureLootCrateMeshLoaded();
+}
+
+void AProximaLootSource::EnsureLootCrateMeshLoaded()
+{
+	if (IsRunningDedicatedServer() || !IsValid(LootMesh) || LootMesh->GetStaticMesh() != nullptr)
+	{
+		return;
+	}
+	if (FPackageName::DoesPackageExist(DefaultLootCratePackage))
+	{
+		if (UStaticMesh* CrateMesh = LoadObject<UStaticMesh>(nullptr, DefaultLootCrateAsset))
+		{
+			LootMesh->SetStaticMesh(CrateMesh);
+		}
+	}
 }
 
 bool AProximaLootSource::InitializeLootOnServer(const FProximaInventoryItem& Item)
@@ -66,6 +101,7 @@ bool AProximaLootSource::InitializeLootOnServer(const FProximaInventoryItem& Ite
 	if (bInitialized)
 	{
 		ContentsChangedHandle = Contents->OnContentChanged().AddUObject(this, &AProximaLootSource::HandleContentsChanged);
+		EnsureLootCrateMeshLoaded();
 	}
 	return bInitialized;
 }
@@ -286,6 +322,7 @@ bool AProximaLootSource::InitializeDurableLootOnServer(const FGuid& EventId, con
 	LootCustodyRevision = SnapshotRevision;
 	CommittedCustodyItems = Items;
 	ContentsChangedHandle = Contents->OnContentChanged().AddUObject(this, &AProximaLootSource::HandleContentsChanged);
+	EnsureLootCrateMeshLoaded();
 	Contents->PublishContentChanged();
 	if (bRetireNpcEquipment)
 	{
@@ -394,14 +431,15 @@ bool AProximaLootSource::SearchOnServer(APawn* Participant, UProximaInteractionC
 	return true;
 }
 
-bool AProximaLootSource::IsBrowseSnapshotCurrent(APawn* Participant, UProximaInteractionComponent* Interaction,
+bool AProximaLootSource::IsBrowseSnapshotCurrent(const APawn* Participant, UProximaInteractionComponent* Interaction,
 	const FGuid& SessionId, const FGuid& SnapshotId) const
 {
 	if (!HasAuthority() || !IsValid(Contents) || !SessionId.IsValid() || !SnapshotId.IsValid())
 	{
 		return false;
 	}
-	const FProximaLootBrowseSnapshot* Snapshot = BrowseSnapshots.Find(TWeakObjectPtr<AActor>(Participant));
+	const FProximaLootBrowseSnapshot* Snapshot = BrowseSnapshots.Find(
+		TWeakObjectPtr<AActor>(const_cast<APawn*>(Participant)));
 	if (!Snapshot || Snapshot->SessionId != SessionId || Snapshot->SnapshotId != SnapshotId ||
 		Contents->GetContentRevision() != Snapshot->ContentRevision ||
 		Snapshot->ItemIds.Num() != Contents->GetItems().Num() ||
@@ -655,7 +693,7 @@ bool AProximaLootSource::TakeOnServer(APawn* Participant, UProximaInteractionCom
 	return false;
 }
 
-void AProximaLootSource::HandleDurableTakeCompletionOnServer(const FGuid ItemId, const FGuid OperationId,
+void AProximaLootSource::HandleDurableTakeCompletionOnServer(const FGuid& ItemId, const FGuid& OperationId,
 	const EProximaInventoryDurableTransferStatus Status, const FProximaInventoryDurableTransferReceipt& Receipt,
 	const FName Reason)
 {
@@ -707,7 +745,7 @@ void AProximaLootSource::HandleDurableTakeCompletionOnServer(const FGuid ItemId,
 	}
 }
 
-void AProximaLootSource::ResolveDurableTakeCallbackOnServer(const FGuid ItemId)
+void AProximaLootSource::ResolveDurableTakeCallbackOnServer(const FGuid& ItemId)
 {
 	FPendingLootTake* PendingTake = PendingLootTakes.Find(ItemId);
 	if (!PendingTake || !PendingTake->bHasTerminalResult || !PendingTake->bRequestReturned || !PendingTake->bDeferred)

@@ -10,6 +10,7 @@ UProximaThreatWarningComponent::UProximaThreatWarningComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
     SetIsReplicatedByDefault(true);
+    bAutoActivate = true;
 }
 
 bool UProximaThreatWarningComponent::AddThreatSource(UProximaGuardComponent* Source)

@@ -8,11 +8,21 @@ class UWorld;
 class IGameMoviePlayer;
 struct FWorldContext;
 
+struct FProximaLoadingScreenBriefing
+{
+	FString SectorTitle;
+	FString BriefingLine;
+	FString ControlsHint;
+
+	static FProximaLoadingScreenBriefing ForDestinationPackage(const FString& DestinationPackage);
+};
+
 struct FProximaLoadingScreenIntent
 {
 	bool Arm(UWorld* World, const FString& Destination);
 	bool Consume(UWorld* World, const FString& Destination);
 	void Reset();
+	const FString& GetDestinationPackage() const { return DestinationPackage; }
 
 private:
 	TWeakObjectPtr<UWorld> SourceWorld;
@@ -29,6 +39,8 @@ public:
 	virtual void Deinitialize() override;
 
 	void ArmLocalTravel(UWorld* SourceWorld, const FString& DestinationPackage);
+	bool GetActiveFallbackBanner(FString& OutSectorTitle, FString& OutBriefing, FString& OutControlsHint) const;
+	void ClearFallbackBanner();
 
 private:
 	void HandlePreLoadMap(const FWorldContext& Context, const FString& MapName);
@@ -41,4 +53,6 @@ private:
 	FDelegateHandle PrepareHandle;
 	IGameMoviePlayer* RegisteredMoviePlayer = nullptr;
 	FProximaLoadingScreenIntent Intent;
+	FProximaLoadingScreenBriefing ActiveBriefing;
+	bool bFallbackBannerActive = false;
 };

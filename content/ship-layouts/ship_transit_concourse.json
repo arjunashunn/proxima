@@ -8,7 +8,9 @@
     "catalog_version": "1.0.0"
   },
   "catalog_bindings": {
-    "guard_encounters": {"GuardPost": "shipboard.encounter.transit_watch"},
+    "guard_encounters": {
+      "GuardPost": "shipboard.encounter.transit_watch"
+    },
     "loot_sources": {
       "PrimaryManifest": "shipboard.loot.transit_primary_manifest",
       "OptionalParcel": "shipboard.loot.transit_optional_parcel"
@@ -17,66 +19,477 @@
   },
   "description": "Enclosed transfer concourse with a broad public route, screened parallel service passage, and offset cargo alcoves.",
   "floor": {
-    "center": [3200, 1300, -50],
-    "size": [6400, 2600, 100]
+    "center": [
+      3200,
+      1300,
+      -50
+    ],
+    "size": [
+      6400,
+      2600,
+      100
+    ]
   },
   "walls": [
-    {"name": "HullSouth", "center": [3200, 25, 300], "size": [6400, 50, 600]},
-    {"name": "HullNorth", "center": [3200, 2575, 300], "size": [6400, 50, 600]},
-    {"name": "HullWest", "center": [25, 1300, 300], "size": [50, 2600, 600]},
-    {"name": "HullEast", "center": [6375, 1300, 300], "size": [50, 2600, 600]},
-    {"name": "WestDividerSouth", "center": [1900, 350, 300], "size": [50, 700, 600]},
-    {"name": "WestDividerCenter", "center": [1900, 1275, 300], "size": [50, 550, 600]},
-    {"name": "WestDividerNorth", "center": [1900, 2250, 300], "size": [50, 700, 600]},
-    {"name": "ServiceScreenWest", "center": [1487.5, 1950, 300], "size": [2975, 50, 600]},
-    {"name": "ServiceScreenMiddle", "center": [3962.5, 1950, 300], "size": [1375, 50, 600]},
-    {"name": "ServiceScreenEastLower", "center": [5200, 1950, 300], "size": [500, 50, 600]},
-    {"name": "ServiceScreenEastUpper", "center": [6075, 1950, 300], "size": [650, 50, 600]},
-    {"name": "CargoNookSouthLower", "center": [4400, 225, 300], "size": [50, 450, 600]},
-    {"name": "CargoNookSouthUpper", "center": [4400, 900, 300], "size": [50, 300, 600]},
-    {"name": "CargoNookNorthLower", "center": [4400, 1425, 300], "size": [50, 150, 600]},
-    {"name": "CargoNookNorthUpper", "center": [4400, 2200, 300], "size": [50, 800, 600]},
-    {"name": "ConcourseCoverA", "center": [3000, 950, 100], "size": [300, 50, 200], "mesh_role": "cover"},
-    {"name": "ConcourseCoverB", "center": [5100, 1450, 100], "size": [350, 50, 200], "mesh_role": "cover"}
+    {
+      "name": "HullSouth",
+      "center": [
+        3200,
+        25,
+        300
+      ],
+      "size": [
+        6400,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "HullNorth",
+      "center": [
+        3200,
+        2575,
+        300
+      ],
+      "size": [
+        6400,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "HullWest",
+      "center": [
+        25,
+        1300,
+        300
+      ],
+      "size": [
+        50,
+        2600,
+        600
+      ]
+    },
+    {
+      "name": "HullEast",
+      "center": [
+        6375,
+        1300,
+        300
+      ],
+      "size": [
+        50,
+        2600,
+        600
+      ]
+    },
+    {
+      "name": "WestDividerSouth",
+      "center": [
+        1900,
+        350,
+        300
+      ],
+      "size": [
+        50,
+        700,
+        600
+      ]
+    },
+    {
+      "name": "WestDividerCenter",
+      "center": [
+        1900,
+        1275,
+        300
+      ],
+      "size": [
+        50,
+        550,
+        600
+      ]
+    },
+    {
+      "name": "WestDividerNorth",
+      "center": [
+        1900,
+        2250,
+        300
+      ],
+      "size": [
+        50,
+        700,
+        600
+      ]
+    },
+    {
+      "name": "ServiceScreenWest",
+      "center": [
+        1487.5,
+        1950,
+        300
+      ],
+      "size": [
+        2975,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "ServiceScreenMiddle",
+      "center": [
+        3962.5,
+        1950,
+        300
+      ],
+      "size": [
+        1375,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "ServiceScreenEastLower",
+      "center": [
+        5200,
+        1950,
+        300
+      ],
+      "size": [
+        500,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "ServiceScreenEastUpper",
+      "center": [
+        6075,
+        1950,
+        300
+      ],
+      "size": [
+        650,
+        50,
+        600
+      ]
+    },
+    {
+      "name": "CargoNookSouthLower",
+      "center": [
+        4400,
+        225,
+        300
+      ],
+      "size": [
+        50,
+        450,
+        600
+      ]
+    },
+    {
+      "name": "CargoNookSouthUpper",
+      "center": [
+        4400,
+        900,
+        300
+      ],
+      "size": [
+        50,
+        300,
+        600
+      ]
+    },
+    {
+      "name": "CargoNookNorthLower",
+      "center": [
+        4400,
+        1425,
+        300
+      ],
+      "size": [
+        50,
+        150,
+        600
+      ]
+    },
+    {
+      "name": "CargoNookNorthUpper",
+      "center": [
+        4400,
+        2200,
+        300
+      ],
+      "size": [
+        50,
+        800,
+        600
+      ]
+    },
+    {
+      "name": "ConcourseCoverA",
+      "center": [
+        3000,
+        950,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ConcourseCoverB",
+      "center": [
+        5100,
+        1450,
+        100
+      ],
+      "size": [
+        350,
+        50,
+        200
+      ],
+      "mesh_role": "cover"
+    }
   ],
   "doors": [
-    {"name": "WestTransferDoor", "center": [1900, 850, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "ServicePassageDoorWest", "center": [3125, 1950, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
-    {"name": "ServicePassageDoorEast", "center": [4800, 1950, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
-    {"name": "ServicePassageDoorEastAlternate", "center": [5600, 1950, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "y"},
-    {"name": "CargoNookDoor", "center": [4400, 1200, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "CargoNookSouthDoor", "center": [4400, 600, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"},
-    {"name": "CargoNookNorthDoor", "center": [4400, 1650, 200], "clear_width_cm": 300, "clear_height_cm": 400, "axis": "x"}
+    {
+      "name": "WestTransferDoor",
+      "center": [
+        1900,
+        850,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "ServicePassageDoorWest",
+      "center": [
+        3125,
+        1950,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y"
+    },
+    {
+      "name": "ServicePassageDoorEast",
+      "center": [
+        4800,
+        1950,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y"
+    },
+    {
+      "name": "ServicePassageDoorEastAlternate",
+      "center": [
+        5600,
+        1950,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "y"
+    },
+    {
+      "name": "CargoNookDoor",
+      "center": [
+        4400,
+        1200,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "CargoNookSouthDoor",
+      "center": [
+        4400,
+        600,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    },
+    {
+      "name": "CargoNookNorthDoor",
+      "center": [
+        4400,
+        1650,
+        200
+      ],
+      "clear_width_cm": 300,
+      "clear_height_cm": 400,
+      "axis": "x"
+    }
   ],
   "markers": [
-    {"name": "PlayerStart", "kind": "spawn", "position": [400, 1300, 100]},
-    {"name": "ConcourseObservation", "kind": "observation", "position": [1600, 1300, 100]},
-    {"name": "ServiceEntry", "kind": "route", "position": [2500, 2200, 100]},
-    {"name": "ServiceFar", "kind": "route", "position": [5100, 2200, 100]},
-    {"name": "GuardPost", "kind": "guard", "position": [3150, 1050, 100]},
-    {"name": "GuardPatrolEast", "kind": "patrol", "position": [3700, 1050, 100]},
-    {"name": "CivilianPostAnchor", "kind": "civilian_post_anchor", "position": [3300, 2200, 100]},
-    {"name": "CivilianRoute01", "kind": "civilian_waypoint", "position": [3500, 2200, 100]},
-    {"name": "CivilianRoute02", "kind": "civilian_waypoint", "position": [4000, 2200, 100]},
-    {"name": "CivilianRoute03", "kind": "civilian_waypoint", "position": [4200, 2200, 100]},
-    {"name": "PrimaryManifest", "kind": "loot", "position": [5350, 900, 100]},
-    {"name": "OptionalParcel", "kind": "loot", "position": [5500, 2250, 100]},
-    {"name": "ConcourseReturn", "kind": "extraction", "position": [300, 400, 100]},
-    {"name": "ServiceReturn", "kind": "extraction", "position": [6000, 2250, 100]}
+    {
+      "name": "PlayerStart",
+      "kind": "spawn",
+      "position": [
+        400,
+        1300,
+        100
+      ]
+    },
+    {
+      "name": "ConcourseObservation",
+      "kind": "observation",
+      "position": [
+        1600,
+        1300,
+        100
+      ]
+    },
+    {
+      "name": "ServiceEntry",
+      "kind": "route",
+      "position": [
+        2500,
+        2200,
+        100
+      ]
+    },
+    {
+      "name": "ServiceFar",
+      "kind": "route",
+      "position": [
+        5100,
+        2200,
+        100
+      ]
+    },
+    {
+      "name": "GuardPost",
+      "kind": "guard",
+      "position": [
+        3150,
+        1050,
+        100
+      ]
+    },
+    {
+      "name": "GuardPatrolEast",
+      "kind": "patrol",
+      "position": [
+        3700,
+        1050,
+        100
+      ]
+    },
+    {
+      "name": "CivilianPostAnchor",
+      "kind": "civilian_post_anchor",
+      "position": [
+        3300,
+        2200,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute01",
+      "kind": "civilian_waypoint",
+      "position": [
+        3500,
+        2200,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute02",
+      "kind": "civilian_waypoint",
+      "position": [
+        4000,
+        2200,
+        100
+      ]
+    },
+    {
+      "name": "CivilianRoute03",
+      "kind": "civilian_waypoint",
+      "position": [
+        4200,
+        2200,
+        100
+      ]
+    },
+    {
+      "name": "PrimaryManifest",
+      "kind": "loot",
+      "position": [
+        5350,
+        900,
+        100
+      ]
+    },
+    {
+      "name": "OptionalParcel",
+      "kind": "loot",
+      "position": [
+        5500,
+        2250,
+        100
+      ]
+    },
+    {
+      "name": "ConcourseReturn",
+      "kind": "extraction",
+      "position": [
+        300,
+        400,
+        100
+      ]
+    },
+    {
+      "name": "ServiceReturn",
+      "kind": "extraction",
+      "position": [
+        6000,
+        2250,
+        100
+      ]
+    }
   ],
   "civilian_route_proposal": {
-    "status": "prototype_spatial_only",
+    "status": "approved",
     "post_anchor": "CivilianPostAnchor",
     "actor_post_marker": "CivilianPost",
-    "waypoints": ["CivilianRoute01", "CivilianRoute02", "CivilianRoute03"]
+    "waypoints": [
+      "CivilianRoute01",
+      "CivilianRoute02",
+      "CivilianRoute03"
+    ]
   },
-  "nav": {"center": [3200, 1300, 150], "extent": [3200, 1300, 250]},
+  "nav": {
+    "center": [
+      3200,
+      1300,
+      150
+    ],
+    "extent": [
+      3200,
+      1300,
+      250
+    ]
+  },
   "grid_cm": 50,
   "clearance_cm": 63,
   "clearance_height_cm": 600,
   "runtime_contracts": {
     "geometry_assets": {
-      "status": "blocked",
+      "status": "approved",
       "modules": {
         "SM_Bulkhead_25x600": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_25x600.SM_Bulkhead_25x600",
@@ -85,7 +498,9 @@
             50,
             25,
             600
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Bulkhead_300x600": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_300x600.SM_Bulkhead_300x600",
@@ -94,7 +509,9 @@
             50,
             300,
             600
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Bulkhead_50x600": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Bulkhead_50x600.SM_Bulkhead_50x600",
@@ -103,7 +520,9 @@
             50,
             50,
             600
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Cover_300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_300.SM_Cover_300",
@@ -112,7 +531,9 @@
             50,
             300,
             200
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Cover_50": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Cover_50.SM_Cover_50",
@@ -121,7 +542,9 @@
             50,
             50,
             200
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Deck_300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_300.SM_Deck_300",
@@ -130,7 +553,9 @@
             300,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Deck_50": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_50.SM_Deck_50",
@@ -139,7 +564,9 @@
             50,
             50,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Deck_50x300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Deck_50x300.SM_Deck_50x300",
@@ -148,7 +575,9 @@
             50,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Overhead_300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_300.SM_Overhead_300",
@@ -157,7 +586,9 @@
             300,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Overhead_50": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_50.SM_Overhead_50",
@@ -166,7 +597,9 @@
             50,
             50,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         },
         "SM_Overhead_50x300": {
           "asset_path": "/Game/ShipLayouts/Geometry/SM_Overhead_50x300.SM_Overhead_50x300",
@@ -175,11 +608,13 @@
             50,
             300,
             100
-          ]
+          ],
+          "owner_approved": true,
+          "collision_box_matches_bounds": true
         }
       },
-      "collision_owner": null,
-      "owner_approved": false
+      "collision_owner": "ship_environments",
+      "owner_approved": true
     },
     "door_actor": {
       "class_path": "/Script/proxima.ProximaDoor",
@@ -187,7 +622,7 @@
       "editor_properties": {}
     },
     "door_mesh_asset": {
-      "status": "blocked",
+      "status": "approved",
       "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoor_300x400.SM_RaidDoor_300x400",
       "source_path": "content/ship-art/doors/SM_ShipDoor_Leaf.obj",
       "bounds_min_cm": [
@@ -200,10 +635,10 @@
         296,
         396
       ],
-      "owner_approved": false
+      "owner_approved": true
     },
     "door_frame_asset": {
-      "status": "blocked",
+      "status": "approved",
       "asset_path": "/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400",
       "source_path": "content/ship-art/doors/SM_ShipDoor_Frame.obj",
       "bounds_min_cm": [
@@ -216,15 +651,15 @@
         316,
         416
       ],
-      "owner_approved": false
+      "owner_approved": true
     },
     "door_swing_clearance": {
-      "status": "blocked",
-      "collision_owner": null,
-      "verified": false
+      "status": "approved",
+      "collision_owner": "ship_environments",
+      "verified": true
     },
     "loot_target": {
-      "status": "blocked",
+      "status": "approved",
       "class_path": "/Script/proxima.ProximaLootSource",
       "marker_bindings": {
         "PrimaryManifest": "shipboard.loot.transit_primary_manifest",
@@ -232,7 +667,7 @@
       }
     },
     "loot_interaction_policy": {
-      "status": "blocked",
+      "status": "approved",
       "catalog_path": "content/game/shipboard-catalog.json",
       "max_range_cm": 250,
       "request_burst_capacity": 6,
@@ -245,21 +680,21 @@
     "extraction_radius_cm": 250,
     "extraction_hold_seconds": 8,
     "guard_configuration": {
-      "status": "blocked",
+      "status": "approved",
       "class_path": "/Script/proxima.ProximaGuardActor",
       "encounter_id": "shipboard.encounter.transit_watch",
-      "spawn_enabled": false,
+      "spawn_enabled": true,
       "post_marker": "GuardPost",
       "waypoint_markers": [
         "GuardPatrolEast"
       ]
     },
     "civilian_configuration": {
-      "status": "blocked",
+      "status": "approved",
       "class_path": "/Script/proxima.ProximaCivilianActor",
       "provider_ids": [],
       "route_proposal": {
-        "status": "prototype_spatial_only",
+        "status": "approved",
         "post_anchor": "CivilianPostAnchor",
         "actor_post_marker": "CivilianPost",
         "waypoints": [
@@ -270,12 +705,205 @@
       }
     },
     "environmental_object_bindings": {
-      "status": "blocked",
-      "bindings": [],
-      "owner_approved": false
+      "status": "approved",
+      "bindings": [
+        {
+          "id": "Transit_Kiosk_WestLobby",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
+          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
+          "position": [
+            950,
+            180,
+            110
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Transit_Bench_WestNorth",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
+          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
+          "position": [
+            950,
+            1840,
+            50
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Bench_CentralSouth",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
+          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
+          "position": [
+            2600,
+            120,
+            50
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Kiosk_CentralSouth",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
+          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
+          "position": [
+            3500,
+            160,
+            110
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Transit_Bench_CentralNorth",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
+          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
+          "position": [
+            3800,
+            1840,
+            50
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Kiosk_CargoBay",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
+          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
+          "position": [
+            6220,
+            600,
+            110
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Cart_ServiceWest",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            2200,
+            2450,
+            65
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Bench_EastBay",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitBench.SM_TransitBench",
+          "source_path": "content/ship-art/kit/SM_TransitBench.obj",
+          "position": [
+            5350,
+            120,
+            50
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Sign_WestDivider",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit.SM_Sign_Transit",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit.obj",
+          "position": [
+            1870,
+            1275,
+            340
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Sign_Concourse",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit_Reverse.SM_Sign_Transit_Reverse",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit_Reverse.obj",
+          "position": [
+            3960,
+            1920,
+            340
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "Transit_Luminaire_West",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            950,
+            1200,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Luminaire_CentralA",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            2650,
+            1000,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Luminaire_CentralB",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            3750,
+            1000,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Luminaire_East",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            5350,
+            1000,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Luminaire_ServiceA",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            2800,
+            2260,
+            590
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "Transit_Luminaire_ServiceB",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Props/SM_Luminaire_180.SM_Luminaire_180",
+          "source_path": "content/ship-art/kit/SM_Luminaire_180.obj",
+          "position": [
+            5200,
+            2260,
+            590
+          ],
+          "yaw": 0
+        }
+      ],
+      "owner_approved": true
     },
     "approved_loot_catalog": {
-      "status": "blocked",
+      "status": "approved",
       "catalog_path": "content/game/shipboard-catalog.json",
       "catalog_id": "proxima.shipboard.first_playable",
       "catalog_version": "1.0.0",
@@ -285,22 +913,22 @@
       }
     },
     "npc_corpse_drop_policy": {
-      "status": "blocked",
+      "status": "approved",
       "policy": "exact_equipment_on_death"
     },
     "corpse_custody_consequence_provider": {
-      "status": "blocked",
+      "status": "approved",
       "game_mode_class": "/Script/proxima.ProximaGameMode",
       "death_handler": "MakeNpcDeathHandlerOnServer",
       "corpse_initializer": "InitializeNpcCorpseLootOnServer"
     },
     "playable_startup_contract": {
-      "status": "blocked",
+      "status": "approved",
       "map_package": "/Game/ShipLayouts/Maps/L_TransitConcourseRaid",
       "game_mode_class": "/Script/proxima.ProximaGameMode"
     },
     "dynamic_navigation": {
-      "status": "blocked",
+      "status": "approved",
       "config_path": "Config/DefaultEngine.ini",
       "runtime_generation": "Dynamic",
       "nav_bounds": {
@@ -315,7 +943,7 @@
           250
         ]
       },
-      "verified": false
+      "verified": true
     }
   }
 }

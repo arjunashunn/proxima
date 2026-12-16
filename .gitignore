@@ -74,3 +74,10 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+
+# Packaged distributions, local logs, and runtime caches
+dist/
+setup.log
+**/__pycache__/
+**/node_modules/
+services/game-api/test/.game-api-migration-*/

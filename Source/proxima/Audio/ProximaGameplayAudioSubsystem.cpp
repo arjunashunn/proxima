@@ -152,10 +152,22 @@ void UProximaGameplayAudioSubsystem::BindCharacter(AProximaCharacter* Character)
 	}
 	TrackedCharacter = Character;
 	TrackedWeapon = Character->GetWeaponComponent();
+	TrackedHitscan = Character->FindComponentByClass<UProximaHitscanComponent>();
+	TrackedInteraction = Character->GetInteractionComponent();
 	TrackedExtraction = Character->FindComponentByClass<UProximaExtractionComponent>();
 	if (UProximaWeaponComponent* Weapon = TrackedWeapon.Get())
 	{
 		Weapon->OnAcceptedShot.AddDynamic(this, &UProximaGameplayAudioSubsystem::HandleAcceptedShot);
+		Weapon->OnActionResolved.AddDynamic(this, &UProximaGameplayAudioSubsystem::HandleWeaponActionResolved);
+	}
+	if (UProximaHitscanComponent* Hitscan = TrackedHitscan.Get())
+	{
+		HitscanResolvedHandle = Hitscan->OnHitscanResolved.AddUObject(
+			this, &UProximaGameplayAudioSubsystem::HandleHitscanResolved);
+	}
+	if (UProximaInteractionComponent* Interaction = TrackedInteraction.Get())
+	{
+		Interaction->OnLootTakeResult.AddDynamic(this, &UProximaGameplayAudioSubsystem::HandleLootTakeResult);
 	}
 }
 
@@ -164,9 +176,24 @@ void UProximaGameplayAudioSubsystem::UnbindCharacter()
 	if (UProximaWeaponComponent* Weapon = TrackedWeapon.Get())
 	{
 		Weapon->OnAcceptedShot.RemoveDynamic(this, &UProximaGameplayAudioSubsystem::HandleAcceptedShot);
+		Weapon->OnActionResolved.RemoveDynamic(this, &UProximaGameplayAudioSubsystem::HandleWeaponActionResolved);
+	}
+	if (UProximaHitscanComponent* Hitscan = TrackedHitscan.Get())
+	{
+		if (HitscanResolvedHandle.IsValid())
+		{
+			Hitscan->OnHitscanResolved.Remove(HitscanResolvedHandle);
+		}
+	}
+	HitscanResolvedHandle.Reset();
+	if (UProximaInteractionComponent* Interaction = TrackedInteraction.Get())
+	{
+		Interaction->OnLootTakeResult.RemoveDynamic(this, &UProximaGameplayAudioSubsystem::HandleLootTakeResult);
 	}
 	TrackedCharacter.Reset();
 	TrackedWeapon.Reset();
+	TrackedHitscan.Reset();
+	TrackedInteraction.Reset();
 	TrackedExtraction.Reset();
 	Footsteps.Reset();
 	Extraction.Reset();
@@ -195,7 +222,7 @@ void UProximaGameplayAudioSubsystem::Tick(float DeltaTime)
 	UWorld* World = GetWorld();
 	UGameInstance* Instance = World ? World->GetGameInstance() : nullptr;
 	ULocalPlayer* LocalPlayer = Instance ? Instance->GetFirstGamePlayer() : nullptr;
-	APlayerController* Controller = LocalPlayer ? LocalPlayer->GetPlayerController() : nullptr;
+	APlayerController* Controller = LocalPlayer ? LocalPlayer->GetPlayerController(World) : nullptr;
 	AProximaCharacter* Character = Controller && Controller->GetWorld() == World &&
 		Controller->IsLocalController() ? Cast<AProximaCharacter>(Controller->GetPawn()) : nullptr;
 	if (!World || World->GetNetMode() == NM_DedicatedServer || !Character)
@@ -204,6 +231,8 @@ void UProximaGameplayAudioSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	if (TrackedCharacter.Get() != Character || TrackedWeapon.Get() != Character->GetWeaponComponent() ||
+		TrackedHitscan.Get() != Character->FindComponentByClass<UProximaHitscanComponent>() ||
+		TrackedInteraction.Get() != Character->GetInteractionComponent() ||
 		TrackedExtraction.Get() != Character->FindComponentByClass<UProximaExtractionComponent>())
 	{
 		BindCharacter(Character);
@@ -213,6 +242,24 @@ void UProximaGameplayAudioSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	UProximaAudioSubsystem* Audio = GetAudio();
+	const AProximaGameState* GameState = World->GetGameState<AProximaGameState>();
+	if (GameState)
+	{
+		if (LastAlarmRaidId != GameState->RaidInstanceId.Value)
+		{
+			LastAlarmRaidId = GameState->RaidInstanceId.Value;
+			bPlayedCivilianHarmAlarm = false;
+		}
+		if (GameState->IsCivilianHarmAlertActive() && !bPlayedCivilianHarmAlarm)
+		{
+			bPlayedCivilianHarmAlarm = true;
+			if (Audio)
+			{
+				Audio->PostLocal(EProximaAudioEvent::CivilianHarmAlarm,
+					FString::Printf(TEXT("alarm.civ.%s"), *LastAlarmRaidId));
+			}
+		}
+	}
 	const UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
 	const bool bMoving = Movement && Movement->IsMovingOnGround() &&
 		!Movement->Velocity.ContainsNaN() && Movement->Velocity.Size2D() >= 25.0f;
@@ -223,7 +270,6 @@ void UProximaGameplayAudioSubsystem::Tick(float DeltaTime)
 	}
 	if (const UProximaExtractionComponent* Status = TrackedExtraction.Get())
 	{
-		const AProximaGameState* GameState = World->GetGameState<AProximaGameState>();
 		const FProximaRaidId CurrentRaid = GameState ? GameState->RaidInstanceId : FProximaRaidId();
 		const ProximaGameplayAudio::EExtractionNotice Notice = Extraction.Sample(
 			Status->ExtractionState, Status->Sequence, Status->AttemptId.Value,
@@ -255,5 +301,62 @@ void UProximaGameplayAudioSubsystem::HandleAcceptedShot(const FProximaAcceptedSh
 		Audio->PostWorld(EProximaAudioEvent::WeaponFireConfirmed,
 			FString::Printf(TEXT("shot.%s.%s"), *Shot.RaidInstanceId.ToString(EGuidFormats::Digits),
 				*Shot.ShotId.ToString(EGuidFormats::Digits)), Shot.Origin);
+	}
+}
+
+void UProximaGameplayAudioSubsystem::HandleWeaponActionResolved(const FGuid RequestId, const FName Result)
+{
+	if (!IsCurrentLocalCharacter() || !TrackedCharacter.IsValid())
+	{
+		return;
+	}
+	UProximaAudioSubsystem* Audio = GetAudio();
+	if (!Audio)
+	{
+		return;
+	}
+	const FVector Location = TrackedCharacter->GetActorLocation();
+	const FString IdToken = RequestId.IsValid()
+		? RequestId.ToString(EGuidFormats::Digits)
+		: FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	if (Result == FName(TEXT("Empty")))
+	{
+		Audio->PostWorld(EProximaAudioEvent::WeaponDryFire, FString::Printf(TEXT("dry.%s"), *IdToken), Location);
+	}
+	else if (Result == FName(TEXT("ReloadStarted")))
+	{
+		Audio->PostWorld(EProximaAudioEvent::WeaponReloadStarted, FString::Printf(TEXT("rstart.%s"), *IdToken), Location);
+	}
+	else if (Result == FName(TEXT("ReloadCompleted")))
+	{
+		Audio->PostWorld(EProximaAudioEvent::WeaponReloadCompleted, FString::Printf(TEXT("rend.%s"), *IdToken), Location);
+	}
+}
+
+void UProximaGameplayAudioSubsystem::HandleHitscanResolved(const FGuid& ShotId, const EProximaHitscanResult Result)
+{
+	if (!IsCurrentLocalCharacter() || Result != EProximaHitscanResult::DamageApplied || !ShotId.IsValid())
+	{
+		return;
+	}
+	if (UProximaAudioSubsystem* Audio = GetAudio())
+	{
+		Audio->PostLocal(EProximaAudioEvent::HitConfirm,
+			FString::Printf(TEXT("hit.%s"), *ShotId.ToString(EGuidFormats::Digits)));
+	}
+}
+
+void UProximaGameplayAudioSubsystem::HandleLootTakeResult(const FGuid OperationId, const bool bAccepted, const FName Reason)
+{
+	if (!IsCurrentLocalCharacter() || !bAccepted)
+	{
+		return;
+	}
+	if (UProximaAudioSubsystem* Audio = GetAudio())
+	{
+		const FString IdToken = OperationId.IsValid()
+			? OperationId.ToString(EGuidFormats::Digits)
+			: FGuid::NewGuid().ToString(EGuidFormats::Digits);
+		Audio->PostLocal(EProximaAudioEvent::LootTake, FString::Printf(TEXT("loot.%s"), *IdToken));
 	}
 }

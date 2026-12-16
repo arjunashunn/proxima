@@ -53,10 +53,22 @@ bool FProximaFrontendIconTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestNull(TEXT("Unapproved key has no texture"), Registry->Resolve(Profile, Definition));
+	TestEqual(TEXT("Native icon allowlist covers all 11 shipboard catalog items"), Registry->GetAllowlistCount(), 11);
+	TestTrue(TEXT("Handlamp allowlist entry is registered with native /Game/UI/Icons path"),
+		Registry->HasAllowlistEntry(Definition, Key) &&
+		Registry->GetPrimaryAssetPath(Definition).StartsWith(TEXT("/Game/UI/Icons/T_Icon_")));
+	TestTrue(TEXT("Primary weapon allowlist entry is registered"),
+		Registry->HasAllowlistEntry(TEXT("shipboard.weapon.pressure_rivet_carbine"),
+			TEXT("icon.shipboard.pressure_rivet_carbine.v1")));
+	TestTrue(TEXT("Recovered lithium cell allowlist entry is registered"),
+		Registry->HasAllowlistEntry(TEXT("shipboard.salvage.recovered_lithium_cell"),
+			TEXT("icon.shipboard.recovered_lithium_cell.v1")));
+	TestNull(TEXT("Unapproved definition has no texture"), Registry->Resolve(Profile, TEXT("shipboard.unapproved.item")));
 	Registry->RegisterApprovedIcon(Definition, Key, TEXT("1.1.0"), Texture);
+	Profile.IconManifestVersion = TEXT("1.1.0");
 	TestNull(TEXT("An older approved texture cannot cross manifest versions even when its key is unchanged"),
 		Registry->Resolve(Profile, Definition));
+	Profile.IconManifestVersion = TEXT("1.2.0");
 	Registry->RegisterApprovedIcon(Definition, Key, TEXT("1.2.0"), Texture);
 	TestTrue(TEXT("Exact native allowlist entry resolves"), Registry->Resolve(Profile, Definition) == Texture);
 	Profile.CatalogVersion = TEXT("other");
@@ -382,30 +394,38 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Unavailable missions without a reason remain safely unavailable"), Missions.Read(ParseFrontendTestJson(
 		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
-		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":null,\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unavailable &&
 		Missions.Missions[0].UnavailableReason == TEXT("PROVIDER_UNAVAILABLE_REASON_UNSPECIFIED"));
 	TestTrue(TEXT("Available missions accept a null unavailable reason"), Missions.Read(ParseFrontendTestJson(
 		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
-		TEXT("\"status\":\"available\",\"available\":true,\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+		TEXT("\"status\":\"available\",\"available\":true,\"unavailable_reason\":null,\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Available &&
-		Missions.Missions[0].UnavailableReason.IsEmpty()));
+		Missions.Missions[0].UnavailableReason.IsEmpty());
 	TestTrue(TEXT("Probation-gated missions retain the authoritative reason"), Missions.Read(ParseFrontendTestJson(
-		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
+		TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",")
+		TEXT("\"security_probation\":{\"active\":true,\"consequence_id\":\"conseq-1\",")
+		TEXT("\"effect\":\"MISSION_ACCEPTANCE_SUSPENDED\",")
+		TEXT("\"recovery_requirement\":\"SUCCESSFUL_EXTRACTION_IN_LATER_RAID\"},\"missions\":[")
 		TEXT("{\"mission_id\":\"mission\",\"provider_id\":\"provider\",\"title\":\"Survey\",")
 		TEXT("\"status\":\"Unavailable\",\"available\":false,\"unavailable_reason\":\"SECURITY_PROBATION_ACTIVE\",")
-		TEXT("\"objectives\":[]}]}")) &&
+		TEXT("\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unavailable &&
-		Missions.Missions[0].UnavailableReason == TEXT("SECURITY_PROBATION_ACTIVE"));
+		Missions.Missions[0].UnavailableReason == TEXT("SECURITY_PROBATION_ACTIVE") &&
+		Missions.bHasSecurityProbation &&
+		Missions.EmbeddedSecurityStatus.Probation == EProximaFrontendProbation::Active &&
+		Missions.EmbeddedSecurityStatus.ConsequenceId == TEXT("conseq-1") &&
+		Missions.EmbeddedSecurityStatus.Effect == TEXT("MISSION_ACCEPTANCE_SUSPENDED") &&
+		Missions.EmbeddedSecurityStatus.RecoveryRequirement == TEXT("SUCCESSFUL_EXTRACTION_IN_LATER_RAID"));
 	TestTrue(TEXT("External missions without availability remain visible as unknown"),
 		Missions.Read(ParseFrontendTestJson(
 			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 			TEXT("{\"mission_id\":\"legacy\",\"provider_id\":\"provider\",\"title\":\"Legacy Survey\",")
-			TEXT("\"status\":\"available\",\"objectives\":[]}]}")) &&
+			TEXT("\"status\":\"available\",\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unknown &&
 		Missions.Missions[0].UnavailableReason == TEXT("AVAILABILITY_UNKNOWN"));
@@ -413,7 +433,7 @@ bool FProximaFrontendDataTest::RunTest(const FString& Parameters)
 		Missions.Read(ParseFrontendTestJson(
 			TEXT("{\"ok\":true,\"account_id\":\"account\",\"provider_id\":\"provider\",\"missions\":[")
 			TEXT("{\"mission_id\":\"legacy\",\"provider_id\":\"provider\",\"title\":\"Legacy Survey\",")
-			TEXT("\"status\":\"available\",\"unavailable_reason\":null,\"objectives\":[]}]}")) &&
+			TEXT("\"status\":\"available\",\"unavailable_reason\":null,\"objectives\":[]}]}"))) &&
 		Missions.Missions.Num() == 1 &&
 		Missions.Missions[0].Availability == EProximaMissionAvailability::Unknown &&
 		Missions.Missions[0].UnavailableReason == TEXT("AVAILABILITY_UNKNOWN"));

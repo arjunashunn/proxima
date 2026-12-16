@@ -13,6 +13,10 @@ bool FProximaFieldOfViewSettingsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Non-local view is unchanged"), ProximaAccessibility::ResolveFieldOfView(83.0f, false, 100), 83.0f);
 	TestEqual(TEXT("Invalid stored preference leaves view unchanged"), ProximaAccessibility::ResolveFieldOfView(83.0f, true, 999), 83.0f);
 	TestFalse(TEXT("Unsupported field of view is invalid"), ProximaAccessibility::IsValidFieldOfView(999));
+	TestTrue(TEXT("Supported mouse sensitivity preset is valid"), ProximaAccessibility::IsValidMouseSensitivity(125));
+	TestFalse(TEXT("Unsupported mouse sensitivity preset is rejected"), ProximaAccessibility::IsValidMouseSensitivity(137));
+	TestEqual(TEXT("Default mouse sensitivity resolves to UE baseline"), ProximaAccessibility::ResolveMouseSensitivity(100), 0.07f);
+	TestEqual(TEXT("Invalid mouse sensitivity falls back to baseline"), ProximaAccessibility::ResolveMouseSensitivity(999), 0.07f);
 	return true;
 }
 

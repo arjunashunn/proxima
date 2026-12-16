@@ -385,6 +385,7 @@ bool FProximaCharacterEliminationAutomationTest::RunTest(const FString& Paramete
 	TestTrue(TEXT("Unconfigured weapon does not reserve ammo"),
 		Inventory->ReserveAmmo(Ammo.DefinitionId, 3, UnconfiguredReservation, Reserved));
 	TestTrue(TEXT("Unconfigured check reservation released"), Inventory->ReleaseAmmoReservation(UnconfiguredReservation));
+	TestTrue(TEXT("Weapon durable authority verified"), Weapon->SetDurableAmmoAuthorityVerifiedOnServer(true));
 	TestTrue(TEXT("Weapon configured"), Weapon->ConfigureWeapon(RaidId, WeaponId, TEXT("test.weapon"),
 		3, 0, 1.0f, 60.0f, Ammo.DefinitionId, EProximaBallisticPolicy::ServerTrace));
 	TestTrue(TEXT("Health initialized"), Health->InitializeHealth(10.0f));
@@ -518,6 +519,7 @@ bool FProximaPlayerWeaponInputAutomationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Container initialized"), Container->InitializeContainer(FGuid::NewGuid(), RaidId, Character));
 	TestTrue(TEXT("Ammo added"), Container->AddItem(Ammo));
 	TestTrue(TEXT("Container registered"), Inventory->RegisterContainer(Container));
+	TestTrue(TEXT("Weapon durable authority verified"), Weapon->SetDurableAmmoAuthorityVerifiedOnServer(true));
 	TestTrue(TEXT("Weapon configured"), Weapon->ConfigureWeapon(RaidId, WeaponId, TEXT("test.weapon"),
 		3, 1, 1.0f, 1.0f, AmmoId, EProximaBallisticPolicy::ServerTrace));
 
@@ -654,6 +656,7 @@ bool FProximaPlayerRaidWeaponAutomationTest::RunTest(const FString& Parameters)
 	TerminalParticipantId.Value = TEXT("player-weapon-terminal-test");
 	TestTrue(TEXT("Second participant registered"), TerminalCharacter->BindRaidParticipantIdentity(TerminalParticipantId));
 	TestTrue(TEXT("Second participant policies installed"), TerminalCharacter->InstallRaidWeaponPolicies(RaidId, TerminalWeaponId, WeaponPolicy, ShotPolicy));
+	TestTrue(TEXT("Second participant durable authority verified"), TerminalCharacter->GetWeaponComponent()->SetDurableAmmoAuthorityVerifiedOnServer(true));
 	TestTrue(TEXT("Second participant weapon configured"), TerminalCharacter->GetWeaponComponent()->ConfigureWeapon(
 		RaidId, TerminalWeaponId, TEXT("test.weapon"), 1, 1, 1.0f, 1.0f, TEXT("test.ammo"), EProximaBallisticPolicy::ServerTrace));
 	const FProximaHitscanShotValidator TerminalValidator = TerminalCharacter->MakeRaidShotValidator();
@@ -668,6 +671,7 @@ bool FProximaPlayerRaidWeaponAutomationTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Policies cannot be replaced"), Character->InstallRaidWeaponPolicies(RaidId, WeaponId, WeaponPolicy, ShotPolicy));
 	TestFalse(TEXT("Later weapon validator cannot replace existing policy"),
 		Character->GetWeaponComponent()->SetEligibilityValidator(FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; })));
+	TestTrue(TEXT("Weapon durable authority verified"), Character->GetWeaponComponent()->SetDurableAmmoAuthorityVerifiedOnServer(true));
 	TestTrue(TEXT("Weapon configured"), Character->GetWeaponComponent()->ConfigureWeapon(RaidId, WeaponId, TEXT("test.weapon"),
 		3, 1, 1.0f, 60.0f, TEXT("test.ammo"), EProximaBallisticPolicy::ServerTrace));
 	const FProximaHitscanShotValidator Validator = Character->MakeRaidShotValidator();
@@ -848,6 +852,7 @@ bool FProximaPlayerWeaponIdentityAutomationTest::RunTest(const FString& Paramete
 		TestTrue(TEXT("Approved identity policy installed"),
 			Character->InstallRaidWeaponPolicies(RaidId, ApprovedWeaponId, WeaponPolicy, ShotPolicy));
 		UProximaWeaponComponent* Weapon = Character->GetWeaponComponent();
+		TestTrue(TEXT("Mismatched weapon durable authority verified"), Weapon->SetDurableAmmoAuthorityVerifiedOnServer(true));
 		TestTrue(TEXT("Mismatched weapon configuration installed"), Weapon->ConfigureWeapon(ConfiguredRaidId, ConfiguredWeaponId,
 			TEXT("test.weapon"), 3, 1, 1.0f, 60.0f, TEXT("test.ammo"), EProximaBallisticPolicy::ServerTrace));
 		TestTrue(TEXT("Health initialized"), Character->GetHealthComponent()->InitializeHealth(10.0f));

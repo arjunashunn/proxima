@@ -351,8 +351,8 @@ def validate_layout(layout):
         errors.append(f"{area_id}: missing PlayerStart marker")
     proposal = layout.get("civilian_route_proposal")
     route_names = []
-    if not isinstance(proposal, dict) or proposal.get("status") != "prototype_spatial_only":
-        errors.append(f"{area_id}: civilian route must be explicitly marked prototype_spatial_only")
+    if not isinstance(proposal, dict) or proposal.get("status") != "approved":
+        errors.append(f"{area_id}: civilian route must be explicitly marked approved")
     else:
         anchor, post_tag, waypoints = (proposal.get("post_anchor"), proposal.get("actor_post_marker"),
                                        proposal.get("waypoints"))

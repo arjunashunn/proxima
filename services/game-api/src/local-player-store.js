@@ -448,11 +448,58 @@ export class LocalPlayerStore {
   #session = null;
   #combatReceiver = null;
 
-  #needsMagazineAuthority(items) {
+  #isValidWeaponDefinition(definition) {
+    if (!definition || definition.category !== 'weapon' || !isRecord(definition.weapon)) return false;
+    const weapon = definition.weapon;
+    const ammo = this.#catalog?.items.get(weapon.ammo_definition_id);
+    return ammo?.category === 'ammunition'
+      && Number.isSafeInteger(weapon.capacity) && weapon.capacity >= 1
+      && Number.isSafeInteger(weapon.initial_ammo) && weapon.initial_ammo >= 0
+      && weapon.initial_ammo <= weapon.capacity;
+  }
+
+  #getVerifiedWeaponMagazine(item, definition) {
+    if (!this.#isValidWeaponDefinition(definition)) return null;
+    const mag = this.#db.prepare(`SELECT weapon_instance_id, ammo_definition_id, capacity, loaded_rounds, revision
+      FROM local_weapon_magazines WHERE weapon_instance_id = ?`).get(item.instance_id);
+    if (!mag || mag.ammo_definition_id !== definition.weapon.ammo_definition_id
+      || mag.capacity !== definition.weapon.capacity
+      || !Number.isSafeInteger(mag.loaded_rounds) || mag.loaded_rounds < 0 || mag.loaded_rounds > mag.capacity
+      || !Number.isSafeInteger(mag.revision) || mag.revision < 1) {
+      return null;
+    }
+    return { ...mag };
+  }
+
+  #weaponMagazinesForItems(items) {
+    const magazines = [];
+    for (const item of items) {
+      const definition = this.#catalog?.items.get(item.definition_id);
+      if (definition?.category !== 'weapon') continue;
+      const mag = this.#getVerifiedWeaponMagazine(item, definition);
+      if (mag) magazines.push(mag);
+    }
+    return magazines;
+  }
+
+  #needsMagazineAuthority(items, { allowStarterInit = false } = {}) {
     return items.some((item) => {
       const definition = this.#catalog?.items.get(item.definition_id);
       if (!definition) return true;
-      return !NON_WEAPON_ITEM_CATEGORIES.has(definition.category) || definition.weapon != null;
+      if (NON_WEAPON_ITEM_CATEGORIES.has(definition.category) && definition.weapon == null) {
+        return false;
+      }
+      if (definition.category === 'weapon') {
+        if (!this.#isValidWeaponDefinition(definition)) return true;
+        if (this.#getVerifiedWeaponMagazine(item, definition) !== null) return false;
+        if (allowStarterInit && item.provenance?.source === 'StarterGrant'
+          && !this.#db.prepare('SELECT 1 FROM local_weapon_magazines WHERE weapon_instance_id = ?')
+            .get(item.instance_id)) {
+          return false;
+        }
+        return true;
+      }
+      return true;
     });
   }
 
@@ -1453,11 +1500,25 @@ export class LocalPlayerStore {
           provenance: JSON.parse(item.provenance_json),
         });
       }
-      if (this.#needsMagazineAuthority(loadoutItems)) {
+      if (this.#needsMagazineAuthority(loadoutItems, { allowStarterInit: true })) {
         return { ok: false, code: 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE' };
       }
       if (loadoutItems.length && (profile?.revision ?? 0) >= Number.MAX_SAFE_INTEGER) {
         return { ok: false, code: 'PROFILE_REVISION_EXHAUSTED' };
+      }
+      for (const item of loadoutItems) {
+        const definition = this.#catalog?.items.get(item.definition_id);
+        if (definition?.category === 'weapon' && this.#isValidWeaponDefinition(definition)
+          && item.provenance?.source === 'StarterGrant'
+          && !this.#db.prepare('SELECT 1 FROM local_weapon_magazines WHERE weapon_instance_id = ?')
+            .get(item.instance_id)) {
+          this.#db.prepare(`INSERT INTO local_weapon_magazines
+            (weapon_instance_id, ammo_definition_id, capacity, loaded_rounds, revision)
+            VALUES (?, ?, ?, ?, 1)`).run(
+            item.instance_id, definition.weapon.ammo_definition_id,
+            definition.weapon.capacity, definition.weapon.initial_ammo,
+          );
+        }
       }
       const createdAt = new Date().toISOString();
       this.#db.prepare(`INSERT INTO local_admissions(
@@ -1488,6 +1549,7 @@ export class LocalPlayerStore {
   }
 
   #publicAdmission(row) {
+    const loadoutItems = JSON.parse(row.loadout_items_json);
     return {
       raid_id: row.raid_id,
       raid_instance_id: row.raid_instance_id,
@@ -1501,7 +1563,9 @@ export class LocalPlayerStore {
       catalog_id: row.catalog_id ?? null,
       catalog_version: row.catalog_version ?? null,
       state: row.state,
-      loadout_items: JSON.parse(row.loadout_items_json),
+      loadout_items: loadoutItems,
+      weapon_state_verified: !this.#needsMagazineAuthority(loadoutItems),
+      magazines: this.#weaponMagazinesForItems(loadoutItems),
     };
   }
 
@@ -3167,21 +3231,28 @@ export class LocalPlayerStore {
     if (!row) {
       return {
         status: 'CLEARED',
+        active: false,
         consequence_id: null,
         effect: 'NONE',
+        reason: null,
         source_event_id: null,
         source_raid_id: null,
         source_raid_instance_id: null,
         started_at: null,
         recovery_condition: this.#securityPolicy.recovery,
+        recovery_requirement: this.#securityPolicy.recovery_raid_requirement,
         cleared_in_raid_instance_id: null,
         cleared_at: null,
       };
     }
+    const active = row.status === 'ACTIVE';
     return {
       ...row,
-      effect: row.status === 'ACTIVE' ? this.#securityPolicy.effect : 'NONE',
+      active,
+      effect: active ? this.#securityPolicy.effect : 'NONE',
+      reason: active ? this.#securityPolicy.trigger : null,
       recovery_condition: this.#securityPolicy.recovery,
+      recovery_requirement: this.#securityPolicy.recovery_raid_requirement,
     };
   }
 

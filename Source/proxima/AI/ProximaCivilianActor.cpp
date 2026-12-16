@@ -6,12 +6,15 @@
 #include "AI/ProximaGuardComponent.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
@@ -20,6 +23,11 @@
 
 namespace
 {
+    const TCHAR* CivilianCrewMaterialPackage = TEXT("/Game/Characters/ShipCrew/MI_Crew_Civilian");
+    const TCHAR* CivilianCrewMaterialAsset = TEXT("/Game/Characters/ShipCrew/MI_Crew_Civilian.MI_Crew_Civilian");
+    const TCHAR* CivilianDeathAnimPackage = TEXT("/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_01");
+    const TCHAR* CivilianDeathAnimAsset = TEXT("/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_01.MM_Death_Front_01");
+
     bool IsValidDamageChannel(const ECollisionChannel Channel)
     {
         return static_cast<int32>(Channel) >= 0 && Channel < ECC_MAX;
@@ -111,17 +119,6 @@ bool AProximaCivilianActor::ConfigureCivilian(const FProximaCivilianActorConfig&
     const AProximaGameState* Raid = World ? World->GetGameState<AProximaGameState>() : nullptr;
     AProximaGameMode* GameMode = World ? World->GetAuthGameMode<AProximaGameMode>() : nullptr;
     FGuid CurrentRaidId;
-    if (GameMode)
-    {
-        if (!Policies.ResolveInstigator.IsBound())
-        {
-            Policies.ResolveInstigator = GameMode->MakeNpcDeathInstigatorResolverOnServer();
-        }
-        if (!Policies.NpcDeath.IsBound())
-        {
-            Policies.NpcDeath = GameMode->MakeNpcDeathHandlerOnServer();
-        }
-    }
     if (!HasAuthority() || GetOwner() || !World || World->GetNetMode() == NM_Client || bConfigurationAttempted ||
         !Config.IsValid() || !Policies.IsBound() || !GameMode || !Raid ||
         !World->GetSubsystem<UProximaNpcDeathRecoverySubsystem>() || !Raid->RaidInstanceId.TryToGuid(CurrentRaidId) ||
@@ -332,7 +329,7 @@ bool AProximaCivilianActor::RetryPendingDeathEventOnServer()
     bDeathEventAccepted = bAccepted;
     if (!bAccepted)
     {
-        UE_LOG(LogTemp, Error, TEXT("Civilian death event %s remains pending after authoritative handler rejection."),
+        UE_LOG(LogTemp, Warning, TEXT("Civilian death event %s remains pending after authoritative handler rejection."),
             *PendingDeathEvent.EventId.ToString());
     }
     return bDeathEventAccepted;
@@ -407,7 +404,7 @@ void AProximaCivilianActor::HandleEliminated(AActor* DamageSource)
         }
         if (!bAccepted)
         {
-            UE_LOG(LogTemp, Error, TEXT("Civilian death event %s was rejected by the authoritative raid death handler."),
+            UE_LOG(LogTemp, Warning, TEXT("Civilian death event %s was rejected by the authoritative raid death handler."),
                 *DeathEvent.EventId.ToString());
         }
     }
@@ -430,13 +427,13 @@ void AProximaCivilianActor::HandleEliminated(AActor* DamageSource)
     if (WeakSelf.IsValid())
     {
         WeakSelf->bConfigured = false;
+        WeakSelf->bReplicatedEliminated = true;
         WeakSelf->ReplicatedMissionProviderId.Reset();
         WeakSelf->ReplicatedCollisionRadius = 0.0f;
         WeakSelf->ReplicatedIncomingDamageChannel = ECC_MAX;
         WeakSelf->bReactingToViolence = false;
         if (UWorld* World = WeakSelf->GetWorld())
             World->GetTimerManager().ClearTimer(WeakSelf->ViolenceReactionTimer);
-        WeakSelf->ForceNetUpdate();
         if (IsValid(WeakSelf->Collision))
         {
             WeakSelf->Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -445,15 +442,21 @@ void AProximaCivilianActor::HandleEliminated(AActor* DamageSource)
         {
             WeakSelf->Routine->Deactivate();
         }
+        WeakSelf->ApplyDeathPresentation();
+        WeakSelf->ForceNetUpdate();
     }
 }
 
 void AProximaCivilianActor::OnEliminated(AActor* DamageSource)
 {
-    if (!HasAuthority() && IsValid(Collision))
+    if (!HasAuthority())
     {
-        Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if (IsValid(Collision))
+        {
+            Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        }
         bReactingToViolence = false;
+        ApplyDeathPresentation();
     }
     HandleEliminated(DamageSource);
 }
@@ -484,12 +487,30 @@ void AProximaCivilianActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
     DOREPLIFETIME(AProximaCivilianActor, ReplicatedCollisionRadius);
     DOREPLIFETIME(AProximaCivilianActor, ReplicatedIncomingDamageChannel);
     DOREPLIFETIME(AProximaCivilianActor, bReactingToViolence);
+    DOREPLIFETIME(AProximaCivilianActor, bReplicatedEliminated);
     DOREPLIFETIME(AProximaCivilianActor, ReplicatedMissionProviderId);
 }
 
 void AProximaCivilianActor::OnRep_CivilianPresentation()
 {
     ApplyReplicatedPresentation();
+    if (bReplicatedEliminated)
+    {
+        ApplyDeathPresentation();
+    }
+}
+
+void AProximaCivilianActor::OnRep_CivilianEliminated()
+{
+    if (bReplicatedEliminated)
+    {
+        if (IsValid(Collision))
+        {
+            Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        }
+        bReactingToViolence = false;
+        ApplyDeathPresentation();
+    }
 }
 
 void AProximaCivilianActor::ApplyReplicatedPresentation()
@@ -502,7 +523,8 @@ void AProximaCivilianActor::ApplyReplicatedPresentation()
     const bool bHasPresentation = IsValid(ReplicatedCharacterMesh) && IsValid(ReplicatedAnimationClass.Get());
     if (!HasAuthority() && IsValid(Collision))
     {
-        const bool bCanTrace = bHasPresentation && FMath::IsFinite(ReplicatedCollisionRadius) &&
+        const bool bCanTrace = bHasPresentation && !bReplicatedEliminated &&
+            FMath::IsFinite(ReplicatedCollisionRadius) &&
             ReplicatedCollisionRadius > 0.0f && IsValidDamageChannel(ReplicatedIncomingDamageChannel) &&
             IsValid(Health) && !Health->IsEliminated();
         if (bCanTrace)
@@ -521,10 +543,48 @@ void AProximaCivilianActor::ApplyReplicatedPresentation()
         Visual->SetSkeletalMesh(ReplicatedCharacterMesh);
         Visual->SetRelativeTransform(ReplicatedMeshRelativeTransform);
         Visual->SetAnimInstanceClass(ReplicatedAnimationClass);
+        if (!IsRunningDedicatedServer() && FPackageName::DoesPackageExist(CivilianCrewMaterialPackage))
+        {
+            if (UMaterialInterface* CivilianMat = LoadObject<UMaterialInterface>(nullptr, CivilianCrewMaterialAsset))
+            {
+                const int32 NumMaterials = Visual->GetNumMaterials();
+                for (int32 SlotIndex = 0; SlotIndex < NumMaterials; ++SlotIndex)
+                {
+                    Visual->SetMaterial(SlotIndex, CivilianMat);
+                }
+            }
+        }
         Visual->SetVisibility(true, true);
     }
     else
     {
         Visual->SetVisibility(false, true);
     }
+}
+
+void AProximaCivilianActor::ApplyDeathPresentation()
+{
+    if (IsRunningDedicatedServer() || !IsValid(Visual) || !Visual->IsVisible())
+    {
+        return;
+    }
+    if (FPackageName::DoesPackageExist(CivilianDeathAnimPackage))
+    {
+        if (UAnimSequence* DeathAnim = LoadObject<UAnimSequence>(nullptr, CivilianDeathAnimAsset))
+        {
+            Visual->PlayAnimation(DeathAnim, false);
+            return;
+        }
+    }
+    FTransform CollapsedTransform = ReplicatedMeshRelativeTransform;
+    FRotator CollapsedRotation = CollapsedTransform.Rotator();
+    CollapsedRotation.Pitch = -90.0f;
+    CollapsedTransform.SetRotation(CollapsedRotation.Quaternion());
+    FVector CollapsedLocation = CollapsedTransform.GetLocation();
+    if (IsValid(Collision))
+    {
+        CollapsedLocation.Z -= Collision->GetScaledSphereRadius() * 0.5f;
+    }
+    CollapsedTransform.SetLocation(CollapsedLocation);
+    Visual->SetRelativeTransform(CollapsedTransform);
 }

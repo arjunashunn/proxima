@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/PackageName.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
@@ -38,8 +39,50 @@ namespace
 		{EProximaAudioEvent::ExtractionCompleted, TEXT("ExtractionCompleted"), EProximaAudioRoute::Local2D, EProximaAudioCategory::UI},
 		{EProximaAudioEvent::DoorClosed, TEXT("DoorClosed"), EProximaAudioRoute::World3D, EProximaAudioCategory::World},
 		{EProximaAudioEvent::WeaponReloadStarted, TEXT("WeaponReloadStarted"), EProximaAudioRoute::World3D, EProximaAudioCategory::World},
-		{EProximaAudioEvent::WeaponReloadCompleted, TEXT("WeaponReloadCompleted"), EProximaAudioRoute::World3D, EProximaAudioCategory::World}
+		{EProximaAudioEvent::WeaponReloadCompleted, TEXT("WeaponReloadCompleted"), EProximaAudioRoute::World3D, EProximaAudioCategory::World},
+		{EProximaAudioEvent::HitConfirm, TEXT("HitConfirm"), EProximaAudioRoute::Local2D, EProximaAudioCategory::UI},
+		{EProximaAudioEvent::LootTake, TEXT("LootTake"), EProximaAudioRoute::Local2D, EProximaAudioCategory::UI},
+		{EProximaAudioEvent::CivilianHarmAlarm, TEXT("CivilianHarmAlarm"), EProximaAudioRoute::Local2D, EProximaAudioCategory::UI}
 	};
+
+	const FDefaultSound* FindDefaultSound(const EProximaAudioEvent Event)
+	{
+		for (const FDefaultSound& Entry : DefaultSounds)
+		{
+			if (Entry.Event == Event)
+			{
+				return &Entry;
+			}
+		}
+		return nullptr;
+	}
+
+	USoundBase* SoftLoadSoundForName(const TCHAR* Name)
+	{
+		if (!Name || !*Name)
+		{
+			return nullptr;
+		}
+		const FString ImportedPackage = FString::Printf(TEXT("/Game/game/audio/Imported/%s"), Name);
+		if (FPackageName::DoesPackageExist(ImportedPackage))
+		{
+			const FString ObjectPath = FString::Printf(TEXT("%s.%s"), *ImportedPackage, Name);
+			if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, *ObjectPath))
+			{
+				return Sound;
+			}
+		}
+		const FString AudioPackage = FString::Printf(TEXT("/Game/Audio/%s"), Name);
+		if (FPackageName::DoesPackageExist(AudioPackage))
+		{
+			const FString ObjectPath = FString::Printf(TEXT("%s.%s"), *AudioPackage, Name);
+			if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, *ObjectPath))
+			{
+				return Sound;
+			}
+		}
+		return nullptr;
+	}
 
 	bool ValidUnit(float Value)
 	{
@@ -48,7 +91,7 @@ namespace
 
 	bool ValidEvent(EProximaAudioEvent Event)
 	{
-		return static_cast<uint8>(Event) <= static_cast<uint8>(EProximaAudioEvent::WeaponReloadCompleted);
+		return static_cast<uint8>(Event) <= static_cast<uint8>(EProximaAudioEvent::CivilianHarmAlarm);
 	}
 
 	bool ValidCategory(EProximaAudioCategory Category)
@@ -65,6 +108,9 @@ namespace
 		case EProximaAudioEvent::ExtractionHoldStart:
 		case EProximaAudioEvent::ExtractionHoldCancelled:
 		case EProximaAudioEvent::ExtractionCompleted:
+		case EProximaAudioEvent::HitConfirm:
+		case EProximaAudioEvent::LootTake:
+		case EProximaAudioEvent::CivilianHarmAlarm:
 			return Binding.Route == EProximaAudioRoute::Local2D && Binding.Category == EProximaAudioCategory::UI;
 		case EProximaAudioEvent::WeaponFireConfirmed:
 		case EProximaAudioEvent::WeaponDryFire:
@@ -206,12 +252,14 @@ bool UProximaAudioSubsystem::TryBindDefaultBank()
 	Attenuation->Attenuation.FalloffDistance = 1800.0f;
 	for (const FDefaultSound& Default : DefaultSounds)
 	{
-		const FString Path = FString::Printf(TEXT("/Game/game/audio/Imported/%s.%s"), Default.Name, Default.Name);
-		USoundWave* Sound = LoadObject<USoundWave>(nullptr, *Path);
-		if (!Sound || Sound->NumChannels != 1 || Sound->IsLooping())
+		USoundBase* Sound = SoftLoadSoundForName(Default.Name);
+		if (!Sound || Sound->IsLooping())
 		{
-			UE_LOG(LogProximaAudio, Warning, TEXT("Default audio bank unavailable or invalid at %s; import/cook all source waves"), *Path);
-			return false;
+			continue;
+		}
+		if (const USoundWave* Wave = Cast<USoundWave>(Sound); Wave && Default.Route == EProximaAudioRoute::World3D && Wave->NumChannels != 1)
+		{
+			continue;
 		}
 		FProximaAudioBinding& Binding = Bank->Bindings.AddDefaulted_GetRef();
 		Binding.Event = Default.Event;
@@ -219,6 +267,10 @@ bool UProximaAudioSubsystem::TryBindDefaultBank()
 		Binding.Category = Default.Category;
 		Binding.Sound = Sound;
 		Binding.Attenuation = Default.Route == EProximaAudioRoute::World3D ? Attenuation.Get() : nullptr;
+	}
+	if (Bank->Bindings.IsEmpty())
+	{
+		return false;
 	}
 	return BindBank(Bank.Get());
 }
@@ -271,13 +323,39 @@ bool UProximaAudioSubsystem::Post(EProximaAudioEvent Event, const FString& Occur
 	{
 		TryBindDefaultBank();
 	}
-	if (!BoundBank)
+	const FProximaAudioBinding* Binding = BoundBank
+		? BoundBank->Bindings.FindByPredicate([Event](const FProximaAudioBinding& Candidate) { return Candidate.Event == Event; })
+		: nullptr;
+	if (!Binding)
 	{
-		return false;
+		const FDefaultSound* Fallback = FindDefaultSound(Event);
+		if (!Fallback || Fallback->Route != Route)
+		{
+			return false;
+		}
+		USoundBase* SoftSound = SoftLoadSoundForName(Fallback->Name);
+		if (!SoftSound || SoftSound->IsLooping())
+		{
+			return false;
+		}
+		const float Volume = ProximaAudio::Gain(Settings, Fallback->Category);
+		if (Route == EProximaAudioRoute::Local2D)
+		{
+			UGameplayStatics::PlaySound2D(World, SoftSound, Volume);
+		}
+		else
+		{
+			UGameplayStatics::PlaySoundAtLocation(World, SoftSound, Location, Volume);
+		}
+		RecentOccurrences.Add(OccurrenceId);
+		if (RecentOccurrences.Num() > MaxOccurrences)
+		{
+			RecentOccurrences.RemoveAt(0);
+		}
+		OnEventPresented.Broadcast(Event, Fallback->Category, Route);
+		return true;
 	}
-	const FProximaAudioBinding* Binding = BoundBank->Bindings.FindByPredicate(
-		[Event](const FProximaAudioBinding& Candidate) { return Candidate.Event == Event; });
-	if (!Binding || !MatchesContract(*Binding) || Binding->Route != Route || !Binding->Sound ||
+	if (!MatchesContract(*Binding) || Binding->Route != Route || !Binding->Sound ||
 		Binding->Sound->IsLooping() || (Route == EProximaAudioRoute::World3D &&
 		(!Binding->Attenuation || !Binding->Attenuation->Attenuation.bSpatialize ||
 		 !Binding->Attenuation->Attenuation.bAttenuate)))

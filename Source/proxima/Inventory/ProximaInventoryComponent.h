@@ -339,6 +339,12 @@ public:
     bool ReserveAmmo(FName DefinitionId, int32 RequestedQuantity, const FGuid& OperationId, int32& OutReservedQuantity);
     // Legacy local-only mutation: unavailable once participant custody is bound. Never use as a durable reload.
     bool CommitAmmoReservation(const FGuid& OperationId, int32& OutCommittedQuantity);
+    // Server-authoritative commit for verified local/admitted raid weapon reload.
+    bool CommitVerifiedAmmoReservationOnServer(const FGuid& OperationId, int32& OutCommittedQuantity);
+    // Server-authoritative consumption for verified in-raid consumable use (e.g. medical seal patches).
+    bool ConsumeVerifiedItemQuantityOnServer(FName DefinitionId, int32 RequestedQuantity, int32& OutConsumedQuantity);
+    // Read-only count of an item definition across registered accessible containers.
+    int32 GetAccessibleItemQuantity(FName DefinitionId) const;
     bool ReleaseAmmoReservation(const FGuid& OperationId);
     bool GetNextTransferSequenceOnServer(int64& OutSequence) const;
 

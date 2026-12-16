@@ -13,6 +13,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -175,6 +176,14 @@ void AProximaRaidHUD::RefreshPrimaryMenuInput()
 	Bind(EKeys::F5, &AProximaRaidHUD::PrimaryMenuRefresh, false);
 	Bind(EKeys::Gamepad_FaceButton_Top, &AProximaRaidHUD::PrimaryMenuRefresh, false);
 	Bind(EKeys::LeftMouseButton, &AProximaRaidHUD::PrimaryMenuPointerClick, true);
+	{
+		FInputKeyBinding& ReleaseBinding = PrimaryMenuInput->BindKey(EKeys::LeftMouseButton, IE_Released,
+			this, &AProximaRaidHUD::PrimaryMenuPointerRelease);
+		ReleaseBinding.bConsumeInput = false;
+		ReleaseBinding.bExecuteWhenPaused = true;
+	}
+	Bind(EKeys::Q, &AProximaRaidHUD::PrimaryMenuRotatePreviewLeft, true);
+	Bind(EKeys::E, &AProximaRaidHUD::PrimaryMenuInteractKey, true);
 	Bind(EKeys::Enter, &AProximaRaidHUD::PrimaryMenuAccept, false);
 	Bind(EKeys::Gamepad_FaceButton_Bottom, &AProximaRaidHUD::PrimaryMenuAccept, false);
 	Bind(EKeys::Escape, &AProximaRaidHUD::PrimaryMenuBack, false);
@@ -250,6 +259,7 @@ void AProximaRaidHUD::CloseMissionProviderOverlay()
 
 void AProximaRaidHUD::RemovePrimaryMenuInput()
 {
+	bDraggingCharacterPreview = false;
 	if (APlayerController* Controller = PrimaryMenuInputOwner.Get())
 	{
 		Controller->PopInputComponent(PrimaryMenuInput);
@@ -415,6 +425,10 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 	switch (Frontend.PrimaryMenuState.Confirm())
 	{
 	case EProximaPrimaryMenuAction::CharacterLoadout:
+		ClearFrontendData();
+		EnsureFrontendCharacterPreview(FString());
+		RequestFrontendData();
+		break;
 	case EProximaPrimaryMenuAction::MissionProviders:
 		ClearFrontendData();
 		RequestFrontendData();
@@ -432,7 +446,7 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 	case EProximaPrimaryMenuAction::Exit:
 		if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController())
 		{
-			UGameplayStatics::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
+			UKismetSystemLibrary::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
 		}
 		break;
 	default:
@@ -502,7 +516,7 @@ void AProximaRaidHUD::RequestExitWhileWaiting()
 		return;
 	}
 	Frontend.bWaitingExitConfirmation = false;
-	UGameplayStatics::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
+	UKismetSystemLibrary::QuitGame(this, PlayerOwner, EQuitPreference::Quit, false);
 }
 
 void AProximaRaidHUD::OpenGraphicsSettingsFromMenu()
@@ -733,6 +747,13 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 	const FProximaFrontendHitRegion* Hit = FrontendLayout.HitTest(Local);
 	if (!Hit)
 	{
+		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout &&
+			FrontendLayout.PreviewViewportBounds.bIsValid &&
+			FrontendLayout.PreviewViewportBounds.IsInside(Local))
+		{
+			bDraggingCharacterPreview = true;
+			LastPreviewDragMouseX = MouseX;
+		}
 		return;
 	}
 	const FProximaFrontendHitRegion Selected = *Hit;
@@ -770,6 +791,13 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 		break;
 	case EProximaFrontendHitAction::SlotClear:
 		PrimaryMenuClearSlot();
+		break;
+	case EProximaFrontendHitAction::EquipSelected:
+		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout &&
+			Frontend.FrontendProfile.Stash.IsValidIndex(Frontend.SelectedStashItem))
+		{
+			AssignFrontendStashItem(Frontend.SelectedStashItem);
+		}
 		break;
 	case EProximaFrontendHitAction::StashItem:
 		if (Frontend.SelectedStashItem == Selected.Index)
@@ -841,5 +869,71 @@ void AProximaRaidHUD::PrimaryMenuSettings()
 	}
 	Frontend.bWaitingExitConfirmation = false;
 	ToggleGraphicsSettingsFromMenu();
+}
+
+void AProximaRaidHUD::PrimaryMenuPointerRelease()
+{
+	bDraggingCharacterPreview = false;
+}
+
+void AProximaRaidHUD::PrimaryMenuRotatePreviewLeft()
+{
+	if (!IsGraphicsSettingsOpen() && Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout)
+	{
+		RotateFrontendCharacterPreview(-22.5f);
+	}
+}
+
+void AProximaRaidHUD::PrimaryMenuRotatePreviewRight()
+{
+	if (!IsGraphicsSettingsOpen() && Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout)
+	{
+		RotateFrontendCharacterPreview(22.5f);
+	}
+}
+
+void AProximaRaidHUD::PrimaryMenuInteractKey()
+{
+	if (IsGraphicsSettingsOpen())
+	{
+		return;
+	}
+	if (bMissionProviderOverlayOpen)
+	{
+		PlayMenuInputSound(PrimaryMenuInputOwner.Get(), EProximaAudioEvent::UiCancel);
+		BackPrimaryMenu();
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout)
+	{
+		RotateFrontendCharacterPreview(22.5f);
+	}
+}
+
+void AProximaRaidHUD::UpdatePreviewPointerDrag()
+{
+	if (!bDraggingCharacterPreview)
+	{
+		return;
+	}
+	APlayerController* Controller = PrimaryMenuInputOwner.Get();
+	if (!IsValid(Controller) || !IsPrimaryMenuContext() || IsGraphicsSettingsOpen() ||
+		Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::CharacterLoadout ||
+		!Controller->IsInputKeyDown(EKeys::LeftMouseButton))
+	{
+		bDraggingCharacterPreview = false;
+		return;
+	}
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	if (Controller->GetMousePosition(MouseX, MouseY))
+	{
+		const float DeltaX = MouseX - LastPreviewDragMouseX;
+		LastPreviewDragMouseX = MouseX;
+		if (FMath::Abs(DeltaX) > 0.25f)
+		{
+			RotateFrontendCharacterPreview(DeltaX * 0.55f);
+		}
+	}
 }
 

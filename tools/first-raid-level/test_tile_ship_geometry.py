@@ -609,8 +609,16 @@ class TileGeometryTests(unittest.TestCase):
             author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
         contracts["extraction_radius_cm"] = 100
         contracts["extraction_hold_seconds"] = 1
-        with self.assertRaisesRegex(RuntimeError, "composition and binding are not fully implemented and verified"):
-            author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
+        contracts["environmental_object_bindings"] = {
+            "status": "approved", "owner_approved": True, "bindings": [{"id": "Prop1"}],
+        }
+        contracts["dynamic_navigation"] = {
+            "status": "approved", "runtime_generation": "Dynamic", "verified": True,
+        }
+        self.assertIn(
+            layout["area_id"],
+            author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"]),
+        )
         contracts["geometry_assets"]["collision_owner"] = author_level.BOX_DECK_OWNER
         with self.assertRaisesRegex(RuntimeError, "continuous box deck requires explicit owner approval"):
             author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
@@ -618,8 +626,118 @@ class TileGeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "door sweeps against the selected collision layout"):
             author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
         contracts["door_swing_clearance"] = "verified_for_box_deck_and_tiled_walls"
-        with self.assertRaisesRegex(RuntimeError, "composition and binding are not fully implemented and verified"):
-            author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"])
+        self.assertIn(
+            layout["area_id"],
+            author_level._validate_runtime_contracts({layout["area_id"]: layout}, layout["area_id"]),
+        )
+
+    def test_author_level_cli_flags_and_sector_materials_and_door_bindings(self):
+        self.assertIsNone(author_level._selected_area_id(["author_level.py", "--all"]))
+        self.assertEqual(
+            author_level._selected_area_id(["author_level.py", "--layout", "content/ship-layouts/ship_transit_concourse.json"]),
+            "ship_transit_concourse",
+        )
+        self.assertEqual(
+            author_level._selected_area_id(["author_level.py", "--area-id", "ship_reclamation_plant"]),
+            "ship_reclamation_plant",
+        )
+        for area_id, layout in self.layouts.items():
+            self.assertTrue(author_level._uses_box_deck(layout))
+            self.assertIn(area_id, author_level.SECTOR_LIGHTING_PROFILES)
+            self.assertIn(area_id, author_level.SECTOR_MATERIAL_ROLES)
+
+        assigned = {}
+
+        class MeshComp:
+            def __init__(self, label):
+                self.label = label
+
+            def set_static_mesh(self, mesh):
+                assigned[self.label + "_mesh"] = mesh
+
+        class DoorActor:
+            def __init__(self):
+                self.comps = {"door_frame_mesh": MeshComp("frame"), "door_mesh": MeshComp("leaf")}
+
+            def get_editor_property(self, key):
+                return self.comps[key]
+
+            def set_editor_property(self, key, value):
+                assigned[key] = value
+
+        author_level._configure_door_actor(
+            DoorActor(), {"frame": "FRAME_ASSET", "leaf": "LEAF_ASSET"}, {"editor_properties": {}}, "EntryDoor",
+        )
+        self.assertEqual(assigned["door_frame_asset"], "FRAME_ASSET")
+        self.assertEqual(assigned["door_mesh_asset"], "LEAF_ASSET")
+        self.assertEqual(assigned["frame_mesh"], "FRAME_ASSET")
+        self.assertEqual(assigned["leaf_mesh"], "LEAF_ASSET")
+
+    def test_reloaded_geometry_ignores_decorative_ship_prop_actors(self):
+        def vector(values):
+            return SimpleNamespace(x=values[0], y=values[1], z=values[2])
+
+        layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
+        tiles = plan_layout(layout)[:1]
+        tile = tiles[0]
+        expected_path = layout["runtime_contracts"]["geometry_assets"]["modules"][tile["module"]]["asset_path"]
+
+        class StructuralActor:
+            def __init__(self):
+                self.static_mesh_component = self
+                self.mesh = SimpleNamespace(get_path_name=lambda: expected_path)
+
+            def get_actor_label(self): return f"{tile['owner']}_0000"
+            def get_actor_location(self): return vector(tile["center"])
+            def get_actor_rotation(self): return SimpleNamespace(roll=0, pitch=0, yaw=tile["yaw"])
+            def get_actor_scale3d(self): return vector((1, 1, 1))
+            def get_collision_profile_name(self): return "NoCollision"
+            def get_collision_enabled(self): return "none"
+            def get_editor_property(self, key):
+                return {
+                    "tags": ["ShipLayout." + layout["area_id"]],
+                    "static_mesh": self.mesh,
+                    "can_ever_affect_navigation": False,
+                }[key]
+
+        class PropActor:
+            def get_editor_property(self, key):
+                return ["ShipLayout." + layout["area_id"], "ShipProp.Maint_Bench_EntryWest"]
+
+        fake = SimpleNamespace(
+            EditorLevelLibrary=SimpleNamespace(get_editor_world=lambda: "world"),
+            GameplayStatics=SimpleNamespace(get_all_actors_of_class=lambda w, c: [StructuralActor(), PropActor()]),
+            StaticMeshActor=object,
+            CollisionEnabled=SimpleNamespace(NO_COLLISION="none"),
+        )
+        author_level._verify_saved_geometry(fake, layout, tiles)
+
+    def test_fps_capture_views_cover_all_maps_at_eye_level_inside_interior(self):
+        import capture_fps_views
+
+        plan = capture_fps_views.build_capture_plan(["capture_fps_views.py"])
+        self.assertEqual(plan["width"], 1920)
+        self.assertEqual(plan["height"], 1080)
+        covered_areas = {view["area_id"] for view in plan["views"]}
+        self.assertEqual(covered_areas, set(self.layouts))
+        for view in plan["views"]:
+            layout = self.layouts[view["area_id"]]
+            self.assertEqual(view["map"], layout["map"])
+            self.assertEqual(view["position"][2], 165.0)
+            floor = layout["floor"]
+            xmin = floor["center"][0] - floor["size"][0] / 2 + 50
+            xmax = floor["center"][0] + floor["size"][0] / 2 - 50
+            ymin = floor["center"][1] - floor["size"][1] / 2 + 50
+            ymax = floor["center"][1] + floor["size"][1] / 2 - 50
+            x, y, _ = view["position"]
+            self.assertTrue(xmin <= x <= xmax and ymin <= y <= ymax, view["id"])
+            for wall in layout["walls"]:
+                wx, wy, _ = wall["center"]
+                wsx, wsy, _ = wall["size"]
+                self.assertFalse(
+                    abs(x - wx) < wsx / 2 + 20 and abs(y - wy) < wsy / 2 + 20,
+                    f"{view['id']} camera overlaps wall {wall['name']}",
+                )
 
 
 if __name__ == "__main__":

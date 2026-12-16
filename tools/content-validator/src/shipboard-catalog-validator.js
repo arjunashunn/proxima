@@ -6,7 +6,8 @@ import { SchemaSet } from './schema-validator.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SCHEMA_PATH = join(ROOT, 'tools', 'content-validator', 'schemas', 'shipboard-catalog.schema.json');
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
-const ASSET_PATH = /^\/Game\/(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/;
+const MESH_ASSET_PATH = /^\/Game\/((?:[A-Za-z0-9_]+\/)*([A-Za-z0-9_]+))(?:\.\2)?$/;
+const ANIM_CLASS_PATH = /^\/Game\/((?:[A-Za-z0-9_]+\/)*([A-Za-z0-9_]+))(?:\.\2_C)?$/;
 
 function loadSchema() {
   return JSON.parse(readFileSync(SCHEMA_PATH, 'utf8'));
@@ -16,7 +17,16 @@ function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function resolvePresentationAssetFile(key, asset, projectRoot) {
+  const pattern = key === 'animation_class' ? ANIM_CLASS_PATH : MESH_ASSET_PATH;
+  const match = typeof asset === 'string' ? pattern.exec(asset) : null;
+  if (!match) return null;
+  return join(projectRoot, 'Content', `${match[1]}.uasset`);
+}
+
 function validatePresentation(presentation, enabled, path, projectRoot, add) {
+  const packagedRuntime = existsSync(join(projectRoot, 'manifest.json'))
+    && !existsSync(join(projectRoot, 'proxima.uproject'));
   for (const key of ['character_mesh_asset', 'animation_class']) {
     const asset = presentation?.[key];
     if (asset !== null && typeof asset !== 'string') {
@@ -24,12 +34,12 @@ function validatePresentation(presentation, enabled, path, projectRoot, add) {
       continue;
     }
     if (!enabled) continue;
-    if (typeof asset !== 'string' || !ASSET_PATH.test(asset)) {
+    const assetFile = resolvePresentationAssetFile(key, asset, projectRoot);
+    if (!assetFile) {
       add(`${path}.${key}`, 'presentation.required', 'spawn-enabled NPCs require an approved /Game asset reference');
       continue;
     }
-    const assetFile = join(projectRoot, 'Content', `${asset.slice('/Game/'.length)}.uasset`);
-    if (!existsSync(assetFile)) {
+    if (!packagedRuntime && !existsSync(assetFile)) {
       add(`${path}.${key}`, 'presentation.asset_missing', `referenced source asset does not exist: ${asset}`);
     }
   }

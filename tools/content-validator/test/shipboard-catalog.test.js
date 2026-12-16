@@ -132,9 +132,15 @@ test('a mission and layout cannot jointly redirect a ship map to an unapproved p
 
 test('spawn-enabled NPC requires real, existing mounted mesh and animation assets', () => {
   const catalog = sourceCatalog();
-  catalog.encounters[0].spawn_enabled = true;
+  assert.ok(catalog.encounters.every((encounter) => encounter.spawn_enabled === true));
+  assert.ok(catalog.npc_providers.every((provider) => provider.spawn_enabled === true));
+  catalog.encounters[0].presentation.character_mesh_asset = null;
+  catalog.encounters[0].presentation.animation_class = null;
   const result = validateShipboardCatalog(catalog, { projectRoot: root });
   assert.ok(rules(result).includes('presentation.required'));
+  catalog.encounters[0].presentation.character_mesh_asset = '/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple_C';
+  catalog.encounters[0].presentation.animation_class = '/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.Wrong_C';
+  assert.ok(rules(validateShipboardCatalog(catalog, { projectRoot: root })).includes('presentation.required'));
   catalog.encounters[0].presentation.character_mesh_asset = '/Game/Characters/UnapprovedCandidate';
   catalog.encounters[0].presentation.animation_class = '/Game/Animation/UnapprovedCandidate';
   assert.ok(rules(validateShipboardCatalog(catalog, { projectRoot: root })).includes('presentation.asset_missing'));

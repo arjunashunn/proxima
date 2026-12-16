@@ -17,10 +17,11 @@ bool FProximaRaidRuntimeCatalog::CanComposeEncounters(
 {
 	OutFailure.Reset();
 	if (!bResumedAdmission) return true;
-	OutFailure = TEXT("Resumed encounters require persistent NPC and equipment identity recovery.");
+	OutFailure = TEXT("Resumed encounters require deterministic NPC and equipment identity seeds.");
 	if (!Document.IsValid()) return false;
 	for (const TCHAR* Collection : {TEXT("encounters"), TEXT("npc_providers")})
 	{
+		const bool bIsEncounters = FCString::Strcmp(Collection, TEXT("encounters")) == 0;
 		const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
 		if (!Document->TryGetArrayField(Collection, Records) || !Records) return false;
 		for (const TSharedPtr<FJsonValue>& Value : *Records)
@@ -29,10 +30,27 @@ bool FProximaRaidRuntimeCatalog::CanComposeEncounters(
 			FString RecordMap;
 			bool bEnabled = false;
 			if (!Record.IsValid() ||
-				!Record->TryGetStringField(FCString::Strcmp(Collection, TEXT("encounters")) == 0
-					? TEXT("map_id") : TEXT("area_id"), RecordMap) ||
+				!Record->TryGetStringField(bIsEncounters ? TEXT("map_id") : TEXT("area_id"), RecordMap) ||
 				!Record->TryGetBoolField(TEXT("spawn_enabled"), bEnabled)) return false;
-			if (RecordMap == MapId.ToString() && bEnabled) return false;
+			if (RecordMap == MapId.ToString() && bEnabled)
+			{
+				if (IsRunningDedicatedServer())
+				{
+					OutFailure = TEXT("Resumed encounters on dedicated server require persistent NPC identity recovery.");
+					return false;
+				}
+				FString PrimarySeed;
+				FString SecondarySeed;
+				const bool bHasDeterministicSeed = bIsEncounters
+					? (Record->TryGetStringField(TEXT("encounter_id"), PrimarySeed) && !PrimarySeed.TrimStartAndEnd().IsEmpty() &&
+						Record->TryGetStringField(TEXT("npc_entity_seed"), SecondarySeed) && !SecondarySeed.TrimStartAndEnd().IsEmpty())
+					: (Record->TryGetStringField(TEXT("provider_id"), PrimarySeed) && !PrimarySeed.TrimStartAndEnd().IsEmpty() &&
+						Record->TryGetStringField(TEXT("npc_provider_id"), SecondarySeed) && !SecondarySeed.TrimStartAndEnd().IsEmpty());
+				if (!bHasDeterministicSeed)
+				{
+					return false;
+				}
+			}
 		}
 	}
 	OutFailure.Reset();

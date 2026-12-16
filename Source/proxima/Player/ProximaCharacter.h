@@ -8,6 +8,9 @@
 #include "ProximaCharacter.generated.h"
 
 class UCameraComponent;
+class UPointLightComponent;
+class USpotLightComponent;
+class UStaticMeshComponent;
 class UProximaExtractionComponent;
 class UProximaHealthComponent;
 class UProximaInteractionComponent;
@@ -42,6 +45,7 @@ class PROXIMA_API AProximaCharacter : public ACharacter
 
 public:
 	AProximaCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void UnPossessed() override;
@@ -84,6 +88,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Weapons")
 	UProximaWeaponComponent* GetWeaponComponent() const { return WeaponComponent; }
 
+	UFUNCTION(BlueprintPure, Category = "Weapons")
+	int32 GetReserveAmmoCount() const;
+
+	UFUNCTION(BlueprintPure, Category = "Medical")
+	int32 GetMedicalPatchCount() const;
+
+	UFUNCTION(BlueprintPure, Category = "Utility")
+	bool IsHandlampActive() const { return bHandlampActive; }
+
+	UFUNCTION(BlueprintCallable, Category = "Utility")
+	void ToggleHandlamp();
+
+	UFUNCTION(BlueprintPure, Category = "Weapons|Viewmodel")
+	UStaticMeshComponent* GetFirstPersonWeaponMesh() const { return FirstPersonWeaponMesh; }
+
+	UFUNCTION(BlueprintPure, Category = "Utility")
+	USpotLightComponent* GetHandlampLight() const { return HandlampLight; }
+
 	UFUNCTION(BlueprintPure, Category = "Proxima|Threat")
 	UProximaThreatWarningComponent* GetThreatWarningComponent() const { return ThreatWarningComponent; }
 
@@ -103,6 +125,15 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons|Viewmodel")
+	TObjectPtr<UStaticMeshComponent> FirstPersonWeaponMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapons|Viewmodel")
+	TObjectPtr<UPointLightComponent> MuzzleFlashLight;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Utility")
+	TObjectPtr<USpotLightComponent> HandlampLight;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
 	TObjectPtr<UProximaInteractionComponent> InteractionComponent;
@@ -159,6 +190,14 @@ protected:
 	void RequestCrouchToggle();
 	void RequestProneToggle();
 	void RequestStand();
+	void RequestUseMedicalItem();
+	void RequestToggleHandlamp();
+
+	UFUNCTION(Server, Reliable)
+	void ServerRequestUseMedicalItem();
+
+	UFUNCTION()
+	void HandleWeaponActionResolved(FGuid RequestId, FName Result);
 
 	UFUNCTION()
 	void HandleEliminated(AActor* DamageSource);
@@ -184,6 +223,10 @@ private:
 	void NativeGamepadLookYaw(float Value);
 	void NativeGamepadLookPitch(float Value);
 	bool ResolveViewOriginAt(const FVector& CapsuleCenter, FVector& OutOrigin) const;
+	bool IsViewPenetratingSolidWorldGeometry() const;
+	float ResolveMouseSensitivity() const;
+	void EnsureFirstPersonWeaponMeshLoaded();
+	void UpdateFirstPersonWeaponPresentation(float DeltaTime);
 	void ClearObstructedViewFade();
 	void ApplyEliminationRestrictions();
 	bool IsValidMovementRequestOwner() const;
@@ -216,4 +259,10 @@ private:
 	FName NativeForwardAxis;
 	FName NativeRightAxis;
 	bool bBoundNativeInput = false;
+	bool bHandlampActive = false;
+	bool bAttemptedWeaponMeshLoad = false;
+	float WeaponRecoilOffset = 0.0f;
+	float WeaponRecoilPitch = 0.0f;
+	float WeaponReloadDipAlpha = 0.0f;
+	float MuzzleFlashRemainingSeconds = 0.0f;
 };

@@ -21,6 +21,7 @@ enum class EProximaGraphicsMenuRow : uint8
 	UIVolume,
 	WorldVolume,
 	FieldOfView,
+	MouseSensitivity,
 	Captions,
 	MenuTextSize,
 	Language,
@@ -34,7 +35,7 @@ struct PROXIMA_API FProximaGraphicsMenuState
 	void Reset(const FProximaPlayerGraphicsSettings& Current, int32 MenuTextScale = 100,
 		const FProximaAudioSettings* Audio = nullptr, bool bHasGraphics = true,
 		const FString& Language = FString(), const TArray<FString>& Languages = TArray<FString>(), bool bCaptions = false,
-		int32 FieldOfView = 0, bool bCaptionSupported = true);
+		int32 FieldOfView = 0, bool bCaptionSupported = true, int32 MouseSensitivity = 100);
 	void Move(int32 Direction);
 	void Adjust(int32 Direction);
 	bool HasChanges() const;
@@ -44,6 +45,7 @@ struct PROXIMA_API FProximaGraphicsMenuState
 	bool CanMergeMenuTextScale(int32 Current) const;
 	bool CanMergeCaptions(bool bCurrent) const;
 	bool CanMergeFieldOfView(int32 Current) const;
+	bool CanMergeMouseSensitivity(int32 Current) const;
 	bool CanMergeLanguage(const FString& Current) const;
 	bool BuildAudioRequest(const FProximaAudioSettings& Current, FProximaAudioSettings& OutRequest) const;
 	bool BuildRequest(const FProximaPlayerGraphicsSettings& Current, FProximaPlayerGraphicsSettings& OutRequest) const;
@@ -60,6 +62,8 @@ struct PROXIMA_API FProximaGraphicsMenuState
 	bool bCaptionsAvailable = true;
 	int32 OriginalFieldOfView = 0;
 	int32 EditedFieldOfView = 0;
+	int32 OriginalMouseSensitivity = 100;
+	int32 EditedMouseSensitivity = 100;
 	FProximaAudioSettings OriginalAudio;
 	FProximaAudioSettings EditedAudio;
 	TArray<FString> AvailableLanguages;
@@ -81,6 +85,7 @@ public:
 	void CloseFromMenu();
 	bool RequestCloseFromMenu();
 	void OnLootViewClosed();
+	void OnPauseMenuStateChanged(bool bPaused);
 	bool IsOpen() const { return bOpen; }
 
 private:
@@ -91,7 +96,9 @@ private:
 	void RemoveInput();
 	void Toggle();
 	void ToggleLoot();
+	void DismissEscape();
 	void Dismiss();
+	void PointerClick();
 	void Close();
 	bool RequestClose();
 	void CancelDiscardConfirmation();

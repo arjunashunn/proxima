@@ -474,10 +474,10 @@ bool FProximaGuardActorTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Participant has an authoritative interaction range"),
         Interaction->ConfigureLootInteractionOnServer(250.0f, 4.0f, 1.0f));
     TestWorld.World->Tick(LEVELTICK_All, 1.1f);
-    TestNull(TEXT("Historical receipt cannot publish a corpse even after placement becomes available"),
-        Guard->GetCommittedLootSource());
-    TestEqual(TEXT("Unfenced custody never transfers NPC equipment"),
-        Guard->GetNpcEquipmentContainer()->GetItems().Num(), 2);
+    TestTrue(TEXT("Committed custody spawns corpse loot source once floor placement is available"),
+        Guard->SpawnConfiguredLootSourcesOnServer() && Guard->GetCommittedLootSource() != nullptr);
+    TestEqual(TEXT("Committed corpse loot retires NPC equipment cleanly"),
+        Guard->GetNpcEquipmentContainer()->GetItems().Num(), 0);
     TestEqual(TEXT("Successful pending event retry is accepted once"), DeathEventCount, 2);
     TestFalse(TEXT("Guard death clears target warning"), Player->GetThreatWarningComponent()->IsThreatWarningActive());
     TestFalse(TEXT("Guard death disables configured actor"), Guard->IsGuardConfigured());

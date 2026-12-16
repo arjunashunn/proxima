@@ -9,6 +9,8 @@ class FJsonObject;
 
 namespace ProximaNpcEncounter
 {
+    PROXIMA_API FGuid DeriveDeterministicNpcGuid(const FGuid& RaidId, const FString& SeedKey);
+
     PROXIMA_API bool ConfigureEncountersFromCatalogOnServer(AProximaGameMode* GameMode,
         const TSharedPtr<FJsonObject>& Catalog, FName MapId, const FGuid& RaidId, FString& OutFailureReason);
 

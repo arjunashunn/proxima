@@ -338,7 +338,7 @@ try {
             Stop-WithError "Local service exited before readiness; inspect $serviceErrorLog."
         }
         try {
-            $readiness = Invoke-RestMethod -Uri "$($env:PROXIMA_SERVICE_BASE_URL)/v1/health/ready" -TimeoutSec 2
+            $readiness = Invoke-RestMethod -Uri "$($env:PROXIMA_SERVICE_BASE_URL)/v1/health/ready" -Headers @{ Authorization = "Bearer $($env:PROXIMA_LOCAL_SERVER_TOKEN)" } -TimeoutSec 2
             if ($readiness.ok -eq $true -and $readiness.mode -eq "local-listen-server") {
                 $ready = $true
                 break

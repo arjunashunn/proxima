@@ -120,14 +120,16 @@ bool FProximaFrontendCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 			return false;
 		}
 		if (Object->HasField(TEXT("category")) &&
-			(!Object->TryGetStringField(TEXT("category"), Category) ||
+			(!Object->HasTypedField<EJson::String>(TEXT("category")) ||
+			 !Object->TryGetStringField(TEXT("category"), Category) ||
 			 Category.TrimStartAndEnd().IsEmpty() || Category.Len() > 128))
 		{
 			return false;
 		}
 		if (!Category.IsEmpty()) { Parsed.ItemCategories.Add(Id, MoveTemp(Category)); }
 		if (Object->HasField(TEXT("description")) &&
-			(!Object->TryGetStringField(TEXT("description"), Description) ||
+			(!Object->HasTypedField<EJson::String>(TEXT("description")) ||
+			 !Object->TryGetStringField(TEXT("description"), Description) ||
 			 Description.TrimStartAndEnd().IsEmpty() || Description.Len() > 512))
 		{
 			return false;
@@ -433,7 +435,7 @@ bool FProximaFrontendProfile::BuildSaveRequest(
 			OutError = TEXT("Loadout cannot be saved: the service item ID is not a GUID supported by this client.");
 			return false;
 		}
-		if (InstanceId.ToString(EGuidFormats::DigitsLower) != Slot.InstanceId)
+		if (!InstanceId.ToString(EGuidFormats::DigitsLower).Equals(Slot.InstanceId, ESearchCase::CaseSensitive))
 		{
 			OutSlots.Reset();
 			OutError = TEXT("Loadout cannot be saved: service item ID does not round-trip through the current bridge.");
@@ -442,7 +444,7 @@ bool FProximaFrontendProfile::BuildSaveRequest(
 		FProximaGameApiLoadoutSlot RequestSlot;
 		RequestSlot.SlotId = FName(*Slot.SlotId);
 		RequestSlot.InstanceId = InstanceId;
-		if (RequestSlot.SlotId.ToString() != Slot.SlotId)
+		if (!RequestSlot.SlotId.ToString().Equals(Slot.SlotId, ESearchCase::CaseSensitive))
 		{
 			OutSlots.Reset();
 			OutError = TEXT("Loadout cannot be saved: service slot ID does not round-trip through the current bridge.");
@@ -502,7 +504,8 @@ bool FProximaFrontendMissions::Read(const TSharedPtr<FJsonObject>& Body)
 		if (AvailabilityValue)
 		{
 			bool bAvailable = false;
-			if (!(*AvailabilityValue).IsValid() || !(*AvailabilityValue)->TryGetBool(bAvailable))
+			if (!(*AvailabilityValue).IsValid() || (*AvailabilityValue)->Type != EJson::Boolean ||
+				!(*AvailabilityValue)->TryGetBool(bAvailable))
 			{
 				return false;
 			}
@@ -521,7 +524,8 @@ bool FProximaFrontendMissions::Read(const TSharedPtr<FJsonObject>& Body)
 			{
 				Mission.UnavailableReason.Reset();
 			}
-			else if (!Object->TryGetStringField(TEXT("unavailable_reason"), Mission.UnavailableReason) ||
+			else if ((*ReasonValue)->Type != EJson::String ||
+				!(*ReasonValue)->TryGetString(Mission.UnavailableReason) ||
 				Mission.UnavailableReason.TrimStartAndEnd().IsEmpty() || Mission.UnavailableReason.Len() > 128)
 			{
 				return false;
@@ -565,6 +569,15 @@ bool FProximaFrontendMissions::Read(const TSharedPtr<FJsonObject>& Body)
 			Mission.Objectives.Add(MoveTemp(Description));
 		}
 		Parsed.Missions.Add(MoveTemp(Mission));
+	}
+	const TSharedPtr<FJsonObject>* EmbeddedProbation = nullptr;
+	if (Body->TryGetObjectField(TEXT("security_probation"), EmbeddedProbation) &&
+		EmbeddedProbation && EmbeddedProbation->IsValid())
+	{
+		if (Parsed.EmbeddedSecurityStatus.ReadProbationObject(*EmbeddedProbation))
+		{
+			Parsed.bHasSecurityProbation = true;
+		}
 	}
 	*this = MoveTemp(Parsed);
 	return true;
@@ -630,81 +643,157 @@ bool FProximaMissionReceipt::Read(const TSharedPtr<FJsonObject>& Body,
 	return true;
 }
 
-bool FProximaFrontendSecurityStatus::Read(const TSharedPtr<FJsonObject>& Body, const FString& ExpectedAccountId)
+bool FProximaFrontendSecurityStatus::ReadProbationObject(const TSharedPtr<FJsonObject>& Details)
 {
-	bool bOk = false;
-	FString AccountId;
-	const TSharedPtr<FJsonObject>* Details = nullptr;
-	FString Status;
-	FString Effect;
-	FString Recovery;
-	FString Consequence;
-	FString SourceEvent;
-	FString SourceRaid;
-	FString SourceInstance;
-	FString StartedAt;
-	FString ClearedInstance;
-	FString ClearedAt;
-	const TArray<TSharedPtr<FJsonValue>>* Incidents = nullptr;
-	if (!Body.IsValid() || ExpectedAccountId.TrimStartAndEnd().IsEmpty() ||
-		!Body->TryGetBoolField(TEXT("ok"), bOk) || !bOk ||
-		!Body->TryGetStringField(TEXT("account_id"), AccountId) || AccountId != ExpectedAccountId ||
-		!Body->TryGetArrayField(TEXT("incidents"), Incidents) || !Incidents ||
-		!Body->TryGetObjectField(TEXT("probation"), Details) || !Details || !Details->IsValid() ||
-		!(*Details)->TryGetStringField(TEXT("status"), Status) ||
-		!(*Details)->TryGetStringField(TEXT("effect"), Effect) ||
-		!(*Details)->TryGetStringField(TEXT("recovery_condition"), Recovery) ||
-		Recovery != TEXT("SUCCESSFUL_EXTRACTION_IN_LATER_RAID"))
+	Probation = EProximaFrontendProbation::Unknown;
+	ConsequenceId.Reset();
+	Effect.Reset();
+	RecoveryRequirement.Reset();
+	if (!Details.IsValid())
 	{
-		Probation = EProximaFrontendProbation::Unknown;
 		return false;
 	}
+
 	auto HasText = [&Details](const TCHAR* Key, FString& Out)
 	{
-		return (*Details)->TryGetStringField(Key, Out) && !Out.TrimStartAndEnd().IsEmpty() && Out.Len() <= 128;
+		return Details->TryGetStringField(Key, Out) && !Out.TrimStartAndEnd().IsEmpty() && Out.Len() <= 128;
 	};
 	auto IsNull = [&Details](const TCHAR* Key)
 	{
-		const TSharedPtr<FJsonValue>* Value = (*Details)->Values.Find(Key);
+		const TSharedPtr<FJsonValue>* Value = Details->Values.Find(Key);
 		return Value && Value->IsValid() && (*Value)->Type == EJson::Null;
 	};
 	auto IsCanonicalRaid = [](const FString& Text)
 	{
 		FGuid Id;
 		return FGuid::ParseExact(Text, EGuidFormats::DigitsLower, Id) && Id.IsValid() &&
-			Id.ToString(EGuidFormats::DigitsLower) == Text;
+			Id.ToString(EGuidFormats::DigitsLower).Equals(Text, ESearchCase::CaseSensitive);
 	};
 	auto IsTimestamp = [](const FString& Text)
 	{
 		FDateTime Timestamp;
 		return FDateTime::ParseIso8601(*Text, Timestamp);
 	};
-	const bool bHasSource = HasText(TEXT("consequence_id"), Consequence) &&
-		HasText(TEXT("source_event_id"), SourceEvent) && HasText(TEXT("source_raid_id"), SourceRaid) &&
-		HasText(TEXT("source_raid_instance_id"), SourceInstance) && IsCanonicalRaid(SourceInstance) &&
-		HasText(TEXT("started_at"), StartedAt) && IsTimestamp(StartedAt);
-	const bool bNoSource = IsNull(TEXT("consequence_id")) && IsNull(TEXT("source_event_id")) &&
-		IsNull(TEXT("source_raid_id")) && IsNull(TEXT("source_raid_instance_id")) && IsNull(TEXT("started_at"));
-	const bool bNoClearance = IsNull(TEXT("cleared_in_raid_instance_id")) && IsNull(TEXT("cleared_at"));
-	const bool bClearedLater = HasText(TEXT("cleared_in_raid_instance_id"), ClearedInstance) &&
-		IsCanonicalRaid(ClearedInstance) && HasText(TEXT("cleared_at"), ClearedAt) &&
-		IsTimestamp(ClearedAt) && ClearedInstance != SourceInstance;
-	if (Status == TEXT("ACTIVE") && Effect == TEXT("MISSION_ACCEPTANCE_SUSPENDED"))
+
+	// Canonical game-api schema using status + recovery_condition.
+	FString Status;
+	FString ParsedEffect;
+	FString Recovery;
+	if (Details->TryGetStringField(TEXT("status"), Status))
 	{
-		if (bHasSource && bNoClearance)
+		const bool bHasRecovery = Details->TryGetStringField(TEXT("recovery_condition"), Recovery) ||
+			Details->TryGetStringField(TEXT("recovery_requirement"), Recovery);
+		if (!Details->TryGetStringField(TEXT("effect"), ParsedEffect) || !bHasRecovery ||
+			Recovery != TEXT("SUCCESSFUL_EXTRACTION_IN_LATER_RAID"))
 		{
-			Probation = EProximaFrontendProbation::Active;
-			return true;
+			return false;
 		}
+		FString Consequence;
+		FString SourceEvent;
+		FString SourceRaid;
+		FString SourceInstance;
+		FString StartedAt;
+		FString ClearedInstance;
+		FString ClearedAt;
+		const bool bHasSource = HasText(TEXT("consequence_id"), Consequence) &&
+			HasText(TEXT("source_event_id"), SourceEvent) && HasText(TEXT("source_raid_id"), SourceRaid) &&
+			HasText(TEXT("source_raid_instance_id"), SourceInstance) && IsCanonicalRaid(SourceInstance) &&
+			HasText(TEXT("started_at"), StartedAt) && IsTimestamp(StartedAt);
+		const bool bNoSource = IsNull(TEXT("consequence_id")) && IsNull(TEXT("source_event_id")) &&
+			IsNull(TEXT("source_raid_id")) && IsNull(TEXT("source_raid_instance_id")) && IsNull(TEXT("started_at"));
+		const bool bNoClearance = IsNull(TEXT("cleared_in_raid_instance_id")) && IsNull(TEXT("cleared_at"));
+		const bool bClearedLater = HasText(TEXT("cleared_in_raid_instance_id"), ClearedInstance) &&
+			IsCanonicalRaid(ClearedInstance) && HasText(TEXT("cleared_at"), ClearedAt) &&
+			IsTimestamp(ClearedAt) && ClearedInstance != SourceInstance;
+		if (Status == TEXT("ACTIVE") && ParsedEffect == TEXT("MISSION_ACCEPTANCE_SUSPENDED"))
+		{
+			if (bHasSource && bNoClearance)
+			{
+				Probation = EProximaFrontendProbation::Active;
+				ConsequenceId = MoveTemp(Consequence);
+				Effect = MoveTemp(ParsedEffect);
+				RecoveryRequirement = MoveTemp(Recovery);
+				return true;
+			}
+		}
+		if (Status == TEXT("CLEARED") && ParsedEffect == TEXT("NONE"))
+		{
+			if ((bNoSource && bNoClearance) || (bHasSource && bClearedLater))
+			{
+				Probation = EProximaFrontendProbation::Cleared;
+				ConsequenceId = MoveTemp(Consequence);
+				Effect = MoveTemp(ParsedEffect);
+				RecoveryRequirement = MoveTemp(Recovery);
+				return true;
+			}
+		}
+		return false;
 	}
-	if (Status == TEXT("CLEARED") && Effect == TEXT("NONE"))
+
+	// Alternate compact security_probation schema using boolean active + recovery_requirement.
+	bool bActive = false;
+	if (!Details->HasTypedField<EJson::Boolean>(TEXT("active")) ||
+		!Details->TryGetBoolField(TEXT("active"), bActive))
 	{
-		if ((bNoSource && bNoClearance) || (bHasSource && bClearedLater))
-		{
-			Probation = EProximaFrontendProbation::Cleared;
-			return true;
-		}
+		return false;
 	}
+	FString Consequence;
+	Details->TryGetStringField(TEXT("consequence_id"), Consequence);
+	Details->TryGetStringField(TEXT("effect"), ParsedEffect);
+	if (!Details->TryGetStringField(TEXT("recovery_requirement"), Recovery))
+	{
+		Details->TryGetStringField(TEXT("recovery_condition"), Recovery);
+	}
+	if (bActive)
+	{
+		if (!ParsedEffect.IsEmpty() && ParsedEffect != TEXT("MISSION_ACCEPTANCE_SUSPENDED"))
+		{
+			return false;
+		}
+		Probation = EProximaFrontendProbation::Active;
+		ConsequenceId = MoveTemp(Consequence);
+		Effect = ParsedEffect.IsEmpty() ? FString(TEXT("MISSION_ACCEPTANCE_SUSPENDED")) : MoveTemp(ParsedEffect);
+		RecoveryRequirement = Recovery.IsEmpty() ? FString(TEXT("SUCCESSFUL_EXTRACTION_IN_LATER_RAID")) : MoveTemp(Recovery);
+		return true;
+	}
+	if (!ParsedEffect.IsEmpty() && ParsedEffect != TEXT("NONE"))
+	{
+		return false;
+	}
+	Probation = EProximaFrontendProbation::Cleared;
+	ConsequenceId = MoveTemp(Consequence);
+	Effect = TEXT("NONE");
+	RecoveryRequirement = MoveTemp(Recovery);
+	return true;
+}
+
+bool FProximaFrontendSecurityStatus::Read(const TSharedPtr<FJsonObject>& Body, const FString& ExpectedAccountId)
+{
 	Probation = EProximaFrontendProbation::Unknown;
-	return false;
+	ConsequenceId.Reset();
+	Effect.Reset();
+	RecoveryRequirement.Reset();
+	IncidentCount = 0;
+
+	bool bOk = false;
+	FString AccountId;
+	const TSharedPtr<FJsonObject>* Details = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Incidents = nullptr;
+	if (!Body.IsValid() || ExpectedAccountId.TrimStartAndEnd().IsEmpty() ||
+		!Body->TryGetBoolField(TEXT("ok"), bOk) || !bOk ||
+		!Body->TryGetStringField(TEXT("account_id"), AccountId) || AccountId != ExpectedAccountId ||
+		!Body->TryGetArrayField(TEXT("incidents"), Incidents) || !Incidents)
+	{
+		return false;
+	}
+	const bool bHasDetails =
+		(Body->TryGetObjectField(TEXT("probation"), Details) && Details && Details->IsValid()) ||
+		(Body->TryGetObjectField(TEXT("security_probation"), Details) && Details && Details->IsValid());
+	if (!bHasDetails || !ReadProbationObject(*Details))
+	{
+		Probation = EProximaFrontendProbation::Unknown;
+		return false;
+	}
+	IncidentCount = Incidents->Num();
+	return true;
 }

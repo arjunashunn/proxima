@@ -31,6 +31,7 @@ public:
 private:
     friend class UProximaGuardComponent;
     friend class AProximaCharacter;
+    friend class FProximaGuardUnavailableWeaponTest;
 
     UPROPERTY(ReplicatedUsing=OnRep_ThreatWarning)
     bool bThreatWarningActive = false;

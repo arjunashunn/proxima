@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -43,13 +44,12 @@ bool FProximaDoorInteractionTest::RunTest(const FString& Parameters)
 	World->BeginPlay();
 
 	AProximaDoor* Door = World->SpawnActor<AProximaDoor>();
-	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>();
+	AProximaCharacter* Character = World->SpawnActor<AProximaCharacter>(FVector(600.0f, 600.0f, 200.0f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("Door created"), Door) || !TestNotNull(TEXT("Character created"), Character))
 	{
 		World->DestroyWorld(false);
 		return false;
 	}
-	Character->SetActorLocation(FVector(600.0f, 600.0f, 200.0f));
 
 	UStaticMeshComponent* DoorFrameMesh = Door->GetDoorFrameMesh();
 	UStaticMeshComponent* DoorMesh = Door->GetDoorLeafMesh();
@@ -821,6 +821,7 @@ bool FProximaLootRecoveryNotificationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	World->SetGameInstance(NewObject<UGameInstance>(GetTransientPackage()));
 	World->GetWorldSettings()->DefaultGameMode = AProximaGameMode::StaticClass();
 	World->SetGameMode(FURL());
 	World->InitializeActorsForPlay(FURL());

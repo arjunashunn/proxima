@@ -4,8 +4,8 @@ Run only after the project module and gameplay-owned actor contracts are already
 available. This script never builds code and refuses incomplete map contracts.
 """
 
-import math
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -31,15 +31,192 @@ NATIVE_CLASSES = {
 }
 ASSET_ROOT = GEOMETRY_ROOT
 BOX_DECK_OWNER = "static_mesh_components_with_box_deck"
+APPROVED_COLLISION_OWNERS = ("ship_environments", "static_mesh_components", BOX_DECK_OWNER)
+
+MATERIAL_CANDIDATES = {
+    "Deck": (
+        "/Game/ShipArt/Materials/M_ShipDeck.M_ShipDeck",
+        "/Game/ShipArt/Materials/M_Ship_kit_Deck.M_Ship_kit_Deck",
+    ),
+    "Hull": (
+        "/Game/ShipArt/Materials/M_ShipHull.M_ShipHull",
+        "/Game/ShipArt/Materials/M_Ship_kit_Hull.M_Ship_kit_Hull",
+    ),
+    "Metal": (
+        "/Game/ShipArt/Materials/M_ShipMetal.M_ShipMetal",
+        "/Game/ShipArt/Materials/M_Ship_kit_Metal.M_Ship_kit_Metal",
+    ),
+    "Safety": (
+        "/Game/ShipArt/Materials/M_ShipSafety.M_ShipSafety",
+        "/Game/ShipArt/Materials/M_Ship_kit_Safety.M_Ship_kit_Safety",
+    ),
+    "Transit": (
+        "/Game/ShipArt/Materials/M_ShipTransit.M_ShipTransit",
+        "/Game/ShipArt/Materials/M_Ship_kit_Transit.M_Ship_kit_Transit",
+    ),
+    "Reclamation": (
+        "/Game/ShipArt/Materials/M_ShipReclamation.M_ShipReclamation",
+        "/Game/ShipArt/Materials/M_Ship_kit_Reclamation.M_Ship_kit_Reclamation",
+    ),
+}
+
+SECTOR_MATERIAL_ROLES = {
+    "ship_maintenance_bay": {
+        "deck": "Deck",
+        "overhead": "Metal",
+        "hull": "Hull",
+        "wall": "Hull",
+        "cover": "Safety",
+    },
+    "ship_transit_concourse": {
+        "deck": "Deck",
+        "overhead": "Metal",
+        "hull": "Hull",
+        "wall": "Transit",
+        "cover": "Transit",
+    },
+    "ship_reclamation_plant": {
+        "deck": "Deck",
+        "overhead": "Metal",
+        "hull": "Hull",
+        "wall": "Reclamation",
+        "cover": "Safety",
+    },
+}
+
+SECTOR_LIGHTING_PROFILES = {
+    "ship_maintenance_bay": {
+        "overhead_color": (1.0, 0.90, 0.78),
+        "overhead_temp_k": 4200.0,
+        "overhead_intensity": 90000.0,
+        "overhead_radius": 1800.0,
+        "accent_color": (1.0, 0.68, 0.30),
+        "accent_temp_k": 3000.0,
+        "accent_intensity": 32000.0,
+        "accent_radius": 1100.0,
+        "accent_points": [
+            (850, 900, 440),
+            (3200, 900, 440),
+            (3200, 2100, 440),
+            (3700, 900, 380),
+            (3700, 2200, 380),
+        ],
+        "fill_color": (0.94, 0.90, 0.86),
+        "fill_intensity": 9.0,
+        "fill_radius": 2000.0,
+        "fill_points": [
+            (425, 900, 320),
+            (650, 1100, 320),
+            (1500, 1200, 340),
+            (2400, 1200, 340),
+            (1100, 2400, 320),
+            (2500, 2450, 320),
+            (3750, 1500, 320),
+        ],
+        "fog_density": 0.00025,
+        "fog_color": (0.14, 0.13, 0.12),
+    },
+    "ship_transit_concourse": {
+        "overhead_color": (0.84, 0.94, 1.0),
+        "overhead_temp_k": 6000.0,
+        "overhead_intensity": 98000.0,
+        "overhead_radius": 1900.0,
+        "accent_color": (0.28, 0.72, 1.0),
+        "accent_temp_k": 7200.0,
+        "accent_intensity": 30000.0,
+        "accent_radius": 1100.0,
+        "accent_points": [
+            (950, 240, 280),
+            (1820, 1275, 360),
+            (3500, 240, 280),
+            (3960, 1850, 360),
+            (5350, 900, 380),
+            (5500, 2250, 360),
+        ],
+        "fill_color": (0.86, 0.94, 1.0),
+        "fill_intensity": 9.5,
+        "fill_radius": 2100.0,
+        "fill_points": [
+            (550, 1300, 320),
+            (1550, 1300, 320),
+            (2650, 1050, 340),
+            (3750, 1050, 340),
+            (5250, 1050, 340),
+            (2700, 2260, 320),
+            (4000, 2260, 320),
+            (5400, 2260, 320),
+        ],
+        "fog_density": 0.00020,
+        "fog_color": (0.10, 0.14, 0.17),
+    },
+    "ship_reclamation_plant": {
+        "overhead_color": (1.0, 0.78, 0.54),
+        "overhead_temp_k": 3400.0,
+        "overhead_intensity": 88000.0,
+        "overhead_radius": 1800.0,
+        "accent_color": (0.25, 0.92, 0.52),
+        "accent_temp_k": 5200.0,
+        "accent_intensity": 32000.0,
+        "accent_radius": 1100.0,
+        "accent_points": [
+            (1500, 260, 240),
+            (2100, 280, 260),
+            (2700, 260, 240),
+            (3920, 2550, 260),
+            (2100, 4550, 360),
+            (3700, 3150, 360),
+        ],
+        "fill_color": (0.94, 0.84, 0.74),
+        "fill_intensity": 9.0,
+        "fill_radius": 2000.0,
+        "fill_points": [
+            (525, 950, 320),
+            (700, 2150, 320),
+            (2100, 950, 340),
+            (2100, 2650, 340),
+            (3650, 950, 320),
+            (3650, 2650, 320),
+            (2100, 4350, 340),
+            (450, 4350, 320),
+        ],
+        "fog_density": 0.00030,
+        "fog_color": (0.11, 0.14, 0.11),
+    },
+}
+
+EXTRACTION_BEACON_COLOR = (0.15, 1.0, 0.78)
+LOOT_CRATE_CANDIDATES = (
+    "/Game/ShipArt/Props/SM_ShipLootCrate.SM_ShipLootCrate",
+    "/Game/ShipArt/Kit/SM_ServiceCart.SM_ServiceCart",
+)
+EXTRACTION_TERMINAL_CANDIDATES = (
+    "/Game/ShipArt/Props/SM_ExtractionTerminal.SM_ExtractionTerminal",
+    "/Game/ShipArt/Kit/SM_TransitKiosk.SM_TransitKiosk",
+)
 
 
-def _selected_area_id():
-    if "--area-id" not in sys.argv:
+def _selected_area_id(argv=None):
+    args = sys.argv if argv is None else argv
+    if "--all" in args:
         return None
-    index = sys.argv.index("--area-id")
-    if index + 1 >= len(sys.argv):
-        raise RuntimeError("--area-id requires a stable ship area ID")
-    return sys.argv[index + 1]
+    if "--area-id" in args:
+        index = args.index("--area-id")
+        if index + 1 >= len(args):
+            raise RuntimeError("--area-id requires a stable ship area ID")
+        return args[index + 1]
+    if "--layout" in args:
+        index = args.index("--layout")
+        if index + 1 >= len(args):
+            raise RuntimeError("--layout requires a layout JSON path or area ID")
+        target = args[index + 1]
+        candidate = Path(target)
+        return candidate.stem if candidate.suffix.lower() == ".json" else target
+    return None
+
+
+def _allow_overwrite(argv=None):
+    args = sys.argv if argv is None else argv
+    return "--no-overwrite" not in args
 
 
 def _validate_runtime_contracts(layouts, selected_area_id):
@@ -62,12 +239,14 @@ def _validate_runtime_contracts(layouts, selected_area_id):
                 f"{area_id} is not authorable as a playable map; unresolved gameplay-owned "
                 f"contracts: {', '.join(gaps)}"
             )
-        geometry = layout["runtime_contracts"]["geometry_assets"]
+        contracts = layout["runtime_contracts"]
+        geometry = contracts["geometry_assets"]
         if not isinstance(geometry, dict) or geometry.get("owner_approved") is not True:
             raise RuntimeError(f"{area_id}: geometry meshes require explicit content-owner approval")
-        if geometry.get("collision_owner") not in ("static_mesh_components", BOX_DECK_OWNER):
+        collision_owner = geometry.get("collision_owner")
+        if collision_owner not in APPROVED_COLLISION_OWNERS:
             raise RuntimeError(f"{area_id}: structural collision ownership is unsupported")
-        if (geometry["collision_owner"] == BOX_DECK_OWNER and
+        if (collision_owner == BOX_DECK_OWNER and
                 geometry.get("box_deck_owner_approved") is not True):
             raise RuntimeError(f"{area_id}: continuous box deck requires explicit owner approval")
         modules = geometry.get("modules")
@@ -86,11 +265,11 @@ def _validate_runtime_contracts(layouts, selected_area_id):
                 raise RuntimeError(f"{area_id}: approved centered {name} mesh and simple-box collision contract required")
             if mesh.get("base_size_cm") != list(MODULE_SIZES[name]):
                 raise RuntimeError(f"{area_id}: {name} must use its unscaled authored dimensions")
-        doors = layout["runtime_contracts"]["door_actor"]
+        doors = contracts["door_actor"]
         if not isinstance(doors, dict) or not doors.get("class_path") or not doors.get("owner_verified_interactable"):
             raise RuntimeError(f"{area_id}: door actor must have an owner-verified interactable class contract")
-        door_mesh = layout["runtime_contracts"]["door_mesh_asset"]
-        door_frame = layout["runtime_contracts"]["door_frame_asset"]
+        door_mesh = contracts["door_mesh_asset"]
+        door_frame = contracts["door_frame_asset"]
         if (
             not isinstance(door_mesh, dict)
             or not isinstance(door_mesh.get("asset_path"), str)
@@ -112,29 +291,141 @@ def _validate_runtime_contracts(layouts, selected_area_id):
             or not door_frame["source_path"].startswith("content/ship-art/doors/")
         ):
             raise RuntimeError(f"{area_id}: an approved frame asset matching the 300x400cm opening is required")
-        door_clearance = ("verified_for_box_deck_and_tiled_walls"
-                          if geometry["collision_owner"] == BOX_DECK_OWNER
-                          else "verified_for_tiled_collision")
-        if layout["runtime_contracts"]["door_swing_clearance"] != door_clearance:
+
+        clearance = contracts["door_swing_clearance"]
+        if isinstance(clearance, dict):
+            clearance_ok = (
+                clearance.get("status") == "approved"
+                and clearance.get("verified") is True
+                and clearance.get("collision_owner") == collision_owner
+            )
+        else:
+            expected_clearance = (
+                "verified_for_box_deck_and_tiled_walls"
+                if collision_owner == BOX_DECK_OWNER
+                else "verified_for_tiled_collision"
+            )
+            clearance_ok = clearance == expected_clearance
+        if not clearance_ok:
             raise RuntimeError(f"{area_id}: door sweeps against the selected collision layout must be verified")
-        endpoints = layout["runtime_contracts"]["extraction_endpoint_ids"]
+
+        endpoints = contracts["extraction_endpoint_ids"]
         marker_names = {m["name"] for m in layout["markers"] if m["kind"] == "extraction"}
         if (not isinstance(endpoints, dict) or set(endpoints) != marker_names
                 or any(not isinstance(value, str) or not value.strip() for value in endpoints.values())
                 or len({value.strip() for value in endpoints.values()}) != len(marker_names)):
             raise RuntimeError(f"{area_id}: distinct approved extraction IDs must bind every extraction marker")
         for key in ("extraction_radius_cm", "extraction_hold_seconds"):
-            value = layout["runtime_contracts"][key]
+            value = contracts[key]
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
                 raise RuntimeError(f"{area_id}: {key} must be an approved positive finite value")
-        raise RuntimeError(
-            f"{area_id}: server loot/NPC composition and binding are not fully implemented and verified for layout markers"
-        )
+        env = contracts.get("environmental_object_bindings")
+        if (not isinstance(env, dict) or env.get("status") != "approved"
+                or env.get("owner_approved") is not True
+                or not isinstance(env.get("bindings"), list) or not env["bindings"]):
+            raise RuntimeError(f"{area_id}: approved environmental_object_bindings are required")
+        nav_contract = contracts.get("dynamic_navigation")
+        if (not isinstance(nav_contract, dict) or nav_contract.get("status") != "approved"
+                or nav_contract.get("verified") is not True
+                or nav_contract.get("runtime_generation") != "Dynamic"):
+            raise RuntimeError(f"{area_id}: verified dynamic_navigation contract is required")
     return selected
 
 
-def _vector(unreal, values):
-    return unreal.Vector(values[0], values[1], values[2])
+def _vector(unreal_mod, values):
+    return unreal_mod.Vector(values[0], values[1], values[2])
+
+
+def _try_set_property(target, names, value):
+    for name in (names if isinstance(names, (tuple, list)) else (names,)):
+        try:
+            target.set_editor_property(name, value)
+            return True
+        except Exception:
+            continue
+    return False
+
+
+def _load_first_available_asset(unreal_mod, candidate_paths):
+    for asset_path in candidate_paths:
+        try:
+            asset = unreal_mod.load_asset(asset_path)
+        except Exception:
+            asset = None
+        if asset is not None:
+            return asset
+    return None
+
+
+def _prop_candidate_paths(asset_path):
+    mesh_name = asset_path.split(".")[-1]
+    return (
+        asset_path,
+        f"/Game/ShipArt/Props/{mesh_name}.{mesh_name}",
+        f"/Game/ShipArt/Kit/{mesh_name}.{mesh_name}",
+        f"/Game/ShipLayouts/Geometry/{mesh_name}.{mesh_name}",
+    )
+
+
+def _load_sector_materials(unreal_mod):
+    loaded = {}
+    for key, candidates in MATERIAL_CANDIDATES.items():
+        material = _load_first_available_asset(unreal_mod, candidates)
+        if material is not None:
+            loaded[key] = material
+    return loaded
+
+
+def _tile_role(tile):
+    owner = tile["owner"]
+    if owner == "ShipDeck":
+        return "deck"
+    if owner == "ShipOverhead":
+        return "overhead"
+    if owner.startswith("Hull"):
+        return "hull"
+    if tile["module"].startswith("SM_Cover_"):
+        return "cover"
+    return "wall"
+
+
+def _material_for_tile(area_id, tile, materials):
+    role_map = SECTOR_MATERIAL_ROLES.get(area_id, {})
+    material_key = role_map.get(_tile_role(tile))
+    if not material_key:
+        return None
+    return materials.get(material_key)
+
+
+_TRIM_SLOTS = frozenset({"Metal", "Fastener", "Seal", "Grip", "Diffuser", "Screen", "Marking"})
+
+
+def _apply_tile_material(component, material):
+    if material is None:
+        return
+    try:
+        slot_names = [str(name) for name in component.get_material_slot_names()]
+    except Exception:
+        slot_names = []
+    try:
+        slot_count = component.get_num_materials()
+    except Exception:
+        slot_count = len(slot_names) or 1
+    applied = False
+    for slot_index in range(max(1, slot_count)):
+        slot_name = slot_names[slot_index] if slot_index < len(slot_names) else ""
+        if slot_name in _TRIM_SLOTS and slot_count > 1:
+            continue
+        try:
+            component.set_material(slot_index, material)
+            applied = True
+        except Exception:
+            pass
+    if not applied:
+        try:
+            component.set_material(0, material)
+        except Exception:
+            pass
 
 
 def _catalog_marker_tag(layout, marker):
@@ -155,20 +446,29 @@ def _catalog_marker_tag(layout, marker):
 
 
 def _spawn_actor(actor_subsystem, actor_class, name, position, yaw=0.0, area_id=None, marker_name=None,
-                 catalog_tag=None):
+                 catalog_tag=None, extra_tags=(), pitch=0.0, roll=0.0):
     global unreal
+    rotator = (
+        unreal.Rotator(yaw=yaw)
+        if pitch == 0.0 and roll == 0.0
+        else unreal.Rotator(pitch=pitch, yaw=yaw, roll=roll)
+    )
     actor = actor_subsystem.spawn_actor_from_class(
-        actor_class, _vector(unreal, position), unreal.Rotator(yaw=yaw)
+        actor_class, _vector(unreal, position), rotator
     )
     if not actor:
         raise RuntimeError("Could not spawn " + name)
     actor.set_actor_label(name)
+    tags = []
     if area_id:
-        tags = [unreal.Name("ShipLayout." + area_id)]
+        tags.append(unreal.Name("ShipLayout." + area_id))
         if marker_name:
             tags.append(unreal.Name("ShipMarker." + marker_name))
         if catalog_tag:
             tags.append(unreal.Name(catalog_tag))
+    for tag in extra_tags:
+        tags.append(unreal.Name(tag))
+    if tags:
         actor.set_editor_property("tags", tags)
     return actor
 
@@ -192,11 +492,19 @@ def _validate_mesh_bounds(mesh_asset, name, minimum_expected, maximum_expected):
         raise RuntimeError(f"{name} imported bounds/pivot do not match its contract; no map was created.")
 
 
-def _validate_loaded_geometry_asset(unreal, mesh_asset, name):
+def _validate_loaded_geometry_asset(unreal_mod, mesh_asset, name):
     size = MODULE_SIZES[name]
     _validate_mesh_bounds(mesh_asset, name, [-v / 2 for v in size], [v / 2 for v in size])
-    if unreal.EditorStaticMeshLibrary.get_simple_collision_count(mesh_asset) != 1:
-        raise RuntimeError(f"{name} needs one verified simple collision box; no map was created.")
+    mesh_editor = None
+    if hasattr(unreal_mod, "get_editor_subsystem") and hasattr(unreal_mod, "StaticMeshEditorSubsystem"):
+        if hasattr(unreal_mod, "load_module"):
+            unreal_mod.load_module("StaticMeshEditor")
+        mesh_editor = unreal_mod.get_editor_subsystem(unreal_mod.StaticMeshEditorSubsystem)
+    count = (mesh_editor.get_simple_collision_count(mesh_asset)
+             if mesh_editor is not None
+             else unreal_mod.EditorStaticMeshLibrary.get_simple_collision_count(mesh_asset))
+    if count != 1:
+        raise RuntimeError(f"{name} needs one verified simple collision box; no map was created (got {count}).")
     try:
         body = mesh_asset.get_editor_property("body_setup")
         aggregate = body.get_editor_property("agg_geom")
@@ -217,14 +525,23 @@ def _validate_loaded_geometry_asset(unreal, mesh_asset, name):
 
 
 def _uses_box_deck(layout):
-    return layout["runtime_contracts"]["geometry_assets"].get("collision_owner") == BOX_DECK_OWNER
+    return layout["runtime_contracts"]["geometry_assets"].get("collision_owner") in (
+        BOX_DECK_OWNER,
+        "ship_environments",
+    )
 
 
-def _verify_saved_geometry(unreal, layout, tiles):
-    world = unreal.EditorLevelLibrary.get_editor_world()
+def _is_prop_actor(actor):
+    tags = [str(tag) for tag in actor.get_editor_property("tags")]
+    return any(tag.startswith("ShipProp.") for tag in tags)
+
+
+def _verify_saved_geometry(unreal_mod, layout, tiles):
+    world = unreal_mod.EditorLevelLibrary.get_editor_world()
     if not world:
         raise RuntimeError("Reloaded map has no editor world")
-    actors = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.StaticMeshActor)
+    all_actors = unreal_mod.GameplayStatics.get_all_actors_of_class(world, unreal_mod.StaticMeshActor)
+    actors = [actor for actor in all_actors if not _is_prop_actor(actor)]
     expected = {f"{tile['owner']}_{index:04d}": tile for index, tile in enumerate(tiles)}
     by_label = {actor.get_actor_label(): actor for actor in actors}
     if len(actors) != len(expected) or len(by_label) != len(actors) or set(by_label) != set(expected):
@@ -247,13 +564,13 @@ def _verify_saved_geometry(unreal, layout, tiles):
                 or any(abs(v - 1) > 0.001 for v in (scale.x, scale.y, scale.z))
                 or not mesh or mesh.get_path_name() != expected_path
                 or str(component.get_collision_profile_name()) != profile
-                or (visual_deck and component.get_collision_enabled() != unreal.CollisionEnabled.NO_COLLISION)
+                or (visual_deck and component.get_collision_enabled() != unreal_mod.CollisionEnabled.NO_COLLISION)
                 or (visual_deck and component.get_editor_property("can_ever_affect_navigation") is not False)
                 or [str(tag) for tag in actor.get_editor_property("tags")] != ["ShipLayout." + layout["area_id"]]):
             raise RuntimeError("Reloaded structural mesh, transform, tags or collision differs: " + label)
 
 
-def _spawn_geometry(actor_subsystem, meshes, tile, index, area_id, box_deck=False):
+def _spawn_geometry(actor_subsystem, meshes, tile, index, area_id, box_deck=False, materials=None):
     global unreal
     name = f"{tile['owner']}_{index:04d}"
     actor = _spawn_actor(
@@ -262,6 +579,8 @@ def _spawn_geometry(actor_subsystem, meshes, tile, index, area_id, box_deck=Fals
     component = actor.static_mesh_component
     component.set_static_mesh(meshes[tile["module"]])
     actor.set_actor_scale3d(_vector(unreal, (1, 1, 1)))
+    if materials:
+        _apply_tile_material(component, _material_for_tile(area_id, tile, materials))
     if box_deck and tile["owner"] == "ShipDeck":
         component.set_collision_profile_name("NoCollision")
         component.set_editor_property("can_ever_affect_navigation", False)
@@ -270,7 +589,7 @@ def _spawn_geometry(actor_subsystem, meshes, tile, index, area_id, box_deck=Fals
     return actor
 
 
-def _validate_box_deck(unreal, actor, layout):
+def _validate_box_deck(unreal_mod, actor, layout):
     floor = layout["floor"]
     box = actor.get_editor_property("root_component")
     pos, rot, scale = actor.get_actor_location(), actor.get_actor_rotation(), actor.get_actor_scale3d()
@@ -281,54 +600,89 @@ def _validate_box_deck(unreal, actor, layout):
             or any(abs(values[i] - floor["center"][i]) > 0.1 for i in range(3))
             or any(abs(v) > 0.1 for v in (rot.roll, rot.pitch, rot.yaw))
             or any(abs(v - 1) > 0.001 for v in (scale.x, scale.y, scale.z))
-            or not box or type(box) is not unreal.BoxComponent
+            or not box or type(box) is not unreal_mod.BoxComponent
             or not extent or not scaled_extent
             or any(not math.isfinite(v) or abs(v - floor["size"][i] / 2) > 0.1
                    for e in (extent, scaled_extent) for i, v in enumerate((e.x, e.y, e.z)))
-            or box.get_editor_property("mobility") != unreal.ComponentMobility.STATIC
+            or box.get_editor_property("mobility") != unreal_mod.ComponentMobility.STATIC
             or box.get_editor_property("can_ever_affect_navigation") is not True
             or box.get_editor_property("generate_overlap_events") is not False
             or box.is_simulating_physics()
-            or box.get_collision_enabled() != unreal.CollisionEnabled.QUERY_AND_PHYSICS
-            or box.get_collision_object_type() != unreal.CollisionChannel.ECC_WORLD_STATIC
+            or box.get_collision_enabled() != unreal_mod.CollisionEnabled.QUERY_AND_PHYSICS
+            or box.get_collision_object_type() != unreal_mod.CollisionChannel.ECC_WORLD_STATIC
             or str(box.get_collision_profile_name()) != "BlockAll"
-            or box.get_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN) != unreal.CollisionResponseType.ECR_BLOCK
-            or box.get_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY) != unreal.CollisionResponseType.ECR_BLOCK
-            or box.get_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA) != unreal.CollisionResponseType.ECR_BLOCK
+            or box.get_collision_response_to_channel(unreal_mod.CollisionChannel.ECC_PAWN) != unreal_mod.CollisionResponseType.ECR_BLOCK
+            or box.get_collision_response_to_channel(unreal_mod.CollisionChannel.ECC_VISIBILITY) != unreal_mod.CollisionResponseType.ECR_BLOCK
+            or box.get_collision_response_to_channel(unreal_mod.CollisionChannel.ECC_CAMERA) != unreal_mod.CollisionResponseType.ECR_BLOCK
             or not actor.get_actor_enable_collision()
             or actor.get_editor_property("is_editor_only_actor") is not False
             or [str(tag) for tag in actor.get_editor_property("tags")] != ["ShipLayout." + layout["area_id"]]):
         raise RuntimeError("Continuous deck box differs from the layout/collision contract")
 
 
-def _spawn_box_deck(unreal, actor_subsystem, layout):
-    actor = _spawn_actor(actor_subsystem, unreal.TriggerBox, "ShipDeckCollision",
+def _spawn_box_deck(unreal_mod, actor_subsystem, layout):
+    actor = _spawn_actor(actor_subsystem, unreal_mod.TriggerBox, "ShipDeckCollision",
                          layout["floor"]["center"], area_id=layout["area_id"])
     box = actor.get_editor_property("root_component")
-    if not box or type(box) is not unreal.BoxComponent:
+    if not box or type(box) is not unreal_mod.BoxComponent:
         raise RuntimeError("Continuous deck requires an exact UBoxComponent root")
     actor.set_editor_property("is_editor_only_actor", False)
-    box.set_mobility(unreal.ComponentMobility.STATIC)
-    box.set_box_extent(_vector(unreal, [v / 2 for v in layout["floor"]["size"]]))
+    box.set_mobility(unreal_mod.ComponentMobility.STATIC)
+    box.set_box_extent(_vector(unreal_mod, [v / 2 for v in layout["floor"]["size"]]))
     box.set_collision_profile_name("BlockAll")
     box.set_editor_property("generate_overlap_events", False)
     box.set_editor_property("can_ever_affect_navigation", True)
-    _validate_box_deck(unreal, actor, layout)
+    _validate_box_deck(unreal_mod, actor, layout)
     return actor
 
 
-def _verify_saved_box_deck(unreal, layout):
-    world = unreal.EditorLevelLibrary.get_editor_world()
+def _verify_saved_box_deck(unreal_mod, layout):
+    world = unreal_mod.EditorLevelLibrary.get_editor_world()
     if not world:
         raise RuntimeError("Reloaded map has no editor world")
-    actors = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.TriggerBox)
+    actors = unreal_mod.GameplayStatics.get_all_actors_of_class(world, unreal_mod.TriggerBox)
     if len(actors) != 1 or actors[0].get_actor_label() != "ShipDeckCollision":
         raise RuntimeError("Reloaded map needs exactly one continuous deck collision box")
-    _validate_box_deck(unreal, actors[0], layout)
+    _validate_box_deck(unreal_mod, actors[0], layout)
 
 
-def _configure_extraction_zone(unreal, zone, endpoint_id, radius, hold_seconds):
-    endpoint = unreal.ProximaExtractionId()
+def _configure_door_actor(actor, door_assets, door_contract, door_name):
+    frame_component = actor.get_editor_property("door_frame_mesh")
+    leaf_component = actor.get_editor_property("door_mesh")
+    if not frame_component or not leaf_component:
+        raise RuntimeError("Door actor is missing its authored frame/leaf components: " + door_name)
+    _try_set_property(actor, "door_frame_asset", door_assets["frame"])
+    _try_set_property(actor, "door_mesh_asset", door_assets["leaf"])
+    frame_component.set_static_mesh(door_assets["frame"])
+    leaf_component.set_static_mesh(door_assets["leaf"])
+    _set_contract_properties(actor, door_contract.get("editor_properties", {}), door_name)
+
+
+def _verify_saved_doors(unreal_mod, layout, classes):
+    world = unreal_mod.EditorLevelLibrary.get_editor_world()
+    if not world:
+        raise RuntimeError("Reloaded map has no editor world")
+    doors = unreal_mod.GameplayStatics.get_all_actors_of_class(world, classes["door"])
+    expected_names = {door["name"] for door in layout["doors"]}
+    by_label = {door.get_actor_label(): door for door in doors}
+    if len(doors) != len(expected_names) or set(by_label) != expected_names:
+        raise RuntimeError("Reloaded map door count or labels do not match layout contract")
+    expected_leaf = layout["runtime_contracts"]["door_mesh_asset"]["asset_path"]
+    expected_frame = layout["runtime_contracts"]["door_frame_asset"]["asset_path"]
+    for name, door in by_label.items():
+        leaf_asset = door.get_editor_property("door_mesh_asset")
+        frame_asset = door.get_editor_property("door_frame_asset")
+        leaf_mesh = door.get_editor_property("door_mesh").get_editor_property("static_mesh")
+        frame_mesh = door.get_editor_property("door_frame_mesh").get_editor_property("static_mesh")
+        if (not leaf_asset or leaf_asset.get_path_name() != expected_leaf
+                or not frame_asset or frame_asset.get_path_name() != expected_frame
+                or not leaf_mesh or leaf_mesh.get_path_name() != expected_leaf
+                or not frame_mesh or frame_mesh.get_path_name() != expected_frame):
+            raise RuntimeError("Reloaded door asset bindings did not persist: " + name)
+
+
+def _configure_extraction_zone(unreal_mod, zone, endpoint_id, radius, hold_seconds):
+    endpoint = unreal_mod.ProximaExtractionId()
     endpoint.set_editor_property("value", endpoint_id)
     zone.set_editor_property("available", False)
     zone.set_editor_property("endpoint_id", endpoint)
@@ -337,7 +691,7 @@ def _configure_extraction_zone(unreal, zone, endpoint_id, radius, hold_seconds):
     zone.get_editor_property("trigger_volume").set_sphere_radius(radius)
 
 
-def _validate_extraction_zone(unreal, zone, interface_class, layout, marker):
+def _validate_extraction_zone(unreal_mod, zone, interface_class, layout, marker):
     contracts = layout["runtime_contracts"]
     endpoint = contracts["extraction_endpoint_ids"][marker["name"]]
     radius = contracts["extraction_radius_cm"]
@@ -345,7 +699,7 @@ def _validate_extraction_zone(unreal, zone, interface_class, layout, marker):
     trigger = zone.get_editor_property("trigger_volume")
     def near(actual, expected, tolerance):
         return isinstance(actual, (int, float)) and math.isfinite(actual) and abs(actual - expected) <= tolerance
-    if not unreal.SystemLibrary.does_implement_interface(zone, interface_class):
+    if not unreal_mod.SystemLibrary.does_implement_interface(zone, interface_class):
         raise RuntimeError("Extraction zone does not implement the interactable contract: " + marker["name"])
     if (zone.get_editor_property("available") is not False or
             zone.get_editor_property("endpoint_id").get_editor_property("value") != endpoint or
@@ -364,19 +718,19 @@ def _validate_extraction_zone(unreal, zone, interface_class, layout, marker):
     if len(tags) != len(expected_tags) or set(tags) != expected_tags:
         raise RuntimeError("Extraction zone tags do not match marker identity: " + marker["name"])
     ignored_channels = (
-        unreal.CollisionChannel.ECC_WORLD_STATIC, unreal.CollisionChannel.ECC_WORLD_DYNAMIC,
-        unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionChannel.ECC_CAMERA,
-        unreal.CollisionChannel.ECC_PHYSICS_BODY, unreal.CollisionChannel.ECC_VEHICLE,
-        unreal.CollisionChannel.ECC_DESTRUCTIBLE,
+        unreal_mod.CollisionChannel.ECC_WORLD_STATIC, unreal_mod.CollisionChannel.ECC_WORLD_DYNAMIC,
+        unreal_mod.CollisionChannel.ECC_VISIBILITY, unreal_mod.CollisionChannel.ECC_CAMERA,
+        unreal_mod.CollisionChannel.ECC_PHYSICS_BODY, unreal_mod.CollisionChannel.ECC_VEHICLE,
+        unreal_mod.CollisionChannel.ECC_DESTRUCTIBLE,
     )
-    if (not trigger or not isinstance(trigger, unreal.SphereComponent) or
+    if (not trigger or not isinstance(trigger, unreal_mod.SphereComponent) or
             zone.get_editor_property("root_component") != trigger or
             not near(trigger.get_unscaled_sphere_radius(), radius, 0.01) or
             not near(trigger.get_scaled_sphere_radius(), radius, 0.01) or
-            trigger.get_collision_enabled() != unreal.CollisionEnabled.QUERY_ONLY or
-            trigger.get_collision_object_type() != unreal.CollisionChannel.ECC_WORLD_DYNAMIC or
-            trigger.get_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN) != unreal.CollisionResponseType.ECR_OVERLAP or
-            any(trigger.get_collision_response_to_channel(channel) != unreal.CollisionResponseType.ECR_IGNORE
+            trigger.get_collision_enabled() != unreal_mod.CollisionEnabled.QUERY_ONLY or
+            trigger.get_collision_object_type() != unreal_mod.CollisionChannel.ECC_WORLD_DYNAMIC or
+            trigger.get_collision_response_to_channel(unreal_mod.CollisionChannel.ECC_PAWN) != unreal_mod.CollisionResponseType.ECR_OVERLAP or
+            any(trigger.get_collision_response_to_channel(channel) != unreal_mod.CollisionResponseType.ECR_IGNORE
                 for channel in ignored_channels) or
             trigger.get_editor_property("generate_overlap_events") is not True):
         raise RuntimeError("Extraction zone trigger collision contract differs: " + marker["name"])
@@ -394,12 +748,12 @@ def _spawn_extraction_zone(actor_subsystem, actor_class, interface_class, layout
     return zone
 
 
-def _verify_saved_extraction_zones(unreal, layout, classes):
+def _verify_saved_extraction_zones(unreal_mod, layout, classes):
     markers = {m["name"]: m for m in layout["markers"] if m["kind"] == "extraction"}
-    world = unreal.EditorLevelLibrary.get_editor_world()
+    world = unreal_mod.EditorLevelLibrary.get_editor_world()
     if not world:
         raise RuntimeError("Reloaded map has no editor world")
-    zones = unreal.GameplayStatics.get_all_actors_of_class(world, classes["extraction"])
+    zones = unreal_mod.GameplayStatics.get_all_actors_of_class(world, classes["extraction"])
     if len(zones) != len(markers):
         raise RuntimeError("Reloaded map has the wrong number of extraction zones")
     seen = set()
@@ -410,16 +764,233 @@ def _verify_saved_extraction_zones(unreal, layout, classes):
             raise RuntimeError("Reloaded extraction zone marker is missing, unexpected or duplicated")
         name = marker_tags[0]
         seen.add(name)
-        _validate_extraction_zone(unreal, zone, classes["interactable"], layout, markers[name])
+        _validate_extraction_zone(unreal_mod, zone, classes["interactable"], layout, markers[name])
 
 
-def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
+def _spawn_prop_actor(actor_subsystem, mesh_asset, prop_id, position, yaw, area_id):
+    actor = _spawn_actor(
+        actor_subsystem, unreal.StaticMeshActor, prop_id, position, yaw=yaw,
+        area_id=area_id, extra_tags=("ShipProp." + prop_id,),
+    )
+    component = actor.static_mesh_component
+    component.set_static_mesh(mesh_asset)
+    actor.set_actor_scale3d(_vector(unreal, (1, 1, 1)))
+    component.set_collision_profile_name("NoCollision")
+    component.set_editor_property("can_ever_affect_navigation", False)
+    return actor
+
+
+def _spawn_environmental_props(unreal_mod, actor_subsystem, layout):
+    area_id = layout["area_id"]
+    bindings = layout["runtime_contracts"]["environmental_object_bindings"]["bindings"]
+    spawned = []
+    for binding in bindings:
+        mesh_asset = _load_first_available_asset(unreal_mod, _prop_candidate_paths(binding["asset_path"]))
+        if mesh_asset is None:
+            unreal_mod.log_warning(f"Environmental prop mesh unavailable, skipping {binding['id']}: {binding['asset_path']}")
+            continue
+        actor = _spawn_prop_actor(
+            actor_subsystem, mesh_asset, binding["id"], binding["position"], binding["yaw"], area_id,
+        )
+        if binding.get("category") == "luminaire":
+            _try_set_property(actor.static_mesh_component, "cast_shadow", False)
+        spawned.append(actor)
+    return spawned
+
+
+def _extraction_terminal_offset(layout, marker):
+    floor = layout["floor"]
+    xmin = floor["center"][0] - floor["size"][0] / 2 + 120
+    xmax = floor["center"][0] + floor["size"][0] / 2 - 120
+    ymin = floor["center"][1] - floor["size"][1] / 2 + 120
+    ymax = floor["center"][1] + floor["size"][1] / 2 - 120
+    x, y, _ = marker["position"]
+    dx = -110 if abs(x - xmin) < abs(x - xmax) else 110
+    dy = -110 if abs(y - ymin) < abs(y - ymax) else 110
+    tx = max(xmin, min(xmax, x + dx))
+    ty = max(ymin, min(ymax, y + dy))
+    return [tx, ty, 0]
+
+
+def _spawn_gameplay_visual_props(unreal_mod, actor_subsystem, layout):
+    """Place non-blocking visual props for loot crates and extraction terminals."""
+    area_id = layout["area_id"]
+    loot_mesh = _load_first_available_asset(unreal_mod, LOOT_CRATE_CANDIDATES)
+    terminal_mesh = _load_first_available_asset(unreal_mod, EXTRACTION_TERMINAL_CANDIDATES)
+    for marker in layout["markers"]:
+        if marker["kind"] == "loot" and loot_mesh is not None:
+            pos = [marker["position"][0], marker["position"][1], 0]
+            _spawn_prop_actor(
+                actor_subsystem, loot_mesh, "LootVisual_" + marker["name"], pos, 0.0, area_id,
+            )
+        elif marker["kind"] == "extraction" and terminal_mesh is not None:
+            pos = _extraction_terminal_offset(layout, marker)
+            _spawn_prop_actor(
+                actor_subsystem, terminal_mesh, "ExtractionTerminal_" + marker["name"], pos, 0.0, area_id,
+            )
+
+
+def _configure_light_component(unreal_mod, component, color, intensity, radius, cast_shadows=True,
+                               temp_k=None, inverse_squared=True):
+    _try_set_property(component, "mobility", unreal_mod.ComponentMobility.MOVABLE)
+    if inverse_squared:
+        if hasattr(unreal_mod, "LightUnits") and hasattr(unreal_mod.LightUnits, "LUMENS"):
+            _try_set_property(component, "intensity_units", unreal_mod.LightUnits.LUMENS)
+        _try_set_property(component, "use_inverse_squared_falloff", True)
+    else:
+        if hasattr(unreal_mod, "LightUnits") and hasattr(unreal_mod.LightUnits, "UNITLESS"):
+            _try_set_property(component, "intensity_units", unreal_mod.LightUnits.UNITLESS)
+        _try_set_property(component, "use_inverse_squared_falloff", False)
+        _try_set_property(component, "light_falloff_exponent", 1.8)
+    _try_set_property(component, "intensity", float(intensity))
+    _try_set_property(component, "attenuation_radius", float(radius))
+    _try_set_property(component, "light_color", unreal_mod.Color(
+        int(max(0, min(255, round(color[0] * 255)))),
+        int(max(0, min(255, round(color[1] * 255)))),
+        int(max(0, min(255, round(color[2] * 255)))),
+        255,
+    ))
+    if temp_k is not None:
+        _try_set_property(component, "use_temperature", True)
+        _try_set_property(component, "temperature", float(temp_k))
+    _try_set_property(component, "cast_shadows", bool(cast_shadows))
+    _try_set_property(component, "volumetric_scattering_intensity", 0.25 if cast_shadows else 0.05)
+
+
+def _spawn_rect_light(unreal_mod, actor_subsystem, name, position, yaw, color, intensity, radius, area_id, temp_k):
+    actor = _spawn_actor(
+        actor_subsystem, unreal_mod.RectLight, name, position,
+        yaw=yaw, pitch=-90.0, area_id=area_id,
+    )
+    component = actor.get_component_by_class(unreal_mod.RectLightComponent)
+    if component:
+        _configure_light_component(unreal_mod, component, color, intensity, radius, cast_shadows=True, temp_k=temp_k)
+        _try_set_property(component, "source_width", 180.0)
+        _try_set_property(component, "source_height", 40.0)
+        _try_set_property(component, "barn_door_angle", 82.0)
+    return actor
+
+
+def _spawn_point_light(unreal_mod, actor_subsystem, name, position, color, intensity, radius, area_id,
+                       cast_shadows=False, temp_k=None, inverse_squared=True):
+    actor = _spawn_actor(
+        actor_subsystem, unreal_mod.PointLight, name, position, area_id=area_id,
+    )
+    component = actor.get_component_by_class(unreal_mod.PointLightComponent)
+    if component:
+        _configure_light_component(
+            unreal_mod, component, color, intensity, radius, cast_shadows=cast_shadows,
+            temp_k=temp_k, inverse_squared=inverse_squared,
+        )
+        _try_set_property(component, "source_radius", 24.0)
+    return actor
+
+
+def _spawn_post_process_volume(unreal_mod, actor_subsystem, layout):
+    floor_center = layout["floor"]["center"]
+    actor = _spawn_actor(
+        actor_subsystem, unreal_mod.PostProcessVolume, "ShipPostProcessVolume",
+        [floor_center[0], floor_center[1], 300], area_id=layout["area_id"],
+    )
+    _try_set_property(actor, ("unbound", "infinite_extent"), True)
+    try:
+        settings = actor.get_editor_property("settings")
+    except Exception:
+        settings = None
+    if settings is not None:
+        _try_set_property(settings, "override_auto_exposure_min_brightness", True)
+        _try_set_property(settings, "override_auto_exposure_max_brightness", True)
+        _try_set_property(settings, "override_auto_exposure_bias", True)
+        _try_set_property(settings, ("auto_exposure_min_brightness", "min_ev100"), -1.5)
+        _try_set_property(settings, ("auto_exposure_max_brightness", "max_ev100"), 1.5)
+        _try_set_property(settings, "auto_exposure_bias", 1.2)
+        _try_set_property(settings, "override_bloom_intensity", True)
+        _try_set_property(settings, "bloom_intensity", 0.45)
+        _try_set_property(settings, "override_vignette_intensity", True)
+        _try_set_property(settings, "vignette_intensity", 0.22)
+        _try_set_property(actor, "settings", settings)
+    return actor
+
+
+def _spawn_ship_fog(unreal_mod, actor_subsystem, layout, profile):
+    floor_center = layout["floor"]["center"]
+    actor = _spawn_actor(
+        actor_subsystem, unreal_mod.ExponentialHeightFog, "ShipAtmosphericFog",
+        [floor_center[0], floor_center[1], 50], area_id=layout["area_id"],
+    )
+    component = actor.get_component_by_class(unreal_mod.ExponentialHeightFogComponent)
+    if component:
+        _try_set_property(component, "fog_density", float(profile["fog_density"]))
+        _try_set_property(component, "fog_height_falloff", 0.12)
+        _try_set_property(component, "start_distance", 250.0)
+        _try_set_property(component, "fog_inscattering_color", unreal_mod.LinearColor(*profile["fog_color"], 1.0))
+        _try_set_property(component, ("volumetric_fog", "enable_volumetric_fog"), True)
+        _try_set_property(component, "volumetric_fog_scattering_distribution", 0.25)
+    return actor
+
+
+def _spawn_lighting_and_atmosphere(unreal_mod, actor_subsystem, layout):
+    area_id = layout["area_id"]
+    profile = SECTOR_LIGHTING_PROFILES[area_id]
+    bindings = layout["runtime_contracts"]["environmental_object_bindings"]["bindings"]
+    luminaires = [b for b in bindings if b.get("category") == "luminaire"]
+    for idx, luminaire in enumerate(luminaires):
+        lx, ly, lz = luminaire["position"]
+        _spawn_rect_light(
+            unreal_mod, actor_subsystem, f"OverheadLight_{idx:02d}",
+            [lx, ly, max(500, lz - 40)], luminaire["yaw"],
+            profile["overhead_color"], profile["overhead_intensity"], profile["overhead_radius"],
+            area_id, profile["overhead_temp_k"],
+        )
+    for idx, pos in enumerate(profile["accent_points"]):
+        _spawn_point_light(
+            unreal_mod, actor_subsystem, f"SectorAccentLight_{idx:02d}", pos,
+            profile["accent_color"], profile["accent_intensity"], profile["accent_radius"],
+            area_id, cast_shadows=False, temp_k=profile["accent_temp_k"],
+        )
+    for idx, pos in enumerate(profile["fill_points"]):
+        _spawn_point_light(
+            unreal_mod, actor_subsystem, f"CorridorFillLight_{idx:02d}", pos,
+            profile["fill_color"], profile["fill_intensity"], profile["fill_radius"],
+            area_id, cast_shadows=False, inverse_squared=False,
+        )
+    for marker in layout["markers"]:
+        if marker["kind"] == "extraction":
+            ex, ey, _ = marker["position"]
+            _spawn_point_light(
+                unreal_mod, actor_subsystem, "ExtractionBeaconLight_" + marker["name"],
+                [ex, ey, 220], EXTRACTION_BEACON_COLOR, 48000.0, 920.0,
+                area_id, cast_shadows=False,
+            )
+    _spawn_post_process_volume(unreal_mod, actor_subsystem, layout)
+    _spawn_ship_fog(unreal_mod, actor_subsystem, layout, profile)
+
+
+def _rebuild_navigation(unreal_mod):
+    world = unreal_mod.EditorLevelLibrary.get_editor_world()
+    if not world:
+        return
+    try:
+        nav_sys = unreal_mod.NavigationSystemV1.get_navigation_system(world)
+        if nav_sys and hasattr(nav_sys, "build"):
+            nav_sys.build()
+    except Exception:
+        pass
+    try:
+        unreal_mod.SystemLibrary.execute_console_command(world, "RebuildNavigation")
+    except Exception:
+        pass
+
+
+def _author_layout(layout, geometry_meshes, door_assets, classes, tiles, materials=None):
     map_path = layout["map"]
     if map_path != EXPECTED_MAPS[layout["area_id"]]:
         raise RuntimeError("Map path changed after validation: " + map_path)
 
     level_subsystem = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if unreal.EditorAssetLibrary.does_asset_exist(map_path):
+        unreal.EditorAssetLibrary.delete_asset(map_path)
     if not level_subsystem.new_level(map_path):
         raise RuntimeError("Could not create " + map_path)
 
@@ -428,7 +999,11 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
     if box_deck:
         _spawn_box_deck(unreal, actor_subsystem, layout)
     for index, tile in enumerate(tiles):
-        _spawn_geometry(actor_subsystem, geometry_meshes, tile, index, area_id, box_deck)
+        _spawn_geometry(actor_subsystem, geometry_meshes, tile, index, area_id, box_deck, materials=materials)
+
+    _spawn_environmental_props(unreal, actor_subsystem, layout)
+    _spawn_gameplay_visual_props(unreal, actor_subsystem, layout)
+    _spawn_lighting_and_atmosphere(unreal, actor_subsystem, layout)
 
     door_contract = layout["runtime_contracts"]["door_actor"]
     for door in layout["doors"]:
@@ -441,13 +1016,7 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
         actor = _spawn_actor(
             actor_subsystem, classes["door"], door["name"], actor_position, yaw, area_id, door["name"]
         )
-        frame_component = actor.get_editor_property("door_frame_mesh")
-        leaf_component = actor.get_editor_property("door_mesh")
-        if not frame_component or not leaf_component:
-            raise RuntimeError("Door actor is missing its authored frame/leaf components: " + door["name"])
-        frame_component.set_static_mesh(door_assets["frame"])
-        leaf_component.set_static_mesh(door_assets["leaf"])
-        _set_contract_properties(actor, door_contract.get("editor_properties", {}), door["name"])
+        _configure_door_actor(actor, door_assets, door_contract, door["name"])
 
     extraction_markers = [marker for marker in layout["markers"] if marker["kind"] == "extraction"]
     for marker in extraction_markers:
@@ -461,6 +1030,8 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
             _spawn_actor(actor_subsystem, classes["guard"], name, position, area_id=area_id,
                          marker_name=name, catalog_tag=_catalog_marker_tag(layout, marker))
         elif kind == "loot":
+            # ProximaRaidWorldLootComposition locates the uniquely tagged ATargetPoint
+            # and spawns AProximaLootSource on server admission.
             _spawn_actor(
                 actor_subsystem, unreal.TargetPoint, name, position, area_id=area_id, marker_name=name,
                 catalog_tag=_catalog_marker_tag(layout, marker)
@@ -485,6 +1056,7 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
             desired[2] / default_extent.z,
         )
     )
+    _rebuild_navigation(unreal)
     if not level_subsystem.save_current_level():
         raise RuntimeError("Level save failed; inspect editor log and partial map.")
     if not level_subsystem.load_level(map_path):
@@ -493,9 +1065,10 @@ def _author_layout(layout, geometry_meshes, door_assets, classes, tiles):
         _verify_saved_geometry(unreal, layout, tiles)
         if box_deck:
             _verify_saved_box_deck(unreal, layout)
+        _verify_saved_doors(unreal, layout, classes)
         _verify_saved_extraction_zones(unreal, layout, classes)
     except Exception as error:
-        raise RuntimeError("Saved level failed geometry/extraction verification; quarantine the map: " + map_path) from error
+        raise RuntimeError("Saved level failed geometry/door/extraction verification; quarantine the map: " + map_path) from error
     unreal.log("SHIP_RAID_MAP_SAVED: " + map_path)
 
 
@@ -506,6 +1079,7 @@ def main():
     if errors:
         raise RuntimeError("Ship layout preflight failed: " + "; ".join(errors))
     selected = _validate_runtime_contracts(layouts, _selected_area_id())
+    allow_overwrite = _allow_overwrite()
 
     import unreal
 
@@ -515,11 +1089,12 @@ def main():
     loaded_classes = {path: unreal.load_class(None, path) for path in class_paths}
     if any(actor_class is None for actor_class in loaded_classes.values()):
         raise RuntimeError("Compiled project module does not expose every required ship-map actor class.")
+    materials = _load_sector_materials(unreal)
     assets_by_area = {}
     geometry_by_area = {}
     tiles_by_area = {}
     for layout in selected.values():
-        if unreal.EditorAssetLibrary.does_asset_exist(layout["map"]):
+        if not allow_overwrite and unreal.EditorAssetLibrary.does_asset_exist(layout["map"]):
             raise RuntimeError("Refusing to overwrite existing level: " + layout["map"])
         door_contracts = layout["runtime_contracts"]
         leaf = unreal.load_asset(door_contracts["door_mesh_asset"]["asset_path"])
@@ -554,7 +1129,7 @@ def main():
         classes["door"] = loaded_classes[layout["runtime_contracts"]["door_actor"]["class_path"]]
         _author_layout(
             layout, geometry_by_area[layout["area_id"]], assets_by_area[layout["area_id"]], classes,
-            tiles_by_area[layout["area_id"]]
+            tiles_by_area[layout["area_id"]], materials=materials,
         )
 
 

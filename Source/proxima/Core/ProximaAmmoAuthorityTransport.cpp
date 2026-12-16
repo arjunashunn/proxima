@@ -82,7 +82,7 @@ namespace
 	bool JsonObjectEqual(const TSharedPtr<FJsonObject>& Left, const TSharedPtr<FJsonObject>& Right)
 	{
 		if (!Left.IsValid() || !Right.IsValid() || Left->Values.Num() != Right->Values.Num()) return false;
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Entry : Left->Values)
+		for (const auto& Entry : Left->Values)
 		{
 			const TSharedPtr<FJsonValue>* Other = Right->Values.Find(Entry.Key);
 			if (!Other || !JsonEqual(Entry.Value, *Other)) return false;
@@ -470,9 +470,8 @@ namespace
 			ReadSafeInteger(*Snapshot, TEXT("custody_revision"), SnapshotRevision, 1) &&
 			SnapshotRevision == AckRevision && Ack->TryGetStringField(TEXT("effect_status"), EffectStatus) &&
 			(EffectStatus == TEXT("PENDING") || EffectStatus == TEXT("NONE")))) return false;
-	FString OperationId;
-	return Request->TryGetStringField(TEXT("operation_id"), OperationId) &&
-		!HasPendingProjection(*Snapshot, OperationId);
+		return Request->TryGetStringField(TEXT("operation_id"), OperationId) &&
+			!HasPendingProjection(*Snapshot, OperationId);
 	}
 
 	bool ValidateEffectCompletion(const TSharedPtr<FJsonObject>& Completion,
@@ -874,11 +873,11 @@ bool UProximaGameApiSubsystem::StoreAmmoOperationReceipt(
 		return false;
 	}
 	const TSharedPtr<FJsonValue>* ExistingCompletion = Journal->Values.Find(TEXT("effect_completion"));
-	if (ExistingCompletion && (*ExistingCompletion)->IsValid() &&
+	if (ExistingCompletion && ExistingCompletion->IsValid() &&
 		(*ExistingCompletion)->Type == EJson::Object)
 	{
 		const FString Status = Receipt->GetStringField(TEXT("status"));
-		if (Status != TEXT("COMMITTED") || !Existing || !(*Existing)->IsValid() ||
+		if (Status != TEXT("COMMITTED") || !Existing || !Existing->IsValid() ||
 			(*Existing)->Type != EJson::Object ||
 			!JsonEqualIgnoringReplay(*Existing, MakeShared<FJsonValueObject>(Receipt)))
 		{
@@ -973,7 +972,7 @@ bool UProximaGameApiSubsystem::StoreAmmoEffectCompletion(
 	FString OperationId, Kind, PayloadDigest, EffectId, ReceiptEffectStatus;
 	const TSharedPtr<FJsonObject> Receipt = (*ReceiptValue)->AsObject();
 	const TSharedPtr<FJsonValue>* ExistingCompletion = Journal->Values.Find(TEXT("effect_completion"));
-	if (ExistingCompletion && (*ExistingCompletion)->IsValid() &&
+	if (ExistingCompletion && ExistingCompletion->IsValid() &&
 		(*ExistingCompletion)->Type == EJson::Object &&
 		!JsonEqualIgnoringReplay(*ExistingCompletion, MakeShared<FJsonValueObject>(Completion)))
 	{
@@ -1312,7 +1311,7 @@ bool UProximaGameApiSubsystem::CompleteAmmoShotEffect(
 			OutFailureReason = TEXT("Shot effect completion requires an existing exact server ammo operation.");
 		return false;
 	}
-	const TSharedPtr<FJsonObject>* RequestValue = Journal->Values.Find(TEXT("request"));
+	const TSharedPtr<FJsonValue>* RequestValue = Journal->Values.Find(TEXT("request"));
 	const TSharedPtr<FJsonValue>* ReceiptValue = Journal->Values.Find(TEXT("receipt"));
 	const TSharedPtr<FJsonObject> StoredRequest = RequestValue && RequestValue->IsValid() &&
 		(*RequestValue)->Type == EJson::Object ? (*RequestValue)->AsObject() : nullptr;

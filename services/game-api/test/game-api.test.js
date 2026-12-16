@@ -1056,6 +1056,16 @@ test('civilian probation blocks mission acceptance until successful extraction i
   assert.equal(gatedViewsResponse.status, 200);
   const gatedViews = await gatedViewsResponse.json();
   assert.equal(gatedViews.security_probation.status, 'ACTIVE');
+  assert.equal(gatedViews.security_probation.active, true);
+  assert.equal(gatedViews.security_probation.consequence_id, deathReceipt.consequence_id);
+  assert.equal(gatedViews.security_probation.effect, 'MISSION_ACCEPTANCE_SUSPENDED');
+  assert.equal(gatedViews.security_probation.reason, 'committed_player_attributed_civilian_death');
+  assert.equal(gatedViews.security_probation.recovery_requirement,
+    'distinct_raid_admitted_not_before_latest_death');
+  const loadoutDuringProbation = await (await fetch(`${baseUrl}/v1/profile/loadout`, {
+    headers: headers(PLAYER_TOKEN),
+  })).json();
+  assert.deepEqual(loadoutDuringProbation.security_probation, gatedViews.security_probation);
   for (const mission of gatedViews.missions) {
     assert.equal(mission.available, false);
     assert.equal(mission.unavailable_reason, 'SECURITY_PROBATION_ACTIVE');
@@ -1342,22 +1352,22 @@ test('canonical catalog initializes durable starter loadout and static loot reco
   assert.equal(publicCatalog.icon_manifest_id, 'proxima.shipboard.item_icons');
   assert.equal(publicCatalog.icon_manifest_version, '1.2.0');
   assert.equal(publicCatalog.items.length, 11);
+  assert.ok(publicCatalog.items.every((item) => typeof item.icon_key === 'string'
+    && /^icon\.shipboard\.[a-z][a-z0-9_]*\.v1$/.test(item.icon_key)));
+  assert.equal(new Set(publicCatalog.items.map((item) => item.icon_key)).size, 11);
   assert.equal(publicCatalog.items.find((item) => item.definition_id
     === 'shipboard.weapon.pressure_rivet_carbine').weapon.rewind_policy, 'none');
   assert.equal(publicCatalog.items.find((item) => item.definition_id
     === 'shipboard.weapon.pressure_rivet_carbine').icon_key, 'icon.shipboard.pressure_rivet_carbine.v1');
   assert.ok(!JSON.stringify(publicCatalog).includes('content/game/icons'));
   assert.ok(!JSON.stringify(publicCatalog).includes('/Game/ShipArt/ItemIcons'));
+  assert.equal(profile.security_probation.active, false);
+  assert.equal(profile.security_probation.consequence_id, null);
+  assert.equal(profile.security_probation.effect, 'NONE');
+  assert.equal(profile.security_probation.reason, null);
+  assert.equal(profile.security_probation.recovery_requirement,
+    'distinct_raid_admitted_not_before_latest_death');
 
-  const blockedAdmission = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
-    method: 'POST',
-    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ schema_version: 1, idempotency_key: 'catalog-admission-1' }),
-  });
-  assert.equal(blockedAdmission.status, 503);
-  assert.equal((await blockedAdmission.json()).error.code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
-  assert.equal(f.store.saveLoadout('account-local', profile.revision,
-    profile.slots.filter((slot) => slot.slot_id !== 'weapon_primary')).ok, true);
   const admissionResponse = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
     method: 'POST',
     headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
@@ -1367,8 +1377,18 @@ test('canonical catalog initializes durable starter loadout and static loot reco
   const admission = await admissionResponse.json();
   assert.equal(admission.catalog_id, gameplayCatalog.catalogId);
   assert.equal(admission.catalog_version, gameplayCatalog.catalogVersion);
-  assert.equal(admission.loadout_items.length, 3);
+  assert.equal(admission.loadout_items.length, 4);
   assert.ok(admission.loadout_items.every((item) => item.slot_id));
+  assert.equal(admission.weapon_state_verified, true);
+  assert.equal(admission.magazines.length, 1);
+  const starterWeapon = admission.loadout_items.find((entry) => entry.slot_id === 'weapon_primary');
+  assert.deepEqual(admission.magazines[0], {
+    weapon_instance_id: starterWeapon.instance_id,
+    ammo_definition_id: 'shipboard.ammo.captive_bolt_round',
+    capacity: 6,
+    loaded_rounds: 6,
+    revision: 1,
+  });
   const activeAdmission = await fetch(`${baseUrl}/v1/raids/active-admission`, {
     headers: headers(SERVER_TOKEN),
   });
@@ -1377,6 +1397,8 @@ test('canonical catalog initializes durable starter loadout and static loot reco
   assert.equal(resumedAdmission.raid_instance_id, admission.raid_instance_id);
   assert.equal(resumedAdmission.idempotency_key, 'catalog-admission-1');
   assert.deepEqual(resumedAdmission.loadout_items, admission.loadout_items);
+  assert.equal(resumedAdmission.weapon_state_verified, true);
+  assert.deepEqual(resumedAdmission.magazines, admission.magazines);
 
   const mismatchedCatalogSave = await fetch(`${baseUrl}/v1/profile/loadout`, {
     method: 'PUT',
@@ -1619,7 +1641,7 @@ test('canonical catalog initializes durable starter loadout and static loot reco
   const inventory = await currentInventory.json();
   assert.equal(inventory.raid_instance_id, admission.raid_instance_id);
   assert.equal(inventory.catalog_version, gameplayCatalog.catalogVersion);
-  assert.equal(inventory.items.length, 4);
+  assert.equal(inventory.items.length, 5);
   assert.ok(inventory.items.some((entry) => entry.instanceId === item.instanceId
     && entry.provenance.transferHistory[0] === operationId));
   const reconciledPath = `${operationsPath}/${operationId}/reconciled`;
@@ -2573,9 +2595,6 @@ test('leased ammo operations persist exact replay, rejection, and unresolved sho
       } finally {
         await new Promise((resolve) => recoveredServer.close(resolve));
       }
-      assert.equal(recovered.settleExtraction({
-        raidId: 'raid-maintenance', principal, result: extractedResult(), snapshot: { ...extractedSnapshot(), items: [] },
-      }).code, 'WEAPON_MAGAZINE_AUTHORITY_UNAVAILABLE');
       const secondFire = {
         ...fire, operation_id: '00000000000000000000000000000106',
         effect: { ...fire.effect, effect_id: '00000000000000000000000000000107' },
@@ -2695,4 +2714,262 @@ test('local authenticator rejects short or shared player/server credentials', ()
     accountId: 'account-local',
     characterId: 'character-local',
   }), /must be distinct/);
+});
+
+test('starter weapon durable magazine tracks fire, reload, extraction, and re-admission across raids', async (t) => {
+  const f = fixture(t, { manualCleanup: true });
+  f.store.close();
+  const catalog = loadShipboardCatalog();
+  const epoch = issueLocalSessionLease({ filename: f.filename, credential: SERVER_TOKEN });
+  let commitCounter = 0;
+  const combatReceiver = {
+    async verifyCommittedEffect({ binding }) {
+      commitCounter += 1;
+      return {
+        schema_version: 1,
+        status: 'COMMITTED',
+        binding,
+        commit_id: `starter-shot-commit-${commitCounter}`,
+        commit_digest: `${commitCounter}`.padStart(64, 'a'),
+      };
+    },
+  };
+  const store = createLocalPlayerStore(f.filename, {
+    catalog,
+    session: { epoch, credential: SERVER_TOKEN },
+    combatReceiver,
+  });
+  let raidCounter = 0;
+  const admissionProvider = createLocalRaidAdmissionProvider(catalog.raidConfigs, {
+    ids: {
+      next: (kind) => {
+        if (kind === 'raid_instance') {
+          raidCounter += 1;
+          return `${raidCounter}`.padStart(32, '0');
+        }
+        return `${kind}_${raidCounter}`;
+      },
+    },
+    catalogId: catalog.catalogId,
+    catalogVersion: catalog.catalogVersion,
+  });
+  const server = createGameApiServer({
+    mode: 'local-listen-server',
+    authenticator: f.authenticator,
+    store,
+    gameplayCatalog: catalog,
+    admissionProvider,
+  });
+  t.after(async () => {
+    if (server.listening) await new Promise((resolve) => server.close(resolve));
+    try { store.close(); } catch {}
+    await f.cleanup();
+  });
+
+  assert.equal(store.ensureStarterGrant('account-local').ok, true);
+  const baseUrl = await listen(server);
+  const firstAdmitRes = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'starter-lifecycle-admit-1' }),
+  });
+  assert.equal(firstAdmitRes.status, 200);
+  const firstAdmit = await firstAdmitRes.json();
+  assert.equal(firstAdmit.weapon_state_verified, true);
+  assert.equal(firstAdmit.loadout_items.length, 4);
+  const weapon = firstAdmit.loadout_items.find((entry) => entry.slot_id === 'weapon_primary');
+  const reserve = firstAdmit.loadout_items.find((entry) => entry.slot_id === 'ammo_reserve');
+  assert.deepEqual(firstAdmit.magazines, [{
+    weapon_instance_id: weapon.instance_id,
+    ammo_definition_id: 'shipboard.ammo.captive_bolt_round',
+    capacity: 6,
+    loaded_rounds: 6,
+    revision: 1,
+  }]);
+
+  const participantBase = `${baseUrl}/v1/raids/ship_maintenance_bay/participants/${firstAdmit.participant_id}`;
+  const query = `?raid_instance_id=${firstAdmit.raid_instance_id}`;
+  const getSnapshot = async () => {
+    const res = await fetch(`${participantBase}/ammo-snapshot${query}`, { headers: headers(SERVER_TOKEN) });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  const ackProjection = async (receipt) => {
+    const snap = await getSnapshot();
+    const res = await fetch(`${participantBase}/ammo-operations/${receipt.operation_id}/projection-ack`, {
+      method: 'POST',
+      headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        schema_version: 1,
+        operation_id: receipt.operation_id,
+        raid_instance_id: firstAdmit.raid_instance_id,
+        participant_id: firstAdmit.participant_id,
+        lease_epoch: epoch,
+        payload_digest: receipt.payload_digest,
+        expected_custody_revision: snap.snapshot.custody_revision,
+        snapshot_digest: snap.snapshot_digest,
+      }),
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  const fireOne = async (opId, effectId) => {
+    const snap = await getSnapshot();
+    const res = await fetch(`${participantBase}/ammo-operations`, {
+      method: 'POST',
+      headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        schema_version: 1,
+        operation_id: opId,
+        raid_instance_id: firstAdmit.raid_instance_id,
+        participant_id: firstAdmit.participant_id,
+        weapon_instance_id: weapon.instance_id,
+        lease_epoch: epoch,
+        expected_custody_revision: snap.snapshot.custody_revision,
+        expected_magazine_revision: snap.snapshot.magazines[0].revision,
+        kind: 'FIRE',
+        rounds: 1,
+        debits: [],
+        effect: { effect_id: effectId, payload: { shot: opId } },
+      }),
+    });
+    assert.equal(res.status, 200);
+    const receipt = await res.json();
+    assert.equal(receipt.status, 'COMMITTED');
+    await ackProjection(receipt);
+    const completeRes = await fetch(`${participantBase}/ammo-operations/${opId}/effect-completion`, {
+      method: 'POST',
+      headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        schema_version: 1,
+        operation_id: opId,
+        effect_id: effectId,
+        raid_instance_id: firstAdmit.raid_instance_id,
+        participant_id: firstAdmit.participant_id,
+        lease_epoch: epoch,
+        payload_digest: receipt.payload_digest,
+      }),
+    });
+    assert.equal(completeRes.status, 200);
+    return receipt;
+  };
+
+  // Fire 2 rounds: 6 -> 4 loaded, 18 reserve
+  await fireOne('b1000000000000000000000000000001', 'c1000000000000000000000000000001');
+  await fireOne('b1000000000000000000000000000002', 'c1000000000000000000000000000002');
+  let snap = await getSnapshot();
+  assert.equal(snap.snapshot.magazines[0].loaded_rounds, 4);
+  assert.equal(snap.snapshot.items.find((entry) => entry.instance_id === reserve.instance_id).quantity, 18);
+
+  // Reload 2 rounds from reserve: 4 -> 6 loaded, 18 -> 16 reserve
+  const reloadRes = await fetch(`${participantBase}/ammo-operations`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      operation_id: 'b1000000000000000000000000000003',
+      raid_instance_id: firstAdmit.raid_instance_id,
+      participant_id: firstAdmit.participant_id,
+      weapon_instance_id: weapon.instance_id,
+      lease_epoch: epoch,
+      expected_custody_revision: snap.snapshot.custody_revision,
+      expected_magazine_revision: snap.snapshot.magazines[0].revision,
+      kind: 'RELOAD',
+      rounds: 2,
+      debits: [{
+        instance_id: reserve.instance_id,
+        definition_id: reserve.definition_id,
+        expected_quantity: 18,
+        quantity: 2,
+      }],
+      effect: null,
+    }),
+  });
+  assert.equal(reloadRes.status, 200);
+  const reloadReceipt = await reloadRes.json();
+  assert.equal(reloadReceipt.status, 'COMMITTED');
+  await ackProjection(reloadReceipt);
+
+  // Fire 1 more round: 6 -> 5 loaded, 16 reserve
+  await fireOne('b1000000000000000000000000000004', 'c1000000000000000000000000000004');
+  snap = await getSnapshot();
+  assert.equal(snap.snapshot.magazines[0].loaded_rounds, 5);
+  assert.equal(snap.snapshot.items.find((entry) => entry.instance_id === reserve.instance_id).quantity, 16);
+
+  const carriedRes = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/inventory`, {
+    headers: headers(SERVER_TOKEN),
+  });
+  assert.equal(carriedRes.status, 200);
+  const carried = await carriedRes.json();
+  assert.equal(carried.items.find((entry) => entry.instanceId === reserve.instance_id).quantity, 16);
+
+  // Rogue ad-hoc reserve debit at extraction while carrying weapon must fail closed
+  const rogueExtract = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      result: {
+        schemaVersion: 1, resultVersion: 1,
+        raidInstanceId: firstAdmit.raid_instance_id,
+        participantId: firstAdmit.participant_id,
+        outcome: 'Extracted', reason: null,
+        lootSnapshotRef: 'starter-lifecycle-snap-rogue',
+        finalizedSequence: 1, idempotencyKey: 'starter-lifecycle-extract-rogue',
+      },
+      snapshot: {
+        schemaVersion: 1, snapshotVersion: 1,
+        reference: 'starter-lifecycle-snap-rogue',
+        raidInstanceId: firstAdmit.raid_instance_id,
+        participantId: firstAdmit.participant_id,
+        finalizedSequence: 1,
+        items: carried.items.map((entry) => entry.instanceId === reserve.instance_id
+          ? { ...entry, quantity: 10 } : entry),
+      },
+    }),
+  });
+  assert.equal(rogueExtract.status, 409);
+  assert.equal((await rogueExtract.json()).error.code, 'ITEM_SNAPSHOT_MISMATCH');
+
+  // Authoritative extraction with exact remaining reserve + weapon succeeds
+  const extractRes = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      result: {
+        schemaVersion: 1, resultVersion: 1,
+        raidInstanceId: firstAdmit.raid_instance_id,
+        participantId: firstAdmit.participant_id,
+        outcome: 'Extracted', reason: null,
+        lootSnapshotRef: 'starter-lifecycle-snap-1',
+        finalizedSequence: 1, idempotencyKey: 'starter-lifecycle-extract-1',
+      },
+      snapshot: {
+        schemaVersion: 1, snapshotVersion: 1,
+        reference: 'starter-lifecycle-snap-1',
+        raidInstanceId: firstAdmit.raid_instance_id,
+        participantId: firstAdmit.participant_id,
+        finalizedSequence: 1,
+        items: carried.items,
+      },
+    }),
+  });
+  assert.equal(extractRes.status, 200);
+  const extracted = await extractRes.json();
+  assert.equal(extracted.retained_inventory.stash.find((entry) => entry.instance_id === reserve.instance_id).quantity, 16);
+
+  // Re-admission into a second raid preserves remaining 5 loaded rounds (no free refill) and 16 reserve
+  const secondAdmitRes = await fetch(`${baseUrl}/v1/raids/ship_transit_concourse/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'starter-lifecycle-admit-2' }),
+  });
+  assert.equal(secondAdmitRes.status, 200);
+  const secondAdmit = await secondAdmitRes.json();
+  assert.equal(secondAdmit.weapon_state_verified, true);
+  assert.equal(secondAdmit.magazines.length, 1);
+  assert.equal(secondAdmit.magazines[0].weapon_instance_id, weapon.instance_id);
+  assert.equal(secondAdmit.magazines[0].loaded_rounds, 5);
+  assert.equal(secondAdmit.loadout_items.find((entry) => entry.slot_id === 'ammo_reserve').quantity, 16);
 });

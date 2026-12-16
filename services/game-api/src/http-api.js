@@ -407,14 +407,25 @@ function validateLootOperationEnvelope(value, raidId, participantId) {
 }
 
 function validateSecurityProbation(value) {
-  const keys = [
+  const baseKeys = [
     'status', 'consequence_id', 'effect', 'source_event_id', 'source_raid_id', 'source_raid_instance_id',
     'started_at', 'recovery_condition', 'cleared_in_raid_instance_id', 'cleared_at',
   ];
-  if (!exactKeys(value, keys) || !['ACTIVE', 'CLEARED'].includes(value.status)
+  const fullKeys = [...baseKeys, 'active', 'reason', 'recovery_requirement'];
+  const hasFull = exactKeys(value, fullKeys);
+  if ((!hasFull && !exactKeys(value, baseKeys)) || !['ACTIVE', 'CLEARED'].includes(value.status)
     || value.recovery_condition !== 'SUCCESSFUL_EXTRACTION_IN_LATER_RAID') {
     throw new ApiError(503, 'SECURITY_PROBATION_INVALID',
       'Security-consequence authority returned an invalid probation state.', true);
+  }
+  const expectedActive = value.status === 'ACTIVE';
+  const expectedReason = expectedActive ? 'committed_player_attributed_civilian_death' : null;
+  const expectedRequirement = 'distinct_raid_admitted_not_before_latest_death';
+  if (hasFull && (value.active !== expectedActive
+    || value.reason !== expectedReason
+    || value.recovery_requirement !== expectedRequirement)) {
+    throw new ApiError(503, 'SECURITY_PROBATION_INVALID',
+      'Security-consequence authority returned inconsistent probation metadata.', true);
   }
   const hasSource = value.source_event_id !== null
     && typeof value.consequence_id === 'string' && ID.test(value.consequence_id)
@@ -440,7 +451,12 @@ function validateSecurityProbation(value) {
         'Cleared security probation has an invalid recovery record.', true);
     }
   }
-  return value;
+  return {
+    ...value,
+    active: expectedActive,
+    reason: expectedReason,
+    recovery_requirement: expectedRequirement,
+  };
 }
 
 function validRaidLossResult(result) {
@@ -1275,9 +1291,25 @@ export function createGameApiServer(options) {
           await profileStore.getProfile(principal.accountId, principal),
           principal.accountId,
         );
+        let securityProbation = null;
+        if (typeof resolvedSecurityConsequenceAuthority?.getSecurityProbation === 'function') {
+          try {
+            securityProbation = validateSecurityProbation(
+              await resolvedSecurityConsequenceAuthority.getSecurityProbation({
+                accountId: principal.accountId,
+                principal,
+              }),
+            );
+          } catch (error) {
+            if (error instanceof ApiError) throw error;
+            throw new ApiError(503, 'SECURITY_INCIDENTS_UNAVAILABLE',
+              'Security-probation state could not be loaded for profile view.', true);
+          }
+        }
         send(response, 200, {
           ok: true,
           ...profile,
+          ...(securityProbation ? { security_probation: securityProbation } : {}),
         }, correlationId);
         return;
       }

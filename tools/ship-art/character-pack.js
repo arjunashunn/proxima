@@ -40,6 +40,8 @@ function capture() {
     files
   };
 }
+const DEVELOPER_PACKAGE_PREFIX = "/Game/Developers/";
+
 function dependencies(lock) {
   const files = new Map(lock.files.map(f => [
     `/Game/Characters/${f.path.slice(0, -".uasset".length)}`, f.path
@@ -49,7 +51,7 @@ function dependencies(lock) {
     "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple",
     "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed"
   ];
-  const seen = new Set(), missing = new Set();
+  const seen = new Set(), missing = new Set(), ignoredDeveloper = new Set();
   while (queue.length) {
     const pkg = queue.pop();
     if (seen.has(pkg)) continue;
@@ -58,10 +60,18 @@ function dependencies(lock) {
     if (!relative) { missing.add(pkg); continue; }
     const text = fs.readFileSync(path.join(source, ...relative.split("/"))).toString("latin1");
     for (const ref of text.match(/\/Game\/[A-Za-z0-9_/]+/g) || []) {
+      if (ref.startsWith(DEVELOPER_PACKAGE_PREFIX)) {
+        ignoredDeveloper.add(ref);
+        continue;
+      }
       if (!seen.has(ref)) queue.push(ref);
     }
   }
-  return { visited: seen.size, missing: [...missing].sort() };
+  return {
+    visited: seen.size,
+    missing: [...missing].sort(),
+    ignoredDeveloper: [...ignoredDeveloper].sort()
+  };
 }
 function inspectDestination(lock) {
   const plan = {newFiles: [], existing: 0};
@@ -97,6 +107,7 @@ function main() {
     throw Error("Engine version, manifest, file set or file hashes changed; review before refreshing lock.");
   const deps = dependencies(lock);
   console.log(`Verified ${lock.files.length} source files; string-scan closure ${deps.visited} packages.`);
+  for (const item of deps.ignoredDeveloper) console.log(`Ignored editor-only developer metadata string: ${item}`);
   for (const item of deps.missing) console.log(`Unresolved package string (not proven hard dependency): ${item}`);
   console.log("String scan cannot replace Unreal Asset Registry or cook validation.");
   if (mode === "--verify") return;
@@ -125,4 +136,8 @@ function main() {
   }
   console.log("Copied locked files; editor import, asset reference checks and cooking remain required.");
 }
-try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
+if (require.main === module) {
+  try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
+} else {
+  module.exports = { capture, dependencies, inspectDestination, lockPath };
+}

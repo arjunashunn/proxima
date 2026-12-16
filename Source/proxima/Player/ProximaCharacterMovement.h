@@ -19,7 +19,7 @@ public:
 	using Super = FSavedMove_Character;
 	uint8 Intent = 0;
 	virtual void Clear() override;
-	virtual void SetMoveFor(ACharacter* Character, float DeltaTime, const FVector& NewAccel, FNetworkPredictionData_Client_Character& ClientData) override;
+	virtual void SetMoveFor(ACharacter* Character, float InDeltaTime, const FVector& NewAccel, FNetworkPredictionData_Client_Character& ClientData) override;
 	virtual uint8 GetCompressedFlags() const override;
 	virtual bool CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* Character, float MaxDelta) const override;
 	virtual bool IsImportantMove(const FSavedMovePtr& LastAckedMove) const override;

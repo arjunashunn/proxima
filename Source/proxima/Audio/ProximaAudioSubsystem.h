@@ -23,7 +23,10 @@ enum class EProximaAudioEvent : uint8
 	ExtractionCompleted,
 	DoorClosed,
 	WeaponReloadStarted,
-	WeaponReloadCompleted
+	WeaponReloadCompleted,
+	HitConfirm,
+	LootTake,
+	CivilianHarmAlarm
 };
 
 UENUM(BlueprintType)

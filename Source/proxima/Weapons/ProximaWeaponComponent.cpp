@@ -106,9 +106,17 @@ bool UProximaWeaponComponent::ResolveAuthoritativeShotOrigin(FVector& OutOrigin)
 
 bool UProximaWeaponComponent::HasDurableAmmoAuthority() const
 {
-    // Replace the legacy mutation paths with durable transactions and an effects outbox
-    // before ever enabling this gate.
-    return false;
+    return bDurableAmmoAuthorityVerified;
+}
+
+bool UProximaWeaponComponent::SetDurableAmmoAuthorityVerifiedOnServer(const bool bVerified)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority())
+    {
+        return false;
+    }
+    bDurableAmmoAuthorityVerified = bVerified;
+    return true;
 }
 
 void UProximaWeaponComponent::InterruptReload()
@@ -157,7 +165,8 @@ bool UProximaWeaponComponent::ConfigureWeapon(const FGuid InRaidInstanceId, cons
 {
     if (!GetOwner() || !GetOwner()->HasAuthority() || !HasDurableAmmoAuthority() ||
         State != EProximaWeaponState::Unconfigured || !InRaidInstanceId.IsValid() || !InWeaponInstanceId.IsValid() ||
-        InDefinitionId.IsNone() || InAmmoDefinitionId.IsNone() || InCapacity <= 0 || InitialLoadedAmmo != 0 ||
+        InDefinitionId.IsNone() || InAmmoDefinitionId.IsNone() || InCapacity <= 0 ||
+        InitialLoadedAmmo < 0 || InitialLoadedAmmo > InCapacity ||
         !FMath::IsFinite(InFireInterval) || InFireInterval <= 0.0f || !FMath::IsFinite(InReloadDuration) || InReloadDuration <= 0.0f ||
         InBallisticPolicy != EProximaBallisticPolicy::ServerTrace)
     {
@@ -192,7 +201,9 @@ void UProximaWeaponComponent::RequestFire(const FGuid RequestId, const FVector_N
 
 void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid RequestId, const FVector_NetQuantizeNormal AimDirection)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || !GetWorld() || !RequestId.IsValid())
+    AActor* Owner = GetOwner();
+    UWorld* World = GetWorld();
+    if (!IsValid(Owner) || !Owner->HasAuthority() || !World || !RequestId.IsValid())
     {
         return;
     }
@@ -205,20 +216,128 @@ void UProximaWeaponComponent::ServerRequestFire_Implementation(const FGuid Reque
         return;
     }
 
-    if (MagazineProjectionRevision > 0)
+    const bool bProjectionFenceActive = MagazineProjectionRevision > 0 &&
+        (!HasDurableAmmoAuthority() ||
+            MagazineProjectionState == EMagazineProjectionState::Prepared ||
+            MagazineProjectionState == EMagazineProjectionState::Staged);
+    if (bProjectionFenceActive)
     {
         NotifyActionResolved(RequestId, FName(TEXT("MagazineProjectionPending")));
         return;
     }
 
-    // A round cannot be exposed until its durable effect is acknowledged.
-    const FName Result = State == EProximaWeaponState::Disabled
-        ? FName(TEXT("Disabled")) : FName(TEXT("DurableAmmoUnavailable"));
-    FShotRequestRecord Record;
-    Record.AimDirection = RequestAim;
-    Record.Result = Result;
-    ShotRequests.Add(RequestId, Record);
-    NotifyActionResolved(RequestId, Result);
+    auto RecordAndNotify = [this, RequestId, &RequestAim](const FName Result)
+    {
+        FShotRequestRecord Record;
+        Record.AimDirection = RequestAim;
+        Record.Result = Result;
+        ShotRequests.Add(RequestId, Record);
+        NotifyActionResolved(RequestId, Result);
+    };
+
+    if (!HasDurableAmmoAuthority())
+    {
+        const FName Result = State == EProximaWeaponState::Disabled
+            ? FName(TEXT("Disabled")) : FName(TEXT("DurableAmmoUnavailable"));
+        RecordAndNotify(Result);
+        return;
+    }
+
+    if (State == EProximaWeaponState::Disabled)
+    {
+        RecordAndNotify(FName(TEXT("Disabled")));
+        return;
+    }
+    if (State == EProximaWeaponState::Unconfigured)
+    {
+        RecordAndNotify(FName(TEXT("Unconfigured")));
+        return;
+    }
+    if (State == EProximaWeaponState::Reloading)
+    {
+        RecordAndNotify(FName(TEXT("Reloading")));
+        return;
+    }
+
+    const FName EligibilityFailure = GetActionEligibilityFailure();
+    if (!EligibilityFailure.IsNone())
+    {
+        RecordAndNotify(EligibilityFailure);
+        return;
+    }
+
+    if (LoadedAmmo <= 0)
+    {
+        RecordAndNotify(FName(TEXT("Empty")));
+        return;
+    }
+
+    const double Now = World->GetTimeSeconds();
+    if (!FMath::IsFinite(Now) || Now < NextFireTime)
+    {
+        RecordAndNotify(FName(TEXT("NotReady")));
+        return;
+    }
+
+    FVector AuthoritativeAim = RequestAim;
+    if (const APawn* PawnOwner = Cast<APawn>(Owner))
+    {
+        if (const APlayerController* PlayerController = Cast<APlayerController>(PawnOwner->GetController()))
+        {
+            const FRotator ControlRot = PlayerController->GetControlRotation();
+            if (ControlRot.ContainsNaN())
+            {
+                RecordAndNotify(FName(TEXT("InvalidAim")));
+                return;
+            }
+            AuthoritativeAim = ControlRot.Vector().GetSafeNormal();
+        }
+    }
+    if (AuthoritativeAim.ContainsNaN() || AuthoritativeAim.IsNearlyZero())
+    {
+        RecordAndNotify(FName(TEXT("InvalidAim")));
+        return;
+    }
+
+    FVector ShotOrigin = FVector::ZeroVector;
+    if (!ResolveAuthoritativeShotOrigin(ShotOrigin))
+    {
+        RecordAndNotify(FName(TEXT("ViewUnavailable")));
+        return;
+    }
+
+    UProximaHitscanComponent* Consumer = HitscanConsumer.Get();
+    if (!IsValid(Consumer) ||
+        !Consumer->CanResolveWeaponShot(this, RaidInstanceId, WeaponInstanceId, DefinitionId, BallisticPolicy))
+    {
+        RecordAndNotify(FName(TEXT("BallisticsUnavailable")));
+        return;
+    }
+
+    --LoadedAmmo;
+    ++ServerSequence;
+    NextFireTime = Now + static_cast<double>(FireInterval);
+
+    FProximaAcceptedShot Shot;
+    Shot.ShotId = FGuid::NewGuid();
+    Shot.RequestId = RequestId;
+    Shot.RaidInstanceId = RaidInstanceId;
+    Shot.Attacker = Owner;
+    Shot.WeaponInstanceId = WeaponInstanceId;
+    Shot.DefinitionId = DefinitionId;
+    Shot.Origin = ShotOrigin;
+    Shot.AimDirection = FVector_NetQuantizeNormal(AuthoritativeAim);
+    Shot.BallisticPolicy = BallisticPolicy;
+    Shot.ServerSequence = ServerSequence;
+    Shot.ServerTimeSeconds = Now;
+
+    Owner->ForceNetUpdate();
+    RecordAndNotify(FName(TEXT("Accepted")));
+    if (IsValid(Consumer))
+    {
+        Consumer->OnAcceptedShot(Shot);
+    }
+    OnAcceptedShot.Broadcast(Shot);
 }
 
 void UProximaWeaponComponent::RequestReload(const FGuid OperationId)
@@ -235,7 +354,9 @@ void UProximaWeaponComponent::RequestReload(const FGuid OperationId)
 
 void UProximaWeaponComponent::ServerRequestReload_Implementation(const FGuid OperationId)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || !OperationId.IsValid())
+    AActor* Owner = GetOwner();
+    UWorld* World = GetWorld();
+    if (!IsValid(Owner) || !Owner->HasAuthority() || !OperationId.IsValid())
     {
         return;
     }
@@ -252,15 +373,70 @@ void UProximaWeaponComponent::ServerRequestReload_Implementation(const FGuid Ope
         return;
     }
 
-    if (MagazineProjectionRevision > 0)
+    const bool bProjectionFenceActive = MagazineProjectionRevision > 0 &&
+        (!HasDurableAmmoAuthority() ||
+            MagazineProjectionState == EMagazineProjectionState::Prepared ||
+            MagazineProjectionState == EMagazineProjectionState::Staged);
+    if (bProjectionFenceActive)
     {
         NotifyActionResolved(OperationId, FName(TEXT("MagazineProjectionPending")));
         return;
     }
 
-    // Reload requires a fenced, atomic inventory/magazine projection and acknowledged handoff.
-    ReloadResults.Add(OperationId, FName(TEXT("DurableAmmoUnavailable")));
-    NotifyActionResolved(OperationId, FName(TEXT("DurableAmmoUnavailable")));
+    if (!HasDurableAmmoAuthority())
+    {
+        ReloadResults.Add(OperationId, FName(TEXT("DurableAmmoUnavailable")));
+        NotifyActionResolved(OperationId, FName(TEXT("DurableAmmoUnavailable")));
+        return;
+    }
+
+    if (State == EProximaWeaponState::Disabled)
+    {
+        ReloadResults.Add(OperationId, FName(TEXT("Disabled")));
+        NotifyActionResolved(OperationId, FName(TEXT("Disabled")));
+        return;
+    }
+    if (State != EProximaWeaponState::Ready || !World)
+    {
+        ReloadResults.Add(OperationId, FName(TEXT("NotReady")));
+        NotifyActionResolved(OperationId, FName(TEXT("NotReady")));
+        return;
+    }
+
+    const FName EligibilityFailure = GetActionEligibilityFailure();
+    if (!EligibilityFailure.IsNone())
+    {
+        ReloadResults.Add(OperationId, EligibilityFailure);
+        NotifyActionResolved(OperationId, EligibilityFailure);
+        return;
+    }
+
+    const int32 Needed = Capacity - LoadedAmmo;
+    if (Needed <= 0)
+    {
+        ReloadResults.Add(OperationId, FName(TEXT("MagazineFull")));
+        NotifyActionResolved(OperationId, FName(TEXT("MagazineFull")));
+        return;
+    }
+
+    UProximaInventoryComponent* Inventory = Owner->FindComponentByClass<UProximaInventoryComponent>();
+    int32 Reserved = 0;
+    if (!IsValid(Inventory) || !Inventory->ReserveAmmo(AmmoDefinitionId, Needed, OperationId, Reserved) || Reserved <= 0)
+    {
+        ReloadResults.Add(OperationId, FName(TEXT("NoReserveAmmo")));
+        NotifyActionResolved(OperationId, FName(TEXT("NoReserveAmmo")));
+        return;
+    }
+
+    State = EProximaWeaponState::Reloading;
+    ActiveReloadOperationId = OperationId;
+    ActiveReloadRequestId = OperationId;
+    ReservedAmmo = Reserved;
+    ReloadInventory = Inventory;
+    ++ServerSequence;
+    Owner->ForceNetUpdate();
+    World->GetTimerManager().SetTimer(ReloadTimerHandle, this, &UProximaWeaponComponent::CompleteReload, ReloadDuration, false);
+    NotifyActionResolved(OperationId, FName(TEXT("ReloadStarted")));
 }
 
 void UProximaWeaponComponent::RequestCancelReload(const FGuid OperationId)
@@ -277,7 +453,8 @@ void UProximaWeaponComponent::RequestCancelReload(const FGuid OperationId)
 
 void UProximaWeaponComponent::ServerRequestCancelReload_Implementation(const FGuid OperationId)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority())
+    AActor* Owner = GetOwner();
+    if (!IsValid(Owner) || !Owner->HasAuthority())
     {
         return;
     }
@@ -286,7 +463,32 @@ void UProximaWeaponComponent::ServerRequestCancelReload_Implementation(const FGu
         NotifyActionResolved(OperationId, FName(TEXT("OperationUnavailable")));
         return;
     }
-    NotifyActionResolved(OperationId, FName(TEXT("ReloadResolutionPending")));
+    if (!HasDurableAmmoAuthority())
+    {
+        NotifyActionResolved(OperationId, FName(TEXT("ReloadResolutionPending")));
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ReloadTimerHandle);
+    }
+    if (UProximaInventoryComponent* Inventory = ReloadInventory.Get())
+    {
+        Inventory->ReleaseAmmoReservation(OperationId);
+    }
+    ActiveReloadOperationId.Invalidate();
+    ActiveReloadRequestId.Invalidate();
+    ReservedAmmo = 0;
+    ReloadInventory.Reset();
+    if (State == EProximaWeaponState::Reloading)
+    {
+        State = EProximaWeaponState::Ready;
+    }
+    ++ServerSequence;
+    Owner->ForceNetUpdate();
+    ReloadResults.Add(OperationId, FName(TEXT("ReloadCancelled")));
+    NotifyActionResolved(OperationId, FName(TEXT("ReloadCancelled")));
 }
 
 void UProximaWeaponComponent::DisableWeapon(const FName Reason)
@@ -300,6 +502,19 @@ void UProximaWeaponComponent::DisableWeapon(const FName Reason)
     {
         World->GetTimerManager().ClearTimer(ReloadTimerHandle);
     }
+    if (HasDurableAmmoAuthority() && ActiveReloadOperationId.IsValid())
+    {
+        const FGuid CancelledOp = ActiveReloadOperationId;
+        if (UProximaInventoryComponent* Inventory = ReloadInventory.Get())
+        {
+            Inventory->ReleaseAmmoReservation(CancelledOp);
+        }
+        ActiveReloadOperationId.Invalidate();
+        ActiveReloadRequestId.Invalidate();
+        ReservedAmmo = 0;
+        ReloadInventory.Reset();
+        ReloadResults.Add(CancelledOp, FName(TEXT("ReloadCancelled")));
+    }
     State = EProximaWeaponState::Disabled;
     ++ServerSequence;
     GetOwner()->ForceNetUpdate();
@@ -308,7 +523,54 @@ void UProximaWeaponComponent::DisableWeapon(const FName Reason)
 
 void UProximaWeaponComponent::CompleteReload()
 {
-    // Unknown durable reload outcomes cannot be committed or released locally.
+    AActor* Owner = GetOwner();
+    if (!HasDurableAmmoAuthority() || !IsValid(Owner) || !Owner->HasAuthority() ||
+        State != EProximaWeaponState::Reloading || !ActiveReloadOperationId.IsValid())
+    {
+        return;
+    }
+
+    const FGuid OperationId = ActiveReloadOperationId;
+    UProximaInventoryComponent* Inventory = ReloadInventory.Get();
+    const FName EligibilityFailure = GetActionEligibilityFailure();
+    if (!EligibilityFailure.IsNone() || !IsValid(Inventory))
+    {
+        if (IsValid(Inventory))
+        {
+            Inventory->ReleaseAmmoReservation(OperationId);
+        }
+        ActiveReloadOperationId.Invalidate();
+        ActiveReloadRequestId.Invalidate();
+        ReservedAmmo = 0;
+        ReloadInventory.Reset();
+        State = EProximaWeaponState::Ready;
+        ++ServerSequence;
+        Owner->ForceNetUpdate();
+        ReloadResults.Add(OperationId, FName(TEXT("ReloadCancelled")));
+        NotifyActionResolved(OperationId, FName(TEXT("ReloadCancelled")));
+        return;
+    }
+
+    int32 Committed = 0;
+    const bool bCommitted = Inventory->CommitVerifiedAmmoReservationOnServer(OperationId, Committed) && Committed > 0;
+    if (!bCommitted)
+    {
+        Inventory->ReleaseAmmoReservation(OperationId);
+    }
+    ActiveReloadOperationId.Invalidate();
+    ActiveReloadRequestId.Invalidate();
+    ReservedAmmo = 0;
+    ReloadInventory.Reset();
+    if (bCommitted)
+    {
+        LoadedAmmo = FMath::Clamp(LoadedAmmo + Committed, 0, Capacity);
+    }
+    State = EProximaWeaponState::Ready;
+    ++ServerSequence;
+    Owner->ForceNetUpdate();
+    const FName Result = bCommitted ? FName(TEXT("ReloadCompleted")) : FName(TEXT("ReloadCancelled"));
+    ReloadResults.Add(OperationId, Result);
+    NotifyActionResolved(OperationId, Result);
 }
 
 void UProximaWeaponComponent::OnRep_WeaponState()

@@ -77,8 +77,8 @@ bool AProximaGameMode::StartLocalRaidForParticipant(AProximaCharacter* Character
 		!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), MapId, OutFailureReason))
 	{
 		if (OutFailureReason.IsEmpty()) OutFailureReason = TEXT("Local raid composition is unavailable or already started.");
-		if (AProximaGameState* State = GetProximaGameState())
-			State->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
+		if (AProximaGameState* MutableState = GetProximaGameState())
+			MutableState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
 		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
 		return false;
 	}
@@ -152,9 +152,9 @@ bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Charac
 		OutFailure = TEXT("Durable weapon magazine custody is unavailable; raid admission remains reserved.");
 		return false;
 	}
-	if (bServiceAdmissionResumed)
+	if (bServiceAdmissionResumed && IsRunningDedicatedServer())
 	{
-		OutFailure = TEXT("Resumed player health requires a verified recovered state; local health is not durable.");
+		OutFailure = TEXT("Resumed player health requires a verified recovered state on dedicated servers.");
 		return false;
 	}
 	UProximaHealthComponent* PlayerHealth = Character->FindComponentByClass<UProximaHealthComponent>();
@@ -170,6 +170,9 @@ bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Charac
 	if (!SelectedWeapon || SelectedWeapon->Quantity != 1 || !Weapon || !IsValid(WeaponComponent)) return false;
 	const FGuid WeaponId = SelectedWeapon->InstanceId;
 	const FName DefinitionId = SelectedWeapon->DefinitionId;
+	const int32 VerifiedLoadedRounds = AdmittedWeaponLoadedRounds >= 0
+		? FMath::Clamp(AdmittedWeaponLoadedRounds, 0, Weapon->Capacity)
+		: Weapon->InitialAmmo;
 	TWeakObjectPtr<AProximaGameMode> WeakMode(this);
 	TWeakObjectPtr<AProximaCharacter> WeakCharacter(Character);
 	const FProximaWeaponEligibilityCheck WeaponPolicy = FProximaWeaponEligibilityCheck::CreateLambda(
@@ -200,7 +203,8 @@ bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Charac
 				!Mode->RuntimeCatalog.IsValid()) return false;
 			return Mode->RuntimeCatalog->IsConfiguredExtractionZone(MapId, Zone);
 		});
-	if (!WeaponComponent->ConfigureWeapon(RaidId, WeaponId, DefinitionId, Weapon->Capacity, Weapon->InitialAmmo,
+	if (!WeaponComponent->SetDurableAmmoAuthorityVerifiedOnServer(true) ||
+		!WeaponComponent->ConfigureWeapon(RaidId, WeaponId, DefinitionId, Weapon->Capacity, VerifiedLoadedRounds,
 		Weapon->FireInterval, Weapon->ReloadDuration, Weapon->AmmoDefinitionId, EProximaBallisticPolicy::ServerTrace))
 		return false;
 	const FProximaPlayerHealthPolicy& HealthPolicy = RuntimeCatalog->PlayerHealthPolicy;

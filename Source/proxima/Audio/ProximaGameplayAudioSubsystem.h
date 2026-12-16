@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Ballistics/ProximaHitscanComponent.h"
+#include "Interaction/ProximaInteractionComponent.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Weapons/ProximaWeaponComponent.h"
@@ -61,9 +63,22 @@ private:
 	UFUNCTION()
 	void HandleAcceptedShot(const FProximaAcceptedShot& Shot);
 
+	UFUNCTION()
+	void HandleWeaponActionResolved(FGuid RequestId, FName Result);
+
+	UFUNCTION()
+	void HandleLootTakeResult(FGuid OperationId, bool bAccepted, FName Reason);
+
+	void HandleHitscanResolved(const FGuid& ShotId, EProximaHitscanResult Result);
+
 	TWeakObjectPtr<AProximaCharacter> TrackedCharacter;
 	TWeakObjectPtr<UProximaWeaponComponent> TrackedWeapon;
+	TWeakObjectPtr<UProximaHitscanComponent> TrackedHitscan;
+	TWeakObjectPtr<UProximaInteractionComponent> TrackedInteraction;
 	TWeakObjectPtr<UProximaExtractionComponent> TrackedExtraction;
+	FDelegateHandle HitscanResolvedHandle;
+	FString LastAlarmRaidId;
+	bool bPlayedCivilianHarmAlarm = false;
 	ProximaGameplayAudio::FFootstepTracker Footsteps;
 	ProximaGameplayAudio::FExtractionTracker Extraction;
 };

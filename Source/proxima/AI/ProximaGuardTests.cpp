@@ -125,6 +125,7 @@ bool FProximaGuardWarningReplicationTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Warning has replication notification"), Warning->HasAnyPropertyFlags(CPF_RepNotify));
     TestTrue(TEXT("Warning notification is wired"), Warning->RepNotifyFunc == FName(TEXT("OnRep_ThreatWarning")));
 
+    UProximaThreatWarningComponent::StaticClass()->SetUpRuntimeReplicationData();
     TArray<FLifetimeProperty> LifetimeProperties;
     WarningComponent->GetLifetimeReplicatedProps(LifetimeProperties);
     bool bOwnerOnly = false;
@@ -163,8 +164,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaThreatSourcesTest, "Proxima.AI.Guard.Ov
 
 bool FProximaThreatSourcesTest::RunTest(const FString& Parameters)
 {
-    UObject* First = NewObject<UObject>();
-    UObject* Second = NewObject<UObject>();
+    UObject* First = NewObject<AActor>();
+    UObject* Second = NewObject<AActor>();
     FProximaThreatSources Sources;
     Sources.Add(First);
     Sources.Add(First);

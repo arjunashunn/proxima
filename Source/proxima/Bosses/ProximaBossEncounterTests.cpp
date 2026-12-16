@@ -178,7 +178,7 @@ bool FProximaBossEncounterFailClosedTest::RunTest(const FString& Parameters)
         Machine.AdvanceOnServer(MakeFrame(1, 1.0, 1.0f), true, Output));
     FProximaBossEncounterFrame VisibleTargetFrame = MakeFrame(2, 1.1, 1.0f);
     FProximaBossTargetCandidate VisibleTarget;
-    VisibleTarget.Actor = GetDefault<AActor>();
+    VisibleTarget.Actor = GetMutableDefault<AActor>();
     VisibleTarget.DistanceCm = 500.0f;
     VisibleTarget.bServerVisible = true;
     VisibleTargetFrame.Targets.Add(VisibleTarget);

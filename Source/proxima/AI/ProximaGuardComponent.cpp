@@ -65,7 +65,7 @@ bool UProximaGuardComponent::ConfigureBehavior(const FProximaGuardBehaviorConfig
 
 bool UProximaGuardComponent::AlertCivilianDeathOnServer(const FProximaNpcDeathEvent& Event)
 {
-    constexpr double AlertSeconds = 20.0;
+    constexpr double AlertSeconds = 60.0;
     AProximaGuardActor* Guard = Cast<AProximaGuardActor>(GetOwner());
     UWorld* World = GetWorld();
     AProximaGameMode* GameMode = World ? World->GetAuthGameMode<AProximaGameMode>() : nullptr;
@@ -83,8 +83,7 @@ bool UProximaGuardComponent::AlertCivilianDeathOnServer(const FProximaNpcDeathEv
         Victim->GetWorld() != World || !Victim->MatchesLethalEventOnServer(Event) ||
         !IsValid(Culprit) || Culprit->GetWorld() != World || !GameMode->IsActiveParticipant(Culprit) ||
         !IsLiving(Guard) || !IsLiving(Culprit) || !ParticipantValidator.IsBound() ||
-        !ParticipantValidator.Execute(Guard) || !ParticipantValidator.Execute(Culprit) ||
-        !ProximaGuardDecision::IsWithinRange(Guard->GetActorLocation(), Victim->GetActorLocation(), SightRange))
+        !ParticipantValidator.Execute(Guard) || !ParticipantValidator.Execute(Culprit))
     {
         return false;
     }
@@ -108,6 +107,7 @@ bool UProximaGuardComponent::AlertCivilianDeathOnServer(const FProximaNpcDeathEv
     {
         WarningUntil = FMath::Min(WarningUntil, Now + ProximaGuardDecision::WarningDelay(WarningInterval, true));
     }
+    SenseAndAct(Now);
     return true;
 }
 

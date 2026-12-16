@@ -1,18 +1,46 @@
 #include "AI/ProximaNpcEncounter.h"
 
 #include "Animation/AnimInstance.h"
+#include "Core/ProximaGameApiSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "Misc/SecureHash.h"
 #include "Raid/ProximaGameMode.h"
 #include "Raid/ProximaGameState.h"
 
 namespace
 {
+    FGuid MakeDeterministicNpcGuid(const FGuid& RaidId, const FString& SeedKey)
+    {
+        const FString Material = FString::Printf(TEXT("%s|%s"),
+            *RaidId.ToString(EGuidFormats::DigitsLower), *SeedKey);
+        FTCHARToUTF8 Utf8(*Material);
+        uint8 Hash[FSHA1::DigestSize];
+        FSHA1::HashBuffer(Utf8.Get(), Utf8.Length(), Hash);
+        uint32 A = (static_cast<uint32>(Hash[0]) << 24) | (static_cast<uint32>(Hash[1]) << 16) |
+            (static_cast<uint32>(Hash[2]) << 8) | static_cast<uint32>(Hash[3]);
+        uint32 B = (static_cast<uint32>(Hash[4]) << 24) | (static_cast<uint32>(Hash[5]) << 16) |
+            (static_cast<uint32>(Hash[6]) << 8) | static_cast<uint32>(Hash[7]);
+        uint32 C = (static_cast<uint32>(Hash[8]) << 24) | (static_cast<uint32>(Hash[9]) << 16) |
+            (static_cast<uint32>(Hash[10]) << 8) | static_cast<uint32>(Hash[11]);
+        uint32 D = (static_cast<uint32>(Hash[12]) << 24) | (static_cast<uint32>(Hash[13]) << 16) |
+            (static_cast<uint32>(Hash[14]) << 8) | static_cast<uint32>(Hash[15]);
+        // Set deterministic v5 version/variant bits so result is always a valid non-zero canonical GUID.
+        B = (B & 0xFFFF0FFFu) | 0x00005000u;
+        C = (C & 0x3FFFFFFFu) | 0x80000000u;
+        FGuid Result(A, B, C, D);
+        if (!Result.IsValid())
+        {
+            Result = FGuid(1u, B, C, D);
+        }
+        return Result;
+    }
     bool Text(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, FString& Out)
     {
         return Object.IsValid() && Object->TryGetStringField(Key, Out) && !Out.IsEmpty() &&
@@ -261,13 +289,22 @@ namespace
     };
 
     bool ConfigureProvider(UWorld* World, AProximaGameMode* GameMode, const TSharedPtr<FJsonObject>& Catalog,
-        const TSharedPtr<FJsonObject>& Record, FName MapId, const FGuid& RaidId, FStagedCivilian& Staged)
+        const TSharedPtr<FJsonObject>& Record, FName MapId, const FGuid& RaidId,
+        const TSet<FGuid>& DeadVictimIds, FStagedCivilian& Staged)
     {
         FProximaCivilianActorConfig Config;
         FName Anchor, Post;
         TArray<FName> Waypoints;
         if (!ParseProvider(Catalog, Record, RaidId, Config, Anchor, Post, Waypoints)) return false;
-        Config.NpcEntityId = FGuid::NewGuid();
+        FString NpcProviderId;
+        Record->TryGetStringField(TEXT("npc_provider_id"), NpcProviderId);
+        Config.NpcEntityId = MakeDeterministicNpcGuid(RaidId,
+            FString::Printf(TEXT("provider|%s|%s"), *Config.MissionProviderId, *NpcProviderId));
+        if (DeadVictimIds.Contains(Config.NpcEntityId))
+        {
+            // Respect already-committed civilian death on resumed admission; do not respawn.
+            return true;
+        }
         const FName AreaTag(*FString::Printf(TEXT("ShipLayout.%s"), *MapId.ToString()));
         const FName AnchorTag(*FString::Printf(TEXT("ShipMarker.%s"), *Anchor.ToString()));
         const FName PostTag(*FString::Printf(TEXT("ShipMarker.%s"), *Post.ToString()));
@@ -294,6 +331,11 @@ namespace
         return ProximaNpcEncounter::ConfigureCivilianFromMarkersOnServer(
             Staged.Actor, MapId, Post, Waypoints, Config, MoveTemp(Policies));
     }
+}
+
+FGuid ProximaNpcEncounter::DeriveDeterministicNpcGuid(const FGuid& RaidId, const FString& SeedKey)
+{
+    return MakeDeterministicNpcGuid(RaidId, SeedKey);
 }
 
 bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMode* GameMode,
@@ -349,9 +391,19 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
             }
         }
     }
+    TSet<FGuid> DeadVictimIds;
+    if (UGameInstance* GameInstance = GameMode->GetGameInstance())
+    {
+        if (const UProximaGameApiSubsystem* Api = GameInstance->GetSubsystem<UProximaGameApiSubsystem>())
+        {
+            FString OutboxError;
+            Api->GetNpcDeathOutboxVictimEntityIds(MapId.ToString(), RaidId, DeadVictimIds, OutboxError);
+        }
+    }
+
     FStagedCivilian StagedProvider;
     if (EnabledProvider.IsValid() &&
-        !ConfigureProvider(World, GameMode, Catalog, EnabledProvider, MapId, RaidId, StagedProvider))
+        !ConfigureProvider(World, GameMode, Catalog, EnabledProvider, MapId, RaidId, DeadVictimIds, StagedProvider))
     {
         OutFailureReason = TEXT("Enabled civilian provider has invalid assets, catalog settings, or map markers.");
         return false;
@@ -371,10 +423,23 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
         OutFailureReason = TEXT("Enabled guard has invalid catalog settings, equipment, or presentation assets.");
         return false;
     }
-    Config.NpcEntityId = FGuid::NewGuid();
-    Config.WeaponId = FGuid::NewGuid();
-    for (FProximaInventoryItem& Item : Config.AdditionalEquipmentItems)
-        Item.InstanceId = FGuid::NewGuid();
+    FString EncounterId;
+    if (!EnabledGuard->TryGetStringField(TEXT("encounter_id"), EncounterId) || EncounterId.IsEmpty())
+    {
+        EncounterId = MapId.ToString();
+    }
+    FString EntitySeed;
+    EnabledGuard->TryGetStringField(TEXT("npc_entity_seed"), EntitySeed);
+    const FString GuardSeedPrefix = FString::Printf(TEXT("guard|%s|%s"), *EncounterId, *EntitySeed);
+    Config.NpcEntityId = MakeDeterministicNpcGuid(RaidId, GuardSeedPrefix);
+    Config.WeaponId = MakeDeterministicNpcGuid(RaidId,
+        FString::Printf(TEXT("%s|weapon|%s"), *GuardSeedPrefix, *Config.WeaponDefinition.ToString()));
+    for (int32 EquipIndex = 0; EquipIndex < Config.AdditionalEquipmentItems.Num(); ++EquipIndex)
+    {
+        FProximaInventoryItem& Item = Config.AdditionalEquipmentItems[EquipIndex];
+        Item.InstanceId = MakeDeterministicNpcGuid(RaidId,
+            FString::Printf(TEXT("%s|item|%d|%s"), *GuardSeedPrefix, EquipIndex, *Item.DefinitionId.ToString()));
+    }
     const FName AreaTag(*FString::Printf(TEXT("ShipLayout.%s"), *MapId.ToString()));
     const FName PostTag(*FString::Printf(TEXT("ShipMarker.%s"), *Post.ToString()));
     AProximaGuardActor* Guard = nullptr;
@@ -387,6 +452,17 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
             return false;
         }
         Guard = CastChecked<AProximaGuardActor>(*It);
+    }
+    if (DeadVictimIds.Contains(Config.NpcEntityId))
+    {
+        if (IsValid(Guard))
+        {
+            Guard->SetActorHiddenInGame(true);
+            Guard->SetActorEnableCollision(false);
+        }
+        StagedProvider.bCommitted = true;
+        OutFailureReason.Reset();
+        return true;
     }
     if (!Guard || Guard->IsGuardConfigured() ||
         !ResolveGuardRouteOnServer(Guard, MapId, Post, Waypoints, Config.Patrol))

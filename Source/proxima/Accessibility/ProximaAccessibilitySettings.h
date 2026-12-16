@@ -20,6 +20,9 @@ public:
 	// Zero preserves the camera's authored field of view.
 	UPROPERTY(Config)
 	int32 FieldOfViewDegrees = 0;
+
+	UPROPERTY(Config)
+	int32 MouseSensitivityPercent = 100;
 };
 
 namespace ProximaAccessibility
@@ -34,4 +37,8 @@ namespace ProximaAccessibility
 	PROXIMA_API int32 ReadFieldOfView();
 	PROXIMA_API bool SaveFieldOfView(int32 Degrees);
 	PROXIMA_API float ResolveFieldOfView(float CameraFOV, bool bLocalView, int32 Requested);
+	PROXIMA_API bool IsValidMouseSensitivity(int32 Percent);
+	PROXIMA_API int32 ReadMouseSensitivity();
+	PROXIMA_API bool SaveMouseSensitivity(int32 Percent);
+	PROXIMA_API float ResolveMouseSensitivity(int32 Percent);
 }

@@ -84,6 +84,7 @@ public:
 
     bool MatchesConfiguration(const FGuid& InRaidInstanceId, const FGuid& InWeaponInstanceId) const;
     bool HasDurableAmmoAuthority() const;
+    bool SetDurableAmmoAuthorityVerifiedOnServer(bool bVerified);
     void InterruptReload();
 
     // Server-only local projection. The caller must authenticate and durably recover the service
@@ -105,6 +106,21 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Weapons")
     int32 GetLoadedAmmo() const { return LoadedAmmo; }
+
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    int32 GetCapacity() const { return Capacity; }
+
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    FName GetWeaponDefinitionId() const { return DefinitionId; }
+
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    FName GetAmmoDefinitionId() const { return AmmoDefinitionId; }
+
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    float GetFireInterval() const { return FireInterval; }
+
+    UFUNCTION(BlueprintPure, Category="Weapons")
+    float GetReloadDuration() const { return ReloadDuration; }
 
     // Indicates only a retained local operation ID, not service persistence or outcome.
     UFUNCTION(BlueprintPure, Category="Weapons")
@@ -179,6 +195,7 @@ private:
     TWeakObjectPtr<UProximaHitscanComponent> HitscanConsumer;
     bool bEligibilityValidatorInstalled = false;
     bool bRequiredEligibilityValidatorInstalled = false;
+    bool bDurableAmmoAuthorityVerified = false;
     enum class EMagazineProjectionState : uint8 { None, Prepared, Staged, RolledBack, Published };
     EMagazineProjectionState MagazineProjectionState = EMagazineProjectionState::None;
     FGuid MagazineProjectionOperationId;

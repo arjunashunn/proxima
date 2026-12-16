@@ -14,9 +14,17 @@ void AProximaGameState::SetAuthoritativeRaidState(const FProximaRaidId& NewRaidI
 		return;
 	}
 
-	if (RaidInstanceId.Value != NewRaidInstanceId.Value || NewPhase != EProximaRaidPhase::Active)
+	const bool bRaidChanged = RaidInstanceId.Value != NewRaidInstanceId.Value;
+	if (bRaidChanged || NewPhase != EProximaRaidPhase::Active)
 	{
 		ProviderReadiness = FProximaProviderReadiness();
+		ActiveProviderId.Reset();
+		ActiveProviderDisplayName.Reset();
+	}
+	if (bRaidChanged)
+	{
+		bCivilianHarmAlertActive = false;
+		CivilianHarmAlertMessage.Reset();
 	}
 	RaidInstanceId = NewRaidInstanceId;
 	RaidPhase = NewPhase;
@@ -29,6 +37,16 @@ void AProximaGameState::SetAuthoritativeProviderReadiness(const FProximaProvider
 	if (!HasAuthority()) return;
 	ProviderReadiness = Value;
 	ProviderReadiness.Reason = Value.Reason.Left(256);
+	ActiveProviderId = ProviderReadiness.ProviderId;
+	ActiveProviderDisplayName = ProviderReadiness.DisplayName;
+	ForceNetUpdate();
+}
+
+void AProximaGameState::SetAuthoritativeCivilianHarmAlert(const bool bActive, const FString& Message)
+{
+	if (!HasAuthority()) return;
+	bCivilianHarmAlertActive = bActive;
+	CivilianHarmAlertMessage = bActive ? Message.Left(256) : FString();
 	ForceNetUpdate();
 }
 
@@ -77,4 +95,8 @@ void AProximaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AProximaGameState, FrontendFailureReason);
 	DOREPLIFETIME(AProximaGameState, FrontendStatusMessage);
 	DOREPLIFETIME(AProximaGameState, ProviderReadiness);
+	DOREPLIFETIME(AProximaGameState, ActiveProviderId);
+	DOREPLIFETIME(AProximaGameState, ActiveProviderDisplayName);
+	DOREPLIFETIME(AProximaGameState, bCivilianHarmAlertActive);
+	DOREPLIFETIME(AProximaGameState, CivilianHarmAlertMessage);
 }

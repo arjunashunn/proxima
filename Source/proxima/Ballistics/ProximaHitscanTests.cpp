@@ -144,6 +144,7 @@ bool FProximaHitscanTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Weapon cannot bind a second resolver"), SecondResolver->ConfigureHitscan(Weapon, RaidId, WeaponId,
         DefinitionId, 200.0f, 3.0f, ECC_Visibility, 16, true, true, ShotPolicy, TargetPolicy));
     Weapon->SetEligibilityValidator(FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; }));
+    TestTrue(TEXT("Durable ammo authority verified on server"), Weapon->SetDurableAmmoAuthorityVerifiedOnServer(true));
     TestTrue(TEXT("Weapon configured"), Weapon->ConfigureWeapon(RaidId, WeaponId, DefinitionId, 2, 2,
         1.0f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
 
@@ -296,6 +297,7 @@ bool FProximaHitscanPreconsumptionTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Shooter health initialized"), Health->InitializeHealth(10.0f));
         TestTrue(TEXT("Server shooter eligibility installed"), Shooter.Weapon->SetEligibilityValidator(
             FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; })));
+        TestTrue(TEXT("Shooter durable authority verified"), Shooter.Weapon->SetDurableAmmoAuthorityVerifiedOnServer(true));
         TestTrue(TEXT("Shooter weapon initialized"), Shooter.Weapon->ConfigureWeapon(RaidId, WeaponId, DefinitionId,
             2, 2, 1.0f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerTrace));
         return Shooter;
@@ -352,6 +354,7 @@ bool FProximaHitscanPreconsumptionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Projectile test health initialized"), ProjectileHealth->InitializeHealth(10.0f));
     TestTrue(TEXT("Projectile test eligibility installed"), ProjectileWeapon->SetEligibilityValidator(
         FProximaWeaponEligibilityCheck::CreateLambda([](const AActor*) { return true; })));
+    TestTrue(TEXT("Projectile weapon durable authority verified"), ProjectileWeapon->SetDurableAmmoAuthorityVerifiedOnServer(true));
     TestFalse(TEXT("Unsupported projectile configuration is rejected"), ProjectileWeapon->ConfigureWeapon(
         RaidId, WeaponId, DefinitionId, 2, 2, 1.0f, 1.0f, TEXT("TestAmmo"), EProximaBallisticPolicy::ServerProjectile));
     TestFalse(TEXT("Rejected configuration does not bind identities"), ProjectileWeapon->MatchesConfiguration(RaidId, WeaponId));

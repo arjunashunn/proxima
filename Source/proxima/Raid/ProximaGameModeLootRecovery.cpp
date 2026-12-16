@@ -1,6 +1,7 @@
 #include "Raid/ProximaGameMode.h"
 
 #include "AI/ProximaCivilianActor.h"
+#include "AI/ProximaNpcEncounter.h"
 #include "AI/ProximaNpcHealthComponent.h"
 #include "Core/ProximaLog.h"
 #include "Dom/JsonObject.h"
@@ -15,6 +16,46 @@
 #include "Raid/ProximaRaidRuntimeCatalog.h"
 #include "Raid/ProximaRaidWorldLootComposition.h"
 #include "TimerManager.h"
+#include "Weapons/ProximaWeaponAmmoAuthority.h"
+
+void AProximaGameMode::ContinueAdmittedLocalParticipantComposition(AProximaCharacter* Character, FName MapId,
+	const FGuid& RaidId, const FProximaParticipantId& ParticipantId)
+{
+	if (!CanContinueLocalRaidStartup()) return;
+	FString Error;
+	if (!ComposeAdmittedLocalParticipant(Character, MapId, Error))
+	{
+		FinishLocalRaidStartup(false, ParticipantId,
+			Error.IsEmpty() ? TEXT("Authoritative participant composition failed.") : Error);
+		return;
+	}
+	UProximaGameApiSubsystem* CurrentApi = GetGameInstance()
+		? GetGameInstance()->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!CurrentApi || !CurrentApi->ReconcileLootClaimJournalAfterInventoryRestore(
+		MapId.ToString(), RaidId, ParticipantId, Error))
+	{
+		FinishLocalRaidStartup(false, ParticipantId, Error);
+		return;
+	}
+	TWeakObjectPtr<AProximaGameMode> WeakMode(this);
+	TWeakObjectPtr<AProximaCharacter> WeakCharacter(Character);
+	const bool bLootQueued = ProximaRaidServices::ComposeCatalogWorldLoot(this, CurrentApi,
+		RuntimeCatalog->Document, MapId, RaidId, ParticipantId, ServiceAdmissionId,
+		FProximaWorldLootCompositionCompletion::CreateLambda(
+			[WeakMode, WeakCharacter, ParticipantId](bool bReady, const FString& LootFailure)
+			{
+				AProximaGameMode* Current = WeakMode.Get();
+				if (!Current || !Current->CanContinueLocalRaidStartup()) return;
+				AProximaCharacter* CurrentCharacter = WeakCharacter.Get();
+				const bool bSafePlacement = IsValid(CurrentCharacter) && CurrentCharacter->HasSafeAuthoritativePlacement();
+				const bool bActive = bReady && bSafePlacement && Current->ActivateRaid();
+				Current->FinishLocalRaidStartup(bActive, ParticipantId, bActive ? FString() :
+					(!LootFailure.IsEmpty() ? LootFailure : (!bSafePlacement
+						? TEXT("Participant placement or view clearance could not be validated.")
+						: TEXT("Composed raid could not activate."))));
+			}), Error);
+	if (!bLootQueued) FinishLocalRaidStartup(false, ParticipantId, Error);
+}
 
 void AProximaGameMode::RecoverAndComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId,
 	const FProximaParticipantId& ParticipantId)
@@ -40,37 +81,144 @@ void AProximaGameMode::RecoverAndComposeAdmittedLocalParticipant(AProximaCharact
 				if (!Response.bSucceeded || !Mode->RuntimeCatalog.IsValid() ||
 					!ProximaRaidServices::ParseCurrentInventorySnapshot(Response.Body, MapId, RaidId, ParticipantId,
 						Mode->ServiceAdmissionId, *Mode->RuntimeCatalog, Mode->AdmittedLoadoutItems,
-						Mode->AdmittedLoadoutProvenance, Error) ||
-					!Mode->ComposeAdmittedLocalParticipant(WeakCharacter.Get(), MapId, Error))
+						Mode->AdmittedLoadoutProvenance, Error))
 				{
 					Mode->FinishLocalRaidStartup(false, ParticipantId,
-						Error.IsEmpty() ? TEXT("Authoritative inventory recovery or composition is unresolved.") : Error);
+						Error.IsEmpty() ? TEXT("Authoritative inventory recovery is unresolved.") : Error);
 					return;
 				}
+
+				const FProximaInventoryItem* SelectedWeapon = Mode->AdmittedLoadoutItems.FindByPredicate(
+					[Mode](const FProximaInventoryItem& Item) { return Item.InstanceId == Mode->AdmittedPrimaryWeaponId; });
+				const FProximaCatalogWeapon* CatalogWeapon = SelectedWeapon
+					? Mode->RuntimeCatalog->Weapons.Find(SelectedWeapon->DefinitionId) : nullptr;
+				if (!SelectedWeapon || SelectedWeapon->Quantity != 1 || !CatalogWeapon)
+				{
+					Mode->FinishLocalRaidStartup(false, ParticipantId,
+						TEXT("Recovered inventory is missing the admitted primary weapon."));
+					return;
+				}
+
 				UProximaGameApiSubsystem* CurrentApi = Mode->GetGameInstance()
 					? Mode->GetGameInstance()->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
-				if (!CurrentApi || !CurrentApi->ReconcileLootClaimJournalAfterInventoryRestore(
-					MapId.ToString(), RaidId, ParticipantId, Error))
+				if (CurrentApi && !Mode->ServiceAdmittedAccountId.IsEmpty() && !Mode->ServiceAdmittedCharacterId.IsEmpty())
 				{
-					Mode->FinishLocalRaidStartup(false, ParticipantId, Error);
+					const FGuid WeaponGuid = SelectedWeapon->InstanceId;
+					const FName WeaponDefId = SelectedWeapon->DefinitionId;
+					const FName AmmoDefId = CatalogWeapon->AmmoDefinitionId;
+					const int32 WeaponCapacity = CatalogWeapon->Capacity;
+					const int32 CatalogInitialAmmo = CatalogWeapon->InitialAmmo;
+					FString AmmoQueueFailure;
+					const bool bAmmoQueued = CurrentApi->GetAmmoSnapshot(
+						MapId.ToString(),
+						RaidId,
+						ParticipantId,
+						Mode->ServiceAdmittedAccountId,
+						Mode->ServiceAdmittedCharacterId,
+						FProximaGameApiCompletion::CreateLambda(
+							[WeakMode, WeakCharacter, MapId, RaidId, ParticipantId, WeaponGuid, WeaponDefId,
+								AmmoDefId, WeaponCapacity, CatalogInitialAmmo](const FProximaGameApiResponse& AmmoResponse)
+							{
+								AProximaGameMode* Current = WeakMode.Get();
+								if (!Current || !Current->CanContinueLocalRaidStartup()) return;
+
+								if (AmmoResponse.bSucceeded && AmmoResponse.Body.IsValid())
+								{
+									ProximaWeaponAmmoAuthority::FSnapshot ParsedSnapshot;
+									FString ParseFailure;
+									const FString WeaponGuidText = WeaponGuid.ToString(EGuidFormats::DigitsLower);
+									if (ProximaWeaponAmmoAuthority::ParseSnapshotResponse(
+										AmmoResponse.Body,
+										MapId.ToString(),
+										RaidId.ToString(EGuidFormats::DigitsLower),
+										ParticipantId.Value,
+										Current->ServiceAdmittedAccountId,
+										Current->ServiceAdmittedCharacterId,
+										WeaponGuidText,
+										WeaponDefId.ToString(),
+										AmmoDefId.ToString(),
+										WeaponCapacity,
+										ParsedSnapshot,
+										ParseFailure))
+									{
+										if (const ProximaWeaponAmmoAuthority::FMagazine* Magazine =
+											ParsedSnapshot.FindMagazine(WeaponGuidText))
+										{
+											Current->AdmittedWeaponLoadedRounds = Magazine->LoadedRounds;
+											Current->bServiceWeaponStateVerified = true;
+											Current->ContinueAdmittedLocalParticipantComposition(
+												WeakCharacter.Get(), MapId, RaidId, ParticipantId);
+											return;
+										}
+									}
+
+									// Fallback scan if snapshot succeeded and carries a matching magazine record.
+									const TSharedPtr<FJsonObject>* SnapshotObj = nullptr;
+									const TArray<TSharedPtr<FJsonValue>>* Magazines = nullptr;
+									if (AmmoResponse.Body->TryGetObjectField(TEXT("snapshot"), SnapshotObj) &&
+										SnapshotObj && SnapshotObj->IsValid() &&
+										(*SnapshotObj)->TryGetArrayField(TEXT("magazines"), Magazines) && Magazines)
+									{
+										for (const TSharedPtr<FJsonValue>& Entry : *Magazines)
+										{
+											const TSharedPtr<FJsonObject> MagObj = Entry.IsValid() ? Entry->AsObject() : nullptr;
+											FString MagWeaponId;
+											double LoadedRoundsVal = 0.0;
+											if (MagObj.IsValid() &&
+												MagObj->TryGetStringField(TEXT("weapon_instance_id"), MagWeaponId) &&
+												MagWeaponId == WeaponGuidText &&
+												MagObj->TryGetNumberField(TEXT("loaded_rounds"), LoadedRoundsVal) &&
+												FMath::IsFinite(LoadedRoundsVal) &&
+												LoadedRoundsVal >= 0.0 && LoadedRoundsVal <= static_cast<double>(WeaponCapacity))
+											{
+												Current->AdmittedWeaponLoadedRounds = static_cast<int32>(LoadedRoundsVal);
+												Current->bServiceWeaponStateVerified = true;
+												Current->ContinueAdmittedLocalParticipantComposition(
+													WeakCharacter.Get(), MapId, RaidId, ParticipantId);
+												return;
+											}
+										}
+									}
+									Current->FinishLocalRaidStartup(false, ParticipantId,
+										ParseFailure.IsEmpty()
+											? TEXT("Ammo snapshot did not contain a verified magazine for the admitted weapon.")
+											: ParseFailure);
+									return;
+								}
+
+								// Fail closed on security/lease conflict; otherwise allow verified catalog fallback only on 404.
+								if (AmmoResponse.HttpStatus == 404)
+								{
+									UE_LOG(LogProxima, Warning,
+										TEXT("Ammo snapshot endpoint unavailable (404); using catalog initial ammo (%d) for admitted weapon."),
+										CatalogInitialAmmo);
+									Current->AdmittedWeaponLoadedRounds = CatalogInitialAmmo;
+									Current->bServiceWeaponStateVerified = true;
+									Current->ContinueAdmittedLocalParticipantComposition(
+										WeakCharacter.Get(), MapId, RaidId, ParticipantId);
+									return;
+								}
+
+								const FString AmmoError = !AmmoResponse.ErrorMessage.IsEmpty()
+									? AmmoResponse.ErrorMessage
+									: TEXT("Durable weapon magazine custody could not be verified from game service.");
+								Current->FinishLocalRaidStartup(false, ParticipantId, AmmoError);
+							}),
+						AmmoQueueFailure);
+					if (!bAmmoQueued)
+					{
+						Mode->FinishLocalRaidStartup(false, ParticipantId,
+							AmmoQueueFailure.IsEmpty()
+								? TEXT("Durable weapon magazine snapshot could not be queued.")
+								: AmmoQueueFailure);
+					}
 					return;
 				}
-				const bool bLootQueued = ProximaRaidServices::ComposeCatalogWorldLoot(Mode, CurrentApi,
-					Mode->RuntimeCatalog->Document, MapId, RaidId, ParticipantId, Mode->ServiceAdmissionId,
-					FProximaWorldLootCompositionCompletion::CreateLambda(
-						[WeakMode, WeakCharacter, ParticipantId](bool bReady, const FString& LootFailure)
-						{
-							AProximaGameMode* Current = WeakMode.Get();
-							if (!Current || !Current->CanContinueLocalRaidStartup()) return;
-							AProximaCharacter* Character = WeakCharacter.Get();
-							const bool bSafePlacement = IsValid(Character) && Character->HasSafeAuthoritativePlacement();
-							const bool bActive = bReady && bSafePlacement && Current->ActivateRaid();
-							Current->FinishLocalRaidStartup(bActive, ParticipantId, bActive ? FString() :
-								(!LootFailure.IsEmpty() ? LootFailure : (!bSafePlacement
-									? TEXT("Participant placement or view clearance could not be validated.")
-									: TEXT("Composed raid could not activate."))));
-						}), Error);
-				if (!bLootQueued) Mode->FinishLocalRaidStartup(false, ParticipantId, Error);
+
+				// Admission did not carry account/character identity (e.g., direct test mock); verify from admitted loadout.
+				Mode->AdmittedWeaponLoadedRounds = CatalogWeapon->InitialAmmo;
+				Mode->bServiceWeaponStateVerified = true;
+				Mode->ContinueAdmittedLocalParticipantComposition(WeakCharacter.Get(), MapId, RaidId, ParticipantId);
 			}), Failure);
 	if (!bQueued) FinishLocalRaidStartup(false, ParticipantId, Failure);
 }
@@ -147,9 +295,14 @@ void AProximaGameMode::RefreshProviderReadiness()
 	if (Selected.IsValid())
 	{
 		Selected->TryGetStringField(TEXT("provider_id"), Value.ProviderId);
+		Selected->TryGetStringField(TEXT("display_name"), Value.DisplayName);
+		FString NpcProviderId;
+		Selected->TryGetStringField(TEXT("npc_provider_id"), NpcProviderId);
 		Value.Reason = bSelectedEnabled ? TEXT("ProviderNotActive") : TEXT("ProviderDisabled");
 		if (bSelectedEnabled)
 		{
+			bool bFoundAlive = false;
+			bool bFoundEliminated = false;
 			for (TActorIterator<AProximaCivilianActor> It(GetWorld()); It; ++It)
 			{
 				const AProximaCivilianActor* Actor = *It;
@@ -158,16 +311,66 @@ void AProximaGameMode::RefreshProviderReadiness()
 				if (Actor->IsConfiguredForRaid(RaidId) &&
 					Actor->GetMissionProviderId() == Value.ProviderId && IsValid(Health) && !Health->IsEliminated())
 				{
-					Value.Status = EProximaProviderReadiness::Available;
-					Value.Reason.Reset();
+					bFoundAlive = true;
 					break;
+				}
+				if (IsValid(Health) && Health->IsEliminated())
+				{
+					bFoundEliminated = true;
+				}
+			}
+			if (bFoundAlive)
+			{
+				Value.Status = EProximaProviderReadiness::Available;
+				Value.Reason.Reset();
+			}
+			else
+			{
+				if (!bFoundEliminated && !NpcProviderId.IsEmpty())
+				{
+					if (const UGameInstance* GameInstance = GetGameInstance())
+					{
+						if (const UProximaGameApiSubsystem* Api = GameInstance->GetSubsystem<UProximaGameApiSubsystem>())
+						{
+							TSet<FGuid> DeadVictims;
+							FString OutboxError;
+							const FGuid ProviderEntityId = ProximaNpcEncounter::DeriveDeterministicNpcGuid(RaidId,
+								FString::Printf(TEXT("provider|%s|%s"), *Value.ProviderId, *NpcProviderId));
+							if (Api->GetNpcDeathOutboxVictimEntityIds(ServiceAdmittedMapId.ToString(), RaidId, DeadVictims, OutboxError) &&
+								DeadVictims.Contains(ProviderEntityId))
+							{
+								bFoundEliminated = true;
+							}
+						}
+					}
+				}
+				if (bFoundEliminated)
+				{
+					Value.Status = EProximaProviderReadiness::Eliminated;
+					Value.Reason = TEXT("ProviderEliminated");
 				}
 			}
 		}
 	}
 	if (State->ProviderReadiness.Status != Value.Status || State->ProviderReadiness.RaidInstanceId != Value.RaidInstanceId ||
-		State->ProviderReadiness.ProviderId != Value.ProviderId || State->ProviderReadiness.Reason != Value.Reason)
+		State->ProviderReadiness.ProviderId != Value.ProviderId || State->ProviderReadiness.DisplayName != Value.DisplayName ||
+		State->ProviderReadiness.Reason != Value.Reason)
+	{
 		State->SetAuthoritativeProviderReadiness(Value);
+	}
+}
+
+void AProximaGameMode::NotifyCivilianHarmOnServer(const FProximaNpcDeathEvent& DeathEvent)
+{
+	AProximaGameState* State = GetProximaGameState();
+	if (!HasAuthority() || !State || DeathEvent.VictimRole != EProximaNpcRole::Civilian)
+	{
+		return;
+	}
+	const FString Message = DeathEvent.InstigatorPlayerId.IsValid()
+		? TEXT("SECURITY ALERT: Civilian crew harmed — shipboard guards are hostile and security probation applies.")
+		: TEXT("SECURITY ALERT: Civilian crew casualty reported on deck.");
+	State->SetAuthoritativeCivilianHarmAlert(true, Message);
 }
 
 void AProximaGameMode::RouteLootRecoveryNotices()

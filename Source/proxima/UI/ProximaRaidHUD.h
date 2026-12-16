@@ -25,6 +25,13 @@ class UProximaWeaponComponent;
 class UProximaSocialSubsystem;
 class UTexture;
 
+enum class EProximaShipboardNpcStatus : uint8
+{
+	Unknown,
+	OnStation,
+	Eliminated
+};
+
 // A local presentation snapshot, never a source of gameplay decisions.
 struct PROXIMA_API FProximaRaidHUDStatus
 {
@@ -34,6 +41,7 @@ struct PROXIMA_API FProximaRaidHUDStatus
 	EProximaExtractionState ExtractionState = EProximaExtractionState::Inactive;
 	bool bHasHealth = false;
 	float Health = 0.0f;
+	float MaxHealth = 100.0f;
 	bool bEliminated = false;
 	bool bLocalViewUnavailable = false;
 	bool bHasUnresolvedReload = false;
@@ -53,6 +61,8 @@ struct PROXIMA_API FProximaRaidHUDStatus
 	static FString FormatStance(uint8 Stance, bool bPredicted);
 	static FString WeaponActionText(FName Result);
 	static FString ProviderReadinessText(const AProximaGameState* State);
+	static EProximaShipboardNpcStatus QueryShipboardNpcStatus(const UWorld* World, const FString& ExpectedProviderId = FString());
+	static FString ShipboardNpcStatusText(EProximaShipboardNpcStatus Status);
 };
 
 UCLASS()
@@ -87,6 +97,13 @@ public:
 	void MoveLootRecoveryPage(int32 Direction);
 	void RequestSelectedLootTake();
 
+	void TogglePauseMenu();
+	void ClosePauseMenu();
+	bool IsPauseMenuOpen() const { return bPauseMenuOpen; }
+	void MovePauseMenu(int32 Direction);
+	void AcceptPauseMenuSelection();
+	void HandlePauseMenuClick();
+
 private:
 	friend class UProximaGraphicsSettingsMenu;
 	friend class FProximaRaidHUDThreatTest;
@@ -113,6 +130,8 @@ private:
 	FProximaSocialView SocialView;
 	TWeakObjectPtr<UProximaSocialSubsystem> SocialViewOwner;
 	bool bFrontendPreviousMouseCursor = false;
+	bool bDraggingCharacterPreview = false;
+	float LastPreviewDragMouseX = 0.0f;
 	TWeakObjectPtr<UProximaThreatWarningComponent> BoundThreatWarning;
 	bool bThreatWarningActive = false;
 	TWeakObjectPtr<UProximaInteractionComponent> BoundInteraction;
@@ -137,6 +156,24 @@ private:
 	FGuid MissionProviderSessionId;
 	FString ExpectedMissionProviderId;
 
+	// Raid-scoped UI presentation state (reset on world/raid change).
+	TWeakObjectPtr<UWorld> TrackedRaidWorld;
+	FString TrackedRaidInstanceId;
+	bool bCivilianEliminatedThisRaid = false;
+	float CrosshairFireImpulse = 0.0f;
+	float HitConfirmTimer = 0.0f;
+	float ReloadElapsedSeconds = 0.0f;
+	bool bWasWeaponReloading = false;
+	bool bPauseMenuOpen = false;
+	bool bPauseMenuShowControls = false;
+	bool bPauseReturnConfirm = false;
+	bool bPausePreviousMouseCursor = false;
+	int32 PauseMenuSelectedOption = 0;
+	FString PauseMenuFeedback;
+	TArray<FBox2D> PauseMenuButtonBounds;
+	FVector2D PauseMenuCanvasSize = FVector2D::ZeroVector;
+	int32 AppliedMouseSensitivityPercent = INDEX_NONE;
+
 	UProximaThreatWarningComponent* GetLocalThreatWarning() const;
 	void RefreshThreatWarningBinding();
 	void ClearThreatWarningBinding();
@@ -146,9 +183,15 @@ private:
 	UProximaWeaponComponent* GetLocalWeapon() const;
 	void RefreshWeaponBinding();
 	void ClearWeaponBinding();
+	void RefreshRaidScopedStatus(float DeltaSeconds);
+	void ApplySavedMouseSensitivity();
 	bool DispatchLootTake(int32 ItemIndex, FGuid OperationId);
 	bool RetryPendingLootTake();
 	void DrawLootView(UCanvas& InCanvas);
+	void DrawTacticalRaidHud(UCanvas& InCanvas, const FProximaRaidHUDStatus& Status);
+	void DrawCrosshair(UCanvas& InCanvas, const FProximaRaidHUDStatus& Status);
+	void DrawPauseMenu(UCanvas& InCanvas);
+	void DrawLoadingFallbackBanner(UCanvas& InCanvas);
 	void DrawPrimaryMenu();
 	void RefreshPrimaryMenuInput();
 	void RemovePrimaryMenuInput();
@@ -162,6 +205,7 @@ private:
 	void RequestFrontendData();
 	void RequestFrontendCatalog();
 	void RequestFrontendSecurityStatus();
+	void RequestFrontendDeployMissions();
 	bool IsSocialContext() const;
 	UProximaSocialSubsystem* GetLocalSocialSubsystem() const;
 	UProximaSocialSubsystem* SynchronizeSocialSession();
@@ -184,6 +228,11 @@ private:
 	void PrimaryMenuClearSlot();
 	void PrimaryMenuRefresh();
 	void PrimaryMenuPointerClick();
+	void PrimaryMenuPointerRelease();
+	void PrimaryMenuRotatePreviewLeft();
+	void PrimaryMenuRotatePreviewRight();
+	void PrimaryMenuInteractKey();
+	void UpdatePreviewPointerDrag();
 	void HandleFrontendTravelFailure(UWorld* FailedWorld, ETravelFailure::Type FailureType, const FString& Error);
 	void HandleFrontendNetworkFailure(UWorld* FailedWorld, UNetDriver* FailedDriver,
 		ENetworkFailure::Type FailureType, const FString& Error);
@@ -202,6 +251,8 @@ protected:
 	bool IsMissionProviderOverlayOpen() const { return bMissionProviderOverlayOpen; }
 	virtual bool IsPrimaryMenuContext() const { return bMissionProviderOverlayOpen; }
 	virtual UTexture* GetFrontendPreviewTexture(const FString& AccountId) const { return nullptr; }
+	virtual void EnsureFrontendCharacterPreview(const FString& AccountId) {}
+	virtual void RotateFrontendCharacterPreview(float DeltaDegrees) {}
 
 	UFUNCTION()
 	void HandleThreatWarningChanged(bool bActive);

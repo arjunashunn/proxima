@@ -151,15 +151,6 @@ FProximaSocialResult FProximaSocialProtocol::ParseResponse(int32 Status, const F
 		Result.ErrorCode = TEXT("UNAUTHENTICATED");
 		return Result;
 	}
-
-	bool FProximaSocialProtocol::IsDefinitiveFirstDenial(bool bOriginalAttempt, const FProximaSocialResult& Result)
-	{
-		return bOriginalAttempt && Result.HttpStatus >= 400 && Result.HttpStatus < 500 &&
-			(Result.ErrorCode == TEXT("UNAUTHENTICATED") || Result.ErrorCode == TEXT("FORBIDDEN") ||
-			 Result.ErrorCode == TEXT("NOT_FOUND_OR_HIDDEN") || Result.ErrorCode == TEXT("INVALID_ARGUMENT") ||
-			 Result.ErrorCode == TEXT("CONFLICT") || Result.ErrorCode == TEXT("INVALID_STATE") ||
-			 Result.ErrorCode == TEXT("OWNER_MUST_TRANSFER_OR_DISBAND"));
-	}
 	TSharedPtr<FJsonObject> Body;
 	bool bOk = false;
 	if (Json.Len() > 131072 || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Body) ||
@@ -178,7 +169,7 @@ FProximaSocialResult FProximaSocialProtocol::ParseResponse(int32 Status, const F
 	}
 	const TSharedPtr<FJsonObject>* Error = nullptr;
 	FString Code;
-	if (!bOk && Body->TryGetObjectField(TEXT("error"), Error) && Error && (*Error)->IsValid() &&
+	if (!bOk && Body->TryGetObjectField(TEXT("error"), Error) && Error && Error->IsValid() &&
 		(*Error)->TryGetStringField(TEXT("code"), Code))
 	{
 		// Never pass arbitrary server text, block state, or unbounded FNames to the UI.
@@ -191,4 +182,13 @@ FProximaSocialResult FProximaSocialProtocol::ParseResponse(int32 Status, const F
 		else if (Code == TEXT("OWNER_MUST_TRANSFER_OR_DISBAND")) { Result.ErrorCode = TEXT("OWNER_MUST_TRANSFER_OR_DISBAND"); }
 	}
 	return Result;
+}
+
+bool FProximaSocialProtocol::IsDefinitiveFirstDenial(bool bOriginalAttempt, const FProximaSocialResult& Result)
+{
+	return bOriginalAttempt && Result.HttpStatus >= 400 && Result.HttpStatus < 500 &&
+		(Result.ErrorCode == TEXT("UNAUTHENTICATED") || Result.ErrorCode == TEXT("FORBIDDEN") ||
+		 Result.ErrorCode == TEXT("NOT_FOUND_OR_HIDDEN") || Result.ErrorCode == TEXT("INVALID_ARGUMENT") ||
+		 Result.ErrorCode == TEXT("CONFLICT") || Result.ErrorCode == TEXT("INVALID_STATE") ||
+		 Result.ErrorCode == TEXT("OWNER_MUST_TRANSFER_OR_DISBAND"));
 }

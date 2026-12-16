@@ -148,8 +148,8 @@ public sealed class ProximaLocalSession : IDisposable
     public Process Start(string executable, string[] arguments, string directory, string stdout, string stderr, int scope) {
         if (job == IntPtr.Zero) throw new ObjectDisposedException("ProximaLocalSession");
         if (scope < 0 || scope > 2) throw new ArgumentOutOfRangeException("scope");
-        bool redirect = stdout != null && stderr != null;
-        if ((stdout == null) != (stderr == null)) throw new ArgumentException("Both log paths are required.");
+        bool redirect = !string.IsNullOrEmpty(stdout) && !string.IsNullOrEmpty(stderr);
+        if (string.IsNullOrEmpty(stdout) != string.IsNullOrEmpty(stderr)) throw new ArgumentException("Both log paths are required.");
         var startup = new StartupInfo();
         startup.Size = Marshal.SizeOf(typeof(StartupInfo));
         var security = new SecurityAttributes { Length = Marshal.SizeOf(typeof(SecurityAttributes)), InheritHandle = true };
@@ -182,6 +182,10 @@ public sealed class ProximaLocalSession : IDisposable
             if (scope == 1 && !AssignProcessToJobObject(serviceJob, info.Process))
                 throw Error("Cannot assign suspended process to the service process-tree job.");
             var process = Process.GetProcessById((int)info.ProcessId);
+            // Open and pin the managed SafeProcessHandle before resuming so WaitForExit/ExitCode work reliably.
+            IntPtr pinnedHandle = process.Handle;
+            if (pinnedHandle == IntPtr.Zero)
+                throw Error("Cannot open managed handle for local-session process.");
             if (ResumeThread(info.Thread) == UInt32.MaxValue)
                 throw Error("Cannot resume local-session process.");
             resumed = true;

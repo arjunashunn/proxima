@@ -169,10 +169,13 @@ private:
 	bool ComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId, FString& OutFailure);
 	void RecoverAndComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId,
 		const FProximaParticipantId& ParticipantId);
+	void ContinueAdmittedLocalParticipantComposition(AProximaCharacter* Character, FName MapId,
+		const FGuid& RaidId, const FProximaParticipantId& ParticipantId);
 	void FinishLocalRaidStartup(bool bSucceeded, const FProximaParticipantId& ParticipantId,
 		const FString& Failure);
 	void RouteLootRecoveryNotices();
 	void RefreshProviderReadiness();
+	void NotifyCivilianHarmOnServer(const FProximaNpcDeathEvent& DeathEvent);
 	void RetryLiveLootClaimRecovery();
 	void RetryAppliedLootReconciliation();
 	void ScheduleNpcDeathRetry(const FProximaNpcDeathEvent& DeathEvent);
@@ -219,6 +222,9 @@ private:
 	FProximaParticipantId ServiceAdmittedParticipantId;
 	FName ServiceAdmittedMapId = NAME_None;
 	FString ServiceAdmissionId;
+	FString ServiceAdmittedAccountId;
+	FString ServiceAdmittedCharacterId;
+	int32 AdmittedWeaponLoadedRounds = -1;
 	bool bServiceAdmissionConfirmed = false;
 	bool bServiceAdmissionResumed = false;
 	bool bServiceWeaponStateVerified = false;

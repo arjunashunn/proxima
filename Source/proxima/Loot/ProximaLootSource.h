@@ -8,6 +8,7 @@
 
 class APawn;
 class USphereComponent;
+class UStaticMeshComponent;
 class UProximaInteractionComponent;
 class AProximaLootSource;
 
@@ -51,6 +52,7 @@ class PROXIMA_API AProximaLootSource : public AActor
 public:
 	AProximaLootSource();
 
+	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// Server-authored placement and a synchronous, side-effect-free approved access policy are required.
@@ -80,7 +82,7 @@ private:
 	bool IsParticipantAllowed(const APawn* Participant) const;
 	bool SearchOnServer(APawn* Participant, UProximaInteractionComponent* Interaction, const FGuid& SessionId,
 		TArray<FProximaLootViewItem>& OutItems, FGuid& OutSnapshotId);
-	bool IsBrowseSnapshotCurrent(APawn* Participant, UProximaInteractionComponent* Interaction,
+	bool IsBrowseSnapshotCurrent(const APawn* Participant, UProximaInteractionComponent* Interaction,
 		const FGuid& SessionId, const FGuid& SnapshotId) const;
 	void ForgetBrowseSnapshot(APawn* Participant, UProximaInteractionComponent* Interaction, const FGuid& SessionId);
 	bool InitializeCorpseLootFromReceiptOnServer(const FProximaLootCustodyCommitReceipt& Receipt,
@@ -105,6 +107,11 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Loot")
 	TObjectPtr<USphereComponent> LootCollision;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UStaticMeshComponent> LootMesh;
+
+	void EnsureLootCrateMeshLoaded();
 
 	FProximaLootAccessValidator AccessValidator;
 	FGuid LootEventId;

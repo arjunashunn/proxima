@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Combat/ProximaCombatEvent.h"
+#include "Containers/Ticker.h"
 #include "Core/ProximaTypes.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Inventory/ProximaInventoryComponent.h"
@@ -50,6 +51,22 @@ struct PROXIMA_API FProximaGameApiLoadoutSlot
 	FGuid InstanceId;
 };
 
+struct PROXIMA_API FProximaSecurityProbationState
+{
+	bool bActive = false;
+	FString Status;
+	FString ConsequenceId;
+	FString Effect;
+	FString RecoveryRequirement;
+};
+
+struct PROXIMA_API FProximaMissionAvailability
+{
+	FString MissionId;
+	bool bAvailable = true;
+	FString UnavailableReason;
+};
+
 DECLARE_DELEGATE_OneParam(FProximaGameApiCompletion, const FProximaGameApiResponse&);
 
 UCLASS()
@@ -87,6 +104,12 @@ public:
 		FString& OutFailureReason);
 	bool GetMissionProviderViews(FProximaGameApiCompletion Completion, FString& OutFailureReason);
 	bool GetProfileSecurityIncidents(FProximaGameApiCompletion Completion, FString& OutFailureReason);
+	static bool TryDecodeSecurityProbation(
+		const TSharedPtr<FJsonObject>& Body,
+		FProximaSecurityProbationState& OutState);
+	static bool TryDecodeMissionAvailability(
+		const TSharedPtr<FJsonObject>& MissionObject,
+		FProximaMissionAvailability& OutAvailability);
 	bool AcceptMission(
 		const FString& MissionId,
 		const FString& ExpectedAccountId,
@@ -153,6 +176,8 @@ public:
 		FString& OutFailureReason);
 	bool GetNpcDeathOutboxEvents(const FString& RaidId, const FGuid& RaidInstanceId,
 		TArray<FGuid>& OutEventIds, FString& OutFailureReason) const;
+	bool GetNpcDeathOutboxVictimEntityIds(const FString& RaidId, const FGuid& RaidInstanceId,
+		TSet<FGuid>& OutVictimEntityIds, FString& OutFailureReason) const;
 	bool RetryNpcDeathOutbox(const FString& RaidId, const FGuid& RaidInstanceId, const FGuid& EventId,
 		FProximaGameApiCompletion Completion, FString& OutFailureReason);
 	bool IsNpcDeathRequestInFlight(const FGuid& EventId) const { return InFlightNpcDeaths.Contains(EventId); }
@@ -323,7 +348,7 @@ private:
 	TMap<FString, TMap<FString, FString>> MissionAcceptIdempotencyKeysByAccount;
 	bool bMissionAcceptanceJournalHealthy = true;
 	FDelegateHandle TravelFailureHandle;
-	FDelegateHandle RaidLossRetryTicker;
+	FTSTicker::FDelegateHandle RaidLossRetryTicker;
 	TSet<FString> InFlightRaidLosses;
 	TSet<FGuid> InFlightNpcDeaths;
 };

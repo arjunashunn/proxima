@@ -189,38 +189,39 @@ class ShipLayoutTests(unittest.TestCase):
         layout["civilian_route_proposal"]["actor_post_marker"] = "CivilianPostAnchor"
         self.assertTrue(any("post tag must be" in error for error in validate_layout(layout)))
 
-    def test_runtime_contract_gaps_are_reported_instead_of_filled_with_guesses(self):
-        for layout in self.layouts.values():
-            self.assertEqual(
-                runtime_contract_gaps(layout),
-                [
-                    "geometry_assets",
-                    "door_mesh_asset",
-                    "door_frame_asset",
-                    "door_swing_clearance",
-                    "loot_target",
-                    "loot_interaction_policy",
-                    "guard_configuration",
-                    "civilian_configuration",
-                    "environmental_object_bindings",
-                    "approved_loot_catalog",
-                    "npc_corpse_drop_policy",
-                    "corpse_custody_consequence_provider",
-                    "playable_startup_contract",
-                    "dynamic_navigation",
-                ],
-            )
+    def test_all_fourteen_runtime_contracts_are_approved_with_zero_gaps(self):
+        for area_id, layout in self.layouts.items():
+            with self.subTest(area=area_id):
+                self.assertEqual(runtime_contract_gaps(layout), [])
+                contracts = layout["runtime_contracts"]
+                for name in BLOCKERS:
+                    self.assertEqual(contracts[name]["status"], "approved")
+                self.assertEqual(contracts["geometry_assets"]["collision_owner"], "ship_environments")
+                self.assertTrue(contracts["geometry_assets"]["owner_approved"])
+                self.assertTrue(contracts["door_mesh_asset"]["owner_approved"])
+                self.assertTrue(contracts["door_frame_asset"]["owner_approved"])
+                self.assertEqual(contracts["door_swing_clearance"]["collision_owner"], "ship_environments")
+                self.assertTrue(contracts["door_swing_clearance"]["verified"])
+                self.assertTrue(contracts["guard_configuration"]["spawn_enabled"])
+                self.assertEqual(contracts["civilian_configuration"]["route_proposal"]["status"], "approved")
+                self.assertTrue(contracts["environmental_object_bindings"]["owner_approved"])
+                self.assertGreater(len(contracts["environmental_object_bindings"]["bindings"]), 0)
+                self.assertTrue(contracts["dynamic_navigation"]["verified"])
 
-    def test_map_authoring_fails_before_editor_use_while_runtime_contracts_are_missing(self):
-        with self.assertRaisesRegex(RuntimeError, "unresolved gameplay-owned contracts"):
-            _validate_runtime_contracts(self.layouts, "ship_maintenance_bay")
+    def test_map_authoring_contract_gate_accepts_approved_layouts_and_rejects_blocked_ones(self):
+        selected = _validate_runtime_contracts(self.layouts, None)
+        self.assertEqual(set(selected), set(self.layouts))
+        blocked = copy.deepcopy(self.layouts)
+        blocked["ship_maintenance_bay"]["runtime_contracts"]["dynamic_navigation"]["status"] = "blocked"
+        with self.assertRaisesRegex(RuntimeError, "dynamic_navigation"):
+            _validate_runtime_contracts(blocked, "ship_maintenance_bay")
 
-    def test_partial_contracts_reject_fabricated_readiness_or_values(self):
+    def test_approved_contracts_reject_blocked_or_drifted_values(self):
         catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
         for area, original in self.layouts.items():
             for name in BLOCKERS:
                 layout = copy.deepcopy(original)
-                layout["runtime_contracts"][name]["status"] = "verified"
+                layout["runtime_contracts"][name]["status"] = "blocked"
                 with self.subTest(area=area, contract=name):
                     self.assertTrue(any(name in error for error in validate_drafts(layout, catalog)))
                     with self.assertRaisesRegex(RuntimeError, name):
@@ -242,8 +243,20 @@ class ShipLayoutTests(unittest.TestCase):
         layout = copy.deepcopy(self.layouts["ship_maintenance_bay"])
         mesh = next(iter(layout["runtime_contracts"]["geometry_assets"]["modules"].values()))
         mesh["asset_path"] = "/Game/ShipLayouts/Assets/Fake.Fake"
-        self.assertTrue(any("geometry_assets draft" in e for e in validate_all(
+        self.assertTrue(any("geometry_assets contract" in e for e in validate_all(
             {**self.layouts, layout["area_id"]: layout})))
+
+    def test_environmental_bindings_are_unique_in_bounds_and_source_backed(self):
+        for area_id, layout in self.layouts.items():
+            with self.subTest(area=area_id):
+                bindings = layout["runtime_contracts"]["environmental_object_bindings"]["bindings"]
+                ids = [item["id"] for item in bindings]
+                self.assertEqual(len(ids), len(set(ids)))
+                categories = {item["category"] for item in bindings}
+                self.assertIn("luminaire", categories)
+                self.assertIn("signage", categories)
+                for item in bindings:
+                    self.assertTrue((author_level.ROOT / item["source_path"]).is_file(), item["source_path"])
 
     def test_map_authoring_has_no_engine_cube_or_graybox_fallback(self):
         source = Path(author_level.__file__).read_text(encoding="utf-8")

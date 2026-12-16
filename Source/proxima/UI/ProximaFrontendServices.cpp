@@ -3,6 +3,7 @@
 #include "Core/ProximaGameApiSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
+#include "Raid/ProximaRaidMapCatalog.h"
 
 void AProximaRaidHUD::ClearFrontendData()
 {
@@ -28,7 +29,7 @@ void AProximaRaidHUD::RequestFrontendRaidMaps()
 		Frontend.PrimaryMenuFeedback = TEXT("Game service unavailable; Enter retries the raid catalog.");
 		return;
 	}
-	Frontend.BeginRequest(TEXT("Checking your authenticated profile before loading ship destinations."));
+	Frontend.BeginRequest(TEXT("Checking authenticated profile and shipboard sector destinations..."));
 	const uint64 Generation = Frontend.FrontendRequestGeneration;
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
@@ -41,10 +42,10 @@ void AProximaRaidHUD::RequestFrontendRaidMaps()
 			{
 				return;
 			}
+			HUD->Frontend.bFrontendRequestPending = false;
 			FProximaFrontendProfile Profile;
 			if (!ProfileResponse.bSucceeded || !Profile.Read(ProfileResponse.Body))
 			{
-				HUD->Frontend.bFrontendRequestPending = false;
 				HUD->Frontend.PrimaryMenuFeedback = ProfileResponse.bSucceeded
 					? TEXT("Authenticated profile is invalid; raid destinations unavailable. Enter retries.")
 					: FString::Printf(TEXT("Profile unavailable: %s. Enter retries."),
@@ -55,52 +56,77 @@ void AProximaRaidHUD::RequestFrontendRaidMaps()
 			HUD->Frontend.ConfirmedSlots = Profile.Slots;
 			HUD->Frontend.bFrontendDataAvailable = true;
 			HUD->Frontend.CatalogStatus = TEXT("Item names unavailable; showing IDs.");
-			FProximaFrontendProfile Binding;
-			Binding.AccountId = Profile.AccountId;
-			Binding.CatalogId = Profile.CatalogId;
-			Binding.CatalogVersion = Profile.CatalogVersion;
-			UGameInstance* CurrentGameInstance = HUD->GetGameInstance();
-			UProximaGameApiSubsystem* CurrentApi = CurrentGameInstance
-				? CurrentGameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
-			if (!CurrentApi)
+
+			// Populate vetted native shipboard sectors bound to the authenticated shipboard catalog.
+			if (Profile.CatalogId == TEXT("proxima.shipboard.first_playable") &&
+				Profile.CatalogVersion == TEXT("1.0.0"))
 			{
-				HUD->Frontend.HandleDispatchFailure(false, Generation, TEXT("Game service unavailable; Enter retries the raid catalog."));
-				return;
-			}
-			HUD->Frontend.BeginRequest(TEXT("Profile received; requesting the authenticated raid catalog."));
-			const uint64 MapGeneration = HUD->Frontend.FrontendRequestGeneration;
-			FString MapFailure;
-			const bool bMapsQueued = CurrentApi->GetRaidMapChoices(FProximaGameApiCompletion::CreateLambda(
-				[WeakHud, MapGeneration, Binding](const FProximaGameApiResponse& MapResponse)
+				FProximaFrontendRaidMapChoices Choices;
+				Choices.AccountId = Profile.AccountId;
+				Choices.CatalogId = Profile.CatalogId;
+				Choices.CatalogVersion = Profile.CatalogVersion;
+				for (const FProximaRaidMapOption& Option : UProximaRaidMapCatalog::GetRaidMapOptions())
 				{
-					AProximaRaidHUD* CurrentHUD = WeakHud.Get();
-					if (!CurrentHUD || !CurrentHUD->Frontend.IsCurrentRequest(MapGeneration, CurrentHUD->IsPrimaryMenuContext()) ||
-						CurrentHUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::RaidSelection)
-					{
-						return;
-					}
-					CurrentHUD->Frontend.bFrontendRequestPending = false;
-					FProximaFrontendRaidMapChoices Choices;
-					if (!MapResponse.bSucceeded || !Choices.Read(MapResponse.Body, Binding))
-					{
-						CurrentHUD->Frontend.PrimaryMenuFeedback = MapResponse.bSucceeded
-							? TEXT("Raid catalog identity or map list is invalid; Enter retries.")
-							: FString::Printf(TEXT("Raid catalog unavailable: %s. Enter retries."),
-								MapResponse.ErrorMessage.IsEmpty() ? TEXT("service request failed") : *MapResponse.ErrorMessage.Left(160));
-						return;
-					}
-					CurrentHUD->Frontend.FrontendRaidMaps = MoveTemp(Choices);
-					CurrentHUD->Frontend.bFrontendRaidMapsAvailable = true;
-					CurrentHUD->Frontend.PrimaryMenuState.SelectedOption = 0;
-					CurrentHUD->Frontend.PrimaryMenuFeedback =
-						TEXT("Authenticated catalog loaded. Admission and map availability are checked separately.");
-				}), MapFailure);
-			HUD->Frontend.HandleDispatchFailure(bMapsQueued, MapGeneration,
-				FString::Printf(TEXT("%s Enter retries the raid catalog."), *MapFailure.Left(160)));
+					FProximaFrontendRaidMapChoice Choice;
+					Choice.MapId = Option.MapId;
+					Choice.DisplayName = Option.DisplayName.ToString();
+					Choices.Maps.Add(MoveTemp(Choice));
+				}
+				HUD->Frontend.FrontendRaidMaps = MoveTemp(Choices);
+				HUD->Frontend.bFrontendRaidMapsAvailable = !HUD->Frontend.FrontendRaidMaps.Maps.IsEmpty();
+				HUD->Frontend.PrimaryMenuState.SelectedOption = 0;
+				HUD->Frontend.PrimaryMenuFeedback =
+					TEXT("Authenticated profile & 3 shipboard sectors ready. Select a sector to deploy.");
+			}
+			else
+			{
+				HUD->Frontend.PrimaryMenuFeedback = TEXT("Profile catalog identity does not match approved shipboard sectors; Enter retries.");
+			}
+
 			HUD->RequestFrontendCatalog();
+			HUD->RequestFrontendDeployMissions();
 		}), Failure);
 	Frontend.HandleDispatchFailure(bQueued, Generation,
 		FString::Printf(TEXT("%s Enter retries the raid catalog."), *Failure.Left(160)));
+}
+
+void AProximaRaidHUD::RequestFrontendDeployMissions()
+{
+	if (Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::RaidSelection ||
+		!Frontend.bFrontendDataAvailable || Frontend.FrontendProfile.AccountId.IsEmpty())
+	{
+		return;
+	}
+	UGameInstance* GameInstance = GetGameInstance();
+	UProximaGameApiSubsystem* Api = GameInstance ? GameInstance->GetSubsystem<UProximaGameApiSubsystem>() : nullptr;
+	if (!Api)
+	{
+		return;
+	}
+	const FString AccountId = Frontend.FrontendProfile.AccountId;
+	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
+	FString Failure;
+	Api->GetMissionProviderViews(FProximaGameApiCompletion::CreateLambda(
+		[WeakHud, AccountId](const FProximaGameApiResponse& Response)
+		{
+			AProximaRaidHUD* HUD = WeakHud.Get();
+			if (!HUD || !HUD->IsPrimaryMenuContext() ||
+				HUD->Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::RaidSelection ||
+				!HUD->Frontend.bFrontendDataAvailable || HUD->Frontend.FrontendProfile.AccountId != AccountId)
+			{
+				return;
+			}
+			FProximaFrontendMissions Parsed;
+			if (Response.bSucceeded && Parsed.Read(Response.Body) && Parsed.AccountId == AccountId)
+			{
+				HUD->Frontend.FrontendMissions = MoveTemp(Parsed);
+				if (HUD->Frontend.FrontendMissions.bHasSecurityProbation)
+				{
+					HUD->Frontend.SecurityStatus = HUD->Frontend.FrontendMissions.EmbeddedSecurityStatus;
+				}
+				HUD->FrontendLayout.Reset();
+			}
+		}), Failure);
 }
 
 void AProximaRaidHUD::RequestFrontendData()
@@ -181,6 +207,7 @@ void AProximaRaidHUD::HandleFrontendDataResponse(
 	Frontend.ApplyDataResponse(Response, bProfile, bPreserveEditsOnFailure);
 	if (bProfile && Response.bSucceeded && Frontend.bFrontendDataAvailable)
 	{
+		EnsureFrontendCharacterPreview(Frontend.FrontendProfile.AccountId);
 		RequestFrontendCatalog();
 	}
 	if (!bProfile && Response.bSucceeded && Frontend.bFrontendDataAvailable)
@@ -414,9 +441,9 @@ void AProximaRaidHUD::AcceptFrontendMission()
 	{
 		Frontend.PendingMissionRetry.Reset();
 	}
-	Frontend.HandleDispatchFailure(bQueued, Generation, FString::Printf(
-		bRetry ? TEXT("%s Delete / West retries the original request.") : TEXT("%s Enter retries."),
-		*Failure.Left(160)));
+	Frontend.HandleDispatchFailure(bQueued, Generation, bRetry
+		? FString::Printf(TEXT("%s Delete / West retries the original request."), *Failure.Left(160))
+		: FString::Printf(TEXT("%s Enter retries."), *Failure.Left(160)));
 }
 
 void AProximaRaidHUD::AdjustFrontendSlot(int32 Direction)

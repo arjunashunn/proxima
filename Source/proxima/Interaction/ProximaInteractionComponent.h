@@ -311,4 +311,6 @@ protected:
 	FText PromptForTarget(AActor* Target) const;
 	AActor* FindSuggestedTarget(const FVector& Start, const FVector& Direction) const;
 	bool bReportedMissingRange = false;
+
+	friend class FProximaNpcCorpseLootIntegrationTest;
 };
