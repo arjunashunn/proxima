@@ -3,7 +3,8 @@ param(
     [string] $Configuration = "Shipping",
     [string] $ArchiveDirectory = "dist\windows",
     [int] $MaxParallelActions = 3,
-    [switch] $SkipBuild
+    [switch] $SkipBuild,
+    [switch] $SkipCook
 )
 
 $ErrorActionPreference = "Stop"
@@ -256,6 +257,7 @@ $archivePath = if ([IO.Path]::IsPathRooted($ArchiveDirectory)) {
 }
 $mapList = ($maps | ForEach-Object { $_.Package }) -join "+"
 $buildFlag = if ($SkipBuild) { "-nobuild" } else { "-build" }
+$cookFlag = if ($SkipCook) { "-skipcook" } else { "-cook" }
 $arguments = @(
     "BuildCookRun",
     "-NoCompile",
@@ -266,7 +268,7 @@ $arguments = @(
     "-platform=Win64",
     "-clientconfig=$Configuration",
     $buildFlag,
-    "-cook",
+    $cookFlag,
     "-stage",
     "-pak",
     "-NoBootstrapExe",
