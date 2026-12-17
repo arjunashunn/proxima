@@ -1,0 +1,1210 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.helios_arc.equipment_manifest",
+  "source_sheet": "content/ship-art/reference/helios_arc_equipment_sheet.png",
+  "sprite_count": 47,
+  "gear_count": 43,
+  "operator_count": 4,
+  "items": [
+    {
+      "definition_id": "helios.operator.front",
+      "stem": "T_Gear_Operator_Front",
+      "display_name": "Helios Arc Operator (Front)",
+      "category": "operator",
+      "slot": "character_turnaround",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Front.T_Gear_Operator_Front",
+      "source_file": "content/game/ui/equipment/T_Gear_Operator_Front.png",
+      "source_rect": {
+        "x": 18,
+        "y": 76,
+        "w": 118,
+        "h": 288
+      },
+      "output_size": {
+        "w": 256,
+        "h": 512
+      },
+      "stats": {
+        "view": "front",
+        "role": "operator_turnaround"
+      }
+    },
+    {
+      "definition_id": "helios.operator.side",
+      "stem": "T_Gear_Operator_Side",
+      "display_name": "Helios Arc Operator (Side)",
+      "category": "operator",
+      "slot": "character_turnaround",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Side.T_Gear_Operator_Side",
+      "source_file": "content/game/ui/equipment/T_Gear_Operator_Side.png",
+      "source_rect": {
+        "x": 140,
+        "y": 76,
+        "w": 82,
+        "h": 288
+      },
+      "output_size": {
+        "w": 256,
+        "h": 512
+      },
+      "stats": {
+        "view": "side",
+        "role": "operator_turnaround"
+      }
+    },
+    {
+      "definition_id": "helios.operator.back",
+      "stem": "T_Gear_Operator_Back",
+      "display_name": "Helios Arc Operator (Back)",
+      "category": "operator",
+      "slot": "character_turnaround",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Back.T_Gear_Operator_Back",
+      "source_file": "content/game/ui/equipment/T_Gear_Operator_Back.png",
+      "source_rect": {
+        "x": 230,
+        "y": 76,
+        "w": 114,
+        "h": 288
+      },
+      "output_size": {
+        "w": 256,
+        "h": 512
+      },
+      "stats": {
+        "view": "back",
+        "role": "operator_turnaround"
+      }
+    },
+    {
+      "definition_id": "helios.operator.portrait",
+      "stem": "T_Gear_Operator_Portrait",
+      "display_name": "Helios Arc Operator Turnaround Portrait",
+      "category": "operator",
+      "slot": "character_portrait",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Portrait.T_Gear_Operator_Portrait",
+      "source_file": "content/game/ui/equipment/T_Gear_Operator_Portrait.png",
+      "source_rect": {
+        "x": 16,
+        "y": 76,
+        "w": 328,
+        "h": 288
+      },
+      "output_size": {
+        "w": 512,
+        "h": 512
+      },
+      "stats": {
+        "view": "turnaround",
+        "role": "operator_portrait"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.ar7c",
+      "stem": "T_Gear_Weapon_AR7C",
+      "display_name": "AR-7C Assault Rifle",
+      "category": "weapon",
+      "slot": "primary_weapon",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_AR7C.T_Gear_Weapon_AR7C",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_AR7C.png",
+      "source_rect": {
+        "x": 514,
+        "y": 76,
+        "w": 278,
+        "h": 69
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 42,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_AR7C.SM_Weapon_AR7C",
+        "magazine_capacity": 30,
+        "fire_rate_rpm": 750,
+        "weapon_class": "caseless_carbine",
+        "armor_penetration": 38,
+        "weight_kg": 3.4,
+        "caliber": "5.56x45mm"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.kx9",
+      "stem": "T_Gear_Weapon_KX9",
+      "display_name": "KX-9 Submachine Gun",
+      "category": "weapon",
+      "slot": "primary_weapon",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_KX9.T_Gear_Weapon_KX9",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_KX9.png",
+      "source_rect": {
+        "x": 882,
+        "y": 76,
+        "w": 182,
+        "h": 69
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 28,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_KX9.SM_Weapon_KX9",
+        "magazine_capacity": 30,
+        "fire_rate_rpm": 920,
+        "weapon_class": "coil_smg",
+        "armor_penetration": 24,
+        "weight_kg": 2.4,
+        "caliber": "9x19mm"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.br47",
+      "stem": "T_Gear_Weapon_BR47",
+      "display_name": "BR-47 Battle Rifle",
+      "category": "weapon",
+      "slot": "primary_weapon",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_BR47.T_Gear_Weapon_BR47",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_BR47.png",
+      "source_rect": {
+        "x": 502,
+        "y": 149,
+        "w": 278,
+        "h": 72
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 54,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_BR47.SM_Weapon_BR47",
+        "magazine_capacity": 30,
+        "fire_rate_rpm": 620,
+        "weapon_class": "caseless_carbine",
+        "armor_penetration": 46,
+        "weight_kg": 3.9,
+        "caliber": "7.62x39mm"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.dm1_762",
+      "stem": "T_Gear_Weapon_DM1_762",
+      "display_name": "DM1-762 Designated Marksman Rifle",
+      "category": "weapon",
+      "slot": "primary_weapon",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_DM1_762.T_Gear_Weapon_DM1_762",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_DM1_762.png",
+      "source_rect": {
+        "x": 862,
+        "y": 149,
+        "w": 274,
+        "h": 69
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 74,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_DM1_762.SM_Weapon_DM1_762",
+        "magazine_capacity": 20,
+        "fire_rate_rpm": 240,
+        "weapon_class": "gauss_marksman",
+        "armor_penetration": 62,
+        "weight_kg": 4.6,
+        "caliber": "7.62x51mm"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.mcs12",
+      "stem": "T_Gear_Weapon_MCS12",
+      "display_name": "MCS-12 Combat Shotgun",
+      "category": "weapon",
+      "slot": "primary_weapon",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_MCS12.T_Gear_Weapon_MCS12",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_MCS12.png",
+      "source_rect": {
+        "x": 502,
+        "y": 228,
+        "w": 266,
+        "h": 64
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 88,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_MCS12.SM_Weapon_MCS12",
+        "magazine_capacity": 8,
+        "fire_rate_rpm": 135,
+        "weapon_class": "flechette_shotgun",
+        "armor_penetration": 32,
+        "weight_kg": 3.6,
+        "caliber": "12 Gauge"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.lr9s",
+      "stem": "T_Gear_Weapon_LR9S",
+      "display_name": "LR-9S Precision Rifle",
+      "category": "weapon",
+      "slot": "primary_weapon",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_LR9S.T_Gear_Weapon_LR9S",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_LR9S.png",
+      "source_rect": {
+        "x": 862,
+        "y": 224,
+        "w": 276,
+        "h": 70
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 114,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_LR9S.SM_Weapon_LR9S",
+        "magazine_capacity": 5,
+        "fire_rate_rpm": 92,
+        "weapon_class": "gauss_marksman",
+        "armor_penetration": 86,
+        "weight_kg": 6.2,
+        "caliber": ".338 LM"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.hmg556",
+      "stem": "T_Gear_Weapon_HMG556",
+      "display_name": "HMG-556 Light Machine Gun",
+      "category": "weapon",
+      "slot": "primary_weapon",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_HMG556.T_Gear_Weapon_HMG556",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_HMG556.png",
+      "source_rect": {
+        "x": 532,
+        "y": 299,
+        "w": 296,
+        "h": 74
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 44,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_HMG556.SM_Weapon_HMG556",
+        "magazine_capacity": 100,
+        "fire_rate_rpm": 720,
+        "weapon_class": "bulkhead_lmg",
+        "armor_penetration": 42,
+        "weight_kg": 7.4,
+        "caliber": "5.56x45mm"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.cp9",
+      "stem": "T_Gear_Weapon_CP9",
+      "display_name": "CP-9 Service Pistol",
+      "category": "weapon",
+      "slot": "sidearm",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_CP9.T_Gear_Weapon_CP9",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_CP9.png",
+      "source_rect": {
+        "x": 883,
+        "y": 307,
+        "w": 74,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 30,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_CP9.SM_Weapon_CP9",
+        "magazine_capacity": 17,
+        "fire_rate_rpm": 460,
+        "weapon_class": "zero_g_sidearm",
+        "armor_penetration": 22,
+        "weight_kg": 0.88,
+        "caliber": "9x19mm"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.cp45",
+      "stem": "T_Gear_Weapon_CP45",
+      "display_name": "CP-45 Tactical Pistol",
+      "category": "weapon",
+      "slot": "sidearm",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_CP45.T_Gear_Weapon_CP45",
+      "source_file": "content/game/ui/equipment/T_Gear_Weapon_CP45.png",
+      "source_rect": {
+        "x": 1037,
+        "y": 303,
+        "w": 74,
+        "h": 61
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "base_damage": 38,
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_CP45.SM_Weapon_CP45",
+        "magazine_capacity": 10,
+        "fire_rate_rpm": 390,
+        "weapon_class": "zero_g_sidearm",
+        "armor_penetration": 26,
+        "weight_kg": 1.05,
+        "caliber": ".45 ACP"
+      }
+    },
+    {
+      "definition_id": "helios.attachment.red_dot",
+      "stem": "T_Gear_Attach_RedDot",
+      "display_name": "Helios Reflex Red Dot",
+      "category": "attachment",
+      "slot": "optic",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_RedDot.T_Gear_Attach_RedDot",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_RedDot.png",
+      "source_rect": {
+        "x": 454,
+        "y": 394,
+        "w": 49,
+        "h": 38
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "zoom_level": 1.0,
+        "accuracy_moa_delta": -0.15,
+        "ergonomics_delta": 3
+      }
+    },
+    {
+      "definition_id": "helios.attachment.holographic",
+      "stem": "T_Gear_Attach_Holographic",
+      "display_name": "Helios Holographic Sight",
+      "category": "attachment",
+      "slot": "optic",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_Holographic.T_Gear_Attach_Holographic",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_Holographic.png",
+      "source_rect": {
+        "x": 529,
+        "y": 393,
+        "w": 50,
+        "h": 39
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "zoom_level": 1.25,
+        "accuracy_moa_delta": -0.22,
+        "ergonomics_delta": 2
+      }
+    },
+    {
+      "definition_id": "helios.attachment.magnified_optic",
+      "stem": "T_Gear_Attach_MagnifiedOptic",
+      "display_name": "Helios 1-6x Magnified Optic",
+      "category": "attachment",
+      "slot": "optic",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_MagnifiedOptic.T_Gear_Attach_MagnifiedOptic",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_MagnifiedOptic.png",
+      "source_rect": {
+        "x": 603,
+        "y": 394,
+        "w": 73,
+        "h": 38
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "zoom_level": 6.0,
+        "accuracy_moa_delta": -0.45,
+        "ergonomics_delta": -3
+      }
+    },
+    {
+      "definition_id": "helios.attachment.suppressor",
+      "stem": "T_Gear_Attach_Suppressor",
+      "display_name": "Helios Baffled Suppressor",
+      "category": "attachment",
+      "slot": "muzzle",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_Suppressor.T_Gear_Attach_Suppressor",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_Suppressor.png",
+      "source_rect": {
+        "x": 697,
+        "y": 396,
+        "w": 65,
+        "h": 36
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "recoil_horizontal_pct": -6.0,
+        "recoil_vertical_pct": -8.5,
+        "muzzle_velocity_pct": 3.5,
+        "ergonomics_delta": -4
+      }
+    },
+    {
+      "definition_id": "helios.attachment.muzzle_brake",
+      "stem": "T_Gear_Attach_MuzzleBrake",
+      "display_name": "Helios Ported Muzzle Brake",
+      "category": "attachment",
+      "slot": "muzzle",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_MuzzleBrake.T_Gear_Attach_MuzzleBrake",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_MuzzleBrake.png",
+      "source_rect": {
+        "x": 782,
+        "y": 396,
+        "w": 47,
+        "h": 34
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "recoil_horizontal_pct": -9.0,
+        "recoil_vertical_pct": -11.5,
+        "muzzle_velocity_pct": 1.5,
+        "ergonomics_delta": -1
+      }
+    },
+    {
+      "definition_id": "helios.attachment.vertical_grip",
+      "stem": "T_Gear_Attach_VerticalGrip",
+      "display_name": "Helios Vertical Foregrip",
+      "category": "attachment",
+      "slot": "underbarrel",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_VerticalGrip.T_Gear_Attach_VerticalGrip",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_VerticalGrip.png",
+      "source_rect": {
+        "x": 860,
+        "y": 391,
+        "w": 33,
+        "h": 41
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "recoil_horizontal_pct": -5.5,
+        "recoil_vertical_pct": -7.5,
+        "ergonomics_delta": 5
+      }
+    },
+    {
+      "definition_id": "helios.attachment.angled_grip",
+      "stem": "T_Gear_Attach_AngledGrip",
+      "display_name": "Helios Angled Foregrip",
+      "category": "attachment",
+      "slot": "underbarrel",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_AngledGrip.T_Gear_Attach_AngledGrip",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_AngledGrip.png",
+      "source_rect": {
+        "x": 922,
+        "y": 394,
+        "w": 55,
+        "h": 36
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "recoil_horizontal_pct": -4.0,
+        "recoil_vertical_pct": -4.5,
+        "ergonomics_delta": 9
+      }
+    },
+    {
+      "definition_id": "helios.attachment.weapon_light",
+      "stem": "T_Gear_Attach_WeaponLight",
+      "display_name": "Helios Tactical Weapon Light",
+      "category": "attachment",
+      "slot": "rail",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_WeaponLight.T_Gear_Attach_WeaponLight",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_WeaponLight.png",
+      "source_rect": {
+        "x": 1001,
+        "y": 394,
+        "w": 59,
+        "h": 36
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "recoil_horizontal_pct": -1.5,
+        "recoil_vertical_pct": -1.5,
+        "ergonomics_delta": 2
+      }
+    },
+    {
+      "definition_id": "helios.attachment.ir_laser",
+      "stem": "T_Gear_Attach_IRLaser",
+      "display_name": "Helios IR Laser Module",
+      "category": "attachment",
+      "slot": "rail",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_IRLaser.T_Gear_Attach_IRLaser",
+      "source_file": "content/game/ui/equipment/T_Gear_Attach_IRLaser.png",
+      "source_rect": {
+        "x": 1082,
+        "y": 395,
+        "w": 52,
+        "h": 35
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "accuracy_moa_delta": -0.25,
+        "recoil_horizontal_pct": -2.5,
+        "recoil_vertical_pct": -2.5,
+        "ergonomics_delta": 4
+      }
+    },
+    {
+      "definition_id": "helios.magazine.stanag_30",
+      "stem": "T_Gear_Mag_STANAG",
+      "display_name": "STANAG 5.56mm 30-Round Magazine",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_STANAG.T_Gear_Mag_STANAG",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_STANAG.png",
+      "source_rect": {
+        "x": 32,
+        "y": 481,
+        "w": 42,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": 5.0,
+        "caliber": "5.56x45mm",
+        "capacity": 30
+      }
+    },
+    {
+      "definition_id": "helios.magazine.ak_30",
+      "stem": "T_Gear_Mag_AK",
+      "display_name": "AK 7.62x39mm 30-Round Magazine",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_AK.T_Gear_Mag_AK",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_AK.png",
+      "source_rect": {
+        "x": 102,
+        "y": 481,
+        "w": 49,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": 3.5,
+        "caliber": "7.62x39mm",
+        "capacity": 30
+      }
+    },
+    {
+      "definition_id": "helios.magazine.sr25_20",
+      "stem": "T_Gear_Mag_SR25",
+      "display_name": "SR-25 7.62x51mm 20-Round Magazine",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_SR25.T_Gear_Mag_SR25",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_SR25.png",
+      "source_rect": {
+        "x": 181,
+        "y": 481,
+        "w": 48,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": 4.0,
+        "caliber": "7.62x51mm",
+        "capacity": 20
+      }
+    },
+    {
+      "definition_id": "helios.magazine.smg_30",
+      "stem": "T_Gear_Mag_SMG",
+      "display_name": "KX-9 9x19mm 30-Round Magazine",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_SMG.T_Gear_Mag_SMG",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_SMG.png",
+      "source_rect": {
+        "x": 251,
+        "y": 481,
+        "w": 37,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": 6.5,
+        "caliber": "9x19mm",
+        "capacity": 30
+      }
+    },
+    {
+      "definition_id": "helios.magazine.pistol_9mm_17",
+      "stem": "T_Gear_Mag_Pistol9mm",
+      "display_name": "CP-9 9x19mm 17-Round Magazine",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_Pistol9mm.T_Gear_Mag_Pistol9mm",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_Pistol9mm.png",
+      "source_rect": {
+        "x": 307,
+        "y": 488,
+        "w": 34,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": 8.0,
+        "caliber": "9x19mm",
+        "capacity": 17
+      }
+    },
+    {
+      "definition_id": "helios.magazine.pistol_45_10",
+      "stem": "T_Gear_Mag_Pistol45",
+      "display_name": "CP-45 .45 ACP 10-Round Magazine",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_Pistol45.T_Gear_Mag_Pistol45",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_Pistol45.png",
+      "source_rect": {
+        "x": 362,
+        "y": 488,
+        "w": 35,
+        "h": 60
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": 7.0,
+        "caliber": ".45 ACP",
+        "capacity": 10
+      }
+    },
+    {
+      "definition_id": "helios.magazine.shotgun_8",
+      "stem": "T_Gear_Mag_Shotgun",
+      "display_name": "MCS-12 8-Shell Tube & Carrier",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_Shotgun.T_Gear_Mag_Shotgun",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_Shotgun.png",
+      "source_rect": {
+        "x": 426,
+        "y": 483,
+        "w": 60,
+        "h": 63
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": 4.5,
+        "caliber": "12 Gauge",
+        "capacity": 8
+      }
+    },
+    {
+      "definition_id": "helios.magazine.lmg_box_100",
+      "stem": "T_Gear_Mag_LMGBox",
+      "display_name": "HMG-556 100-Round Belt Box",
+      "category": "attachment",
+      "slot": "magazine",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_LMGBox.T_Gear_Mag_LMGBox",
+      "source_file": "content/game/ui/equipment/T_Gear_Mag_LMGBox.png",
+      "source_rect": {
+        "x": 507,
+        "y": 481,
+        "w": 77,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "reload_speed_pct": -3.0,
+        "caliber": "5.56x45mm",
+        "capacity": 100
+      }
+    },
+    {
+      "definition_id": "helios.ammo.556x45_fmj",
+      "stem": "T_Gear_Ammo_556x45",
+      "display_name": "5.56x45mm FMJ/AP/HP Cartridge Pack",
+      "category": "ammunition",
+      "slot": "ammo",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_556x45.T_Gear_Ammo_556x45",
+      "source_file": "content/game/ui/equipment/T_Gear_Ammo_556x45.png",
+      "source_rect": {
+        "x": 626,
+        "y": 481,
+        "w": 54,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "max_stack": 60,
+        "caliber": "5.56x45mm",
+        "variants": [
+          "FMJ",
+          "AP",
+          "HP"
+        ]
+      }
+    },
+    {
+      "definition_id": "helios.ammo.762x39_fmj",
+      "stem": "T_Gear_Ammo_762x39",
+      "display_name": "7.62x39mm FMJ/HP Cartridge Pack",
+      "category": "ammunition",
+      "slot": "ammo",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_762x39.T_Gear_Ammo_762x39",
+      "source_file": "content/game/ui/equipment/T_Gear_Ammo_762x39.png",
+      "source_rect": {
+        "x": 709,
+        "y": 481,
+        "w": 48,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "max_stack": 60,
+        "caliber": "7.62x39mm",
+        "variants": [
+          "FMJ",
+          "HP"
+        ]
+      }
+    },
+    {
+      "definition_id": "helios.ammo.762x51_fmj",
+      "stem": "T_Gear_Ammo_762x51",
+      "display_name": "7.62x51mm FMJ/AP Cartridge Pack",
+      "category": "ammunition",
+      "slot": "ammo",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_762x51.T_Gear_Ammo_762x51",
+      "source_file": "content/game/ui/equipment/T_Gear_Ammo_762x51.png",
+      "source_rect": {
+        "x": 790,
+        "y": 481,
+        "w": 48,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "max_stack": 40,
+        "caliber": "7.62x51mm",
+        "variants": [
+          "FMJ",
+          "AP"
+        ]
+      }
+    },
+    {
+      "definition_id": "helios.ammo.9x19_fmj",
+      "stem": "T_Gear_Ammo_9x19",
+      "display_name": "9x19mm FMJ/HP Cartridge Pack",
+      "category": "ammunition",
+      "slot": "ammo",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_9x19.T_Gear_Ammo_9x19",
+      "source_file": "content/game/ui/equipment/T_Gear_Ammo_9x19.png",
+      "source_rect": {
+        "x": 865,
+        "y": 481,
+        "w": 44,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "max_stack": 80,
+        "caliber": "9x19mm",
+        "variants": [
+          "FMJ",
+          "HP"
+        ]
+      }
+    },
+    {
+      "definition_id": "helios.ammo.45acp_fmj",
+      "stem": "T_Gear_Ammo_45ACP",
+      "display_name": ".45 ACP FMJ/HP Cartridge Pack",
+      "category": "ammunition",
+      "slot": "ammo",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_45ACP.T_Gear_Ammo_45ACP",
+      "source_file": "content/game/ui/equipment/T_Gear_Ammo_45ACP.png",
+      "source_rect": {
+        "x": 934,
+        "y": 481,
+        "w": 44,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "max_stack": 60,
+        "caliber": ".45 ACP",
+        "variants": [
+          "FMJ",
+          "HP"
+        ]
+      }
+    },
+    {
+      "definition_id": "helios.ammo.338lm_match",
+      "stem": "T_Gear_Ammo_338LM",
+      "display_name": ".338 Lapua Magnum Match Pack",
+      "category": "ammunition",
+      "slot": "ammo",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_338LM.T_Gear_Ammo_338LM",
+      "source_file": "content/game/ui/equipment/T_Gear_Ammo_338LM.png",
+      "source_rect": {
+        "x": 1007,
+        "y": 480,
+        "w": 35,
+        "h": 60
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "max_stack": 20,
+        "caliber": ".338 LM",
+        "variants": [
+          "Match"
+        ]
+      }
+    },
+    {
+      "definition_id": "helios.ammo.12ga_buck",
+      "stem": "T_Gear_Ammo_12Ga",
+      "display_name": "12 Gauge Buckshot/Slug Shells",
+      "category": "ammunition",
+      "slot": "ammo",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_12Ga.T_Gear_Ammo_12Ga",
+      "source_file": "content/game/ui/equipment/T_Gear_Ammo_12Ga.png",
+      "source_rect": {
+        "x": 1077,
+        "y": 481,
+        "w": 49,
+        "h": 59
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "max_stack": 40,
+        "caliber": "12 Gauge",
+        "variants": [
+          "Buck",
+          "Slug"
+        ]
+      }
+    },
+    {
+      "definition_id": "helios.armor.light_rig",
+      "stem": "T_Gear_Armor_LightRig",
+      "display_name": "Helios Light Chest Rig",
+      "category": "armor",
+      "slot": "plate_rig",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Armor_LightRig.T_Gear_Armor_LightRig",
+      "source_file": "content/game/ui/equipment/T_Gear_Armor_LightRig.png",
+      "source_rect": {
+        "x": 29,
+        "y": 623,
+        "w": 102,
+        "h": 91
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "protection_class": 2,
+        "mobility": "high",
+        "weight_kg": 3.2,
+        "max_durability": 65
+      }
+    },
+    {
+      "definition_id": "helios.armor.medium_carrier",
+      "stem": "T_Gear_Armor_MediumCarrier",
+      "display_name": "Helios Medium Plate Carrier",
+      "category": "armor",
+      "slot": "plate_rig",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Armor_MediumCarrier.T_Gear_Armor_MediumCarrier",
+      "source_file": "content/game/ui/equipment/T_Gear_Armor_MediumCarrier.png",
+      "source_rect": {
+        "x": 150,
+        "y": 620,
+        "w": 112,
+        "h": 94
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "protection_class": 4,
+        "mobility": "balanced",
+        "weight_kg": 6.4,
+        "max_durability": 105
+      }
+    },
+    {
+      "definition_id": "helios.armor.heavy_carrier",
+      "stem": "T_Gear_Armor_HeavyCarrier",
+      "display_name": "Helios Heavy Reinforced Carrier",
+      "category": "armor",
+      "slot": "plate_rig",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Armor_HeavyCarrier.T_Gear_Armor_HeavyCarrier",
+      "source_file": "content/game/ui/equipment/T_Gear_Armor_HeavyCarrier.png",
+      "source_rect": {
+        "x": 272,
+        "y": 616,
+        "w": 154,
+        "h": 98
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "protection_class": 6,
+        "mobility": "low",
+        "weight_kg": 10.2,
+        "max_durability": 155
+      }
+    },
+    {
+      "definition_id": "helios.helmet.base_bump",
+      "stem": "T_Gear_Helmet_Base",
+      "display_name": "Helios Base Bump Helmet",
+      "category": "armor",
+      "slot": "eva_helmet",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Helmet_Base.T_Gear_Helmet_Base",
+      "source_file": "content/game/ui/equipment/T_Gear_Helmet_Base.png",
+      "source_rect": {
+        "x": 453,
+        "y": 623,
+        "w": 88,
+        "h": 83
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "protection_class": 2,
+        "weight_kg": 1.1,
+        "max_durability": 42
+      }
+    },
+    {
+      "definition_id": "helios.helmet.tactical_ballistic",
+      "stem": "T_Gear_Helmet_Tactical",
+      "display_name": "Helios Tactical Ballistic Helmet",
+      "category": "armor",
+      "slot": "eva_helmet",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Helmet_Tactical.T_Gear_Helmet_Tactical",
+      "source_file": "content/game/ui/equipment/T_Gear_Helmet_Tactical.png",
+      "source_rect": {
+        "x": 559,
+        "y": 617,
+        "w": 97,
+        "h": 90
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "protection_class": 4,
+        "weight_kg": 1.65,
+        "max_durability": 68
+      }
+    },
+    {
+      "definition_id": "helios.helmet.heavy_enforcer",
+      "stem": "T_Gear_Helmet_Heavy",
+      "display_name": "Helios Heavy Enhanced Helmet",
+      "category": "armor",
+      "slot": "eva_helmet",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Helmet_Heavy.T_Gear_Helmet_Heavy",
+      "source_file": "content/game/ui/equipment/T_Gear_Helmet_Heavy.png",
+      "source_rect": {
+        "x": 669,
+        "y": 616,
+        "w": 98,
+        "h": 91
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "protection_class": 6,
+        "weight_kg": 2.35,
+        "max_durability": 96
+      }
+    },
+    {
+      "definition_id": "helios.headset.ear_plugs",
+      "stem": "T_Gear_Headset_EarPlugs",
+      "display_name": "Passive Foam Ear Plugs",
+      "category": "headset",
+      "slot": "hearing_protection",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_EarPlugs.T_Gear_Headset_EarPlugs",
+      "source_file": "content/game/ui/equipment/T_Gear_Headset_EarPlugs.png",
+      "source_rect": {
+        "x": 797,
+        "y": 638,
+        "w": 64,
+        "h": 55
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "comms_enabled": false,
+        "tier": 1,
+        "active_amplification": false,
+        "noise_reduction_db": 22
+      }
+    },
+    {
+      "definition_id": "helios.headset.passive_earmuff",
+      "stem": "T_Gear_Headset_PassiveEarmuff",
+      "display_name": "Passive Range Earmuff",
+      "category": "headset",
+      "slot": "hearing_protection",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_PassiveEarmuff.T_Gear_Headset_PassiveEarmuff",
+      "source_file": "content/game/ui/equipment/T_Gear_Headset_PassiveEarmuff.png",
+      "source_rect": {
+        "x": 880,
+        "y": 619,
+        "w": 67,
+        "h": 84
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "comms_enabled": false,
+        "tier": 2,
+        "active_amplification": false,
+        "noise_reduction_db": 28
+      }
+    },
+    {
+      "definition_id": "helios.headset.electronic_earmuff",
+      "stem": "T_Gear_Headset_ElectronicEarmuff",
+      "display_name": "Electronic Active Earmuff",
+      "category": "headset",
+      "slot": "hearing_protection",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_ElectronicEarmuff.T_Gear_Headset_ElectronicEarmuff",
+      "source_file": "content/game/ui/equipment/T_Gear_Headset_ElectronicEarmuff.png",
+      "source_rect": {
+        "x": 966,
+        "y": 616,
+        "w": 75,
+        "h": 86
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "comms_enabled": false,
+        "tier": 3,
+        "active_amplification": true,
+        "noise_reduction_db": 31
+      }
+    },
+    {
+      "definition_id": "helios.headset.comms_headset",
+      "stem": "T_Gear_Headset_CommsHeadset",
+      "display_name": "Active Tactical Comms Headset",
+      "category": "headset",
+      "slot": "hearing_protection",
+      "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_CommsHeadset.T_Gear_Headset_CommsHeadset",
+      "source_file": "content/game/ui/equipment/T_Gear_Headset_CommsHeadset.png",
+      "source_rect": {
+        "x": 1058,
+        "y": 616,
+        "w": 74,
+        "h": 86
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      },
+      "stats": {
+        "comms_enabled": true,
+        "tier": 4,
+        "active_amplification": true,
+        "noise_reduction_db": 34
+      }
+    }
+  ]
+}

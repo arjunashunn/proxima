@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.helios_arc.vendors_ui",
+  "source_sheet": "content/ship-art/reference/helios_arc_vendors_sheet.png",
+  "source_width": 1152,
+  "source_height": 768,
+  "vendor_count": 5,
+  "texture_count": 10,
+  "portrait_count": 5,
+  "location_count": 5,
+  "textures": [
+    {
+      "stem": "T_Vendor_elara_vey_Portrait",
+      "file": "T_Vendor_elara_vey_Portrait.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_elara_vey_Portrait.png",
+      "vendor_id": "elara_vey",
+      "kind": "portrait",
+      "crop_rect": {
+        "x": 14,
+        "y": 60,
+        "w": 182,
+        "h": 125
+      },
+      "width": 512,
+      "height": 352,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_elara_vey_Portrait",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_elara_vey_Portrait.T_Vendor_elara_vey_Portrait"
+    },
+    {
+      "stem": "T_Vendor_elara_vey_Location",
+      "file": "T_Vendor_elara_vey_Location.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_elara_vey_Location.png",
+      "vendor_id": "elara_vey",
+      "kind": "location",
+      "crop_rect": {
+        "x": 906,
+        "y": 81,
+        "w": 230,
+        "h": 98
+      },
+      "width": 512,
+      "height": 224,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_elara_vey_Location",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_elara_vey_Location.T_Vendor_elara_vey_Location"
+    },
+    {
+      "stem": "T_Vendor_marek_dray_Portrait",
+      "file": "T_Vendor_marek_dray_Portrait.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_marek_dray_Portrait.png",
+      "vendor_id": "marek_dray",
+      "kind": "portrait",
+      "crop_rect": {
+        "x": 14,
+        "y": 199,
+        "w": 182,
+        "h": 125
+      },
+      "width": 512,
+      "height": 352,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_marek_dray_Portrait",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_marek_dray_Portrait.T_Vendor_marek_dray_Portrait"
+    },
+    {
+      "stem": "T_Vendor_marek_dray_Location",
+      "file": "T_Vendor_marek_dray_Location.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_marek_dray_Location.png",
+      "vendor_id": "marek_dray",
+      "kind": "location",
+      "crop_rect": {
+        "x": 906,
+        "y": 219,
+        "w": 230,
+        "h": 99
+      },
+      "width": 512,
+      "height": 224,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_marek_dray_Location",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_marek_dray_Location.T_Vendor_marek_dray_Location"
+    },
+    {
+      "stem": "T_Vendor_iris_kade_Portrait",
+      "file": "T_Vendor_iris_kade_Portrait.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_iris_kade_Portrait.png",
+      "vendor_id": "iris_kade",
+      "kind": "portrait",
+      "crop_rect": {
+        "x": 14,
+        "y": 338,
+        "w": 182,
+        "h": 125
+      },
+      "width": 512,
+      "height": 352,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_iris_kade_Portrait",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_iris_kade_Portrait.T_Vendor_iris_kade_Portrait"
+    },
+    {
+      "stem": "T_Vendor_iris_kade_Location",
+      "file": "T_Vendor_iris_kade_Location.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_iris_kade_Location.png",
+      "vendor_id": "iris_kade",
+      "kind": "location",
+      "crop_rect": {
+        "x": 906,
+        "y": 358,
+        "w": 230,
+        "h": 99
+      },
+      "width": 512,
+      "height": 224,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_iris_kade_Location",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_iris_kade_Location.T_Vendor_iris_kade_Location"
+    },
+    {
+      "stem": "T_Vendor_rook_halden_Portrait",
+      "file": "T_Vendor_rook_halden_Portrait.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_rook_halden_Portrait.png",
+      "vendor_id": "rook_halden",
+      "kind": "portrait",
+      "crop_rect": {
+        "x": 14,
+        "y": 476,
+        "w": 182,
+        "h": 125
+      },
+      "width": 512,
+      "height": 352,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_rook_halden_Portrait",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_rook_halden_Portrait.T_Vendor_rook_halden_Portrait"
+    },
+    {
+      "stem": "T_Vendor_rook_halden_Location",
+      "file": "T_Vendor_rook_halden_Location.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_rook_halden_Location.png",
+      "vendor_id": "rook_halden",
+      "kind": "location",
+      "crop_rect": {
+        "x": 906,
+        "y": 497,
+        "w": 230,
+        "h": 97
+      },
+      "width": 512,
+      "height": 224,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_rook_halden_Location",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_rook_halden_Location.T_Vendor_rook_halden_Location"
+    },
+    {
+      "stem": "T_Vendor_tamsin_reyes_Portrait",
+      "file": "T_Vendor_tamsin_reyes_Portrait.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_tamsin_reyes_Portrait.png",
+      "vendor_id": "tamsin_reyes",
+      "kind": "portrait",
+      "crop_rect": {
+        "x": 14,
+        "y": 614,
+        "w": 182,
+        "h": 129
+      },
+      "width": 512,
+      "height": 352,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_tamsin_reyes_Portrait",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_tamsin_reyes_Portrait.T_Vendor_tamsin_reyes_Portrait"
+    },
+    {
+      "stem": "T_Vendor_tamsin_reyes_Location",
+      "file": "T_Vendor_tamsin_reyes_Location.png",
+      "source_path": "content/game/ui/vendors/T_Vendor_tamsin_reyes_Location.png",
+      "vendor_id": "tamsin_reyes",
+      "kind": "location",
+      "crop_rect": {
+        "x": 906,
+        "y": 635,
+        "w": 230,
+        "h": 101
+      },
+      "width": 512,
+      "height": 224,
+      "unreal_package": "/Game/UI/Vendors/T_Vendor_tamsin_reyes_Location",
+      "unreal_object_path": "/Game/UI/Vendors/T_Vendor_tamsin_reyes_Location.T_Vendor_tamsin_reyes_Location"
+    }
+  ]
+}

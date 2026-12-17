@@ -315,20 +315,11 @@ void AProximaRaidHUD::MovePrimaryMenu(int32 Direction)
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
 	{
-		const TArray<FProximaBetaSectorInfo> FilteredSectors = Beta.GetFilteredSectors();
-		const int32 OptionCount = !FilteredSectors.IsEmpty()
-			? FilteredSectors.Num()
+		Beta.SectorTierFilter = 0;
+		const int32 OptionCount = !Beta.Sectors.IsEmpty()
+			? Beta.Sectors.Num()
 			: (Frontend.bFrontendRaidMapsAvailable ? Frontend.FrontendRaidMaps.Maps.Num() : 0);
 		Frontend.PrimaryMenuState.Move(Direction, OptionCount);
-		const int32 VisibleRows = 4;
-		if (Frontend.PrimaryMenuState.SelectedOption < Beta.SectorScrollOffset)
-		{
-			Beta.SectorScrollOffset = Frontend.PrimaryMenuState.SelectedOption;
-		}
-		else if (Frontend.PrimaryMenuState.SelectedOption >= Beta.SectorScrollOffset + VisibleRows)
-		{
-			Beta.SectorScrollOffset = Frontend.PrimaryMenuState.SelectedOption - VisibleRows + 1;
-		}
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout)
 	{
@@ -607,6 +598,8 @@ void AProximaRaidHUD::AcceptPrimaryMenuSelection()
 		RequestBetaQuests();
 		break;
 	case EProximaPrimaryMenuAction::RaidSelection:
+		Beta.SectorTierFilter = 0;
+		LastClickedRaidOptionIndex = INDEX_NONE;
 		RequestFrontendRaidMaps();
 		break;
 	case EProximaPrimaryMenuAction::Social:
@@ -756,10 +749,10 @@ void AProximaRaidHUD::RequestSelectedLocalRaidMap()
 		return;
 	}
 	FName SelectedMapId = NAME_None;
-	const TArray<FProximaBetaSectorInfo> FilteredSectors = Beta.GetFilteredSectors();
-	if (!FilteredSectors.IsEmpty() && FilteredSectors.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
+	Beta.SectorTierFilter = 0;
+	if (!Beta.Sectors.IsEmpty() && Beta.Sectors.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
 	{
-		SelectedMapId = FilteredSectors[Frontend.PrimaryMenuState.SelectedOption].MapId;
+		SelectedMapId = Beta.Sectors[Frontend.PrimaryMenuState.SelectedOption].MapId;
 	}
 	else if (Frontend.FrontendRaidMaps.Maps.IsValidIndex(Frontend.PrimaryMenuState.SelectedOption))
 	{
@@ -823,15 +816,17 @@ void AProximaRaidHUD::PrimaryMenuLeft()
 	Frontend.PendingMissionRetry.bConfirmRetry = false;
 	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
 	{
-		Beta.SectorTierFilter = (Beta.SectorTierFilter + 3) % 4;
-		Beta.SectorScrollOffset = 0;
-		Frontend.PrimaryMenuState.SelectedOption = 0;
+		MovePrimaryMenu(-1);
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
 	{
 		if (Beta.CommerceSubTab == 0)
 		{
 			Beta.TraderCategoryFilter = (Beta.TraderCategoryFilter + 6) % 7;
+			if (Beta.TraderCategoryFilter != 0)
+			{
+				Beta.SelectedVendorIndex = FProximaHeliosMapRegistry::GetVendorIndexForTraderCategory(Beta.TraderCategoryFilter);
+			}
 			Beta.TraderPage = 0;
 			Beta.TraderSelected = 0;
 		}
@@ -881,15 +876,17 @@ void AProximaRaidHUD::PrimaryMenuRight()
 	Frontend.PendingMissionRetry.bConfirmRetry = false;
 	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection)
 	{
-		Beta.SectorTierFilter = (Beta.SectorTierFilter + 1) % 4;
-		Beta.SectorScrollOffset = 0;
-		Frontend.PrimaryMenuState.SelectedOption = 0;
+		MovePrimaryMenu(1);
 	}
 	else if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace)
 	{
 		if (Beta.CommerceSubTab == 0)
 		{
 			Beta.TraderCategoryFilter = (Beta.TraderCategoryFilter + 1) % 7;
+			if (Beta.TraderCategoryFilter != 0)
+			{
+				Beta.SelectedVendorIndex = FProximaHeliosMapRegistry::GetVendorIndexForTraderCategory(Beta.TraderCategoryFilter);
+			}
 			Beta.TraderPage = 0;
 			Beta.TraderSelected = 0;
 		}
@@ -1121,14 +1118,24 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 	case EProximaFrontendHitAction::RaidOption:
 		if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::RaidSelection && Selected.Index >= 0)
 		{
+			const double Now = FPlatformTime::Seconds();
+			const bool bDoubleClick = (Frontend.PrimaryMenuState.SelectedOption == Selected.Index) &&
+				(LastClickedRaidOptionIndex == Selected.Index) &&
+				((Now - LastClickedRaidOptionTime) <= 0.45);
+			Beta.SectorTierFilter = 0;
 			Frontend.PrimaryMenuState.SelectedOption = Selected.Index;
+			LastClickedRaidOptionIndex = Selected.Index;
+			LastClickedRaidOptionTime = Now;
+			if (bDoubleClick && Frontend.bFrontendRaidMapsAvailable)
+			{
+				RequestSelectedLocalRaidMap();
+			}
 		}
 		break;
 	case EProximaFrontendHitAction::RaidLaunch: RequestSelectedLocalRaidMap(); break;
 	case EProximaFrontendHitAction::SectorTierFilter:
-		Beta.SectorTierFilter = FMath::Clamp(Selected.Index, 0, 3);
+		Beta.SectorTierFilter = 0;
 		Beta.SectorScrollOffset = 0;
-		Frontend.PrimaryMenuState.SelectedOption = 0;
 		break;
 	case EProximaFrontendHitAction::InsuranceToggle: ToggleLoadoutInsurance(); break;
 	case EProximaFrontendHitAction::InsuranceClaim: ClaimInsuranceRecovery(); break;
@@ -1137,8 +1144,26 @@ void AProximaRaidHUD::PrimaryMenuPointerClick()
 		Beta.CommerceSubTab = FMath::Clamp(Selected.Index, 0, 1);
 		if (Beta.CommerceSubTab == 0) { RequestBetaTraders(); } else { RequestBetaMarketplace(); }
 		break;
+	case EProximaFrontendHitAction::TraderVendorSelect:
+	{
+		const TArray<FProximaHeliosVendorInfo>& Vendors = FProximaHeliosMapRegistry::GetAllVendors();
+		if (Vendors.IsValidIndex(Selected.Index))
+		{
+			const bool bAlreadyActiveWithSpecialty = (Beta.SelectedVendorIndex == Selected.Index) &&
+				(Beta.TraderCategoryFilter == Vendors[Selected.Index].TraderCategoryFilter);
+			Beta.SelectedVendorIndex = Selected.Index;
+			Beta.TraderCategoryFilter = bAlreadyActiveWithSpecialty ? 0 : Vendors[Selected.Index].TraderCategoryFilter;
+			Beta.TraderPage = 0;
+			Beta.TraderSelected = 0;
+		}
+		break;
+	}
 	case EProximaFrontendHitAction::TraderCategory:
 		Beta.TraderCategoryFilter = FMath::Clamp(Selected.Index, 0, 6);
+		if (Beta.TraderCategoryFilter != 0)
+		{
+			Beta.SelectedVendorIndex = FProximaHeliosMapRegistry::GetVendorIndexForTraderCategory(Beta.TraderCategoryFilter);
+		}
 		Beta.TraderPage = 0;
 		Beta.TraderSelected = 0;
 		break;
@@ -1280,6 +1305,8 @@ void AProximaRaidHUD::SwitchFrontendHubTab(int32 TabIndex)
 	switch (Action)
 	{
 	case EProximaPrimaryMenuAction::RaidSelection:
+		Beta.SectorTierFilter = 0;
+		LastClickedRaidOptionIndex = INDEX_NONE;
 		RequestFrontendRaidMaps();
 		break;
 	case EProximaPrimaryMenuAction::CharacterLoadout:

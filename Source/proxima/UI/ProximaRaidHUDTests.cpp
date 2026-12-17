@@ -2,7 +2,10 @@
 
 #include "UI/ProximaRaidHUD.h"
 #include "UI/ProximaFrontendBetaApi.h"
+#include "UI/ProximaFrontendHeliosMap.h"
+#include "UI/ProximaFrontendIcons.h"
 #include "UI/ProximaFrontendLayout.h"
+#include "Raid/ProximaRaidMapCatalog.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
@@ -808,6 +811,258 @@ bool FProximaBetaApiParsersTest::RunTest(const FString& Parameters)
 		FProximaBetaApiBridge::ParseWorldEvents(ParseObj(
 			TEXT("{\"ok\":true,\"events\":[{\"event_id\":\"e1\",\"title\":\"Coolant Surge\",\"sector_id\":\"ship_reclamation_plant\",\"remaining_seconds\":180,\"active\":true}]}")), Events) &&
 		Events.Num() == 1 && Events[0].RemainingSeconds == 180);
+
+	// Exact local-beta-systems.js backend contract verification
+	FProximaBetaWallet BackendWallet;
+	TestTrue(TEXT("Backend /v1/economy/wallet nested payload parses credits, level, tier, currency"),
+		BackendWallet.Read(ParseObj(
+			TEXT("{\"ok\":true,\"wallet\":{\"account_id\":\"acct1\",\"currency\":\"ship_scrip\",\"credits\":50000,\"xp\":200,\"level\":3,\"progression_tier\":\"Beginning\"}}"))) &&
+		BackendWallet.Credits == 50000 && BackendWallet.OperatorLevel == 3 &&
+		BackendWallet.ProgressionTier == TEXT("Beginning") && BackendWallet.CurrencyLabel == TEXT("SHIP SCRIP"));
+
+	TArray<FProximaBetaTraderItem> BackendTraders;
+	TestTrue(TEXT("Backend /v1/economy/traders parses top-level items alongside traders metadata with base_price"),
+		FProximaBetaApiBridge::ParseTraderItems(ParseObj(
+			TEXT("{\"ok\":true,\"traders\":[{\"trader_id\":\"trader.security_directorate\",\"faction_id\":\"security_directorate\",\"display_name\":\"Shipboard Security Directorate\"}],\"items\":[{\"definition_id\":\"shipboard.weapon.pressure_rivet_carbine\",\"display_name\":\"Pressure Rivet Carbine\",\"category\":\"weapon\",\"rarity\":\"common\",\"base_price\":4200,\"sell_price\":2310,\"faction_id\":\"security_directorate\",\"required_standing_tier\":\"Trusted\",\"unlocked\":false}]}")), BackendTraders) &&
+		BackendTraders.Num() == 1 && BackendTraders[0].BuyCredits == 4200 && BackendTraders[0].SellCredits == 2310 &&
+		BackendTraders[0].TraderName == TEXT("Shipboard Security Directorate") && BackendTraders[0].RequiredRank == 2 && !BackendTraders[0].bUnlocked);
+
+	TArray<FProximaBetaMarketListing> BackendMarket;
+	TestTrue(TEXT("Backend /v1/marketplace/listings parses total_price and is_own_listing"),
+		FProximaBetaApiBridge::ParseMarketListings(ParseObj(
+			TEXT("{\"ok\":true,\"account_id\":\"acct1\",\"listings\":[{\"listing_id\":\"mkt_1\",\"seller_account_id\":\"acct1\",\"definition_id\":\"shipboard.salvage.cable_spool\",\"display_name\":\"Insulated Service Cable\",\"quantity\":2,\"unit_price\":410,\"total_price\":820,\"status\":\"ACTIVE\",\"is_own_listing\":true}]}")), BackendMarket) &&
+		BackendMarket.Num() == 1 && BackendMarket[0].PriceCredits == 820 && BackendMarket[0].bOwnedByPlayer);
+
+	TArray<FProximaBetaHideoutStation> BackendHideout;
+	TestTrue(TEXT("Backend /v1/hideout/state parses nested next_upgrade cost, materials, and passive_bonuses object"),
+		FProximaBetaApiBridge::ParseHideoutStations(ParseObj(
+			TEXT("{\"ok\":true,\"stations\":[{\"station_id\":\"workbench\",\"display_name\":\"Fabrication Workbench\",\"description\":\"Assembles parts.\",\"level\":1,\"max_level\":5,\"passive_bonuses\":{\"crafting_tier_unlocked\":1,\"craft_credit_discount_pct\":4},\"next_upgrade\":{\"target_level\":2,\"credit_cost\":5000,\"materials\":[{\"definition_id\":\"shipboard.salvage.cable_spool\",\"quantity\":2,\"owned\":1}]}}]}")), BackendHideout) &&
+		BackendHideout.Num() == 1 && BackendHideout[0].UpgradeCostCredits == 5000 &&
+		BackendHideout[0].RequiredMaterials.Contains(TEXT("1/2")) && BackendHideout[0].bCanUpgrade);
+
+	FProximaBetaCraftingCatalog BackendCraft;
+	TestTrue(TEXT("Backend /v1/crafting/recipes parses nested pagination and missing material reason"),
+		BackendCraft.Read(ParseObj(
+			TEXT("{\"ok\":true,\"total_catalog_recipes\":1040,\"pagination\":{\"page\":2,\"page_size\":8,\"total_items\":1040,\"total_pages\":130},\"recipes\":[{\"recipe_id\":\"r_craft\",\"display_name\":\"Field Cable Batch\",\"station_id\":\"workbench\",\"required_station_level\":0,\"credit_cost\":100,\"output_definition_id\":\"shipboard.salvage.cable_spool\",\"output_quantity\":1,\"ingredients\":[{\"definition_id\":\"shipboard.salvage.filter_cartridge\",\"quantity\":2,\"owned\":0,\"met\":false}],\"station_level_met\":true,\"credits_met\":true,\"materials_met\":false,\"craftable\":false}]}"))) &&
+		BackendCraft.TotalCount == 1040 && BackendCraft.Page == 2 && BackendCraft.TotalPages == 130 &&
+		BackendCraft.Recipes.Num() == 1 && !BackendCraft.Recipes[0].bCraftable && BackendCraft.Recipes[0].IneligibleReason.Contains(TEXT("Materials")));
+
+	FProximaBetaQuestCatalog BackendQuests;
+	TestTrue(TEXT("Backend /v1/quests/catalog parses nested pagination and rewards"),
+		BackendQuests.Read(ParseObj(
+			TEXT("{\"ok\":true,\"total_quests\":540,\"pagination\":{\"page\":3,\"page_size\":8,\"total_items\":540,\"total_pages\":68},\"quests\":[{\"quest_id\":\"q_1\",\"title\":\"Bulkhead Recovery 1\",\"description\":\"Survey maintenance bay.\",\"tier\":\"Beginning\",\"faction_id\":\"hull_engineering\",\"map_id\":\"ship_maintenance_bay\",\"required_count\":2,\"progress\":1,\"status\":\"ACTIVE\",\"rewards\":{\"xp\":300,\"credits\":1200,\"standing\":90}}]}"))) &&
+		BackendQuests.TotalCount == 540 && BackendQuests.Page == 3 && BackendQuests.TotalPages == 68 &&
+		BackendQuests.Quests.Num() == 1 && BackendQuests.Quests[0].RewardSummary.Contains(TEXT("1200 Scrip")) &&
+		BackendQuests.Quests[0].Objectives.Num() >= 2);
+
+	TArray<FProximaBetaFactionStanding> BackendFactions;
+	TestTrue(TEXT("Backend /v1/factions/standing parses tier, tier_level, and next_tier_reputation"),
+		FProximaBetaApiBridge::ParseFactionStandings(ParseObj(
+			TEXT("{\"ok\":true,\"factions\":[{\"faction_id\":\"hull_engineering\",\"display_name\":\"Hull Engineering Directorate\",\"reputation\":650,\"tier\":\"Trusted\",\"tier_level\":2,\"next_tier_reputation\":1500}]}")), BackendFactions) &&
+		BackendFactions.Num() == 1 && BackendFactions[0].Standing == 650 && BackendFactions[0].NextRankThreshold == 1500 &&
+		BackendFactions[0].RankLabel == TEXT("Trusted") && BackendFactions[0].UnlockedTraderTier == 2);
+
+	FProximaBetaMatchmakingState BackendMm;
+	TestTrue(TEXT("Backend /v1/matchmaking/queue parses active_ticket with ALLOCATED status"),
+		BackendMm.Read(ParseObj(
+			TEXT("{\"ok\":true,\"active_ticket\":{\"ticket_id\":\"mm_1\",\"map_id\":\"ship_maintenance_bay\",\"region\":\"local-loopback\",\"status\":\"ALLOCATED\"}}"))) &&
+		BackendMm.bInQueue && BackendMm.TicketId == TEXT("mm_1"));
+
+	TArray<FProximaBetaSectorInfo> BackendSectors;
+	TestTrue(TEXT("Backend /v1/catalog/raids parses size_km and stories"),
+		FProximaBetaApiBridge::ParseSectorCatalog(ParseObj(
+			TEXT("{\"ok\":true,\"maps\":[{\"map_id\":\"ship_maintenance_bay\",\"display_name\":\"Maintenance Bay\",\"tier\":\"Beginning\",\"size_km\":0.26,\"stories\":3,\"boss_count\":1}]}")), BackendSectors) &&
+		BackendSectors.Num() == 1 && FMath::IsNearlyEqual(BackendSectors[0].AreaKm2, 0.26f, 0.001f) &&
+		BackendSectors[0].VerticalityLabel.Contains(TEXT("3 Decks")));
+
+	TArray<FProximaBetaWorldEvent> BackendEvents;
+	TestTrue(TEXT("Backend /v1/world/events parses notice and duration_ms"),
+		FProximaBetaApiBridge::ParseWorldEvents(ParseObj(
+			TEXT("{\"ok\":true,\"events\":[{\"event_id\":\"ev1\",\"map_id\":\"ship_maintenance_bay\",\"title\":\"Coolant Pressure Surge\",\"notice\":\"Venting lower conduits.\",\"category\":\"environmental\",\"duration_ms\":55000}]}")), BackendEvents) &&
+		BackendEvents.Num() == 1 && BackendEvents[0].RemainingSeconds == 55 && BackendEvents[0].Description.Contains(TEXT("Venting")));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaHeliosArcMapMetadataTest, "Proxima.UI.HeliosArcMapMetadata",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaHeliosArcMapMetadataTest::RunTest(const FString& Parameters)
+{
+	const TArray<FProximaHeliosSectorNode>& HeliosSectors = FProximaHeliosMapRegistry::GetAllSectors();
+	const TArray<FProximaRaidMapOption> CatalogOptions = UProximaRaidMapCatalog::GetRaidMapOptions();
+
+	TestEqual(TEXT("Helios Arc map defines all 12 ship sectors"), HeliosSectors.Num(), 12);
+	TestEqual(TEXT("Helios Arc sector count matches canonical raid map catalog"), HeliosSectors.Num(), CatalogOptions.Num());
+
+	for (const FProximaRaidMapOption& Option : CatalogOptions)
+	{
+		const FProximaHeliosSectorNode* Node = FProximaHeliosMapRegistry::FindSector(Option.MapId);
+		if (!TestNotNull(*FString::Printf(TEXT("Helios Arc map contains canonical sector %s"), *Option.MapId.ToString()), Node))
+		{
+			continue;
+		}
+		TestTrue(TEXT("Schematic NormX is strictly within [0, 1]"), Node->NormX > 0.0f && Node->NormX < 1.0f);
+		TestTrue(TEXT("Schematic NormY is strictly within [0, 1]"), Node->NormY > 0.0f && Node->NormY < 1.0f);
+		TestTrue(TEXT("Sector tier matches catalog progression tier"), Node->Tier == Option.ProgressionTier);
+		TestTrue(TEXT("Sector metadata strings are populated"),
+			FCString::Strlen(Node->DisplayName) > 0 &&
+			FCString::Strlen(Node->TagCode) > 0 &&
+			FCString::Strlen(Node->SectorIconAssetName) > 0 &&
+			FCString::Strlen(Node->ThreatLabel) > 0 &&
+			FCString::Strlen(Node->KeyLoot) > 0 &&
+			FCString::Strlen(Node->Description) > 0 &&
+			Node->BossCount >= 1);
+		TestEqual(TEXT("Sector preview asset name uses canonical T_UI_Preview_<map_id> contract"),
+			FProximaHeliosMapRegistry::GetSectorPreviewAssetName(Option.MapId),
+			FString::Printf(TEXT("T_UI_Preview_%s"), *Option.MapId.ToString()));
+		TestEqual(TEXT("HeliosArc sector preview path uses canonical /Game/UI/HeliosArc/T_UI_Sector_<map_id> contract"),
+			FProximaHeliosMapRegistry::GetHeliosArcSectorPreviewPath(Option.MapId),
+			FString::Printf(TEXT("/Game/UI/HeliosArc/T_UI_Sector_%s.T_UI_Sector_%s"),
+				*Option.MapId.ToString(), *Option.MapId.ToString()));
+	}
+
+	TestEqual(TEXT("HeliosArc hero banner asset path matches contract"),
+		FProximaHeliosMapRegistry::GetHeliosArcHeroBannerPath(),
+		FString(TEXT("/Game/UI/HeliosArc/T_UI_HeliosArc_HeroBanner.T_UI_HeliosArc_HeroBanner")));
+	TestEqual(TEXT("HeliosArc cutaway map asset path matches contract"),
+		FProximaHeliosMapRegistry::GetHeliosArcCutawayMapPath(),
+		FString(TEXT("/Game/UI/HeliosArc/T_UI_HeliosArc_CutawayMap.T_UI_HeliosArc_CutawayMap")));
+	TestEqual(TEXT("HeliosArc emblem asset path matches contract"),
+		FProximaHeliosMapRegistry::GetHeliosArcEmblemPath(),
+		FString(TEXT("/Game/UI/HeliosArc/T_UI_HeliosArc_Emblem.T_UI_HeliosArc_Emblem")));
+
+	TestEqual(TEXT("All 12 inter-sector ship conduits are defined"),
+		FProximaHeliosMapRegistry::GetConduits().Num(), 12);
+	for (const FProximaHeliosConduit& Conduit : FProximaHeliosMapRegistry::GetConduits())
+	{
+		TestNotNull(TEXT("Conduit FromMapId resolves to a valid Helios sector"),
+			FProximaHeliosMapRegistry::FindSector(Conduit.FromMapId));
+		TestNotNull(TEXT("Conduit ToMapId resolves to a valid Helios sector"),
+			FProximaHeliosMapRegistry::FindSector(Conduit.ToMapId));
+	}
+
+	FProximaHeliosTextureCache Cache;
+	TArray<TObjectPtr<UTexture2D>> Held;
+	TestNull(TEXT("Missing texture path fails closed without warning or crash"),
+		Cache.LoadOrGet(TEXT("T_UI_NonExistent_Asset_For_Test"), Held));
+	TestNull(TEXT("Missing multi-candidate HeliosArc paths fail closed without warning or crash"),
+		Cache.LoadOrGetFromPaths(FName(TEXT("TestMissingMulti")),
+			{ TEXT("/Game/UI/HeliosArc/T_UI_NonExistent.T_UI_NonExistent"),
+			  TEXT("/Game/UI/Frontend/T_UI_NonExistent.T_UI_NonExistent") },
+			Held));
+	TestTrue(TEXT("Failed lookup holds no textures"), Held.IsEmpty());
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaExtendedArtSheetIconsTest, "Proxima.UI.ExtendedArtSheetIconsAndPortraits",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaExtendedArtSheetIconsTest::RunTest(const FString& Parameters)
+{
+	UProximaFrontendIconRegistry* Registry = NewObject<UProximaFrontendIconRegistry>();
+	if (!TestNotNull(TEXT("Icon registry instantiates cleanly"), Registry))
+	{
+		return false;
+	}
+
+	// 1. Canonical 11 shipboard.* allowlist entries remain 100% intact.
+	TestEqual(TEXT("Canonical 11 shipboard allowlist entries remain intact"), Registry->GetAllowlistCount(), 11);
+
+	// 2. Canonical helios.* equipment path mappings.
+	TestEqual(TEXT("Canonical helios weapon maps to /Game/UI/Equipment/T_Gear_Weapon_AR7C"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("helios.weapon.ar7c")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Weapon_AR7C.T_Gear_Weapon_AR7C")));
+	TestEqual(TEXT("Canonical helios attachment maps to T_Gear_Attach_Suppressor"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("helios.attachment.suppressor")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Attach_Suppressor.T_Gear_Attach_Suppressor")));
+	TestEqual(TEXT("Canonical helios magazine maps to T_Gear_Mag_STANAG"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("helios.magazine.stanag_30")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Mag_STANAG.T_Gear_Mag_STANAG")));
+	TestEqual(TEXT("Canonical helios ammo maps to T_Gear_Ammo_762x51"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("helios.ammo.762x51_fmj")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Ammo_762x51.T_Gear_Ammo_762x51")));
+	TestEqual(TEXT("Canonical helios armor maps to T_Gear_Armor_HeavyCarrier"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("helios.armor.heavy_carrier")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Armor_HeavyCarrier.T_Gear_Armor_HeavyCarrier")));
+	TestEqual(TEXT("Canonical helios helmet maps to T_Gear_Helmet_Heavy"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("helios.helmet.heavy_enforcer")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Helmet_Heavy.T_Gear_Helmet_Heavy")));
+	TestEqual(TEXT("Canonical helios headset maps to T_Gear_Headset_CommsHeadset"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("helios.headset.comms_headset")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Headset_CommsHeadset.T_Gear_Headset_CommsHeadset")));
+
+	// 3. Smart token matching for 5,200+ database items without cross-token collision.
+	TestEqual(TEXT("Database pneumatic carbine with suppressor suffix still maps to carbine weapon icon"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("proxima.weapon.pneumatic_carbine.syndic_suppressor_ready_19"), TEXT("weapon")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Weapon_AR7C.T_Gear_Weapon_AR7C")));
+	TestEqual(TEXT("Database bulkhead 762 belt ammo maps to 762x51 ammo icon"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("proxima.ammo.bulkhead_762_belt.ap_01"), TEXT("ammunition")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Ammo_762x51.T_Gear_Ammo_762x51")));
+	TestEqual(TEXT("Database EVA helmet armor maps to tactical helmet icon"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("proxima.armor.eva_helmet.mk2_01"), TEXT("armor")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Helmet_Tactical.T_Gear_Helmet_Tactical")));
+
+	// 4. Lootables & containers prioritize /Game/UI/Lootables/T_Loot_* with /Game/UI/Equipment/ fallback.
+	const TArray<FString> MedLootPaths = UProximaFrontendIconRegistry::ResolveExtendedItemIconCandidatePaths(
+		TEXT("proxima.item.medical.trauma_kit_01"), TEXT("medical"));
+	TestTrue(TEXT("Medical lootable resolves primary /Game/UI/Lootables/T_Loot_Medical and equipment fallback"),
+		MedLootPaths.Num() == 2 &&
+		MedLootPaths[0] == TEXT("/Game/UI/Lootables/T_Loot_Medical.T_Loot_Medical") &&
+		MedLootPaths[1].StartsWith(TEXT("/Game/UI/Equipment/T_Gear_")));
+	TestEqual(TEXT("Container item resolves primary /Game/UI/Lootables/T_Loot_Container"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("proxima.container.supply_crate")),
+		FString(TEXT("/Game/UI/Lootables/T_Loot_Container.T_Loot_Container")));
+
+	// 5. NPC portrait mappings (Iven Daro, 6 faction cards, boss alerts).
+	TestEqual(TEXT("Iven Daro maps to T_NPC_Civilian_Maintenance"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("iven_daro")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Civilian_Maintenance.T_NPC_Civilian_Maintenance")));
+	TestEqual(TEXT("Security faction maps to T_NPC_Faction_Security"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("faction.hull_security_directorate")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security")));
+	TestEqual(TEXT("Civilians faction maps to T_NPC_Faction_Civilians"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("faction.engineering_guild")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians")));
+	TestEqual(TEXT("Scavengers faction maps to T_NPC_Faction_Scavengers"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("faction.free_scavengers")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers")));
+	TestEqual(TEXT("Rebels faction maps to T_NPC_Faction_Rebels"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("faction.reclamation_union")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels")));
+	TestEqual(TEXT("Drones faction maps to T_NPC_Faction_Drones"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("quadruped_drones")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Faction_Drones.T_NPC_Faction_Drones")));
+	TestEqual(TEXT("Elite faction maps to T_NPC_Faction_Elite"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("faction.command_cadre")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite")));
+	TestEqual(TEXT("Boss commander alert maps to T_NPC_Elite_Commander"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("Admiral Vance boss")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Elite_Commander.T_NPC_Elite_Commander")));
+	TestEqual(TEXT("Boss vanguard alert maps to T_NPC_Elite_Vanguard"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(TEXT("Elite Vanguard boss")),
+		FString(TEXT("/Game/UI/NPCs/T_NPC_Elite_Vanguard.T_NPC_Elite_Vanguard")));
+
+	// 6. Operator turnaround fallback path.
+	TestEqual(TEXT("Operator sheet fallback maps to /Game/UI/Equipment/T_Gear_Operator_Front"),
+		UProximaFrontendIconRegistry::ResolveOperatorSheetPortraitPath(),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Operator_Front.T_Gear_Operator_Front")));
+
+	// 7. Graceful NullRHI null-safety (empty inputs, missing assets, and headless execution).
+	TestTrue(TEXT("Empty item input produces empty path"),
+		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(FString(), FString()).IsEmpty());
+	TestTrue(TEXT("Empty NPC key produces empty path"),
+		UProximaFrontendIconRegistry::ResolveNpcPortraitPath(FString()).IsEmpty());
+	TestNull(TEXT("Empty extended item lookup safely returns nullptr"),
+		Registry->ResolveExtendedItemIcon(FString(), FString()));
+	TestNull(TEXT("Empty NPC portrait lookup safely returns nullptr"),
+		Registry->ResolveNpcPortrait(FString()));
+	// Verify calling live soft-resolvers on valid keys never crashes under NullRHI (may return nullptr or loaded texture).
+	(void)Registry->ResolveExtendedItemIcon(TEXT("helios.weapon.ar7c"), TEXT("weapon"));
+	(void)Registry->ResolveExtendedItemIcon(TEXT("proxima.item.medical.trauma_kit_01"), TEXT("medical"));
+	(void)Registry->ResolveNpcPortrait(TEXT("iven_daro"));
+	(void)Registry->ResolveOperatorSheetPortrait();
 
 	return true;
 }

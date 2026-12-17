@@ -13,6 +13,7 @@
 
 UProximaWeaponComponent::UProximaWeaponComponent()
 {
+    bAutoActivate = true;
     SetIsReplicatedByDefault(true);
 }
 

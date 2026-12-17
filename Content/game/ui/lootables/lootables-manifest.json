@@ -1,0 +1,1570 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.helios_arc.lootables_ui_manifest",
+  "source_sheet": "docs/art/lootables.png",
+  "sheet_size": {
+    "w": 1536,
+    "h": 1024
+  },
+  "lootable_count": 82,
+  "items": [
+    {
+      "definition_id": "helios.loot.nuts_bolts",
+      "stem": "T_Loot_NutsBolts",
+      "display_name": "Nuts & Bolts (Hardware)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_NutsBolts.T_Loot_NutsBolts",
+      "package_path": "/Game/UI/Lootables/T_Loot_NutsBolts",
+      "source_file": "content/game/ui/lootables/T_Loot_NutsBolts.png",
+      "source_rect": {
+        "x": 20,
+        "y": 122,
+        "w": 97,
+        "h": 72
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.screws",
+      "stem": "T_Loot_Screws",
+      "display_name": "Screws (Fasteners)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Screws.T_Loot_Screws",
+      "package_path": "/Game/UI/Lootables/T_Loot_Screws",
+      "source_file": "content/game/ui/lootables/T_Loot_Screws.png",
+      "source_rect": {
+        "x": 127,
+        "y": 126,
+        "w": 74,
+        "h": 65
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.washers",
+      "stem": "T_Loot_Washers",
+      "display_name": "Washers (Components)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Washers.T_Loot_Washers",
+      "package_path": "/Game/UI/Lootables/T_Loot_Washers",
+      "source_file": "content/game/ui/lootables/T_Loot_Washers.png",
+      "source_rect": {
+        "x": 217,
+        "y": 131,
+        "w": 81,
+        "h": 60
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.copper_wire",
+      "stem": "T_Loot_CopperWire",
+      "display_name": "Copper Wire (Spool)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_CopperWire.T_Loot_CopperWire",
+      "package_path": "/Game/UI/Lootables/T_Loot_CopperWire",
+      "source_file": "content/game/ui/lootables/T_Loot_CopperWire.png",
+      "source_rect": {
+        "x": 309,
+        "y": 124,
+        "w": 84,
+        "h": 70
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.welding_epoxy",
+      "stem": "T_Loot_WeldingEpoxy",
+      "display_name": "Welding Epoxy (Two-Part)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_WeldingEpoxy.T_Loot_WeldingEpoxy",
+      "package_path": "/Game/UI/Lootables/T_Loot_WeldingEpoxy",
+      "source_file": "content/game/ui/lootables/T_Loot_WeldingEpoxy.png",
+      "source_rect": {
+        "x": 397,
+        "y": 122,
+        "w": 98,
+        "h": 70
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.lubricant",
+      "stem": "T_Loot_Lubricant",
+      "display_name": "Lubricant (Industrial)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Lubricant.T_Loot_Lubricant",
+      "package_path": "/Game/UI/Lootables/T_Loot_Lubricant",
+      "source_file": "content/game/ui/lootables/T_Loot_Lubricant.png",
+      "source_rect": {
+        "x": 512,
+        "y": 116,
+        "w": 54,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.tape_duct",
+      "stem": "T_Loot_TapeDuct",
+      "display_name": "Tape (Duct)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_TapeDuct.T_Loot_TapeDuct",
+      "package_path": "/Game/UI/Lootables/T_Loot_TapeDuct",
+      "source_file": "content/game/ui/lootables/T_Loot_TapeDuct.png",
+      "source_rect": {
+        "x": 590,
+        "y": 127,
+        "w": 89,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.tape_electrical",
+      "stem": "T_Loot_TapeElectrical",
+      "display_name": "Tape (Electrical)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_TapeElectrical.T_Loot_TapeElectrical",
+      "package_path": "/Game/UI/Lootables/T_Loot_TapeElectrical",
+      "source_file": "content/game/ui/lootables/T_Loot_TapeElectrical.png",
+      "source_rect": {
+        "x": 689,
+        "y": 132,
+        "w": 81,
+        "h": 58
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.tape_kapton",
+      "stem": "T_Loot_TapeKapton",
+      "display_name": "Tape (Kapton)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_TapeKapton.T_Loot_TapeKapton",
+      "package_path": "/Game/UI/Lootables/T_Loot_TapeKapton",
+      "source_file": "content/game/ui/lootables/T_Loot_TapeKapton.png",
+      "source_rect": {
+        "x": 784,
+        "y": 131,
+        "w": 75,
+        "h": 61
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.rope_paracord",
+      "stem": "T_Loot_RopeParacord",
+      "display_name": "Rope / Paracord (Utility)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_RopeParacord.T_Loot_RopeParacord",
+      "package_path": "/Game/UI/Lootables/T_Loot_RopeParacord",
+      "source_file": "content/game/ui/lootables/T_Loot_RopeParacord.png",
+      "source_rect": {
+        "x": 17,
+        "y": 239,
+        "w": 96,
+        "h": 76
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.zip_ties",
+      "stem": "T_Loot_ZipTies",
+      "display_name": "Zip Ties (Cable Mgmt)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ZipTies.T_Loot_ZipTies",
+      "package_path": "/Game/UI/Lootables/T_Loot_ZipTies",
+      "source_file": "content/game/ui/lootables/T_Loot_ZipTies.png",
+      "source_rect": {
+        "x": 122,
+        "y": 240,
+        "w": 85,
+        "h": 73
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.adhesive",
+      "stem": "T_Loot_Adhesive",
+      "display_name": "Adhesive (Industrial)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Adhesive.T_Loot_Adhesive",
+      "package_path": "/Game/UI/Lootables/T_Loot_Adhesive",
+      "source_file": "content/game/ui/lootables/T_Loot_Adhesive.png",
+      "source_rect": {
+        "x": 222,
+        "y": 232,
+        "w": 45,
+        "h": 82
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.rags",
+      "stem": "T_Loot_Rags",
+      "display_name": "Rags (Cleaning)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Rags.T_Loot_Rags",
+      "package_path": "/Game/UI/Lootables/T_Loot_Rags",
+      "source_file": "content/game/ui/lootables/T_Loot_Rags.png",
+      "source_rect": {
+        "x": 286,
+        "y": 240,
+        "w": 95,
+        "h": 75
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.filter_air_fluid",
+      "stem": "T_Loot_FilterAirFluid",
+      "display_name": "Filter (Air/Fluid)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_FilterAirFluid.T_Loot_FilterAirFluid",
+      "package_path": "/Game/UI/Lootables/T_Loot_FilterAirFluid",
+      "source_file": "content/game/ui/lootables/T_Loot_FilterAirFluid.png",
+      "source_rect": {
+        "x": 396,
+        "y": 246,
+        "w": 67,
+        "h": 65
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.oxygen_tank",
+      "stem": "T_Loot_OxygenTank",
+      "display_name": "Oxygen Tank (Portable)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_OxygenTank.T_Loot_OxygenTank",
+      "package_path": "/Game/UI/Lootables/T_Loot_OxygenTank",
+      "source_file": "content/game/ui/lootables/T_Loot_OxygenTank.png",
+      "source_rect": {
+        "x": 489,
+        "y": 232,
+        "w": 56,
+        "h": 82
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.battery_aa",
+      "stem": "T_Loot_BatteryAA",
+      "display_name": "Battery (AA Consumer)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_BatteryAA.T_Loot_BatteryAA",
+      "package_path": "/Game/UI/Lootables/T_Loot_BatteryAA",
+      "source_file": "content/game/ui/lootables/T_Loot_BatteryAA.png",
+      "source_rect": {
+        "x": 563,
+        "y": 246,
+        "w": 85,
+        "h": 61
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.battery_industrial",
+      "stem": "T_Loot_BatteryIndustrial",
+      "display_name": "Battery (Industrial Rechargeable)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_BatteryIndustrial.T_Loot_BatteryIndustrial",
+      "package_path": "/Game/UI/Lootables/T_Loot_BatteryIndustrial",
+      "source_file": "content/game/ui/lootables/T_Loot_BatteryIndustrial.png",
+      "source_rect": {
+        "x": 660,
+        "y": 240,
+        "w": 93,
+        "h": 74
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.circuit_board",
+      "stem": "T_Loot_CircuitBoard",
+      "display_name": "Circuit Board (Salvage)",
+      "group": "generic",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_CircuitBoard.T_Loot_CircuitBoard",
+      "package_path": "/Game/UI/Lootables/T_Loot_CircuitBoard",
+      "source_file": "content/game/ui/lootables/T_Loot_CircuitBoard.png",
+      "source_rect": {
+        "x": 763,
+        "y": 239,
+        "w": 100,
+        "h": 74
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.ration_pack",
+      "stem": "T_Loot_RationPack",
+      "display_name": "Ration Pack (Standard)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_RationPack.T_Loot_RationPack",
+      "package_path": "/Game/UI/Lootables/T_Loot_RationPack",
+      "source_file": "content/game/ui/lootables/T_Loot_RationPack.png",
+      "source_rect": {
+        "x": 901,
+        "y": 115,
+        "w": 111,
+        "h": 80
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.dehydrated_meal",
+      "stem": "T_Loot_DehydratedMeal",
+      "display_name": "Dehydrated Meal (MRE)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_DehydratedMeal.T_Loot_DehydratedMeal",
+      "package_path": "/Game/UI/Lootables/T_Loot_DehydratedMeal",
+      "source_file": "content/game/ui/lootables/T_Loot_DehydratedMeal.png",
+      "source_rect": {
+        "x": 1040,
+        "y": 118,
+        "w": 95,
+        "h": 77
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.protein_bar",
+      "stem": "T_Loot_ProteinBar",
+      "display_name": "Protein Bar (Nutrition)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ProteinBar.T_Loot_ProteinBar",
+      "package_path": "/Game/UI/Lootables/T_Loot_ProteinBar",
+      "source_file": "content/game/ui/lootables/T_Loot_ProteinBar.png",
+      "source_rect": {
+        "x": 1155,
+        "y": 127,
+        "w": 118,
+        "h": 66
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.canned_food",
+      "stem": "T_Loot_CannedFood",
+      "display_name": "Canned Food (Assorted)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_CannedFood.T_Loot_CannedFood",
+      "package_path": "/Game/UI/Lootables/T_Loot_CannedFood",
+      "source_file": "content/game/ui/lootables/T_Loot_CannedFood.png",
+      "source_rect": {
+        "x": 1299,
+        "y": 117,
+        "w": 72,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.fresh_produce",
+      "stem": "T_Loot_FreshProduce",
+      "display_name": "Fresh Produce (Hydroponic)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_FreshProduce.T_Loot_FreshProduce",
+      "package_path": "/Game/UI/Lootables/T_Loot_FreshProduce",
+      "source_file": "content/game/ui/lootables/T_Loot_FreshProduce.png",
+      "source_rect": {
+        "x": 1393,
+        "y": 116,
+        "w": 125,
+        "h": 79
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.water_pouch",
+      "stem": "T_Loot_WaterPouch",
+      "display_name": "Water Pouch (500 mL)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_WaterPouch.T_Loot_WaterPouch",
+      "package_path": "/Game/UI/Lootables/T_Loot_WaterPouch",
+      "source_file": "content/game/ui/lootables/T_Loot_WaterPouch.png",
+      "source_rect": {
+        "x": 898,
+        "y": 230,
+        "w": 65,
+        "h": 82
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.water_bottle",
+      "stem": "T_Loot_WaterBottle",
+      "display_name": "Water Bottle (1 L)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_WaterBottle.T_Loot_WaterBottle",
+      "package_path": "/Game/UI/Lootables/T_Loot_WaterBottle",
+      "source_file": "content/game/ui/lootables/T_Loot_WaterBottle.png",
+      "source_rect": {
+        "x": 998,
+        "y": 229,
+        "w": 44,
+        "h": 84
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.sports_drink",
+      "stem": "T_Loot_SportsDrink",
+      "display_name": "Sports Drink (Electrolytes)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_SportsDrink.T_Loot_SportsDrink",
+      "package_path": "/Game/UI/Lootables/T_Loot_SportsDrink",
+      "source_file": "content/game/ui/lootables/T_Loot_SportsDrink.png",
+      "source_rect": {
+        "x": 1084,
+        "y": 229,
+        "w": 44,
+        "h": 84
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.colony_coffee",
+      "stem": "T_Loot_ColonyCoffee",
+      "display_name": "Colony Coffee (Brew Pack)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ColonyCoffee.T_Loot_ColonyCoffee",
+      "package_path": "/Game/UI/Lootables/T_Loot_ColonyCoffee",
+      "source_file": "content/game/ui/lootables/T_Loot_ColonyCoffee.png",
+      "source_rect": {
+        "x": 1160,
+        "y": 236,
+        "w": 76,
+        "h": 76
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.tea_loose",
+      "stem": "T_Loot_TeaLoose",
+      "display_name": "Tea (Loose)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_TeaLoose.T_Loot_TeaLoose",
+      "package_path": "/Game/UI/Lootables/T_Loot_TeaLoose",
+      "source_file": "content/game/ui/lootables/T_Loot_TeaLoose.png",
+      "source_rect": {
+        "x": 1258,
+        "y": 244,
+        "w": 66,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.soda",
+      "stem": "T_Loot_Soda",
+      "display_name": "Soda (Carbonated)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Soda.T_Loot_Soda",
+      "package_path": "/Game/UI/Lootables/T_Loot_Soda",
+      "source_file": "content/game/ui/lootables/T_Loot_Soda.png",
+      "source_rect": {
+        "x": 1358,
+        "y": 236,
+        "w": 54,
+        "h": 76
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.nutrient_drink",
+      "stem": "T_Loot_NutrientDrink",
+      "display_name": "Nutrient Drink (Supplement)",
+      "group": "food_drink",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_NutrientDrink.T_Loot_NutrientDrink",
+      "package_path": "/Game/UI/Lootables/T_Loot_NutrientDrink",
+      "source_file": "content/game/ui/lootables/T_Loot_NutrientDrink.png",
+      "source_rect": {
+        "x": 1446,
+        "y": 236,
+        "w": 54,
+        "h": 76
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.mission_document",
+      "stem": "T_Loot_MissionDocument",
+      "display_name": "Mission Document (Hardcopy)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_MissionDocument.T_Loot_MissionDocument",
+      "package_path": "/Game/UI/Lootables/T_Loot_MissionDocument",
+      "source_file": "content/game/ui/lootables/T_Loot_MissionDocument.png",
+      "source_rect": {
+        "x": 22,
+        "y": 414,
+        "w": 100,
+        "h": 99
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.research_file",
+      "stem": "T_Loot_ResearchFile",
+      "display_name": "Research File (Technical)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ResearchFile.T_Loot_ResearchFile",
+      "package_path": "/Game/UI/Lootables/T_Loot_ResearchFile",
+      "source_file": "content/game/ui/lootables/T_Loot_ResearchFile.png",
+      "source_rect": {
+        "x": 131,
+        "y": 415,
+        "w": 91,
+        "h": 98
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.crew_log",
+      "stem": "T_Loot_CrewLog",
+      "display_name": "Crew Log (Personal)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_CrewLog.T_Loot_CrewLog",
+      "package_path": "/Game/UI/Lootables/T_Loot_CrewLog",
+      "source_file": "content/game/ui/lootables/T_Loot_CrewLog.png",
+      "source_rect": {
+        "x": 229,
+        "y": 416,
+        "w": 86,
+        "h": 97
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.access_card",
+      "stem": "T_Loot_AccessCard",
+      "display_name": "Access Card (Restricted)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_AccessCard.T_Loot_AccessCard",
+      "package_path": "/Game/UI/Lootables/T_Loot_AccessCard",
+      "source_file": "content/game/ui/lootables/T_Loot_AccessCard.png",
+      "source_rect": {
+        "x": 324,
+        "y": 412,
+        "w": 68,
+        "h": 100
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.data_cartridge",
+      "stem": "T_Loot_DataCartridge",
+      "display_name": "Data Cartridge (Optical)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_DataCartridge.T_Loot_DataCartridge",
+      "package_path": "/Game/UI/Lootables/T_Loot_DataCartridge",
+      "source_file": "content/game/ui/lootables/T_Loot_DataCartridge.png",
+      "source_rect": {
+        "x": 399,
+        "y": 415,
+        "w": 81,
+        "h": 96
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.data_disc",
+      "stem": "T_Loot_DataDisc",
+      "display_name": "Data Disc (Optical)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_DataDisc.T_Loot_DataDisc",
+      "package_path": "/Game/UI/Lootables/T_Loot_DataDisc",
+      "source_file": "content/game/ui/lootables/T_Loot_DataDisc.png",
+      "source_rect": {
+        "x": 481,
+        "y": 431,
+        "w": 77,
+        "h": 70
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.memory_crystal",
+      "stem": "T_Loot_MemoryCrystal",
+      "display_name": "Memory Crystal (Crystalline Storage)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_MemoryCrystal.T_Loot_MemoryCrystal",
+      "package_path": "/Game/UI/Lootables/T_Loot_MemoryCrystal",
+      "source_file": "content/game/ui/lootables/T_Loot_MemoryCrystal.png",
+      "source_rect": {
+        "x": 578,
+        "y": 414,
+        "w": 54,
+        "h": 99
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.dna_sample",
+      "stem": "T_Loot_DnaSample",
+      "display_name": "DNA Sample (Sealed Vial)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_DnaSample.T_Loot_DnaSample",
+      "package_path": "/Game/UI/Lootables/T_Loot_DnaSample",
+      "source_file": "content/game/ui/lootables/T_Loot_DnaSample.png",
+      "source_rect": {
+        "x": 664,
+        "y": 414,
+        "w": 41,
+        "h": 92
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.tissue_sample",
+      "stem": "T_Loot_TissueSample",
+      "display_name": "Tissue Sample (Research)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_TissueSample.T_Loot_TissueSample",
+      "package_path": "/Game/UI/Lootables/T_Loot_TissueSample",
+      "source_file": "content/game/ui/lootables/T_Loot_TissueSample.png",
+      "source_rect": {
+        "x": 728,
+        "y": 414,
+        "w": 41,
+        "h": 92
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.pathogen_sample",
+      "stem": "T_Loot_PathogenSample",
+      "display_name": "Pathogen Sample (Biohazard)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_PathogenSample.T_Loot_PathogenSample",
+      "package_path": "/Game/UI/Lootables/T_Loot_PathogenSample",
+      "source_file": "content/game/ui/lootables/T_Loot_PathogenSample.png",
+      "source_rect": {
+        "x": 793,
+        "y": 414,
+        "w": 41,
+        "h": 92
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.experiment_data",
+      "stem": "T_Loot_ExperimentData",
+      "display_name": "Experiment Data (Encrypted)",
+      "group": "quest",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ExperimentData.T_Loot_ExperimentData",
+      "package_path": "/Game/UI/Lootables/T_Loot_ExperimentData",
+      "source_file": "content/game/ui/lootables/T_Loot_ExperimentData.png",
+      "source_rect": {
+        "x": 847,
+        "y": 418,
+        "w": 88,
+        "h": 89
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.scrip_standard",
+      "stem": "T_Loot_ScripStandard",
+      "display_name": "Scrip (Colony Chit)",
+      "group": "spendables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ScripStandard.T_Loot_ScripStandard",
+      "package_path": "/Game/UI/Lootables/T_Loot_ScripStandard",
+      "source_file": "content/game/ui/lootables/T_Loot_ScripStandard.png",
+      "source_rect": {
+        "x": 960,
+        "y": 423,
+        "w": 98,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.scrip_high_value",
+      "stem": "T_Loot_ScripHighValue",
+      "display_name": "Scrip (High-Value Chit)",
+      "group": "spendables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ScripHighValue.T_Loot_ScripHighValue",
+      "package_path": "/Game/UI/Lootables/T_Loot_ScripHighValue",
+      "source_file": "content/game/ui/lootables/T_Loot_ScripHighValue.png",
+      "source_rect": {
+        "x": 1061,
+        "y": 423,
+        "w": 98,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.digital_credits",
+      "stem": "T_Loot_DigitalCredits",
+      "display_name": "Digital Credits (Crypto Wallet)",
+      "group": "spendables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_DigitalCredits.T_Loot_DigitalCredits",
+      "package_path": "/Game/UI/Lootables/T_Loot_DigitalCredits",
+      "source_file": "content/game/ui/lootables/T_Loot_DigitalCredits.png",
+      "source_rect": {
+        "x": 1166,
+        "y": 428,
+        "w": 96,
+        "h": 67
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.faction_token",
+      "stem": "T_Loot_FactionToken",
+      "display_name": "Faction Token (Reputation)",
+      "group": "spendables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_FactionToken.T_Loot_FactionToken",
+      "package_path": "/Game/UI/Lootables/T_Loot_FactionToken",
+      "source_file": "content/game/ui/lootables/T_Loot_FactionToken.png",
+      "source_rect": {
+        "x": 1272,
+        "y": 423,
+        "w": 68,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.trade_voucher",
+      "stem": "T_Loot_TradeVoucher",
+      "display_name": "Trade Voucher (Supplier)",
+      "group": "spendables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_TradeVoucher.T_Loot_TradeVoucher",
+      "package_path": "/Game/UI/Lootables/T_Loot_TradeVoucher",
+      "source_file": "content/game/ui/lootables/T_Loot_TradeVoucher.png",
+      "source_rect": {
+        "x": 1347,
+        "y": 421,
+        "w": 96,
+        "h": 82
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.access_permit",
+      "stem": "T_Loot_AccessPermit",
+      "display_name": "Access Permit (Temporary)",
+      "group": "spendables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_AccessPermit.T_Loot_AccessPermit",
+      "package_path": "/Game/UI/Lootables/T_Loot_AccessPermit",
+      "source_file": "content/game/ui/lootables/T_Loot_AccessPermit.png",
+      "source_rect": {
+        "x": 1446,
+        "y": 419,
+        "w": 70,
+        "h": 86
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.contraband",
+      "stem": "T_Loot_Contraband",
+      "display_name": "Contraband (Restricted Substance)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Contraband.T_Loot_Contraband",
+      "package_path": "/Game/UI/Lootables/T_Loot_Contraband",
+      "source_file": "content/game/ui/lootables/T_Loot_Contraband.png",
+      "source_rect": {
+        "x": 17,
+        "y": 602,
+        "w": 128,
+        "h": 111
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.counterfeit_meds",
+      "stem": "T_Loot_CounterfeitMeds",
+      "display_name": "Counterfeit Meds (Black Market)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_CounterfeitMeds.T_Loot_CounterfeitMeds",
+      "package_path": "/Game/UI/Lootables/T_Loot_CounterfeitMeds",
+      "source_file": "content/game/ui/lootables/T_Loot_CounterfeitMeds.png",
+      "source_rect": {
+        "x": 152,
+        "y": 635,
+        "w": 96,
+        "h": 70
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.unregistered_tech",
+      "stem": "T_Loot_UnregisteredTech",
+      "display_name": "Unregistered Tech (Contraband)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_UnregisteredTech.T_Loot_UnregisteredTech",
+      "package_path": "/Game/UI/Lootables/T_Loot_UnregisteredTech",
+      "source_file": "content/game/ui/lootables/T_Loot_UnregisteredTech.png",
+      "source_rect": {
+        "x": 251,
+        "y": 620,
+        "w": 103,
+        "h": 88
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.gold_bar",
+      "stem": "T_Loot_GoldBar",
+      "display_name": "Gold Bar (1 oz)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_GoldBar.T_Loot_GoldBar",
+      "package_path": "/Game/UI/Lootables/T_Loot_GoldBar",
+      "source_file": "content/game/ui/lootables/T_Loot_GoldBar.png",
+      "source_rect": {
+        "x": 361,
+        "y": 613,
+        "w": 76,
+        "h": 99
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.silver_bar",
+      "stem": "T_Loot_SilverBar",
+      "display_name": "Silver Bar (1 oz)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_SilverBar.T_Loot_SilverBar",
+      "package_path": "/Game/UI/Lootables/T_Loot_SilverBar",
+      "source_file": "content/game/ui/lootables/T_Loot_SilverBar.png",
+      "source_rect": {
+        "x": 436,
+        "y": 613,
+        "w": 76,
+        "h": 99
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.gold_round",
+      "stem": "T_Loot_GoldRound",
+      "display_name": "Gold Round (1 oz)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_GoldRound.T_Loot_GoldRound",
+      "package_path": "/Game/UI/Lootables/T_Loot_GoldRound",
+      "source_file": "content/game/ui/lootables/T_Loot_GoldRound.png",
+      "source_rect": {
+        "x": 519,
+        "y": 630,
+        "w": 75,
+        "h": 75
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.silver_round",
+      "stem": "T_Loot_SilverRound",
+      "display_name": "Silver Round (1 oz)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_SilverRound.T_Loot_SilverRound",
+      "package_path": "/Game/UI/Lootables/T_Loot_SilverRound",
+      "source_file": "content/game/ui/lootables/T_Loot_SilverRound.png",
+      "source_rect": {
+        "x": 602,
+        "y": 631,
+        "w": 74,
+        "h": 75
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.caviar",
+      "stem": "T_Loot_Caviar",
+      "display_name": "Caviar (Luxury Food)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Caviar.T_Loot_Caviar",
+      "package_path": "/Game/UI/Lootables/T_Loot_Caviar",
+      "source_file": "content/game/ui/lootables/T_Loot_Caviar.png",
+      "source_rect": {
+        "x": 688,
+        "y": 617,
+        "w": 84,
+        "h": 92
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.truffles",
+      "stem": "T_Loot_Truffles",
+      "display_name": "Truffles (Luxury Food)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Truffles.T_Loot_Truffles",
+      "package_path": "/Game/UI/Lootables/T_Loot_Truffles",
+      "source_file": "content/game/ui/lootables/T_Loot_Truffles.png",
+      "source_rect": {
+        "x": 775,
+        "y": 629,
+        "w": 89,
+        "h": 74
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.vintage_wine",
+      "stem": "T_Loot_VintageWine",
+      "display_name": "Vintage Wine (Reserve)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_VintageWine.T_Loot_VintageWine",
+      "package_path": "/Game/UI/Lootables/T_Loot_VintageWine",
+      "source_file": "content/game/ui/lootables/T_Loot_VintageWine.png",
+      "source_rect": {
+        "x": 877,
+        "y": 601,
+        "w": 49,
+        "h": 111
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.aged_whiskey",
+      "stem": "T_Loot_AgedWhiskey",
+      "display_name": "Aged Whiskey (Single Malt)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_AgedWhiskey.T_Loot_AgedWhiskey",
+      "package_path": "/Game/UI/Lootables/T_Loot_AgedWhiskey",
+      "source_file": "content/game/ui/lootables/T_Loot_AgedWhiskey.png",
+      "source_rect": {
+        "x": 946,
+        "y": 601,
+        "w": 70,
+        "h": 112
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.smart_watch",
+      "stem": "T_Loot_SmartWatch",
+      "display_name": "Smart Watch (Luxury)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_SmartWatch.T_Loot_SmartWatch",
+      "package_path": "/Game/UI/Lootables/T_Loot_SmartWatch",
+      "source_file": "content/game/ui/lootables/T_Loot_SmartWatch.png",
+      "source_rect": {
+        "x": 1036,
+        "y": 613,
+        "w": 92,
+        "h": 98
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.art_vase",
+      "stem": "T_Loot_ArtVase",
+      "display_name": "Art Vase (Antique)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ArtVase.T_Loot_ArtVase",
+      "package_path": "/Game/UI/Lootables/T_Loot_ArtVase",
+      "source_file": "content/game/ui/lootables/T_Loot_ArtVase.png",
+      "source_rect": {
+        "x": 1137,
+        "y": 603,
+        "w": 73,
+        "h": 108
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.signet_ring",
+      "stem": "T_Loot_SignetRing",
+      "display_name": "Signet Ring (Precious)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_SignetRing.T_Loot_SignetRing",
+      "package_path": "/Game/UI/Lootables/T_Loot_SignetRing",
+      "source_file": "content/game/ui/lootables/T_Loot_SignetRing.png",
+      "source_rect": {
+        "x": 1225,
+        "y": 629,
+        "w": 80,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.ai_datasystem",
+      "stem": "T_Loot_AiDatasystem",
+      "display_name": "AI Datasystem (Advanced)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_AiDatasystem.T_Loot_AiDatasystem",
+      "package_path": "/Game/UI/Lootables/T_Loot_AiDatasystem",
+      "source_file": "content/game/ui/lootables/T_Loot_AiDatasystem.png",
+      "source_rect": {
+        "x": 1317,
+        "y": 604,
+        "w": 113,
+        "h": 107
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.quantum_module",
+      "stem": "T_Loot_QuantumModule",
+      "display_name": "Quantum Module (Experimental)",
+      "group": "valuables",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_QuantumModule.T_Loot_QuantumModule",
+      "package_path": "/Game/UI/Lootables/T_Loot_QuantumModule",
+      "source_file": "content/game/ui/lootables/T_Loot_QuantumModule.png",
+      "source_rect": {
+        "x": 1436,
+        "y": 614,
+        "w": 83,
+        "h": 94
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.plate_carrier",
+      "stem": "T_Loot_PlateCarrier",
+      "display_name": "Plate Carrier (Modular)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_PlateCarrier.T_Loot_PlateCarrier",
+      "package_path": "/Game/UI/Lootables/T_Loot_PlateCarrier",
+      "source_file": "content/game/ui/lootables/T_Loot_PlateCarrier.png",
+      "source_rect": {
+        "x": 22,
+        "y": 828,
+        "w": 124,
+        "h": 122
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.armor_plate",
+      "stem": "T_Loot_ArmorPlate",
+      "display_name": "Armor Plate (Class IV)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_ArmorPlate.T_Loot_ArmorPlate",
+      "package_path": "/Game/UI/Lootables/T_Loot_ArmorPlate",
+      "source_file": "content/game/ui/lootables/T_Loot_ArmorPlate.png",
+      "source_rect": {
+        "x": 151,
+        "y": 844,
+        "w": 83,
+        "h": 105
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.tactical_helmet",
+      "stem": "T_Loot_TacticalHelmet",
+      "display_name": "Tactical Helmet (Ballistic)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_TacticalHelmet.T_Loot_TacticalHelmet",
+      "package_path": "/Game/UI/Lootables/T_Loot_TacticalHelmet",
+      "source_file": "content/game/ui/lootables/T_Loot_TacticalHelmet.png",
+      "source_rect": {
+        "x": 243,
+        "y": 836,
+        "w": 93,
+        "h": 106
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.headset_comms",
+      "stem": "T_Loot_HeadsetComms",
+      "display_name": "Headset (Comms)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_HeadsetComms.T_Loot_HeadsetComms",
+      "package_path": "/Game/UI/Lootables/T_Loot_HeadsetComms",
+      "source_file": "content/game/ui/lootables/T_Loot_HeadsetComms.png",
+      "source_rect": {
+        "x": 337,
+        "y": 834,
+        "w": 73,
+        "h": 112
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.ammo_556x45",
+      "stem": "T_Loot_Ammo556x45",
+      "display_name": "5.56x45 Ammunition (30 rd)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Ammo556x45.T_Loot_Ammo556x45",
+      "package_path": "/Game/UI/Lootables/T_Loot_Ammo556x45",
+      "source_file": "content/game/ui/lootables/T_Loot_Ammo556x45.png",
+      "source_rect": {
+        "x": 425,
+        "y": 844,
+        "w": 49,
+        "h": 86
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.ammo_762x51",
+      "stem": "T_Loot_Ammo762x51",
+      "display_name": "7.62x51 Ammunition (20 rd)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Ammo762x51.T_Loot_Ammo762x51",
+      "package_path": "/Game/UI/Lootables/T_Loot_Ammo762x51",
+      "source_file": "content/game/ui/lootables/T_Loot_Ammo762x51.png",
+      "source_rect": {
+        "x": 485,
+        "y": 832,
+        "w": 49,
+        "h": 98
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.ammo_9x19",
+      "stem": "T_Loot_Ammo9x19",
+      "display_name": "9x19 Ammunition (30 rd)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Ammo9x19.T_Loot_Ammo9x19",
+      "package_path": "/Game/UI/Lootables/T_Loot_Ammo9x19",
+      "source_file": "content/game/ui/lootables/T_Loot_Ammo9x19.png",
+      "source_rect": {
+        "x": 545,
+        "y": 856,
+        "w": 45,
+        "h": 74
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.ammo_12gauge",
+      "stem": "T_Loot_Ammo12Gauge",
+      "display_name": "12 Gauge Shells (8 rd)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Ammo12Gauge.T_Loot_Ammo12Gauge",
+      "package_path": "/Game/UI/Lootables/T_Loot_Ammo12Gauge",
+      "source_file": "content/game/ui/lootables/T_Loot_Ammo12Gauge.png",
+      "source_rect": {
+        "x": 600,
+        "y": 846,
+        "w": 38,
+        "h": 84
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.ammo_338lm",
+      "stem": "T_Loot_Ammo338LM",
+      "display_name": ".338 LM Match Box (5 rd)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_Ammo338LM.T_Loot_Ammo338LM",
+      "package_path": "/Game/UI/Lootables/T_Loot_Ammo338LM",
+      "source_file": "content/game/ui/lootables/T_Loot_Ammo338LM.png",
+      "source_rect": {
+        "x": 648,
+        "y": 862,
+        "w": 68,
+        "h": 68
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.optic_magnified",
+      "stem": "T_Loot_OpticMagnified",
+      "display_name": "Optic (Magnified)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_OpticMagnified.T_Loot_OpticMagnified",
+      "package_path": "/Game/UI/Lootables/T_Loot_OpticMagnified",
+      "source_file": "content/game/ui/lootables/T_Loot_OpticMagnified.png",
+      "source_rect": {
+        "x": 735,
+        "y": 851,
+        "w": 93,
+        "h": 76
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.suppressor_multi",
+      "stem": "T_Loot_SuppressorMulti",
+      "display_name": "Suppressor (7.62 / Multi)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_SuppressorMulti.T_Loot_SuppressorMulti",
+      "package_path": "/Game/UI/Lootables/T_Loot_SuppressorMulti",
+      "source_file": "content/game/ui/lootables/T_Loot_SuppressorMulti.png",
+      "source_rect": {
+        "x": 824,
+        "y": 849,
+        "w": 79,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.handguard_ar",
+      "stem": "T_Loot_HandguardAR",
+      "display_name": "Handguard (AR-Style)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_HandguardAR.T_Loot_HandguardAR",
+      "package_path": "/Game/UI/Lootables/T_Loot_HandguardAR",
+      "source_file": "content/game/ui/lootables/T_Loot_HandguardAR.png",
+      "source_rect": {
+        "x": 895,
+        "y": 851,
+        "w": 90,
+        "h": 76
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.stock_folding",
+      "stem": "T_Loot_StockFolding",
+      "display_name": "Stock (Folding)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_StockFolding.T_Loot_StockFolding",
+      "package_path": "/Game/UI/Lootables/T_Loot_StockFolding",
+      "source_file": "content/game/ui/lootables/T_Loot_StockFolding.png",
+      "source_rect": {
+        "x": 984,
+        "y": 849,
+        "w": 73,
+        "h": 78
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.backpack_field",
+      "stem": "T_Loot_BackpackField",
+      "display_name": "Backpack (Field)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_BackpackField.T_Loot_BackpackField",
+      "package_path": "/Game/UI/Lootables/T_Loot_BackpackField",
+      "source_file": "content/game/ui/lootables/T_Loot_BackpackField.png",
+      "source_rect": {
+        "x": 1078,
+        "y": 830,
+        "w": 96,
+        "h": 115
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.medkit_ifak",
+      "stem": "T_Loot_MedkitIFAK",
+      "display_name": "Medkit (IFAK)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_MedkitIFAK.T_Loot_MedkitIFAK",
+      "package_path": "/Game/UI/Lootables/T_Loot_MedkitIFAK",
+      "source_file": "content/game/ui/lootables/T_Loot_MedkitIFAK.png",
+      "source_rect": {
+        "x": 1179,
+        "y": 852,
+        "w": 72,
+        "h": 90
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.stim_injector",
+      "stem": "T_Loot_StimInjector",
+      "display_name": "Stim Injector (Performance)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_StimInjector.T_Loot_StimInjector",
+      "package_path": "/Game/UI/Lootables/T_Loot_StimInjector",
+      "source_file": "content/game/ui/lootables/T_Loot_StimInjector.png",
+      "source_rect": {
+        "x": 1256,
+        "y": 839,
+        "w": 48,
+        "h": 104
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.multi_tool",
+      "stem": "T_Loot_MultiTool",
+      "display_name": "Multi-Tool (Utility)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_MultiTool.T_Loot_MultiTool",
+      "package_path": "/Game/UI/Lootables/T_Loot_MultiTool",
+      "source_file": "content/game/ui/lootables/T_Loot_MultiTool.png",
+      "source_rect": {
+        "x": 1306,
+        "y": 839,
+        "w": 65,
+        "h": 104
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.gps_tracker",
+      "stem": "T_Loot_GpsTracker",
+      "display_name": "GPS / Tracker (Navigation)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_GpsTracker.T_Loot_GpsTracker",
+      "package_path": "/Game/UI/Lootables/T_Loot_GpsTracker",
+      "source_file": "content/game/ui/lootables/T_Loot_GpsTracker.png",
+      "source_rect": {
+        "x": 1375,
+        "y": 844,
+        "w": 69,
+        "h": 99
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    },
+    {
+      "definition_id": "helios.loot.signal_jammer",
+      "stem": "T_Loot_SignalJammer",
+      "display_name": "Signal Jammer (Electronic)",
+      "group": "equipment",
+      "texture_asset": "/Game/UI/Lootables/T_Loot_SignalJammer.T_Loot_SignalJammer",
+      "package_path": "/Game/UI/Lootables/T_Loot_SignalJammer",
+      "source_file": "content/game/ui/lootables/T_Loot_SignalJammer.png",
+      "source_rect": {
+        "x": 1453,
+        "y": 826,
+        "w": 61,
+        "h": 117
+      },
+      "output_size": {
+        "w": 256,
+        "h": 256
+      }
+    }
+  ]
+}

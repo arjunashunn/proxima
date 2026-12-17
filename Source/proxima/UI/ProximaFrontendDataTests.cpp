@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "UI/ProximaFrontendData.h"
+#include "UI/ProximaFrontendHeliosMap.h"
 #include "UI/ProximaFrontendIcons.h"
 #include "UI/ProximaFrontendViewModel.h"
 
@@ -656,6 +657,113 @@ bool FProximaFrontendViewModelTest::RunTest(const FString& Parameters)
 	Model.ApplyDataResponse(Saved, true, true);
 	TestTrue(TEXT("Confirmed save preserves slot and stash focus by identity"),
 		Model.PrimaryMenuState.SelectedOption == 0 && Model.SelectedStashItem == 0 && !Model.bFrontendProfileEdited);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaHeliosVisualAssetRegistryTest, "Proxima.UI.HeliosVendorsAndGearIcons",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaHeliosVisualAssetRegistryTest::RunTest(const FString& Parameters)
+{
+	// 1. Canonical 5 Helios Arc Vendors
+	const TArray<FProximaHeliosVendorInfo>& Vendors = FProximaHeliosMapRegistry::GetAllVendors();
+	TestEqual(TEXT("Exactly 5 canonical Helios Arc vendors are registered"), Vendors.Num(), 5);
+	for (const FProximaHeliosVendorInfo& Vendor : Vendors)
+	{
+		const FString PortraitPath(Vendor.PortraitAssetPath);
+		const FString LocationPath(Vendor.LocationAssetPath);
+		TestTrue(FString::Printf(TEXT("Vendor %s has valid /Game/UI/Vendors portrait path"), Vendor.VendorId),
+			PortraitPath.StartsWith(TEXT("/Game/UI/Vendors/T_Vendor_")) && PortraitPath.Contains(TEXT("_Portrait")));
+		TestTrue(FString::Printf(TEXT("Vendor %s has valid /Game/UI/Vendors location path"), Vendor.VendorId),
+			LocationPath.StartsWith(TEXT("/Game/UI/Vendors/T_Vendor_")) && LocationPath.Contains(TEXT("_Location")));
+		TestTrue(FString::Printf(TEXT("Vendor %s has non-empty bio and services"), Vendor.VendorId),
+			FCString::Strlen(Vendor.Bio) > 10 && FCString::Strlen(Vendor.ServicesSummary) > 5);
+	}
+	TestNotNull(TEXT("Dr. Elara Vey resolves by vendor_id"), FProximaHeliosMapRegistry::FindVendorById(TEXT("elara_vey")));
+	TestNotNull(TEXT("Tamsin Reyes resolves by vendor_id"), FProximaHeliosMapRegistry::FindVendorById(TEXT("tamsin_reyes")));
+
+	// 2. Canonical 43 Helios Arc Equipment Gear Icons + Category Fallbacks
+	struct FGearMappingExpectation
+	{
+		const TCHAR* DefinitionId;
+		const TCHAR* AssetStem;
+	};
+	const FGearMappingExpectation CanonicalGear[] = {
+		{ TEXT("helios.weapon.ar7c"),                  TEXT("T_Gear_Weapon_AR7C") },
+		{ TEXT("helios.weapon.kx9"),                   TEXT("T_Gear_Weapon_KX9") },
+		{ TEXT("helios.weapon.br47"),                  TEXT("T_Gear_Weapon_BR47") },
+		{ TEXT("helios.weapon.dm1_762"),               TEXT("T_Gear_Weapon_DM1_762") },
+		{ TEXT("helios.weapon.mcs12"),                 TEXT("T_Gear_Weapon_MCS12") },
+		{ TEXT("helios.weapon.lr9s"),                  TEXT("T_Gear_Weapon_LR9S") },
+		{ TEXT("helios.weapon.hmg556"),                TEXT("T_Gear_Weapon_HMG556") },
+		{ TEXT("helios.weapon.cp9"),                   TEXT("T_Gear_Weapon_CP9") },
+		{ TEXT("helios.weapon.cp45"),                  TEXT("T_Gear_Weapon_CP45") },
+		{ TEXT("helios.attachment.red_dot"),           TEXT("T_Gear_Attach_RedDot") },
+		{ TEXT("helios.attachment.holographic"),       TEXT("T_Gear_Attach_Holographic") },
+		{ TEXT("helios.attachment.magnified_optic"),   TEXT("T_Gear_Attach_MagnifiedOptic") },
+		{ TEXT("helios.attachment.suppressor"),        TEXT("T_Gear_Attach_Suppressor") },
+		{ TEXT("helios.attachment.muzzle_brake"),      TEXT("T_Gear_Attach_MuzzleBrake") },
+		{ TEXT("helios.attachment.vertical_grip"),     TEXT("T_Gear_Attach_VerticalGrip") },
+		{ TEXT("helios.attachment.angled_grip"),       TEXT("T_Gear_Attach_AngledGrip") },
+		{ TEXT("helios.attachment.weapon_light"),      TEXT("T_Gear_Attach_WeaponLight") },
+		{ TEXT("helios.attachment.ir_laser"),          TEXT("T_Gear_Attach_IRLaser") },
+		{ TEXT("helios.magazine.stanag_30"),           TEXT("T_Gear_Mag_STANAG") },
+		{ TEXT("helios.magazine.ak_30"),               TEXT("T_Gear_Mag_AK") },
+		{ TEXT("helios.magazine.sr25_20"),             TEXT("T_Gear_Mag_SR25") },
+		{ TEXT("helios.magazine.smg_30"),              TEXT("T_Gear_Mag_SMG") },
+		{ TEXT("helios.magazine.pistol_9mm_17"),       TEXT("T_Gear_Mag_Pistol9mm") },
+		{ TEXT("helios.magazine.pistol_45_10"),        TEXT("T_Gear_Mag_Pistol45") },
+		{ TEXT("helios.magazine.shotgun_8"),           TEXT("T_Gear_Mag_Shotgun") },
+		{ TEXT("helios.magazine.lmg_box_100"),         TEXT("T_Gear_Mag_LMGBox") },
+		{ TEXT("helios.ammo.556x45_fmj"),              TEXT("T_Gear_Ammo_556x45") },
+		{ TEXT("helios.ammo.762x39_fmj"),              TEXT("T_Gear_Ammo_762x39") },
+		{ TEXT("helios.ammo.762x51_fmj"),              TEXT("T_Gear_Ammo_762x51") },
+		{ TEXT("helios.ammo.9x19_fmj"),                TEXT("T_Gear_Ammo_9x19") },
+		{ TEXT("helios.ammo.45acp_fmj"),               TEXT("T_Gear_Ammo_45ACP") },
+		{ TEXT("helios.ammo.338lm_match"),             TEXT("T_Gear_Ammo_338LM") },
+		{ TEXT("helios.ammo.12ga_buck"),               TEXT("T_Gear_Ammo_12Ga") },
+		{ TEXT("helios.armor.light_rig"),              TEXT("T_Gear_Armor_LightRig") },
+		{ TEXT("helios.armor.medium_carrier"),         TEXT("T_Gear_Armor_MediumCarrier") },
+		{ TEXT("helios.armor.heavy_carrier"),          TEXT("T_Gear_Armor_HeavyCarrier") },
+		{ TEXT("helios.helmet.base_bump"),             TEXT("T_Gear_Helmet_Base") },
+		{ TEXT("helios.helmet.tactical_ballistic"),    TEXT("T_Gear_Helmet_Tactical") },
+		{ TEXT("helios.helmet.heavy_enforcer"),        TEXT("T_Gear_Helmet_Heavy") },
+		{ TEXT("helios.headset.ear_plugs"),            TEXT("T_Gear_Headset_EarPlugs") },
+		{ TEXT("helios.headset.passive_earmuff"),      TEXT("T_Gear_Headset_PassiveEarmuff") },
+		{ TEXT("helios.headset.electronic_earmuff"),   TEXT("T_Gear_Headset_ElectronicEarmuff") },
+		{ TEXT("helios.headset.comms_headset"),        TEXT("T_Gear_Headset_CommsHeadset") }
+	};
+	TestEqual(TEXT("All 43 canonical Helios equipment entries are tested"), static_cast<int32>(UE_ARRAY_COUNT(CanonicalGear)), 43);
+	for (const FGearMappingExpectation& Pair : CanonicalGear)
+	{
+		const FString Resolved = UProximaFrontendIconRegistry::ResolveHeliosGearAssetPath(Pair.DefinitionId);
+		const FString Expected = FString::Printf(TEXT("/Game/UI/Equipment/%s.%s"), Pair.AssetStem, Pair.AssetStem);
+		TestEqual(FString::Printf(TEXT("Gear icon mapping for %s"), Pair.DefinitionId), Resolved, Expected);
+	}
+	TestEqual(TEXT("Weapon category fallback maps to AR-7C"),
+		UProximaFrontendIconRegistry::ResolveHeliosGearAssetPath(TEXT("custom.item"), TEXT("weapon")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Weapon_AR7C.T_Gear_Weapon_AR7C")));
+	TestEqual(TEXT("Armor category fallback maps to Medium Carrier"),
+		UProximaFrontendIconRegistry::ResolveHeliosGearAssetPath(TEXT("custom.item"), TEXT("armor")),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Armor_MediumCarrier.T_Gear_Armor_MediumCarrier")));
+	TestEqual(TEXT("Operator studio fallback maps to T_Gear_Operator_Front"),
+		FProximaHeliosMapRegistry::GetOperatorFallbackPortraitPath(),
+		FString(TEXT("/Game/UI/Equipment/T_Gear_Operator_Front.T_Gear_Operator_Front")));
+
+	// 3. Quest Giver & Faction Card Portrait Resolution
+	FString GiverName;
+	const TArray<FString> IvenPaths = FProximaHeliosMapRegistry::ResolveQuestGiverPortraitPaths(
+		TEXT("proxima.shipboard-operations"), FString(), TEXT("ship_maintenance_bay"), GiverName);
+	TestTrue(TEXT("Iven Daro resolves to Civilian Maintenance portrait"),
+		GiverName == TEXT("Iven Daro") && IvenPaths.Num() > 0 && IvenPaths[0].Contains(TEXT("T_NPC_Civilian_Maintenance")));
+	const TArray<FString> ElaraPaths = FProximaHeliosMapRegistry::ResolveQuestGiverPortraitPaths(
+		TEXT("faction.medical_corps"), TEXT("Medical Corps"), TEXT("ship_medbay_quarantine"), GiverName);
+	TestTrue(TEXT("Medical Corps resolves to Dr. Elara Vey portrait"),
+		GiverName == TEXT("Dr. Elara Vey") && ElaraPaths.Num() > 0 && ElaraPaths[0].Contains(TEXT("T_Vendor_elara_vey_Portrait")));
+	const TArray<FString> SecFactionPaths = FProximaHeliosMapRegistry::ResolveFactionCardPaths(
+		TEXT("faction.hull_security_directorate"), TEXT("Hull Security Directorate"));
+	TestTrue(TEXT("Hull Security Directorate resolves to Security faction card"),
+		SecFactionPaths.Num() > 0 && SecFactionPaths[0].Contains(TEXT("T_NPC_Faction_Security")));
 	return true;
 }
 

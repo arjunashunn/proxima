@@ -34,6 +34,18 @@ public:
 	UProximaFrontendIconRegistry();
 	UTexture2D* Resolve(const FProximaFrontendProfile& Profile, const FString& DefinitionId) const;
 	UTexture2D* ResolveForRaidDefinition(FName DefinitionId) const;
+	UTexture2D* ResolveHeliosGearTexture(const FString& DefinitionId, const FString& Category = FString()) const;
+	static FString ResolveHeliosGearAssetPath(const FString& DefinitionId, const FString& Category = FString());
+
+	// Soft-resolving art-sheet icon & portrait helpers (100% NullRHI-safe, GC-cached).
+	UTexture2D* ResolveExtendedItemIcon(const FString& DefinitionId, const FString& Category = FString()) const;
+	UTexture2D* ResolveNpcPortrait(const FString& FactionOrArchetypeKey) const;
+	UTexture2D* ResolveOperatorSheetPortrait() const;
+	static FString ResolveExtendedItemIconPath(const FString& DefinitionId, const FString& Category = FString());
+	static TArray<FString> ResolveExtendedItemIconCandidatePaths(const FString& DefinitionId, const FString& Category = FString());
+	static FString ResolveNpcPortraitPath(const FString& FactionOrArchetypeKey);
+	static FString ResolveOperatorSheetPortraitPath();
+
 	int32 GetAllowlistCount() const { return Entries.Num(); }
 	bool HasAllowlistEntry(const FString& DefinitionId, const FString& IconKey) const;
 	FString GetPrimaryAssetPath(const FString& DefinitionId) const;
@@ -55,8 +67,14 @@ private:
 	void RegisterApprovedAllowlistAsset(const FString& DefinitionId, const FString& IconKey,
 		const FString& ItemToken, const FString& PascalName);
 	UTexture2D* ResolveEntryTexture(const FProximaApprovedIconEntry& Entry) const;
+	UTexture2D* LoadAndCacheExtendedTexture(const TArray<FString>& CandidateObjectPaths) const;
 
 	UPROPERTY(Transient)
 	mutable TArray<TObjectPtr<UTexture2D>> HeldTextures;
+	UPROPERTY(Transient)
+	mutable TMap<FString, TObjectPtr<UTexture2D>> ExtendedTextureCache;
 	TArray<FProximaApprovedIconEntry> Entries;
+	mutable TMap<FName, TWeakObjectPtr<UTexture2D>> HeliosGearCache;
+	mutable TSet<FName> HeliosGearAttempted;
+	mutable TSet<FString> ExtendedTextureAttempted;
 };

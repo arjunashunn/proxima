@@ -124,14 +124,14 @@ STYLE_LIGHTING_PROFILES = {
     "industrial": {
         "overhead_color": (1.0, 0.89, 0.75),
         "overhead_temp_k": 4100.0,
-        "overhead_intensity": 650000.0,
+        "overhead_intensity": 28000.0,
         "overhead_radius": 9500.0,
         "accent_color": (1.0, 0.65, 0.28),
         "accent_temp_k": 3000.0,
-        "accent_intensity": 160000.0,
+        "accent_intensity": 12500.0,
         "accent_radius": 4200.0,
         "fill_color": (0.94, 0.88, 0.82),
-        "fill_intensity": 8.5,
+        "fill_intensity": 1.7,
         "fill_radius": 9000.0,
         "fog_density": 0.00018,
         "fog_color": (0.14, 0.13, 0.11),
@@ -139,14 +139,14 @@ STYLE_LIGHTING_PROFILES = {
     "clean": {
         "overhead_color": (0.86, 0.95, 1.0),
         "overhead_temp_k": 6000.0,
-        "overhead_intensity": 700000.0,
+        "overhead_intensity": 32000.0,
         "overhead_radius": 9800.0,
         "accent_color": (0.30, 0.74, 1.0),
         "accent_temp_k": 7200.0,
-        "accent_intensity": 150000.0,
+        "accent_intensity": 13500.0,
         "accent_radius": 4200.0,
         "fill_color": (0.88, 0.95, 1.0),
-        "fill_intensity": 9.0,
+        "fill_intensity": 2.0,
         "fill_radius": 9200.0,
         "fog_density": 0.00012,
         "fog_color": (0.10, 0.14, 0.17),
@@ -154,14 +154,14 @@ STYLE_LIGHTING_PROFILES = {
     "organic": {
         "overhead_color": (0.92, 1.0, 0.88),
         "overhead_temp_k": 5000.0,
-        "overhead_intensity": 660000.0,
+        "overhead_intensity": 26000.0,
         "overhead_radius": 9500.0,
         "accent_color": (0.28, 0.94, 0.54),
         "accent_temp_k": 4800.0,
-        "accent_intensity": 155000.0,
+        "accent_intensity": 11500.0,
         "accent_radius": 4200.0,
         "fill_color": (0.88, 0.96, 0.86),
-        "fill_intensity": 8.8,
+        "fill_intensity": 1.6,
         "fill_radius": 9000.0,
         "fog_density": 0.00022,
         "fog_color": (0.10, 0.15, 0.11),
@@ -940,29 +940,39 @@ def build_hism_plan(layout):
     covers = []
     for tile in tiles:
         owner = tile["owner"]
+        cx, cy, cz = tile["center"]
         if owner == "ShipOverhead":
-            ceilings.append((list(tile["center"]), tile["yaw"]))
+            # SM_ShipDeckSpan_1200x1200 top is at local Z=0, bottom at -50 (center -25)
+            ceilings.append(([cx, cy, cz + 25.0], tile["yaw"]))
         elif owner == "ShipDeck" or owner.startswith("Deck"):
-            decks.append((list(tile["center"]), tile["yaw"]))
+            decks.append(([cx, cy, cz + 25.0], tile["yaw"]))
         elif tile["module"].startswith("SM_Cover_"):
-            covers.append((list(tile["center"]), tile["yaw"]))
+            covers.append(([cx, cy, cz], tile["yaw"]))
         elif owner in doorway_jamb_owners:
             # Replaced by exact SM_ShipDoorwayWall_1200x60x450 bay spans below
             continue
         else:
-            bulkheads.append((list(tile["center"]), tile["yaw"]))
+            # SM_ShipBulkheadSpan_1200x60x450 spans X=[-600,600], Y=[-30,30], Z=[0,450]
+            bulkheads.append(([cx, cy, cz - story_h / 2.0], (tile["yaw"] + 90) % 360))
 
     doorway_walls = []
     for door in layout.get("doors", []):
         dd = int(door.get("deck", 0))
         x, y, _ = door["center"]
-        yaw = 0 if door["axis"] == "x" else 90
-        doorway_walls.append(([x, y, dd * story_h + story_h / 2], yaw))
+        # SM_ShipDoorwayWall spans X=[-600,600] with opening at X=[-150,150], base at Z=0.
+        # axis=='x' means travel along X (wall runs along Y -> yaw=90); axis=='y' means wall runs along X (yaw=0).
+        yaw = 90 if door["axis"] == "x" else 0
+        doorway_walls.append(([x, y, dd * story_h], yaw))
 
-    ramps = [
-        (list(r["center"]), r.get("yaw", 0))
-        for r in vert.get("ramps", [])
-    ]
+    ramps = []
+    for r in vert.get("ramps", []):
+        rcx, rcy, rcz = r["center"]
+        ryaw = r.get("yaw", 0)
+        rad = math.radians(ryaw)
+        base_z = r.get("base_z_cm", rcz - story_h / 2.0)
+        # SM_ShipRamp_900x300x450 origin is at bottom-start (X: 0..900, Z: 0..450)
+        ramps.append(([rcx - 450.0 * math.cos(rad), rcy - 450.0 * math.sin(rad), base_z], ryaw))
+
     gantries_closed = [
         (list(g["center"]), g.get("yaw", 0))
         for g in vert.get("gantries", [])
@@ -974,15 +984,15 @@ def build_hism_plan(layout):
         if g.get("asset") == "SM_ShipGantryOpen_600x300"
     ]
     scaffolding = [
-        (list(s["center"]), s.get("yaw", 0))
+        ([s["center"][0], s["center"][1], s["center"][2] - story_h / 2.0], s.get("yaw", 0))
         for s in vert.get("scaffolding", [])
     ]
     vents = [
-        (list(v["center"]), v.get("yaw", 0))
+        ([v["center"][0], v["center"][1], v["center"][2] - 80.0], v.get("yaw", 0))
         for v in vert.get("vents_conduits", [])
     ]
 
-    # Structural columns at mezzanine slab corners supporting upper decks
+    # Structural columns at mezzanine slab corners supporting upper decks (SM_ShipColumn Z: 0..450)
     columns = []
     seen_col_xy = set()
     for deck_info in vert.get("decks", []):
@@ -998,7 +1008,7 @@ def build_hism_plan(layout):
                         continue
                     seen_col_xy.add(key)
                     for st in range(stories):
-                        columns.append(([key[0], key[1], st * story_h + story_h / 2], 0))
+                        columns.append(([key[0], key[1], st * story_h], 0))
 
     batches = [
         {
@@ -1020,6 +1030,7 @@ def build_hism_plan(layout):
             "affect_navigation": False,
             "cast_shadow": True,
             "material_role": "overhead",
+            "instance_scale": (1.008, 1.008, 1.0),
         },
         {
             "label": "ShipBulkheads_HISM",
@@ -1244,7 +1255,13 @@ def _spawn_hism_actor(unreal_mod, actor_subsystem, batch, mesh_asset, scale_xyz,
         if mat_key and mat_key in materials:
             _apply_tile_material(hism, materials[mat_key])
 
-    scale_vec = _vector(unreal_mod, scale_xyz)
+    batch_scale = batch.get("instance_scale", (1.0, 1.0, 1.0))
+    effective_scale = (
+        scale_xyz[0] * batch_scale[0],
+        scale_xyz[1] * batch_scale[1],
+        scale_xyz[2] * batch_scale[2],
+    )
+    scale_vec = _vector(unreal_mod, effective_scale)
     transforms = [
         unreal_mod.Transform(
             location=_vector(unreal_mod, pos),
@@ -1362,13 +1379,13 @@ def _spawn_post_process_volume(unreal_mod, actor_subsystem, layout):
         _try_set_property(settings, "override_auto_exposure_min_brightness", True)
         _try_set_property(settings, "override_auto_exposure_max_brightness", True)
         _try_set_property(settings, "override_auto_exposure_bias", True)
-        _try_set_property(settings, ("auto_exposure_min_brightness", "min_ev100"), -1.5)
-        _try_set_property(settings, ("auto_exposure_max_brightness", "max_ev100"), 1.5)
-        _try_set_property(settings, "auto_exposure_bias", 1.2)
+        _try_set_property(settings, ("auto_exposure_min_brightness", "min_ev100"), 0.25)
+        _try_set_property(settings, ("auto_exposure_max_brightness", "max_ev100"), 2.8)
+        _try_set_property(settings, "auto_exposure_bias", -0.35)
         _try_set_property(settings, "override_bloom_intensity", True)
-        _try_set_property(settings, "bloom_intensity", 0.45)
+        _try_set_property(settings, "bloom_intensity", 0.25)
         _try_set_property(settings, "override_vignette_intensity", True)
-        _try_set_property(settings, "vignette_intensity", 0.22)
+        _try_set_property(settings, "vignette_intensity", 0.35)
         _try_set_property(actor, "settings", settings)
     return actor
 
@@ -1388,6 +1405,42 @@ def _spawn_ship_fog(unreal_mod, actor_subsystem, layout, profile):
         _try_set_property(component, ("volumetric_fog", "enable_volumetric_fog"), True)
         _try_set_property(component, "volumetric_fog_scattering_distribution", 0.25)
     return actor
+
+
+def _spawn_reflection_captures(unreal_mod, actor_subsystem, layout):
+    capture_cls = getattr(unreal_mod, "SphereReflectionCapture", None)
+    if capture_cls is None:
+        return []
+    comp_cls = getattr(unreal_mod, "SphereReflectionCaptureComponent", None)
+    area_id = layout["area_id"]
+    w, d, _ = layout["floor"]["size"]
+    xy_points = (
+        (w * 0.25, d * 0.25),
+        (w * 0.75, d * 0.25),
+        (w * 0.25, d * 0.75),
+        (w * 0.75, d * 0.75),
+        (w * 0.50, d * 0.50),
+    )
+    spawned = []
+    probe_idx = 0
+    for z_probe in (300.0, 750.0):
+        for px, py in xy_points:
+            actor = _spawn_actor(
+                actor_subsystem, capture_cls, f"ReflectionCapture_{probe_idx:02d}",
+                [px, py, z_probe], area_id=area_id,
+            )
+            comp = actor.get_component_by_class(comp_cls) if comp_cls is not None else None
+            if comp is None:
+                try:
+                    comp = actor.get_editor_property("capture_component")
+                except Exception:
+                    comp = None
+            if comp is not None:
+                _try_set_property(comp, "influence_radius", 6000.0)
+                _try_set_property(comp, "brightness", 1.2)
+            spawned.append(actor)
+            probe_idx += 1
+    return spawned
 
 
 def _spawn_lighting_and_atmosphere(unreal_mod, actor_subsystem, layout):
@@ -1453,7 +1506,7 @@ def _spawn_lighting_and_atmosphere(unreal_mod, actor_subsystem, layout):
             ez = _marker_deck_z(layout, marker) + 240.0
             _spawn_point_light(
                 unreal_mod, actor_subsystem, "ExtractionBeaconLight_" + marker["name"],
-                [ex, ey, ez], EXTRACTION_BEACON_COLOR, 95000.0, 1800.0,
+                [ex, ey, ez], EXTRACTION_BEACON_COLOR, 24000.0, 1800.0,
                 area_id, cast_shadows=False,
             )
 
@@ -1465,6 +1518,28 @@ def _rebuild_navigation(unreal_mod):
     world = unreal_mod.EditorLevelLibrary.get_editor_world()
     if not world:
         return
+    recast_cls = getattr(unreal_mod, "RecastNavMesh", None)
+    if recast_cls is not None:
+        try:
+            existing = unreal_mod.GameplayStatics.get_all_actors_of_class(world, recast_cls)
+        except Exception:
+            existing = []
+        if not existing:
+            try:
+                actor_subsystem = unreal_mod.get_editor_subsystem(unreal_mod.EditorActorSubsystem)
+                recast = actor_subsystem.spawn_actor_from_class(
+                    recast_cls,
+                    unreal_mod.Vector(0.0, 0.0, 0.0),
+                    unreal_mod.Rotator(),
+                )
+                if recast:
+                    recast.set_actor_label("RecastNavMesh-Default")
+                    rt_enum = getattr(unreal_mod, "RuntimeGenerationType", None)
+                    if rt_enum is not None and hasattr(rt_enum, "DYNAMIC"):
+                        _try_set_property(recast, "runtime_generation", rt_enum.DYNAMIC)
+            except Exception as exc:
+                if hasattr(unreal_mod, "log_warning"):
+                    unreal_mod.log_warning(f"Could not spawn RecastNavMesh: {exc}")
     try:
         nav_sys = unreal_mod.NavigationSystemV1.get_navigation_system(world)
         if nav_sys and hasattr(nav_sys, "build"):
@@ -1484,8 +1559,9 @@ def _spawn_gameplay_actors_and_nav(actor_subsystem, layout, door_assets, classes
         yaw = 0.0 if door["axis"] == "x" else 90.0
         x, y, z = door["center"]
         half_width = door["clear_width_cm"] / 2
-        actor_position = [x, y - half_width, z - door["clear_height_cm"] / 2] if door["axis"] == "x" else [
-            x + half_width, y, z - door["clear_height_cm"] / 2
+        door_z = z - door["clear_height_cm"] / 2 + 2.0
+        actor_position = [x, y - half_width, door_z] if door["axis"] == "x" else [
+            x + half_width, y, door_z
         ]
         actor = _spawn_actor(
             actor_subsystem, classes["door"], door["name"], actor_position, yaw, area_id, door["name"]

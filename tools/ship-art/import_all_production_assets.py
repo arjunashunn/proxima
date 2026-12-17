@@ -14,6 +14,8 @@ Imports and builds:
   Step D: 3 crew UMaterialInstanceConstants   -> /Game/Characters/ShipCrew/
   Step E: 11 RGBA UI icons                    -> /Game/UI/Icons/
   Step F: 12 WAV SoundWaves                   -> /Game/Audio/
+  Step G: 34 Helios Arc frontend UI textures  -> /Game/UI/Frontend/
+  Step H: 15 Helios Arc UI art textures       -> /Game/UI/HeliosArc/
 
 Writes a JSON report to Saved/Logs/asset_import_report.json and exits non-zero
 if any required asset fails.
@@ -43,6 +45,63 @@ UE_OBJ_DIR = PROJECT_ROOT / "content" / "ship-art" / "ue-obj"
 ICON_MANIFEST_PATH = PROJECT_ROOT / "content" / "game" / "icons" / "icon-manifest.json"
 AUDIO_DIR = PROJECT_ROOT / "content" / "game" / "audio"
 AUDIO_MANIFEST_PATH = AUDIO_DIR / "manifest.json"
+HELIOS_ARC_UI_ART_DIR = PROJECT_ROOT / "content" / "game" / "ui"
+
+HELIOS_UI_ART_NAMES = (
+    "T_UI_HeliosArc_HeroBanner",
+    "T_UI_HeliosArc_CutawayMap",
+    "T_UI_HeliosArc_Emblem",
+    "T_UI_Sector_ship_maintenance_bay",
+    "T_UI_Sector_ship_transit_concourse",
+    "T_UI_Sector_ship_reclamation_plant",
+    "T_UI_Sector_ship_hydroponics_ring",
+    "T_UI_Sector_ship_cargo_spine",
+    "T_UI_Sector_ship_hab_terrace",
+    "T_UI_Sector_ship_medbay_quarantine",
+    "T_UI_Sector_ship_agronomy_vault",
+    "T_UI_Sector_ship_reactor_annulus",
+    "T_UI_Sector_ship_security_citadel",
+    "T_UI_Sector_ship_cryo_vaults",
+    "T_UI_Sector_ship_command_deck",
+)
+HELIOS_UI_DIR = PROJECT_ROOT / "content" / "game" / "ui" / "helios-arc"
+
+HELIOS_UI_TEXTURE_NAMES = (
+    "T_UI_HeliosArc_HeroBanner",
+    "T_UI_HeliosArc_ShipSchematic",
+    "T_UI_HeliosArc_Emblem",
+    "T_UI_Preview_ship_maintenance_bay",
+    "T_UI_Preview_ship_transit_concourse",
+    "T_UI_Preview_ship_reclamation_plant",
+    "T_UI_Preview_ship_hydroponics_ring",
+    "T_UI_Preview_ship_cargo_spine",
+    "T_UI_Preview_ship_hab_terrace",
+    "T_UI_Preview_ship_medbay_quarantine",
+    "T_UI_Preview_ship_agronomy_vault",
+    "T_UI_Preview_ship_reactor_annulus",
+    "T_UI_Preview_ship_security_citadel",
+    "T_UI_Preview_ship_cryo_vaults",
+    "T_UI_Preview_ship_command_deck",
+    "T_UI_Icon_Lock",
+    "T_UI_Icon_Check",
+    "T_UI_Icon_Nav_Raid",
+    "T_UI_Icon_Nav_Loadout",
+    "T_UI_Icon_Nav_Stash",
+    "T_UI_Icon_Nav_Vendor",
+    "T_UI_Icon_Nav_Contracts",
+    "T_UI_Icon_Sector_Leaf",
+    "T_UI_Icon_Sector_Wrench",
+    "T_UI_Icon_Sector_Transit",
+    "T_UI_Icon_Sector_Recycle",
+    "T_UI_Icon_Sector_Vault",
+    "T_UI_Icon_Sector_Hab",
+    "T_UI_Icon_Sector_Med",
+    "T_UI_Icon_Sector_Cargo",
+    "T_UI_Icon_Sector_Shield",
+    "T_UI_Icon_Sector_Command",
+    "T_UI_Icon_Sector_Reactor",
+    "T_UI_Icon_Sector_Cryo",
+)
 
 PBR_FAMILIES = ("Deck", "Hull", "Metal", "Reclamation", "Safety", "Transit")
 PBR_CHANNELS = (
@@ -56,12 +115,12 @@ STRUCTURAL_PREFIXES = ("SM_Deck_", "SM_Overhead_", "SM_Bulkhead_", "SM_Cover_")
 
 # PBR material specifications in /Game/ShipArt/Materials/
 MATERIAL_SPECS = [
-    {"name": "M_ShipDeck", "family": "Deck", "tint": (1.0, 1.0, 1.0)},
-    {"name": "M_ShipHull", "family": "Hull", "tint": (1.0, 1.0, 1.0)},
-    {"name": "M_ShipMetal", "family": "Metal", "tint": (1.0, 1.0, 1.0)},
-    {"name": "M_ShipReclamation", "family": "Reclamation", "tint": (1.0, 1.0, 1.0)},
-    {"name": "M_ShipSafety", "family": "Safety", "tint": (1.0, 1.0, 1.0)},
-    {"name": "M_ShipTransit", "family": "Transit", "tint": (1.0, 1.0, 1.0)},
+    {"name": "M_ShipDeck", "family": "Deck", "tint": (1.0, 1.0, 1.0), "uv_tiling": 4.0, "roughness_scale": 0.90},
+    {"name": "M_ShipHull", "family": "Hull", "tint": (1.0, 1.0, 1.0), "uv_tiling": 3.5, "roughness_scale": 0.88},
+    {"name": "M_ShipMetal", "family": "Metal", "tint": (1.0, 1.0, 1.0), "uv_tiling": 4.0, "roughness_scale": 0.92},
+    {"name": "M_ShipReclamation", "family": "Reclamation", "tint": (1.0, 1.0, 1.0), "uv_tiling": 3.5, "roughness_scale": 0.88},
+    {"name": "M_ShipSafety", "family": "Safety", "tint": (1.0, 1.0, 1.0), "uv_tiling": 3.0, "roughness_scale": 0.84},
+    {"name": "M_ShipTransit", "family": "Transit", "tint": (1.0, 1.0, 1.0), "uv_tiling": 3.5, "roughness_scale": 0.86},
     {
         "name": "M_ShipDoorLeaf",
         "family": "Hull",
@@ -111,6 +170,7 @@ MATERIAL_SPECS = [
         "family": "Metal",
         "tint": (2.35, 2.40, 2.45),
         "metallic_override": 0.18,
+        "uv_tiling": 3.5,
         "roughness_scale": 0.92,
     },
     {
@@ -118,6 +178,7 @@ MATERIAL_SPECS = [
         "family": "Reclamation",
         "tint": (0.92, 1.08, 1.18),
         "metallic_override": 0.22,
+        "uv_tiling": 3.5,
         "roughness_scale": 0.85,
     },
     {
@@ -125,6 +186,7 @@ MATERIAL_SPECS = [
         "family": "Metal",
         "tint": (0.36, 0.39, 0.42),
         "metallic_override": 0.82,
+        "uv_tiling": 4.0,
         "roughness_scale": 0.95,
     },
 ]
@@ -579,10 +641,11 @@ def build_pbr_materials(unreal, textures: dict[str, object], report: dict) -> di
             family = spec.get("family")
 
             if family:
+                uv_tiling = float(spec.get("uv_tiling", 1.0))
                 uv = _mat_expr(unreal, mat, unreal.MaterialExpressionTextureCoordinate, -950, -50)
                 _set_prop(uv, "coordinate_index", 0)
-                _set_prop(uv, "u_tiling", 1.0)
-                _set_prop(uv, "v_tiling", 1.0)
+                _set_prop(uv, "u_tiling", uv_tiling)
+                _set_prop(uv, "v_tiling", uv_tiling)
 
                 # BaseColor (sRGB) with optional tint multiply
                 bc_sample = _mat_expr(unreal, mat, unreal.MaterialExpressionTextureSample, -620, -320)
@@ -656,6 +719,9 @@ def build_pbr_materials(unreal, textures: dict[str, object], report: dict) -> di
                     em_rgb = spec["emissive"]
                     _set_prop(em, "constant", unreal.LinearColor(em_rgb[0], em_rgb[1], em_rgb[2], 1.0), verify=False)
                     _mat_prop(unreal, em, "", mp.MP_EMISSIVE_COLOR)
+
+            _try_set_prop(mat, "used_with_instanced_static_meshes", True)
+            _try_set_prop(mat, "used_with_static_lighting", True)
 
             if hasattr(mel, "layout_material_expressions"):
                 mel.layout_material_expressions(mat)
@@ -853,6 +919,10 @@ def _build_crew_fallback_parent(unreal):
     _set_prop(p_rough, "default_value", 0.55)
     _mat_prop(unreal, p_rough, "", mp.MP_ROUGHNESS)
 
+    _try_set_prop(mat, "used_with_instanced_static_meshes", True)
+    _try_set_prop(mat, "used_with_static_lighting", True)
+    _try_set_prop(mat, "used_with_skeletal_mesh", True)
+
     if hasattr(mel, "layout_material_expressions"):
         mel.layout_material_expressions(mat)
     mel.recompile_material(mat)
@@ -1041,6 +1111,96 @@ def import_audio_waves(unreal, report: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Step G: Helios Arc Frontend UI Textures
+# ---------------------------------------------------------------------------
+def import_helios_ui_textures(unreal, report: dict) -> None:
+    compression = getattr(
+        unreal.TextureCompressionSettings,
+        "TC_EDITOR_ICON",
+        unreal.TextureCompressionSettings.TC_DEFAULT,
+    )
+    lod_group = unreal.TextureGroup.TEXTUREGROUP_UI
+    mip_gen = getattr(unreal.TextureMipGenSettings, "TMGS_NO_MIPMAPS", None)
+
+    for name in HELIOS_UI_TEXTURE_NAMES:
+        package = f"/Game/UI/Frontend/{name}"
+        src = HELIOS_UI_DIR / f"{name}.png"
+        try:
+            tex = _import_file(unreal, src, package)
+            if not isinstance(tex, unreal.Texture2D):
+                raise RuntimeError(f"Expected Texture2D for {package}, got {type(tex)}")
+            _set_prop(tex, "srgb", True)
+            _set_prop(tex, "compression_no_alpha", False)
+            _set_prop(tex, "compression_settings", compression)
+            _set_prop(tex, "lod_group", lod_group)
+            if mip_gen is not None:
+                _set_prop(tex, "mip_gen_settings", mip_gen)
+            _set_prop(tex, "never_stream", True)
+            _save_asset(unreal, tex, package)
+            report["assets"]["helios_ui_textures"].append({
+                "name": name,
+                "package": package,
+                "object_path": _object_path(package),
+                "source": src.relative_to(PROJECT_ROOT).as_posix(),
+                "srgb": True,
+                "lod_group": "TEXTUREGROUP_UI",
+                "never_stream": True,
+                "status": "ok",
+            })
+        except Exception as exc:
+            report["errors"].append({
+                "step": "StepG_HeliosUITextures",
+                "name": name,
+                "package": package,
+                "error": str(exc),
+            })
+            unreal.log_error(f"[StepG] Failed {package}: {exc}")
+
+
+# ---------------------------------------------------------------------------
+# Step H: Helios Arc UI Art (/Game/UI/HeliosArc/)
+# ---------------------------------------------------------------------------
+def import_helios_ui_art(unreal, report: dict) -> None:
+    compression = unreal.TextureCompressionSettings.TC_DEFAULT
+    lod_group = unreal.TextureGroup.TEXTUREGROUP_UI
+    mip_gen = getattr(unreal.TextureMipGenSettings, "TMGS_NO_MIPMAPS", None)
+
+    for name in HELIOS_UI_ART_NAMES:
+        package = f"/Game/UI/HeliosArc/{name}"
+        src = HELIOS_ARC_UI_ART_DIR / f"{name}.png"
+        try:
+            tex = _import_file(unreal, src, package)
+            if not isinstance(tex, unreal.Texture2D):
+                raise RuntimeError(f"Expected Texture2D for {package}, got {type(tex)}")
+            _set_prop(tex, "srgb", True)
+            _set_prop(tex, "compression_no_alpha", False)
+            _set_prop(tex, "compression_settings", compression)
+            _set_prop(tex, "lod_group", lod_group)
+            if mip_gen is not None:
+                _set_prop(tex, "mip_gen_settings", mip_gen)
+            _save_asset(unreal, tex, package)
+            report["assets"]["ui_helios_arc"].append({
+                "name": name,
+                "package": package,
+                "object_path": _object_path(package),
+                "source": src.relative_to(PROJECT_ROOT).as_posix(),
+                "srgb": True,
+                "lod_group": "TEXTUREGROUP_UI",
+                "compression": "TC_DEFAULT",
+                "mip_gen": "TMGS_NO_MIPMAPS",
+                "status": "ok",
+            })
+        except Exception as exc:
+            report["errors"].append({
+                "step": "StepH_HeliosUIArt",
+                "name": name,
+                "package": package,
+                "error": str(exc),
+            })
+            unreal.log_error(f"[StepH] Failed {package}: {exc}")
+
+
+# ---------------------------------------------------------------------------
 # Entrypoint
 # ---------------------------------------------------------------------------
 def run(unreal_module=None, project_dir_override: Path | None = None) -> dict:
@@ -1074,6 +1234,8 @@ def run(unreal_module=None, project_dir_override: Path | None = None) -> dict:
             "crew_material_instances": [],
             "ui_icons": [],
             "audio_waves": [],
+            "helios_ui_textures": [],
+            "ui_helios_arc": [],
         },
         "errors": [],
     }
@@ -1085,6 +1247,8 @@ def run(unreal_module=None, project_dir_override: Path | None = None) -> dict:
         build_crew_material_instances(unreal, report)
         import_ui_icons(unreal, report)
         import_audio_waves(unreal, report)
+        import_helios_ui_textures(unreal, report)
+        import_helios_ui_art(unreal, report)
     except Exception as exc:
         report["errors"].append({
             "step": "Fatal",

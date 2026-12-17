@@ -1,0 +1,449 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.helios_arc.containers_ui_manifest",
+  "source_sheet": "docs/art/containers.png",
+  "sheet_size": {
+    "w": 1536,
+    "h": 1024
+  },
+  "container_count": 23,
+  "items": [
+    {
+      "container_id": "container.large_storage_crate",
+      "stem": "T_Container_LargeStorageCrate",
+      "display_name": "Large Storage Crate",
+      "group": "industrial_crate",
+      "texture_asset": "/Game/UI/Containers/T_Container_LargeStorageCrate.T_Container_LargeStorageCrate",
+      "package_path": "/Game/UI/Containers/T_Container_LargeStorageCrate",
+      "source_file": "content/game/ui/containers/T_Container_LargeStorageCrate.png",
+      "source_rect": {
+        "x": 14,
+        "y": 98,
+        "w": 392,
+        "h": 140
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.small_storage_crate",
+      "stem": "T_Container_SmallStorageCrate",
+      "display_name": "Small Storage Crate",
+      "group": "industrial_crate",
+      "texture_asset": "/Game/UI/Containers/T_Container_SmallStorageCrate.T_Container_SmallStorageCrate",
+      "package_path": "/Game/UI/Containers/T_Container_SmallStorageCrate",
+      "source_file": "content/game/ui/containers/T_Container_SmallStorageCrate.png",
+      "source_rect": {
+        "x": 426,
+        "y": 109,
+        "w": 306,
+        "h": 129
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.weapon_crate",
+      "stem": "T_Container_WeaponCrate",
+      "display_name": "Weapon Crate",
+      "group": "armory_case",
+      "texture_asset": "/Game/UI/Containers/T_Container_WeaponCrate.T_Container_WeaponCrate",
+      "package_path": "/Game/UI/Containers/T_Container_WeaponCrate",
+      "source_file": "content/game/ui/containers/T_Container_WeaponCrate.png",
+      "source_rect": {
+        "x": 748,
+        "y": 110,
+        "w": 396,
+        "h": 128
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.foot_locker",
+      "stem": "T_Container_FootLocker",
+      "display_name": "Foot Locker",
+      "group": "armory_case",
+      "texture_asset": "/Game/UI/Containers/T_Container_FootLocker.T_Container_FootLocker",
+      "package_path": "/Game/UI/Containers/T_Container_FootLocker",
+      "source_file": "content/game/ui/containers/T_Container_FootLocker.png",
+      "source_rect": {
+        "x": 1158,
+        "y": 110,
+        "w": 364,
+        "h": 128
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.locker_single",
+      "stem": "T_Container_LockerSingle",
+      "display_name": "Locker (Single)",
+      "group": "crew_locker",
+      "texture_asset": "/Game/UI/Containers/T_Container_LockerSingle.T_Container_LockerSingle",
+      "package_path": "/Game/UI/Containers/T_Container_LockerSingle",
+      "source_file": "content/game/ui/containers/T_Container_LockerSingle.png",
+      "source_rect": {
+        "x": 16,
+        "y": 306,
+        "w": 248,
+        "h": 156
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.locker_multi",
+      "stem": "T_Container_LockerMulti",
+      "display_name": "Locker (Multi)",
+      "group": "crew_locker",
+      "texture_asset": "/Game/UI/Containers/T_Container_LockerMulti.T_Container_LockerMulti",
+      "package_path": "/Game/UI/Containers/T_Container_LockerMulti",
+      "source_file": "content/game/ui/containers/T_Container_LockerMulti.png",
+      "source_rect": {
+        "x": 302,
+        "y": 306,
+        "w": 302,
+        "h": 156
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.cabinet_metal",
+      "stem": "T_Container_CabinetMetal",
+      "display_name": "Cabinet (Metal)",
+      "group": "utility_cabinet",
+      "texture_asset": "/Game/UI/Containers/T_Container_CabinetMetal.T_Container_CabinetMetal",
+      "package_path": "/Game/UI/Containers/T_Container_CabinetMetal",
+      "source_file": "content/game/ui/containers/T_Container_CabinetMetal.png",
+      "source_rect": {
+        "x": 626,
+        "y": 306,
+        "w": 272,
+        "h": 155
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.cabinet_glass",
+      "stem": "T_Container_CabinetGlass",
+      "display_name": "Cabinet (Glass)",
+      "group": "medical_cabinet",
+      "texture_asset": "/Game/UI/Containers/T_Container_CabinetGlass.T_Container_CabinetGlass",
+      "package_path": "/Game/UI/Containers/T_Container_CabinetGlass",
+      "source_file": "content/game/ui/containers/T_Container_CabinetGlass.png",
+      "source_rect": {
+        "x": 919,
+        "y": 306,
+        "w": 278,
+        "h": 156
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.hutch_shelf_unit",
+      "stem": "T_Container_HutchShelfUnit",
+      "display_name": "Hutch / Shelf Unit",
+      "group": "habitat_storage",
+      "texture_asset": "/Game/UI/Containers/T_Container_HutchShelfUnit.T_Container_HutchShelfUnit",
+      "package_path": "/Game/UI/Containers/T_Container_HutchShelfUnit",
+      "source_file": "content/game/ui/containers/T_Container_HutchShelfUnit.png",
+      "source_rect": {
+        "x": 1222,
+        "y": 302,
+        "w": 294,
+        "h": 160
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.cardboard_box_small",
+      "stem": "T_Container_CardboardBoxSmall",
+      "display_name": "Cardboard Box (Small)",
+      "group": "civilian_supply",
+      "texture_asset": "/Game/UI/Containers/T_Container_CardboardBoxSmall.T_Container_CardboardBoxSmall",
+      "package_path": "/Game/UI/Containers/T_Container_CardboardBoxSmall",
+      "source_file": "content/game/ui/containers/T_Container_CardboardBoxSmall.png",
+      "source_rect": {
+        "x": 15,
+        "y": 524,
+        "w": 275,
+        "h": 105
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.cardboard_box_large",
+      "stem": "T_Container_CardboardBoxLarge",
+      "display_name": "Cardboard Box (Large)",
+      "group": "civilian_supply",
+      "texture_asset": "/Game/UI/Containers/T_Container_CardboardBoxLarge.T_Container_CardboardBoxLarge",
+      "package_path": "/Game/UI/Containers/T_Container_CardboardBoxLarge",
+      "source_file": "content/game/ui/containers/T_Container_CardboardBoxLarge.png",
+      "source_rect": {
+        "x": 320,
+        "y": 524,
+        "w": 286,
+        "h": 105
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.plastic_bin_tote",
+      "stem": "T_Container_PlasticBinTote",
+      "display_name": "Plastic Bin / Tote",
+      "group": "utility_cabinet",
+      "texture_asset": "/Game/UI/Containers/T_Container_PlasticBinTote.T_Container_PlasticBinTote",
+      "package_path": "/Game/UI/Containers/T_Container_PlasticBinTote",
+      "source_file": "content/game/ui/containers/T_Container_PlasticBinTote.png",
+      "source_rect": {
+        "x": 627,
+        "y": 524,
+        "w": 275,
+        "h": 105
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.utility_container",
+      "stem": "T_Container_UtilityContainer",
+      "display_name": "Utility Container",
+      "group": "industrial_crate",
+      "texture_asset": "/Game/UI/Containers/T_Container_UtilityContainer.T_Container_UtilityContainer",
+      "package_path": "/Game/UI/Containers/T_Container_UtilityContainer",
+      "source_file": "content/game/ui/containers/T_Container_UtilityContainer.png",
+      "source_rect": {
+        "x": 934,
+        "y": 524,
+        "w": 278,
+        "h": 105
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.cooler_insulated",
+      "stem": "T_Container_CoolerInsulated",
+      "display_name": "Cooler (Insulated)",
+      "group": "medical_cabinet",
+      "texture_asset": "/Game/UI/Containers/T_Container_CoolerInsulated.T_Container_CoolerInsulated",
+      "package_path": "/Game/UI/Containers/T_Container_CoolerInsulated",
+      "source_file": "content/game/ui/containers/T_Container_CoolerInsulated.png",
+      "source_rect": {
+        "x": 1232,
+        "y": 524,
+        "w": 286,
+        "h": 105
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.smugglers_cache",
+      "stem": "T_Container_SmugglersCache",
+      "display_name": "Smuggler's Cache",
+      "group": "contraband_stash",
+      "texture_asset": "/Game/UI/Containers/T_Container_SmugglersCache.T_Container_SmugglersCache",
+      "package_path": "/Game/UI/Containers/T_Container_SmugglersCache",
+      "source_file": "content/game/ui/containers/T_Container_SmugglersCache.png",
+      "source_rect": {
+        "x": 26,
+        "y": 695,
+        "w": 350,
+        "h": 110
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.secure_container",
+      "stem": "T_Container_SecureContainer",
+      "display_name": "Secure Container",
+      "group": "high_value_vault",
+      "texture_asset": "/Game/UI/Containers/T_Container_SecureContainer.T_Container_SecureContainer",
+      "package_path": "/Game/UI/Containers/T_Container_SecureContainer",
+      "source_file": "content/game/ui/containers/T_Container_SecureContainer.png",
+      "source_rect": {
+        "x": 406,
+        "y": 694,
+        "w": 362,
+        "h": 111
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.safe",
+      "stem": "T_Container_Safe",
+      "display_name": "Safe",
+      "group": "high_value_vault",
+      "texture_asset": "/Game/UI/Containers/T_Container_Safe.T_Container_Safe",
+      "package_path": "/Game/UI/Containers/T_Container_Safe",
+      "source_file": "content/game/ui/containers/T_Container_Safe.png",
+      "source_rect": {
+        "x": 804,
+        "y": 694,
+        "w": 324,
+        "h": 111
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.security_case_biometric",
+      "stem": "T_Container_SecurityCaseBiometric",
+      "display_name": "Security Case (Biometric)",
+      "group": "high_value_vault",
+      "texture_asset": "/Game/UI/Containers/T_Container_SecurityCaseBiometric.T_Container_SecurityCaseBiometric",
+      "package_path": "/Game/UI/Containers/T_Container_SecurityCaseBiometric",
+      "source_file": "content/game/ui/containers/T_Container_SecurityCaseBiometric.png",
+      "source_rect": {
+        "x": 1168,
+        "y": 694,
+        "w": 350,
+        "h": 111
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.computer_terminal",
+      "stem": "T_Container_ComputerTerminal",
+      "display_name": "Computer Terminal (Desktop)",
+      "group": "tech_terminal",
+      "texture_asset": "/Game/UI/Containers/T_Container_ComputerTerminal.T_Container_ComputerTerminal",
+      "package_path": "/Game/UI/Containers/T_Container_ComputerTerminal",
+      "source_file": "content/game/ui/containers/T_Container_ComputerTerminal.png",
+      "source_rect": {
+        "x": 18,
+        "y": 866,
+        "w": 315,
+        "h": 128
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.laptop",
+      "stem": "T_Container_Laptop",
+      "display_name": "Laptop",
+      "group": "tech_terminal",
+      "texture_asset": "/Game/UI/Containers/T_Container_Laptop.T_Container_Laptop",
+      "package_path": "/Game/UI/Containers/T_Container_Laptop",
+      "source_file": "content/game/ui/containers/T_Container_Laptop.png",
+      "source_rect": {
+        "x": 350,
+        "y": 870,
+        "w": 248,
+        "h": 118
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.server_rack_data_node",
+      "stem": "T_Container_ServerRackDataNode",
+      "display_name": "Server Rack / Data Node",
+      "group": "tech_terminal",
+      "texture_asset": "/Game/UI/Containers/T_Container_ServerRackDataNode.T_Container_ServerRackDataNode",
+      "package_path": "/Game/UI/Containers/T_Container_ServerRackDataNode",
+      "source_file": "content/game/ui/containers/T_Container_ServerRackDataNode.png",
+      "source_rect": {
+        "x": 638,
+        "y": 865,
+        "w": 245,
+        "h": 130
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.medical_storage",
+      "stem": "T_Container_MedicalStorage",
+      "display_name": "Medical Storage (Refrigerated)",
+      "group": "medical_cabinet",
+      "texture_asset": "/Game/UI/Containers/T_Container_MedicalStorage.T_Container_MedicalStorage",
+      "package_path": "/Game/UI/Containers/T_Container_MedicalStorage",
+      "source_file": "content/game/ui/containers/T_Container_MedicalStorage.png",
+      "source_rect": {
+        "x": 934,
+        "y": 865,
+        "w": 244,
+        "h": 130
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    },
+    {
+      "container_id": "container.tool_chest",
+      "stem": "T_Container_ToolChest",
+      "display_name": "Tool Chest",
+      "group": "industrial_crate",
+      "texture_asset": "/Game/UI/Containers/T_Container_ToolChest.T_Container_ToolChest",
+      "package_path": "/Game/UI/Containers/T_Container_ToolChest",
+      "source_file": "content/game/ui/containers/T_Container_ToolChest.png",
+      "source_rect": {
+        "x": 1226,
+        "y": 865,
+        "w": 296,
+        "h": 130
+      },
+      "output_size": {
+        "w": 512,
+        "h": 256
+      }
+    }
+  ]
+}

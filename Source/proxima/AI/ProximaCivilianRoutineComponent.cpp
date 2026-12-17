@@ -71,7 +71,8 @@ bool UProximaCivilianRoutineComponent::BuildPath(const FVector& Goal)
 {
     AActor* Owner = GetOwner();
     UWorld* World = GetWorld();
-    if (!IsValid(Owner) || !World || !FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
+    if (!IsValid(Owner) || !World || !FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) ||
+        UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(World))
     {
         return false;
     }
@@ -147,17 +148,31 @@ void UProximaCivilianRoutineComponent::TickComponent(float DeltaTime, ELevelTick
     AActor* Owner = GetOwner();
     UWorld* World = GetWorld();
     USphereComponent* Sphere = Collision.Get();
-    if (!bConfigured || !IsValid(Owner) || !Owner->HasAuthority() || !World || World->GetNetMode() == NM_Client)
+    if (!bConfigured)
     {
         return;
     }
-    if (!IsValid(Sphere) || !Eligibility.IsBound() || !Eligibility.Execute())
+    if (!IsValid(Owner) || !IsValid(Sphere))
+    {
+        FailMovement();
+        return;
+    }
+    if (!Owner->HasAuthority() || !World || World->GetNetMode() == NM_Client)
+    {
+        return;
+    }
+    if (!Eligibility.IsBound() || !Eligibility.Execute())
     {
         ClearPath();
         return;
     }
     if (bMovementFailed || !FMath::IsFinite(DeltaTime) || DeltaTime <= 0.0f || World->GetTimeSeconds() < ResumeAt)
     {
+        return;
+    }
+    if (!Settings.IsValid() || (!bReturningToPost && !Settings.Waypoints.IsValidIndex(WaypointIndex)))
+    {
+        FailMovement();
         return;
     }
 
@@ -168,14 +183,24 @@ void UProximaCivilianRoutineComponent::TickComponent(float DeltaTime, ELevelTick
         ArriveAtGoal();
         return;
     }
-    if (PathPoints.IsEmpty() && !BuildPath(Goal))
+    if (!FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
     {
         FailMovement();
         return;
     }
+    if (UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(World))
+    {
+        HoldForNavigationRetry(World);
+        return;
+    }
+    if (PathPoints.IsEmpty() && !BuildPath(Goal))
+    {
+        HoldForNavigationRetry(World);
+        return;
+    }
     if (!IsPathStillValid())
     {
-        FailMovement();
+        HoldForNavigationRetry(World);
         return;
     }
 
@@ -259,6 +284,15 @@ void UProximaCivilianRoutineComponent::FailMovement()
     ClearPath();
     Deactivate();
     UE_LOG(LogTemp, Error, TEXT("Civilian routine stopped: navigation path or swept movement was invalid."));
+}
+
+void UProximaCivilianRoutineComponent::HoldForNavigationRetry(const UWorld* World)
+{
+    ClearPath();
+    if (World)
+    {
+        ResumeAt = FMath::Max(ResumeAt, static_cast<double>(World->GetTimeSeconds()) + NavRetryDelaySeconds);
+    }
 }
 
 void UProximaCivilianRoutineComponent::ClearPath()

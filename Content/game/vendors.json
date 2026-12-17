@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.helios_arc.vendors",
+  "vessel": "Helios Arc",
+  "vendor_count": 5,
+  "vendors": [
+    {
+      "vendor_id": "elara_vey",
+      "display_name": "Dr. Elara Vey",
+      "role": "Medical Supplier / Quest Giver",
+      "location": "Medbay - Clinic",
+      "bio": "Chief Medical Officer for the remaining colonists. Supplies medical gear and pharmaceuticals, and coordinates critical recovery efforts.",
+      "accent_color_hex": "#E05252",
+      "specialty_categories": [
+        "medical",
+        "utility"
+      ],
+      "services": [
+        "Medical Supplies",
+        "Medical & Recovery Quests",
+        "Healing / Treatment Services"
+      ],
+      "portrait_asset": "/Game/UI/Vendors/T_Vendor_elara_vey_Portrait.T_Vendor_elara_vey_Portrait",
+      "location_asset": "/Game/UI/Vendors/T_Vendor_elara_vey_Location.T_Vendor_elara_vey_Location"
+    },
+    {
+      "vendor_id": "marek_dray",
+      "display_name": "Marek Dray",
+      "role": "Equipment Specialist / Quest Giver",
+      "location": "Equipment Depot",
+      "bio": "Logistics and field equipment lead. Sources and outfits operators with essential gear, and contracts specialists for high-risk procurement jobs.",
+      "accent_color_hex": "#E5A93C",
+      "specialty_categories": [
+        "armor",
+        "utility",
+        "ammunition"
+      ],
+      "services": [
+        "Tactical Gear & Field Equipment",
+        "Procurement & Logistics Quests",
+        "Upgrades & Gear Modding"
+      ],
+      "portrait_asset": "/Game/UI/Vendors/T_Vendor_marek_dray_Portrait.T_Vendor_marek_dray_Portrait",
+      "location_asset": "/Game/UI/Vendors/T_Vendor_marek_dray_Location.T_Vendor_marek_dray_Location"
+    },
+    {
+      "vendor_id": "iris_kade",
+      "display_name": "Iris Kade",
+      "role": "AI Core Interface / Quest Giver",
+      "location": "AI Core Node",
+      "bio": "Liaison to the ship's central AI core. Manages data access, system licenses, and AI-assisted operations, and tasks operators with sensitive system objectives.",
+      "accent_color_hex": "#A56EFF",
+      "specialty_categories": [
+        "utility",
+        "headset",
+        "attachment"
+      ],
+      "services": [
+        "AI Modules & System Licenses",
+        "Core & Data Quests",
+        "Access & Reputation (AI)"
+      ],
+      "portrait_asset": "/Game/UI/Vendors/T_Vendor_iris_kade_Portrait.T_Vendor_iris_kade_Portrait",
+      "location_asset": "/Game/UI/Vendors/T_Vendor_iris_kade_Location.T_Vendor_iris_kade_Location"
+    },
+    {
+      "vendor_id": "rook_halden",
+      "display_name": "Rook \"Patch\" Halden",
+      "role": "Scavenger / Black Market Supplier / Quest Giver",
+      "location": "The Underdeck (Black Market)",
+      "bio": "A long-time scavenger and fixer with connections across the ship's underbelly. Trades in hard-to-find goods, black market tech, and takes on jobs others won't touch.",
+      "accent_color_hex": "#65C466",
+      "specialty_categories": [
+        "salvage",
+        "ammunition",
+        "weapon"
+      ],
+      "services": [
+        "Black Market Goods (Rare / Illicit)",
+        "Salvage & Extraction Quests",
+        "Special Trades (Barter / Reputation)"
+      ],
+      "portrait_asset": "/Game/UI/Vendors/T_Vendor_rook_halden_Portrait.T_Vendor_rook_halden_Portrait",
+      "location_asset": "/Game/UI/Vendors/T_Vendor_rook_halden_Location.T_Vendor_rook_halden_Location"
+    },
+    {
+      "vendor_id": "tamsin_reyes",
+      "display_name": "Tamsin Reyes",
+      "role": "Technician / Gunsmith / Quest Giver",
+      "location": "Maintenance Bay - Gunsmith",
+      "bio": "The ship's most capable (and opinionated) tech. Maintains, modifies, and builds firearms and weapon systems, and takes on technical jobs and custom requests.",
+      "accent_color_hex": "#52C7A2",
+      "specialty_categories": [
+        "weapon",
+        "attachment",
+        "ammunition"
+      ],
+      "services": [
+        "Weapons & Parts",
+        "Technical & Modification Quests",
+        "Weapon Modding & Maintenance"
+      ],
+      "portrait_asset": "/Game/UI/Vendors/T_Vendor_tamsin_reyes_Portrait.T_Vendor_tamsin_reyes_Portrait",
+      "location_asset": "/Game/UI/Vendors/T_Vendor_tamsin_reyes_Location.T_Vendor_tamsin_reyes_Location"
+    }
+  ]
+}

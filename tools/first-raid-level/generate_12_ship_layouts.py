@@ -392,6 +392,15 @@ MAP_SPECS = [
     },
 ]
 
+KIT_PROP_Z_OFFSET = {
+    "SM_ServiceBench": 55,
+    "SM_ServiceCart": 65,
+    "SM_CoolantManifold": 110,
+    "SM_ReclamationVessel": 100,
+    "SM_TransitKiosk": 110,
+    "SM_TransitBench": 50,
+}
+
 STYLE_PROP_PALETTES = {
     "industrial": {
         "style_dir": "Industrial",
@@ -407,6 +416,20 @@ STYLE_PROP_PALETTES = {
             ("SM_Industrial_ToolChest", "prop"),
             ("SM_Industrial_Conduit", "machinery"),
             ("SM_Industrial_Vent", "machinery"),
+        ],
+        "vestibule": [
+            ("style", "SM_Industrial_ControlPanel", "workstation"),
+            ("style", "SM_Industrial_BulkCrate", "prop"),
+            ("kit", "SM_ServiceCart", "prop"),
+            ("style", "SM_Industrial_MachineBench", "workstation"),
+            ("style", "SM_Industrial_ToolChest", "prop"),
+            ("kit", "SM_ServiceBench", "workstation"),
+            ("style", "SM_Industrial_PressureVessel", "machinery"),
+            ("kit", "SM_CoolantManifold", "machinery"),
+            ("style", "SM_Industrial_EngineModule", "machinery"),
+            ("style", "SM_Industrial_BulkCrate", "prop"),
+            ("style", "SM_Industrial_ControlPanel", "workstation"),
+            ("style", "SM_Industrial_ToolChest", "prop"),
         ],
         "luminaire": "SM_Industrial_Light",
         "kit_props": [
@@ -431,6 +454,20 @@ STYLE_PROP_PALETTES = {
             ("SM_Clean_Cabinet", "workstation"),
             ("SM_Clean_Case", "prop"),
         ],
+        "vestibule": [
+            ("style", "SM_Clean_Terminal", "kiosk"),
+            ("style", "SM_Clean_Case", "prop"),
+            ("kit", "SM_ServiceCart", "prop"),
+            ("style", "SM_Clean_Cabinet", "workstation"),
+            ("style", "SM_Clean_Bench", "seating"),
+            ("kit", "SM_ServiceBench", "workstation"),
+            ("style", "SM_Clean_Terminal", "kiosk"),
+            ("kit", "SM_CoolantManifold", "machinery"),
+            ("style", "SM_Clean_Cabinet", "workstation"),
+            ("style", "SM_Clean_Case", "prop"),
+            ("style", "SM_Clean_Bench", "seating"),
+            ("kit", "SM_TransitKiosk", "kiosk"),
+        ],
         "luminaire": "SM_Clean_Light",
         "kit_props": [
             ("SM_TransitKiosk", "kiosk"),
@@ -453,6 +490,20 @@ STYLE_PROP_PALETTES = {
             ("SM_Organic_Manifold", "machinery"),
             ("SM_Organic_ControlPanel", "workstation"),
             ("SM_Organic_SeedCase", "prop"),
+        ],
+        "vestibule": [
+            ("style", "SM_Organic_ControlPanel", "workstation"),
+            ("style", "SM_Organic_GrowRack", "machinery"),
+            ("kit", "SM_ServiceCart", "prop"),
+            ("style", "SM_Organic_WaterTank", "machinery"),
+            ("style", "SM_Organic_Biofilter", "machinery"),
+            ("kit", "SM_ServiceBench", "workstation"),
+            ("style", "SM_Organic_Basin", "machinery"),
+            ("kit", "SM_CoolantManifold", "machinery"),
+            ("style", "SM_Organic_GrowRack", "machinery"),
+            ("style", "SM_Organic_WaterTank", "machinery"),
+            ("style", "SM_Organic_Biofilter", "machinery"),
+            ("style", "SM_Organic_ControlPanel", "workstation"),
         ],
         "luminaire": "SM_Organic_GrowLight",
         "kit_props": [
@@ -749,8 +800,21 @@ def build_layout(spec: dict, catalog: dict) -> dict:
         deck=0,
     )
 
-    # Tactical waist-high cover islands on Deck 0 inside the central atrium
+    ps_x = _bay_center_x(1)
+    ps_y = _bay_center_y(r_south + 2)
+
+    # Tactical waist-high cover islands on Deck 0: arrival vestibule sightline + central atrium apron
     cover_positions = [
+        # Arrival vestibule flanking tactical cover barriers (600-3600 cm ahead of PlayerStart, >=600cm clear center lane)
+        ("VestibuleCoverForeSouth", ps_x + 800, ps_y - 400, [300, 50, 200]),
+        ("VestibuleCoverForeNorth", ps_x + 850, ps_y + 400, [300, 50, 200]),
+        ("VestibuleCoverMidSouth", ps_x + 2100, ps_y - 450, [50, 300, 200]),
+        ("VestibuleCoverMidNorth", ps_x + 2400, ps_y + 450, [50, 300, 200]),
+        ("VestibuleCoverApproachSouth", ps_x + 3150, ps_y - 420, [300, 50, 200]),
+        ("VestibuleCoverApproachNorth", ps_x + 3300, ps_y + 420, [300, 50, 200]),
+        # Central apron entry & atrium cover islands
+        ("ApronEntryCoverSouth", _bay_x(c_west) + 900, ps_y - 450, [50, 300, 200]),
+        ("ApronEntryCoverNorth", _bay_x(c_west) + 900, ps_y + 450, [50, 300, 200]),
         ("AtriumCoverWest", _bay_center_x(c_west + 3), _bay_center_y(r_mid - 2), [300, 50, 200]),
         ("AtriumCoverCenter", _bay_center_x(c_mid), _bay_center_y(r_mid - 2), [300, 50, 200]),
         ("AtriumCoverEast", _bay_center_x(c_east - 3), _bay_center_y(r_mid + 2), [300, 50, 200]),
@@ -766,13 +830,15 @@ def build_layout(spec: dict, catalog: dict) -> dict:
         })
 
     # Deck 1 mezzanine slabs surrounding the dramatic central multi-story atrium void
+    # West mezzanine starts at col (c_west - 2) so cols [1 .. c_west - 2] open into a soaring
+    # multi-story arrival vestibule directly ahead of PlayerStart with immediate Frame-1 verticality.
     # Exact non-overlapping 1200cm multiples:
-    #   West wing: cols [1 .. c_west], rows [r_south .. r_north]
+    #   West wing: cols [c_west-2 .. c_west], rows [r_south .. r_north]
     #   East wing: cols [c_east .. cols-1], rows [r_south .. r_north]
     #   North balcony: cols [c_west .. c_east], rows [r_north-2 .. r_north]
     #   South balcony: cols [c_west .. c_east], rows [r_south .. r_south+2]
     d1_slabs = [
-        _slab("Deck1_WestMezzanine", 1, c_west, r_south, r_north, STORY_HEIGHT_CM),
+        _slab("Deck1_WestMezzanine", c_west - 2, c_west, r_south, r_north, STORY_HEIGHT_CM),
         _slab("Deck1_EastMezzanine", c_east, cols - 1, r_south, r_north, STORY_HEIGHT_CM),
         _slab("Deck1_NorthBalcony", c_west, c_east, r_north - 2, r_north, STORY_HEIGHT_CM),
         _slab("Deck1_SouthBalcony", c_west, c_east, r_south, r_south + 2, STORY_HEIGHT_CM),
@@ -940,8 +1006,41 @@ def build_layout(spec: dict, catalog: dict) -> dict:
         _build_gantry_line(gantries, "Gantry_D3_WestCrown", 3, "y", d3_x_lo, d3_y_lo, d3_y_hi, d3_y_juncs)
         _build_gantry_line(gantries, "Gantry_D3_EastCrown", 3, "y", d3_x_hi, d3_y_lo, d3_y_hi, d3_y_juncs)
 
+    # Arrival vestibule overhead gantry crossings in PlayerStart opening sightline (Frame-1 verticality)
+    vest_gantry_x = ps_x + 1200  # 3000 cm (12m ahead of PlayerStart, exact 600cm grid)
+    vest_mezz_x = _bay_x(c_west - 2)
+    vest_y_lo = ps_y - 1200
+    vest_y_hi = ps_y + 1200
+    _build_gantry_line(
+        gantries, "Gantry_D1_VestibuleCross", 1, "y",
+        vest_gantry_x, vest_y_lo, vest_y_hi, {ps_y - 900, ps_y + 900},
+    )
+    _build_gantry_line(
+        gantries, "Gantry_D1_VestibuleSpurSouth", 1, "x",
+        ps_y - 900, vest_gantry_x, vest_mezz_x, {vest_gantry_x, vest_mezz_x},
+    )
+    _build_gantry_line(
+        gantries, "Gantry_D1_VestibuleSpurNorth", 1, "x",
+        ps_y + 900, vest_gantry_x, vest_mezz_x, {vest_gantry_x, vest_mezz_x},
+    )
+    _build_gantry_line(
+        gantries, "Gantry_D2_VestibuleHighCross", 2, "y",
+        ps_x + 1800, vest_y_lo, vest_y_hi, {ps_y},
+    )
+
     # Structural scaffolding towers (SM_ShipScaffolding_300x300x450) supporting gantries
     scaffolding: list[dict] = []
+    # Framing scaffolding towers flanking the arrival vestibule gantry (900cm wide clear center lane)
+    for label, ty in (("VestibuleSouth", ps_y - 600), ("VestibuleNorth", ps_y + 600)):
+        for d_idx in range(2):
+            scaffolding.append({
+                "name": f"Scaffold_{label}_D{d_idx}",
+                "deck": d_idx,
+                "asset": "SM_ShipScaffolding_300x300x450",
+                "center": [vest_gantry_x, ty, d_idx * STORY_HEIGHT_CM + 225],
+                "yaw": 0,
+                "size": [300, 300, 450],
+            })
     tower_coords = [
         ("NW", gx_west + 300, gy_north - 300),
         ("NE", gx_east - 300, gy_north - 300),
@@ -1181,6 +1280,20 @@ def build_layout(spec: dict, catalog: dict) -> dict:
     style_asset_prefix = STYLES_ROOT + palette["style_dir"] + "/"
     style_src_prefix = palette["source_dir"] + "/"
     prop_bindings: list[dict] = []
+    placed_floor_props: list[tuple[float, float, int]] = []
+
+    def _resolve_prop(source_kind: str, mesh: str, deck_z: int) -> tuple[str, str, int]:
+        if source_kind == "kit":
+            return (
+                f"{PROPS_ROOT}{mesh}.{mesh}",
+                f"content/ship-art/kit/{mesh}.obj",
+                deck_z + KIT_PROP_Z_OFFSET.get(mesh, 0),
+            )
+        return (
+            f"{style_asset_prefix}{mesh}.{mesh}",
+            f"{style_src_prefix}{mesh}.fbx",
+            deck_z,
+        )
 
     def is_prop_clear(px: float, py: float, pz: float, category: str) -> bool:
         if not (200 <= px <= W - 200 and 200 <= py <= D - 200 and 0 <= pz <= total_h):
@@ -1192,18 +1305,91 @@ def build_layout(spec: dict, catalog: dict) -> dict:
             if d.get("deck", 0) == prop_deck and math.hypot(px - d["center"][0], py - d["center"][1]) < 420:
                 return False
         for m in markers:
-            if m.get("deck", 0) == prop_deck and math.hypot(px - m["position"][0], py - m["position"][1]) < 260:
+            if m.get("deck", 0) == prop_deck and math.hypot(px - m["position"][0], py - m["position"][1]) < 360:
                 return False
+        for r in ramps:
+            if prop_deck in (r.get("from_deck"), r.get("to_deck")):
+                if (abs(px - r["center"][0]) < r["size"][0] / 2 + 360 and
+                        abs(py - r["center"][1]) < r["size"][1] / 2 + 360):
+                    return False
+        for v in vents_conduits:
+            if v.get("deck", 0) == prop_deck:
+                for vpt in (v["center"], v["entry_point"], v["exit_point"]):
+                    if math.hypot(px - vpt[0], py - vpt[1]) < 360:
+                        return False
+        for s in scaffolding:
+            if s.get("deck", 0) == prop_deck:
+                if (abs(px - s["center"][0]) < s["size"][0] / 2 + 170 and
+                        abs(py - s["center"][1]) < s["size"][1] / 2 + 170):
+                    return False
         for w in walls:
             wd = w.get("deck", 0)
             if wd in (-1, prop_deck):
-                if (abs(px - w["center"][0]) < w["size"][0] / 2 + 160 and
-                        abs(py - w["center"][1]) < w["size"][1] / 2 + 160):
+                margin = 100 if w.get("mesh_role") == "cover" else 160
+                if (abs(px - w["center"][0]) < w["size"][0] / 2 + margin and
+                        abs(py - w["center"][1]) < w["size"][1] / 2 + margin):
                     return False
+        for ox, oy, odeck in placed_floor_props:
+            if odeck == prop_deck and math.hypot(px - ox, py - oy) < 170:
+                return False
         return True
 
+    def try_add_prop(prop_id: str, source_kind: str, mesh: str, cat: str, px: float, py: float, deck_z: int, yaw: int) -> None:
+        asset_path, source_path, pz = _resolve_prop(source_kind, mesh, deck_z)
+        if is_prop_clear(px, py, pz, cat):
+            prop_bindings.append({
+                "id": prop_id,
+                "category": cat,
+                "asset_path": asset_path,
+                "source_path": source_path,
+                "position": [px, py, pz],
+                "yaw": yaw,
+            })
+            if cat not in ("luminaire", "signage"):
+                placed_floor_props.append((px, py, int(pz // STORY_HEIGHT_CM)))
+
     tag_prefix = "".join(part.capitalize() for part in area_id.split("_")[1:])
-    # Place Deck 0 style-specific heavy & medium machinery/furniture in bays
+    vest_palette = palette["vestibule"]
+
+    # Curated FPS-eye-level arrival vestibule & corridor storytelling clusters (600-3600 cm ahead of PlayerStart)
+    # Strictly preserves >= 500 cm wide clear central walking lane and >= 360 cm clearance around PlayerStart/doors/markers.
+    vestibule_spots = [
+        # Foreground arrival band (520-850 cm ahead, flanking both sides of PlayerStart sightline)
+        (ps_x + 520, ps_y - 560, 135),
+        (ps_x + 760, ps_y - 820, 20),
+        (ps_x + 560, ps_y + 560, 210),
+        (ps_x + 820, ps_y + 820, 270),
+        # Mid-near band flanking Fore Covers & Scaffolding Towers (1100-1400 cm ahead)
+        (ps_x + 1180, ps_y - 980, 90),
+        (ps_x + 1240, ps_y + 980, 270),
+        (ps_x + 1460, ps_y - 980, 45),
+        (ps_x + 1460, ps_y + 980, 315),
+        # Scaffolding & Gantry threshold band (1700-2050 cm ahead)
+        (ps_x + 1780, ps_y - 740, 90),
+        (ps_x + 1820, ps_y + 740, 250),
+        (ps_x + 2040, ps_y - 980, 45),
+        (ps_x + 2040, ps_y + 980, 315),
+        # Mid-corridor band flanking Mid Baffle Covers (2550-2950 cm ahead)
+        (ps_x + 2600, ps_y - 680, 90),
+        (ps_x + 2650, ps_y + 680, 270),
+        (ps_x + 2920, ps_y - 960, 0),
+        (ps_x + 2920, ps_y + 960, 180),
+        # Bulkhead approach band (3350-3650 cm ahead + flanking EntryDoorSouth)
+        (ps_x + 3450, ps_y - 720, 120),
+        (ps_x + 3500, ps_y + 720, 240),
+        (_bay_x(c_west) - 360, ps_y - 580, 180),
+        (_bay_x(c_west) - 360, ps_y + 580, 180),
+        # Central apron entry flanks immediately past EntryDoorSouth
+        (_bay_x(c_west) + 560, ps_y - 780, 45),
+        (_bay_x(c_west) + 560, ps_y + 780, 315),
+        (_bay_x(c_west) + 1280, ps_y - 660, 90),
+        (_bay_x(c_west) + 1280, ps_y + 660, 270),
+    ]
+    for idx, (px, py, yaw) in enumerate(vestibule_spots):
+        src_kind, mesh, cat = vest_palette[idx % len(vest_palette)]
+        try_add_prop(f"{tag_prefix}_VestibuleProp_{idx:02d}", src_kind, mesh, cat, px, py, 0, yaw)
+
+    # Place Deck 0 & Deck 1 style-specific heavy & medium machinery/furniture across the wider ship bays
     d0_spots = [
         (_bay_center_x(2), _bay_center_y(2), 0, 0),
         (_bay_center_x(2), _bay_center_y(r_north - 2), 0, 90),
@@ -1211,12 +1397,14 @@ def build_layout(spec: dict, catalog: dict) -> dict:
         (_bay_center_x(c_east - 2), _bay_center_y(2), 0, 180),
         (_bay_center_x(c_west + 3), _bay_center_y(r_mid - 2), 0, 0),
         (_bay_center_x(c_east - 3), _bay_center_y(r_mid + 2), 0, 180),
+        (_bay_center_x(c_mid - 1), _bay_center_y(r_mid - 3), 0, 90),
+        (_bay_center_x(c_mid + 1), _bay_center_y(r_mid + 3), 0, 270),
         (_bay_center_x(cols - 2), _bay_center_y(2), 0, 270),
         (_bay_center_x(cols - 2), _bay_center_y(r_mid), 0, 270),
         (_bay_center_x(c_west + 3), _bay_center_y(rows - 2), 0, 180),
         (_bay_center_x(c_east - 3), _bay_center_y(rows - 2), 0, 180),
-        # Deck 1 mezzanine workstation/machinery props
-        (_bay_center_x(2), _bay_center_y(r_mid), STORY_HEIGHT_CM, 90),
+        # Deck 1 mezzanine workstation/machinery props (strictly inside Deck 1 slabs)
+        (_bay_center_x(c_west - 2), _bay_center_y(r_mid), STORY_HEIGHT_CM, 90),
         (_bay_center_x(cols - 2), _bay_center_y(r_mid + 2), STORY_HEIGHT_CM, 270),
         (_bay_center_x(c_mid), _bay_center_y(r_north - 1), STORY_HEIGHT_CM, 180),
         (_bay_center_x(c_mid), _bay_center_y(r_south + 1), STORY_HEIGHT_CM, 0),
@@ -1224,32 +1412,45 @@ def build_layout(spec: dict, catalog: dict) -> dict:
     heavy_list = palette["heavy"]
     medium_list = palette["medium"]
     kit_list = palette["kit_props"]
-    for idx, (px, py, pz, yaw) in enumerate(d0_spots):
+    for idx, (px, py, deck_z, yaw) in enumerate(d0_spots):
         if idx % 3 == 0:
             mesh, cat = heavy_list[idx % len(heavy_list)]
-            asset_path = f"{style_asset_prefix}{mesh}.{mesh}"
-            source_path = f"{style_src_prefix}{mesh}.fbx"
+            src_kind = "style"
         elif idx % 3 == 1:
             mesh, cat = medium_list[idx % len(medium_list)]
-            asset_path = f"{style_asset_prefix}{mesh}.{mesh}"
-            source_path = f"{style_src_prefix}{mesh}.fbx"
+            src_kind = "style"
         else:
             mesh, cat = kit_list[idx % len(kit_list)]
-            asset_path = f"{PROPS_ROOT}{mesh}.{mesh}"
-            source_path = f"content/ship-art/kit/{mesh}.obj"
-        if is_prop_clear(px, py, pz, cat):
-            prop_bindings.append({
-                "id": f"{tag_prefix}_Prop_{idx:02d}",
-                "category": cat,
-                "asset_path": asset_path,
-                "source_path": source_path,
-                "position": [px, py, pz],
-                "yaw": yaw,
-            })
+            src_kind = "kit"
+        try_add_prop(f"{tag_prefix}_Prop_{idx:02d}", src_kind, mesh, cat, px, py, deck_z, yaw)
 
-    # Sector signage on entry & east vault bulkheads
+    # Sector signage in arrival vestibule sightline (facing spawning player) + entry & east vault bulkheads
     sign_fwd, sign_rev = spec["sign_mesh"]
     prop_bindings.extend([
+        {
+            "id": f"{tag_prefix}_Sign_VestibuleSouth",
+            "category": "signage",
+            "asset_path": f"{PROPS_ROOT}{sign_fwd}.{sign_fwd}",
+            "source_path": f"content/ship-art/kit/{sign_fwd}.obj",
+            "position": [vest_gantry_x - 160, ps_y - 600, 320],
+            "yaw": 180,
+        },
+        {
+            "id": f"{tag_prefix}_Sign_VestibuleNorth",
+            "category": "signage",
+            "asset_path": f"{PROPS_ROOT}{sign_rev}.{sign_rev}",
+            "source_path": f"content/ship-art/kit/{sign_rev}.obj",
+            "position": [vest_gantry_x - 160, ps_y + 600, 320],
+            "yaw": 180,
+        },
+        {
+            "id": f"{tag_prefix}_Sign_EntryDoorFlank",
+            "category": "signage",
+            "asset_path": f"{PROPS_ROOT}{sign_fwd}.{sign_fwd}",
+            "source_path": f"content/ship-art/kit/{sign_fwd}.obj",
+            "position": [_bay_x(c_west) - 40, ps_y - 360, 330],
+            "yaw": 180,
+        },
         {
             "id": f"{tag_prefix}_Sign_WestEntry",
             "category": "signage",
@@ -1268,7 +1469,7 @@ def build_layout(spec: dict, catalog: dict) -> dict:
         },
     ])
 
-    # Overhead luminaires across all stories (Deck 0 ceiling/mezzanine underside + upper hull ceiling)
+    # Overhead luminaires across all stories (arrival vestibule + upper hull ceiling)
     lum_cols = [2, c_west + 2, c_mid, c_east - 2, cols - 2]
     lum_rows = [2, r_south + 2, r_mid, r_north - 2, rows - 2]
     lum_mesh = palette["luminaire"]
@@ -1287,6 +1488,15 @@ def build_layout(spec: dict, catalog: dict) -> dict:
                 "yaw": 0 if (lum_idx % 2 == 0) else 90,
             })
             lum_idx += 1
+    for v_idx, (vx, vz) in enumerate(((ps_x + 600, total_h - 40), (_bay_center_x(c_west - 1), STORY_HEIGHT_CM - 60))):
+        prop_bindings.append({
+            "id": f"{tag_prefix}_Luminaire_Vestibule_{v_idx:02d}",
+            "category": "luminaire",
+            "asset_path": f"{style_asset_prefix}{lum_mesh}.{lum_mesh}",
+            "source_path": f"{style_src_prefix}{lum_mesh}.fbx",
+            "position": [vx, ps_y, vz],
+            "yaw": 90,
+        })
 
     # Catalog bindings
     boss_bindings = {"BossPost": spec["bosses"][0]}

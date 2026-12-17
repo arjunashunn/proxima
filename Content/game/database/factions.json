@@ -74,16 +74,16 @@
         "proxima.weapon.pneumatic_carbine.keel_works_stabilized_34",
         "proxima.weapon.pneumatic_carbine.keel_works_carbon_frame_46",
         "proxima.weapon.pneumatic_carbine.keel_works_night_watch_58",
+        "helios.headset.ear_plugs",
+        "helios.headset.passive_earmuff",
         "proxima.armor.eva_helmet.keel_works_annulus_spec_005",
         "proxima.armor.eva_helmet.keel_works_hull_tech_017",
-        "proxima.armor.eva_helmet.keel_works_riot_response_029",
-        "proxima.armor.eva_helmet.keel_works_salvage_rig_041",
+        "helios.attachment.muzzle_brake",
+        "helios.attachment.weapon_light",
         "proxima.attachment.optic.keel_works_zero_g_gyro_sight_010",
         "proxima.attachment.optic.keel_works_holo_grid_optic_022",
         "proxima.attachment.optic.keel_works_1_4x_variable_lpvo_034",
-        "proxima.attachment.optic.keel_works_ballistic_rangefinder_046",
-        "proxima.attachment.optic.keel_works_wide_fov_collimator_058",
-        "proxima.attachment.optic.keel_works_zero_g_gyro_sight_070"
+        "proxima.attachment.optic.keel_works_ballistic_rangefinder_046"
       ],
       "faction_index": 1
     },
@@ -153,22 +153,22 @@
         }
       ],
       "trader_unlock_item_ids": [
+        "helios.weapon.ar7c",
+        "helios.weapon.mcs12",
+        "helios.weapon.hmg556",
+        "helios.weapon.cp45",
         "proxima.weapon.pneumatic_carbine.kestrel_bulkhead_spec_08",
         "proxima.weapon.pneumatic_carbine.kestrel_recon_20",
-        "proxima.weapon.pneumatic_carbine.kestrel_high_cap_32",
-        "proxima.weapon.pneumatic_carbine.kestrel_militia_cut_44",
-        "proxima.weapon.pneumatic_carbine.kestrel_armory_select_56",
-        "proxima.weapon.rail_rifle.kestrel_mk_iii_03",
+        "helios.armor.medium_carrier",
+        "helios.helmet.tactical_ballistic",
+        "helios.headset.electronic_earmuff",
         "proxima.armor.eva_helmet.kestrel_quarantine_003",
-        "proxima.armor.eva_helmet.kestrel_deep_keel_015",
-        "proxima.armor.eva_helmet.kestrel_zero_g_rated_027",
-        "proxima.armor.eva_helmet.kestrel_heavy_bulkhead_039",
-        "proxima.attachment.optic.kestrel_wide_fov_collimator_008",
-        "proxima.attachment.optic.kestrel_zero_g_gyro_sight_020",
-        "proxima.attachment.optic.kestrel_holo_grid_optic_032",
-        "proxima.attachment.optic.kestrel_1_4x_variable_lpvo_044",
-        "proxima.attachment.optic.kestrel_ballistic_rangefinder_056",
-        "proxima.attachment.optic.kestrel_wide_fov_collimator_068"
+        "helios.attachment.red_dot",
+        "helios.attachment.holographic",
+        "helios.attachment.vertical_grip",
+        "helios.magazine.stanag_30",
+        "helios.magazine.pistol_45_10",
+        "helios.magazine.shotgun_8"
       ],
       "faction_index": 2
     },
@@ -321,22 +321,22 @@
         }
       ],
       "trader_unlock_item_ids": [
+        "helios.weapon.kx9",
+        "helios.weapon.cp9",
         "proxima.weapon.pneumatic_carbine.torus_zero_g_12",
         "proxima.weapon.pneumatic_carbine.torus_precision_24",
         "proxima.weapon.pneumatic_carbine.torus_deep_keel_36",
         "proxima.weapon.pneumatic_carbine.torus_pulse_tuned_48",
-        "proxima.weapon.rail_rifle.torus_eva_compact_07",
-        "proxima.weapon.rail_rifle.torus_suppressor_ready_19",
+        "helios.armor.light_rig",
+        "helios.helmet.base_bump",
         "proxima.armor.eva_helmet.torus_breacher_007",
         "proxima.armor.eva_helmet.torus_citadel_guard_019",
-        "proxima.armor.eva_helmet.torus_deck_watch_031",
-        "proxima.armor.eva_helmet.torus_thermal_baffle_043",
+        "helios.attachment.angled_grip",
+        "helios.magazine.smg_30",
+        "helios.magazine.pistol_9mm_17",
         "proxima.attachment.optic.torus_holo_grid_optic_012",
         "proxima.attachment.optic.torus_1_4x_variable_lpvo_024",
-        "proxima.attachment.optic.torus_ballistic_rangefinder_036",
-        "proxima.attachment.optic.torus_wide_fov_collimator_048",
-        "proxima.attachment.optic.torus_zero_g_gyro_sight_060",
-        "proxima.attachment.optic.torus_holo_grid_optic_072"
+        "proxima.attachment.optic.torus_ballistic_rangefinder_036"
       ],
       "faction_index": 4
     },
@@ -743,22 +743,22 @@
         }
       ],
       "trader_unlock_item_ids": [
+        "helios.weapon.dm1_762",
+        "helios.weapon.lr9s",
         "proxima.weapon.pneumatic_carbine.vanguard_breacher_09",
         "proxima.weapon.pneumatic_carbine.vanguard_citadel_guard_21",
         "proxima.weapon.pneumatic_carbine.vanguard_low_impulse_33",
         "proxima.weapon.pneumatic_carbine.vanguard_orbital_spec_45",
-        "proxima.weapon.pneumatic_carbine.vanguard_sector_nine_57",
-        "proxima.weapon.rail_rifle.vanguard_mk_iv_04",
+        "helios.armor.heavy_carrier",
+        "helios.helmet.heavy_enforcer",
+        "helios.headset.comms_headset",
         "proxima.armor.eva_helmet.vanguard_citadel_guard_004",
-        "proxima.armor.eva_helmet.vanguard_deck_watch_016",
-        "proxima.armor.eva_helmet.vanguard_thermal_baffle_028",
-        "proxima.armor.eva_helmet.vanguard_command_issue_040",
+        "helios.attachment.magnified_optic",
+        "helios.attachment.suppressor",
+        "helios.attachment.ir_laser",
+        "helios.magazine.sr25_20",
         "proxima.attachment.optic.vanguard_cantilever_6x_scope_009",
-        "proxima.attachment.optic.vanguard_reflex_ring_sight_021",
-        "proxima.attachment.optic.vanguard_2x_prism_sight_033",
-        "proxima.attachment.optic.vanguard_3_9x_corridor_scope_045",
-        "proxima.attachment.optic.vanguard_micro_red_dot_057",
-        "proxima.attachment.optic.vanguard_cantilever_6x_scope_069"
+        "proxima.attachment.optic.vanguard_reflex_ring_sight_021"
       ],
       "faction_index": 9
     },
@@ -998,22 +998,22 @@
         }
       ],
       "trader_unlock_item_ids": [
+        "helios.weapon.br47",
         "proxima.weapon.pneumatic_carbine.rivet_run_mk_v_05",
         "proxima.weapon.pneumatic_carbine.rivet_run_custom_lathe_17",
         "proxima.weapon.pneumatic_carbine.rivet_run_hull_defender_29",
         "proxima.weapon.pneumatic_carbine.rivet_run_spine_hauler_41",
         "proxima.weapon.pneumatic_carbine.rivet_run_twin_coil_53",
-        "proxima.weapon.rail_rifle.rivet_run_zero_g_12",
         "proxima.armor.eva_helmet.rivet_run_zero_g_rated_012",
         "proxima.armor.eva_helmet.rivet_run_heavy_bulkhead_024",
         "proxima.armor.eva_helmet.rivet_run_cryo_hardened_036",
         "proxima.armor.eva_helmet.rivet_run_quarantine_048",
+        "helios.magazine.ak_30",
         "proxima.attachment.optic.rivet_run_3_9x_corridor_scope_005",
         "proxima.attachment.optic.rivet_run_micro_red_dot_017",
         "proxima.attachment.optic.rivet_run_cantilever_6x_scope_029",
         "proxima.attachment.optic.rivet_run_reflex_ring_sight_041",
-        "proxima.attachment.optic.rivet_run_2x_prism_sight_053",
-        "proxima.attachment.optic.rivet_run_3_9x_corridor_scope_065"
+        "proxima.attachment.optic.rivet_run_2x_prism_sight_053"
       ],
       "faction_index": 12
     }

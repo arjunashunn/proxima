@@ -98,6 +98,64 @@ namespace
 		return true;
 	}
 
+	FString PrettifyIdentifier(const FString& RawId)
+	{
+		if (RawId.IsEmpty()) { return FString(); }
+		FString Tail = RawId;
+		int32 LastDot = INDEX_NONE;
+		if (Tail.FindLastChar(TEXT('.'), LastDot) && LastDot + 1 < Tail.Len())
+		{
+			Tail = Tail.Mid(LastDot + 1);
+		}
+		Tail.ReplaceInline(TEXT("_"), TEXT(" "));
+		Tail.TrimStartAndEndInline();
+		bool bCapNext = true;
+		for (int32 Idx = 0; Idx < Tail.Len(); ++Idx)
+		{
+			if (Tail[Idx] == TEXT(' '))
+			{
+				bCapNext = true;
+			}
+			else if (bCapNext)
+			{
+				Tail[Idx] = FChar::ToUpper(Tail[Idx]);
+				bCapNext = false;
+			}
+		}
+		return Tail;
+	}
+
+	int32 StandingTierToRank(const FString& TierName)
+	{
+		if (TierName.Equals(TEXT("Command"), ESearchCase::IgnoreCase)) { return 3; }
+		if (TierName.Equals(TEXT("Trusted"), ESearchCase::IgnoreCase)) { return 2; }
+		return 1;
+	}
+
+	FString FormatBonusObject(const TSharedPtr<FJsonObject>& BonusObj)
+	{
+		if (!BonusObj.IsValid() || BonusObj->Values.IsEmpty()) { return FString(); }
+		TArray<FString> Parts;
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : BonusObj->Values)
+		{
+			if (!Pair.Value.IsValid()) { continue; }
+			const FString Label = PrettifyIdentifier(Pair.Key);
+			if (Pair.Value->Type == EJson::Number)
+			{
+				const int64 Val = static_cast<int64>(FMath::RoundToDouble(Pair.Value->AsNumber()));
+				const bool bIsPct = Pair.Key.EndsWith(TEXT("_pct"), ESearchCase::IgnoreCase);
+				Parts.Add(bIsPct
+					? FString::Printf(TEXT("%s: +%lld%%"), *Label, static_cast<long long>(Val))
+					: FString::Printf(TEXT("%s: %lld"), *Label, static_cast<long long>(Val)));
+			}
+			else if (Pair.Value->Type == EJson::String)
+			{
+				Parts.Add(FString::Printf(TEXT("%s: %s"), *Label, *Pair.Value->AsString()));
+			}
+		}
+		return FString::Join(Parts, TEXT(" | "));
+	}
+
 	FString FormatIngredientsArray(const TArray<TSharedPtr<FJsonValue>>* Arr)
 	{
 		if (!Arr || Arr->IsEmpty()) { return TEXT("No item inputs"); }
@@ -111,13 +169,33 @@ namespace
 			}
 			else if (const TSharedPtr<FJsonObject> Ing = Val->AsObject())
 			{
-				const FString Name = ReadStringAny(Ing, { TEXT("display_name"), TEXT("name"), TEXT("item_name"), TEXT("definition_id"), TEXT("item_id") }, TEXT("Material"));
+				FString Name = ReadStringAny(Ing, { TEXT("display_name"), TEXT("name"), TEXT("item_name") });
+				if (Name.IsEmpty())
+				{
+					Name = PrettifyIdentifier(ReadStringAny(Ing, { TEXT("definition_id"), TEXT("item_id") }, TEXT("Material")));
+				}
 				const int64 Qty = FMath::Max<int64>(1, ReadIntAny(Ing, { TEXT("quantity"), TEXT("count"), TEXT("required") }, 1));
-				Parts.Add(FString::Printf(TEXT("%s x%lld"), *Name, static_cast<long long>(Qty)));
+				if (Ing->HasTypedField<EJson::Number>(TEXT("owned")))
+				{
+					const int64 Owned = FMath::Max<int64>(0, ReadIntAny(Ing, { TEXT("owned") }, 0));
+					Parts.Add(FString::Printf(TEXT("%s %lld/%lld"), *Name, static_cast<long long>(Owned), static_cast<long long>(Qty)));
+				}
+				else
+				{
+					Parts.Add(FString::Printf(TEXT("%s x%lld"), *Name, static_cast<long long>(Qty)));
+				}
 			}
 		}
 		return Parts.IsEmpty() ? TEXT("No item inputs") : FString::Join(Parts, TEXT(", "));
 	}
+}
+
+bool FProximaBetaApiBridge::IsAvailable()
+{
+	FString BaseUrl;
+	FString Token;
+	FString Failure;
+	return ResolvePlayerServiceConfig(BaseUrl, Token, Failure);
 }
 
 bool FProximaBetaApiBridge::ResolvePlayerServiceConfig(FString& OutBaseUrl, FString& OutBearerToken, FString& OutFailure)
@@ -233,9 +311,12 @@ bool FProximaBetaApiBridge::SendRequest(
 			else
 			{
 				Result.bSucceeded = false;
-				Result.ErrorCode = ReadStringAny(Parsed, { TEXT("code"), TEXT("error_code"), TEXT("error") },
+				const TSharedPtr<FJsonObject>* ErrorObjPtr = nullptr;
+				const TSharedPtr<FJsonObject> ErrorSource = (Parsed.IsValid() && Parsed->TryGetObjectField(TEXT("error"), ErrorObjPtr) && ErrorObjPtr && ErrorObjPtr->IsValid())
+					? *ErrorObjPtr : Parsed;
+				Result.ErrorCode = ReadStringAny(ErrorSource, { TEXT("code"), TEXT("error_code"), TEXT("error") },
 					FString::Printf(TEXT("HTTP_%d"), Result.HttpStatus));
-				Result.ErrorMessage = ReadStringAny(Parsed, { TEXT("message"), TEXT("error_message"), TEXT("reason") },
+				Result.ErrorMessage = ReadStringAny(ErrorSource, { TEXT("message"), TEXT("error_message"), TEXT("reason") },
 					FString::Printf(TEXT("Service request failed (HTTP %d)."), Result.HttpStatus));
 			}
 			Completion.ExecuteIfBound(Result);
@@ -263,10 +344,16 @@ bool FProximaBetaWallet::Read(const TSharedPtr<FJsonObject>& Body)
 	if (!bHasCredits) { return false; }
 
 	Credits = ReadIntAny(Source, { TEXT("credits"), TEXT("balance"), TEXT("ship_scrip") }, 0);
-	OperatorLevel = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Source, { TEXT("operator_level"), TEXT("level") }, 1)));
+	OperatorLevel = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Source, { TEXT("level"), TEXT("operator_level") }, 1)));
 	CurrentXp = FMath::Max<int64>(0, ReadIntAny(Source, { TEXT("xp"), TEXT("current_xp"), TEXT("experience") }, 0));
-	NextLevelXp = FMath::Max<int64>(100, ReadIntAny(Source, { TEXT("next_level_xp"), TEXT("xp_to_next_level"), TEXT("next_xp") }, OperatorLevel * 1000LL));
-	CurrencyLabel = ReadStringAny(Source, { TEXT("currency_name"), TEXT("currency_label"), TEXT("currency") }, TEXT("SHIP SCRIP"));
+	const int64 DefaultNextXp = FMath::Max<int64>(50, static_cast<int64>(50) * OperatorLevel * OperatorLevel);
+	NextLevelXp = FMath::Max<int64>(50, ReadIntAny(Source, { TEXT("next_level_xp"), TEXT("xp_to_next_level"), TEXT("next_xp") }, DefaultNextXp));
+	ProgressionTier = ReadStringAny(Source, { TEXT("progression_tier"), TEXT("tier") },
+		OperatorLevel >= 40 ? TEXT("End Game") : OperatorLevel >= 20 ? TEXT("Mid Game") : TEXT("Beginning"));
+	FString RawCurrency = ReadStringAny(Source, { TEXT("currency_name"), TEXT("currency_label"), TEXT("currency") }, TEXT("SHIP SCRIP"));
+	RawCurrency.ReplaceInline(TEXT("_"), TEXT(" "));
+	CurrencyLabel = RawCurrency.TrimStartAndEnd().ToUpper();
+	if (CurrencyLabel.IsEmpty()) { CurrencyLabel = TEXT("SHIP SCRIP"); }
 	bLoaded = true;
 	return true;
 }
@@ -276,29 +363,74 @@ bool FProximaBetaApiBridge::ParseTraderItems(const TSharedPtr<FJsonObject>& Body
 	OutItems.Reset();
 	if (!CheckOkIfPresent(Body)) { return false; }
 
-	auto ParseOffer = [&OutItems](const TSharedPtr<FJsonObject>& Obj, const FString& FallbackTraderId, const FString& FallbackTraderName)
+	TMap<FString, TPair<FString, FString>> FactionToTrader;
+	const TArray<TSharedPtr<FJsonValue>>* Traders = FindArrayAny(Body, { TEXT("traders"), TEXT("vendors") });
+	if (Traders)
+	{
+		for (const TSharedPtr<FJsonValue>& TraderVal : *Traders)
+		{
+			const TSharedPtr<FJsonObject> Trader = TraderVal.IsValid() ? TraderVal->AsObject() : nullptr;
+			if (!Trader.IsValid()) { continue; }
+			const FString FactionId = ReadStringAny(Trader, { TEXT("faction_id") });
+			const FString TraderId = ReadStringAny(Trader, { TEXT("trader_id"), TEXT("id") },
+				FactionId.IsEmpty() ? TEXT("shipboard_quartermaster") : FString::Printf(TEXT("trader.%s"), *FactionId));
+			const FString TraderName = ReadStringAny(Trader, { TEXT("display_name"), TEXT("name") }, TEXT("Ship Quartermaster"));
+			if (!FactionId.IsEmpty())
+			{
+				FactionToTrader.Add(FactionId, TPair<FString, FString>(TraderId, TraderName));
+			}
+		}
+	}
+
+	auto ParseOffer = [&OutItems, &FactionToTrader](const TSharedPtr<FJsonObject>& Obj, const FString& FallbackTraderId, const FString& FallbackTraderName)
 	{
 		if (!Obj.IsValid()) { return; }
 		FProximaBetaTraderItem Item;
-		Item.TraderId = ReadStringAny(Obj, { TEXT("trader_id"), TEXT("vendor_id") }, FallbackTraderId);
-		Item.TraderName = ReadStringAny(Obj, { TEXT("trader_name"), TEXT("vendor_name") }, FallbackTraderName);
+		const FString FactionId = ReadStringAny(Obj, { TEXT("faction_id") });
+		FString ResolvedTraderId = FallbackTraderId;
+		FString ResolvedTraderName = FallbackTraderName;
+		if (const TPair<FString, FString>* Mapped = FactionToTrader.Find(FactionId))
+		{
+			ResolvedTraderId = Mapped->Key;
+			ResolvedTraderName = Mapped->Value;
+		}
+		else if (!FactionId.IsEmpty())
+		{
+			ResolvedTraderId = FString::Printf(TEXT("trader.%s"), *FactionId);
+			ResolvedTraderName = PrettifyIdentifier(FactionId);
+		}
+		Item.TraderId = ReadStringAny(Obj, { TEXT("trader_id"), TEXT("vendor_id") }, ResolvedTraderId);
+		Item.TraderName = ReadStringAny(Obj, { TEXT("trader_name"), TEXT("vendor_name") }, ResolvedTraderName);
 		Item.ItemId = ReadStringAny(Obj, { TEXT("item_id"), TEXT("offer_id"), TEXT("id"), TEXT("definition_id") });
 		Item.DefinitionId = ReadStringAny(Obj, { TEXT("definition_id"), TEXT("item_definition_id"), TEXT("item_id") }, Item.ItemId);
-		Item.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name"), TEXT("title") }, Item.DefinitionId);
+		Item.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name"), TEXT("title") }, PrettifyIdentifier(Item.DefinitionId));
 		Item.Category = ReadStringAny(Obj, { TEXT("category"), TEXT("type") }, TEXT("utility"));
 		Item.Rarity = ReadStringAny(Obj, { TEXT("rarity"), TEXT("tier") }, TEXT("Common"));
 		Item.StatsSummary = ReadStringAny(Obj, { TEXT("stats_summary"), TEXT("stats"), TEXT("description") }, TEXT("Shipboard issue gear"));
-		Item.BuyCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("price_credits"), TEXT("buy_price"), TEXT("price"), TEXT("cost") }, 0));
-		Item.SellCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("sell_credits"), TEXT("sell_price") }, Item.BuyCredits / 2));
-		Item.Stock = static_cast<int32>(ReadIntAny(Obj, { TEXT("stock"), TEXT("quantity"), TEXT("available_stock") }, 99));
-		Item.RequiredRank = static_cast<int32>(ReadIntAny(Obj, { TEXT("required_rank"), TEXT("trader_tier"), TEXT("tier_required") }, 1));
+		Item.BuyCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("base_price"), TEXT("price_credits"), TEXT("buy_price"), TEXT("price"), TEXT("cost") }, 0));
+		Item.SellCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("sell_price"), TEXT("sell_credits") }, Item.BuyCredits / 2));
+		Item.Stock = static_cast<int32>(ReadIntAny(Obj, { TEXT("stock"), TEXT("quantity"), TEXT("available_stock"), TEXT("max_stack_quantity") }, 99));
+		const FString RequiredStanding = ReadStringAny(Obj, { TEXT("required_standing_tier") });
+		Item.RequiredRank = static_cast<int32>(ReadIntAny(Obj, { TEXT("required_rank"), TEXT("trader_tier"), TEXT("tier_required") },
+			RequiredStanding.IsEmpty() ? 1 : StandingTierToRank(RequiredStanding)));
+		Item.bUnlocked = ReadBoolAny(Obj, { TEXT("unlocked") }, true);
 		if (!Item.DefinitionId.IsEmpty() && !Item.DisplayName.IsEmpty())
 		{
 			OutItems.Add(MoveTemp(Item));
 		}
 	};
 
-	if (const TArray<TSharedPtr<FJsonValue>>* Traders = FindArrayAny(Body, { TEXT("traders"), TEXT("vendors") }))
+	// Backend /v1/economy/traders returns top-level `items` alongside `traders` metadata.
+	if (const TArray<TSharedPtr<FJsonValue>>* Items = FindArrayAny(Body, { TEXT("items"), TEXT("offers"), TEXT("catalog") }))
+	{
+		for (const TSharedPtr<FJsonValue>& Val : *Items)
+		{
+			ParseOffer(Val.IsValid() ? Val->AsObject() : nullptr, TEXT("shipboard_quartermaster"), TEXT("Ship Quartermaster"));
+		}
+		return true;
+	}
+
+	if (Traders)
 	{
 		for (const TSharedPtr<FJsonValue>& TraderVal : *Traders)
 		{
@@ -313,19 +445,10 @@ bool FProximaBetaApiBridge::ParseTraderItems(const TSharedPtr<FJsonObject>& Body
 					ParseOffer(OfferVal.IsValid() ? OfferVal->AsObject() : nullptr, TraderId, TraderName);
 				}
 			}
-			else if (Trader->HasField(TEXT("definition_id")) || Trader->HasField(TEXT("price_credits")))
+			else if (Trader->HasField(TEXT("definition_id")) || Trader->HasField(TEXT("base_price")) || Trader->HasField(TEXT("price_credits")))
 			{
 				ParseOffer(Trader, TraderId, TraderName);
 			}
-		}
-		return true;
-	}
-
-	if (const TArray<TSharedPtr<FJsonValue>>* Items = FindArrayAny(Body, { TEXT("items"), TEXT("offers"), TEXT("catalog") }))
-	{
-		for (const TSharedPtr<FJsonValue>& Val : *Items)
-		{
-			ParseOffer(Val.IsValid() ? Val->AsObject() : nullptr, TEXT("shipboard_quartermaster"), TEXT("Ship Quartermaster"));
 		}
 		return true;
 	}
@@ -346,15 +469,15 @@ bool FProximaBetaApiBridge::ParseMarketListings(const TSharedPtr<FJsonObject>& B
 		if (!Obj.IsValid()) { continue; }
 		FProximaBetaMarketListing Listing;
 		Listing.ListingId = ReadStringAny(Obj, { TEXT("listing_id"), TEXT("id") });
-		Listing.SellerId = ReadStringAny(Obj, { TEXT("seller_id"), TEXT("seller_account_id"), TEXT("seller_name") }, TEXT("Operator"));
+		Listing.SellerId = ReadStringAny(Obj, { TEXT("seller_account_id"), TEXT("seller_id"), TEXT("seller_name") }, TEXT("Operator"));
 		Listing.DefinitionId = ReadStringAny(Obj, { TEXT("definition_id"), TEXT("item_definition_id"), TEXT("item_id") });
-		Listing.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("item_name"), TEXT("name") }, Listing.DefinitionId);
+		Listing.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("item_name"), TEXT("name") }, PrettifyIdentifier(Listing.DefinitionId));
 		Listing.Category = ReadStringAny(Obj, { TEXT("category") }, TEXT("salvage"));
 		Listing.Rarity = ReadStringAny(Obj, { TEXT("rarity") }, TEXT("Common"));
 		Listing.Quantity = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("quantity"), TEXT("count") }, 1)));
-		Listing.PriceCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("price_credits"), TEXT("price"), TEXT("ask_credits") }, 0));
-		Listing.Status = ReadStringAny(Obj, { TEXT("status") }, TEXT("active"));
-		Listing.bOwnedByPlayer = ReadBoolAny(Obj, { TEXT("owned_by_player"), TEXT("is_seller"), TEXT("mine") },
+		Listing.PriceCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("total_price"), TEXT("unit_price"), TEXT("price_credits"), TEXT("price"), TEXT("ask_credits") }, 0));
+		Listing.Status = ReadStringAny(Obj, { TEXT("status") }, TEXT("ACTIVE"));
+		Listing.bOwnedByPlayer = ReadBoolAny(Obj, { TEXT("is_own_listing"), TEXT("owned_by_player"), TEXT("is_seller"), TEXT("mine") },
 			!ViewerAccount.IsEmpty() && Listing.SellerId == ViewerAccount);
 		if (!Listing.ListingId.IsEmpty())
 		{
@@ -377,21 +500,57 @@ bool FProximaBetaApiBridge::ParseHideoutStations(const TSharedPtr<FJsonObject>& 
 		if (!Obj.IsValid()) { continue; }
 		FProximaBetaHideoutStation Station;
 		Station.StationId = ReadStringAny(Obj, { TEXT("station_id"), TEXT("id") });
-		Station.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name") }, Station.StationId);
+		Station.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name") }, PrettifyIdentifier(Station.StationId));
 		Station.Level = static_cast<int32>(FMath::Clamp<int64>(ReadIntAny(Obj, { TEXT("level"), TEXT("current_level") }, 0), 0, 10));
 		Station.MaxLevel = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("max_level") }, 5)));
-		Station.PassiveBonus = ReadStringAny(Obj, { TEXT("passive_bonus"), TEXT("bonus_summary"), TEXT("current_bonus"), TEXT("description") }, TEXT("Operational"));
-		Station.NextBonus = ReadStringAny(Obj, { TEXT("next_bonus"), TEXT("next_level_bonus") });
-		Station.UpgradeCostCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("upgrade_cost_credits"), TEXT("upgrade_cost"), TEXT("cost_credits"), TEXT("next_upgrade_cost") }, 0));
-		if (const TArray<TSharedPtr<FJsonValue>>* Mats = FindArrayAny(Obj, { TEXT("required_materials"), TEXT("upgrade_materials"), TEXT("materials") }))
+
+		Station.PassiveBonus = ReadStringAny(Obj, { TEXT("passive_bonus"), TEXT("bonus_summary"), TEXT("current_bonus") });
+		if (Station.PassiveBonus.IsEmpty())
 		{
-			Station.RequiredMaterials = FormatIngredientsArray(Mats);
+			const TSharedPtr<FJsonObject>* BonusObjPtr = nullptr;
+			if (Station.Level > 0 && Obj->TryGetObjectField(TEXT("passive_bonuses"), BonusObjPtr) && BonusObjPtr && BonusObjPtr->IsValid())
+			{
+				Station.PassiveBonus = FormatBonusObject(*BonusObjPtr);
+			}
+			if (Station.PassiveBonus.IsEmpty())
+			{
+				Station.PassiveBonus = ReadStringAny(Obj, { TEXT("description") }, TEXT("Operational"));
+			}
+		}
+
+		Station.NextBonus = ReadStringAny(Obj, { TEXT("next_bonus"), TEXT("next_level_bonus") });
+
+		const TSharedPtr<FJsonObject>* NextUpgradePtr = nullptr;
+		const bool bHasNextUpgradeObj = Obj->TryGetObjectField(TEXT("next_upgrade"), NextUpgradePtr) && NextUpgradePtr && NextUpgradePtr->IsValid();
+		if (bHasNextUpgradeObj)
+		{
+			const TSharedPtr<FJsonObject>& NextUpgrade = *NextUpgradePtr;
+			Station.UpgradeCostCredits = FMath::Max<int64>(0, ReadIntAny(NextUpgrade, { TEXT("credit_cost"), TEXT("upgrade_cost_credits"), TEXT("upgrade_cost"), TEXT("cost_credits") }, 0));
+			if (const TArray<TSharedPtr<FJsonValue>>* NextMats = FindArrayAny(NextUpgrade, { TEXT("materials"), TEXT("required_materials"), TEXT("upgrade_materials") }))
+			{
+				Station.RequiredMaterials = FormatIngredientsArray(NextMats);
+			}
+			if (Station.NextBonus.IsEmpty())
+			{
+				const int64 TargetLvl = ReadIntAny(NextUpgrade, { TEXT("target_level") }, Station.Level + 1);
+				Station.NextBonus = FString::Printf(TEXT("Unlocks Tier %lld station bonuses"), static_cast<long long>(TargetLvl));
+			}
 		}
 		else
 		{
-			Station.RequiredMaterials = ReadStringAny(Obj, { TEXT("required_materials_summary"), TEXT("materials_summary") });
+			Station.UpgradeCostCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("upgrade_cost_credits"), TEXT("upgrade_cost"), TEXT("cost_credits"), TEXT("next_upgrade_cost") }, 0));
+			if (const TArray<TSharedPtr<FJsonValue>>* Mats = FindArrayAny(Obj, { TEXT("required_materials"), TEXT("upgrade_materials"), TEXT("materials") }))
+			{
+				Station.RequiredMaterials = FormatIngredientsArray(Mats);
+			}
+			else
+			{
+				Station.RequiredMaterials = ReadStringAny(Obj, { TEXT("required_materials_summary"), TEXT("materials_summary") });
+			}
 		}
-		Station.bCanUpgrade = ReadBoolAny(Obj, { TEXT("can_upgrade"), TEXT("upgradeable") }, Station.Level < Station.MaxLevel);
+
+		Station.bCanUpgrade = ReadBoolAny(Obj, { TEXT("can_upgrade"), TEXT("upgradeable") },
+			Station.Level < Station.MaxLevel && (!Obj->HasField(TEXT("next_upgrade")) || bHasNextUpgradeObj));
 		if (!Station.StationId.IsEmpty())
 		{
 			OutStations.Add(MoveTemp(Station));
@@ -407,9 +566,20 @@ bool FProximaBetaCraftingCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 	const TArray<TSharedPtr<FJsonValue>>* Items = FindArrayAny(Body, { TEXT("recipes"), TEXT("items") });
 	if (!Items) { return false; }
 
-	TotalCount = static_cast<int32>(ReadIntAny(Body, { TEXT("total"), TEXT("total_count"), TEXT("total_recipes") }, Items->Num()));
-	Page = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Body, { TEXT("page") }, 1)));
-	TotalPages = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Body, { TEXT("total_pages"), TEXT("pages") }, 1)));
+	const TSharedPtr<FJsonObject>* PaginationPtr = nullptr;
+	const TSharedPtr<FJsonObject> Pagination = (Body->TryGetObjectField(TEXT("pagination"), PaginationPtr) && PaginationPtr && PaginationPtr->IsValid())
+		? *PaginationPtr : nullptr;
+
+	TotalCount = static_cast<int32>(Pagination.IsValid()
+		? ReadIntAny(Pagination, { TEXT("total_items"), TEXT("total"), TEXT("total_count") },
+			ReadIntAny(Body, { TEXT("total_catalog_recipes"), TEXT("total"), TEXT("total_count"), TEXT("total_recipes") }, Items->Num()))
+		: ReadIntAny(Body, { TEXT("total"), TEXT("total_count"), TEXT("total_recipes"), TEXT("total_catalog_recipes") }, Items->Num()));
+	Page = static_cast<int32>(FMath::Max<int64>(1, Pagination.IsValid()
+		? ReadIntAny(Pagination, { TEXT("page") }, ReadIntAny(Body, { TEXT("page") }, 1))
+		: ReadIntAny(Body, { TEXT("page") }, 1)));
+	TotalPages = static_cast<int32>(FMath::Max<int64>(1, Pagination.IsValid()
+		? ReadIntAny(Pagination, { TEXT("total_pages"), TEXT("pages") }, ReadIntAny(Body, { TEXT("total_pages"), TEXT("pages") }, 1))
+		: ReadIntAny(Body, { TEXT("total_pages"), TEXT("pages") }, 1)));
 
 	for (const TSharedPtr<FJsonValue>& Val : *Items)
 	{
@@ -417,11 +587,12 @@ bool FProximaBetaCraftingCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 		if (!Obj.IsValid()) { continue; }
 		FProximaBetaCraftingRecipe Recipe;
 		Recipe.RecipeId = ReadStringAny(Obj, { TEXT("recipe_id"), TEXT("id") });
-		Recipe.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name"), TEXT("title") }, Recipe.RecipeId);
+		Recipe.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name"), TEXT("title") }, PrettifyIdentifier(Recipe.RecipeId));
 		Recipe.StationId = ReadStringAny(Obj, { TEXT("station_id"), TEXT("station") }, TEXT("workbench"));
-		Recipe.StationName = ReadStringAny(Obj, { TEXT("station_name") }, Recipe.StationId);
+		Recipe.StationName = ReadStringAny(Obj, { TEXT("station_name") }, PrettifyIdentifier(Recipe.StationId));
 		Recipe.OutputDefinitionId = ReadStringAny(Obj, { TEXT("output_definition_id"), TEXT("output_item_id") });
-		Recipe.OutputName = ReadStringAny(Obj, { TEXT("output_name"), TEXT("output_display_name") }, Recipe.DisplayName);
+		Recipe.OutputName = ReadStringAny(Obj, { TEXT("output_name"), TEXT("output_display_name") },
+			Recipe.OutputDefinitionId.IsEmpty() ? Recipe.DisplayName : PrettifyIdentifier(Recipe.OutputDefinitionId));
 		Recipe.OutputQuantity = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("output_quantity"), TEXT("yield") }, 1)));
 		Recipe.CreditCost = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("credit_cost"), TEXT("cost_credits"), TEXT("fee_credits") }, 0));
 		if (const TArray<TSharedPtr<FJsonValue>>* Inputs = FindArrayAny(Obj, { TEXT("ingredients"), TEXT("inputs"), TEXT("materials") }))
@@ -434,6 +605,26 @@ bool FProximaBetaCraftingCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 		}
 		Recipe.bCraftable = ReadBoolAny(Obj, { TEXT("craftable"), TEXT("can_craft"), TEXT("eligible") }, true);
 		Recipe.IneligibleReason = ReadStringAny(Obj, { TEXT("ineligible_reason"), TEXT("unavailable_reason"), TEXT("reason") });
+		if (!Recipe.bCraftable && Recipe.IneligibleReason.IsEmpty())
+		{
+			if (!ReadBoolAny(Obj, { TEXT("station_level_met") }, true))
+			{
+				const int64 ReqLvl = ReadIntAny(Obj, { TEXT("required_station_level") }, 1);
+				Recipe.IneligibleReason = FString::Printf(TEXT("Requires %s LV %lld"), *Recipe.StationName, static_cast<long long>(ReqLvl));
+			}
+			else if (!ReadBoolAny(Obj, { TEXT("credits_met") }, true))
+			{
+				Recipe.IneligibleReason = TEXT("Insufficient Ship Scrip");
+			}
+			else if (!ReadBoolAny(Obj, { TEXT("materials_met") }, true))
+			{
+				Recipe.IneligibleReason = TEXT("Missing required stash materials");
+			}
+			else
+			{
+				Recipe.IneligibleReason = TEXT("Requirements not met");
+			}
+		}
 		if (!Recipe.RecipeId.IsEmpty())
 		{
 			Recipes.Add(MoveTemp(Recipe));
@@ -450,7 +641,7 @@ bool FProximaBetaInsuranceState::Read(const TSharedPtr<FJsonObject>& Body)
 	ClaimableCount = 0;
 	if (!CheckOkIfPresent(Body)) { return false; }
 
-	EstimatedPremiumCredits = FMath::Max<int64>(0, ReadIntAny(Body, { TEXT("estimated_premium_credits"), TEXT("loadout_premium_credits"), TEXT("quote_credits"), TEXT("premium_credits") }, 0));
+	EstimatedPremiumCredits = FMath::Max<int64>(0, ReadIntAny(Body, { TEXT("estimated_premium_credits"), TEXT("loadout_premium_credits"), TEXT("quote_credits"), TEXT("total_premium"), TEXT("premium_credits") }, 0));
 	bLoadoutInsured = ReadBoolAny(Body, { TEXT("loadout_insured"), TEXT("insured"), TEXT("active") }, false);
 
 	if (const TArray<TSharedPtr<FJsonValue>>* Arr = FindArrayAny(Body, { TEXT("policies"), TEXT("items") }))
@@ -461,10 +652,15 @@ bool FProximaBetaInsuranceState::Read(const TSharedPtr<FJsonObject>& Body)
 			if (!Obj.IsValid()) { continue; }
 			FProximaBetaInsurancePolicy Policy;
 			Policy.PolicyId = ReadStringAny(Obj, { TEXT("policy_id"), TEXT("id") });
-			Policy.SlotId = ReadStringAny(Obj, { TEXT("slot_id"), TEXT("scope") }, TEXT("loadout"));
-			Policy.ItemName = ReadStringAny(Obj, { TEXT("item_name"), TEXT("display_name"), TEXT("definition_id") }, TEXT("Insured Loadout"));
+			Policy.SlotId = ReadStringAny(Obj, { TEXT("slot_id"), TEXT("scope"), TEXT("instance_id") }, TEXT("loadout"));
+			FString RawName = ReadStringAny(Obj, { TEXT("item_name"), TEXT("display_name") });
+			if (RawName.IsEmpty())
+			{
+				RawName = PrettifyIdentifier(ReadStringAny(Obj, { TEXT("definition_id") }, TEXT("Insured Loadout")));
+			}
+			Policy.ItemName = RawName;
 			Policy.Status = ReadStringAny(Obj, { TEXT("status"), TEXT("state") }, TEXT("ACTIVE"));
-			Policy.PremiumCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("premium_credits"), TEXT("premium"), TEXT("cost_credits") }, 0));
+			Policy.PremiumCredits = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("premium_paid"), TEXT("premium_credits"), TEXT("premium"), TEXT("cost_credits") }, 0));
 			Policy.bClaimable = ReadBoolAny(Obj, { TEXT("claimable"), TEXT("recoverable") },
 				Policy.Status.Equals(TEXT("RETURNED"), ESearchCase::IgnoreCase) ||
 				Policy.Status.Equals(TEXT("CLAIMABLE"), ESearchCase::IgnoreCase) ||
@@ -492,16 +688,25 @@ bool FProximaBetaMatchmakingState::Read(const TSharedPtr<FJsonObject>& Body)
 {
 	if (!CheckOkIfPresent(Body)) { return false; }
 	const TSharedPtr<FJsonObject>* TicketObj = nullptr;
-	const TSharedPtr<FJsonObject> Source = (Body->TryGetObjectField(TEXT("ticket"), TicketObj) && TicketObj && TicketObj->IsValid())
-		? *TicketObj : Body;
+	TSharedPtr<FJsonObject> Source = Body;
+	if (Body->TryGetObjectField(TEXT("ticket"), TicketObj) && TicketObj && TicketObj->IsValid())
+	{
+		Source = *TicketObj;
+	}
+	else if (Body->TryGetObjectField(TEXT("active_ticket"), TicketObj) && TicketObj && TicketObj->IsValid())
+	{
+		Source = *TicketObj;
+	}
 	Status = ReadStringAny(Source, { TEXT("status"), TEXT("state") }, TEXT("IDLE"));
 	TicketId = ReadStringAny(Source, { TEXT("ticket_id"), TEXT("id") });
 	MapId = ReadStringAny(Source, { TEXT("map_id"), TEXT("sector_id") });
-	Region = ReadStringAny(Source, { TEXT("region") }, TEXT("shipboard-local"));
-	PlayersQueued = static_cast<int32>(FMath::Max<int64>(0, ReadIntAny(Source, { TEXT("players_queued"), TEXT("queue_size"), TEXT("players_waiting") }, 0)));
+	Region = ReadStringAny(Source, { TEXT("region") }, TEXT("local-loopback"));
+	PlayersQueued = static_cast<int32>(FMath::Max<int64>(0, ReadIntAny(Source, { TEXT("players_queued"), TEXT("queue_size"), TEXT("players_waiting") },
+		Status.Equals(TEXT("ALLOCATED"), ESearchCase::IgnoreCase) || Status.Equals(TEXT("QUEUED"), ESearchCase::IgnoreCase) ? 1 : 0)));
 	EstimatedWaitSeconds = static_cast<int32>(FMath::Max<int64>(0, ReadIntAny(Source, { TEXT("estimated_wait_sec"), TEXT("eta_seconds"), TEXT("estimated_wait") }, 0)));
 	bInQueue = ReadBoolAny(Source, { TEXT("in_queue"), TEXT("queued") },
 		Status.Equals(TEXT("QUEUED"), ESearchCase::IgnoreCase) ||
+		Status.Equals(TEXT("ALLOCATED"), ESearchCase::IgnoreCase) ||
 		Status.Equals(TEXT("MATCHING"), ESearchCase::IgnoreCase) ||
 		Status.Equals(TEXT("SEARCHING"), ESearchCase::IgnoreCase) ||
 		Status.Equals(TEXT("MATCHED"), ESearchCase::IgnoreCase));
@@ -522,12 +727,14 @@ bool FProximaBetaApiBridge::ParseFactionStandings(const TSharedPtr<FJsonObject>&
 		if (!Obj.IsValid()) { continue; }
 		FProximaBetaFactionStanding Faction;
 		Faction.FactionId = ReadStringAny(Obj, { TEXT("faction_id"), TEXT("id") });
-		Faction.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name") }, Faction.FactionId);
-		Faction.Standing = static_cast<int32>(ReadIntAny(Obj, { TEXT("standing"), TEXT("reputation"), TEXT("rep"), TEXT("points") }, 0));
-		Faction.NextRankThreshold = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("next_rank_threshold"), TEXT("next_threshold"), TEXT("rank_max") }, 100)));
-		Faction.RankLabel = ReadStringAny(Obj, { TEXT("rank_label"), TEXT("rank"), TEXT("tier_name") }, TEXT("Neutral"));
-		Faction.UnlockedTraderTier = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("unlocked_trader_tier"), TEXT("trader_tier") }, 1)));
-		Faction.Summary = ReadStringAny(Obj, { TEXT("summary"), TEXT("description"), TEXT("sector_focus") });
+		Faction.DisplayName = ReadStringAny(Obj, { TEXT("display_name"), TEXT("name") }, PrettifyIdentifier(Faction.FactionId));
+		Faction.Standing = static_cast<int32>(ReadIntAny(Obj, { TEXT("reputation"), TEXT("standing"), TEXT("rep"), TEXT("points") }, 0));
+		const int64 DefaultThreshold = Faction.Standing >= 1500 ? FMath::Max<int64>(1500, Faction.Standing) : (Faction.Standing >= 500 ? 1500 : 500);
+		Faction.NextRankThreshold = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("next_tier_reputation"), TEXT("next_rank_threshold"), TEXT("next_threshold"), TEXT("rank_max") }, DefaultThreshold)));
+		Faction.RankLabel = ReadStringAny(Obj, { TEXT("tier"), TEXT("rank_label"), TEXT("rank"), TEXT("tier_name") }, TEXT("Neutral"));
+		Faction.UnlockedTraderTier = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("tier_level"), TEXT("unlocked_trader_tier"), TEXT("trader_tier") },
+			StandingTierToRank(Faction.RankLabel))));
+		Faction.Summary = ReadStringAny(Obj, { TEXT("description"), TEXT("summary"), TEXT("sector_focus") });
 		if (!Faction.FactionId.IsEmpty())
 		{
 			OutFactions.Add(MoveTemp(Faction));
@@ -543,9 +750,20 @@ bool FProximaBetaQuestCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 	const TArray<TSharedPtr<FJsonValue>>* Arr = FindArrayAny(Body, { TEXT("quests"), TEXT("missions"), TEXT("items") });
 	if (!Arr) { return false; }
 
-	TotalCount = static_cast<int32>(ReadIntAny(Body, { TEXT("total"), TEXT("total_count"), TEXT("total_quests") }, Arr->Num()));
-	Page = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Body, { TEXT("page") }, 1)));
-	TotalPages = static_cast<int32>(FMath::Max<int64>(1, ReadIntAny(Body, { TEXT("total_pages"), TEXT("pages") }, 1)));
+	const TSharedPtr<FJsonObject>* PaginationPtr = nullptr;
+	const TSharedPtr<FJsonObject> Pagination = (Body->TryGetObjectField(TEXT("pagination"), PaginationPtr) && PaginationPtr && PaginationPtr->IsValid())
+		? *PaginationPtr : nullptr;
+
+	TotalCount = static_cast<int32>(Pagination.IsValid()
+		? ReadIntAny(Pagination, { TEXT("total_items"), TEXT("total"), TEXT("total_count") },
+			ReadIntAny(Body, { TEXT("total_quests"), TEXT("total"), TEXT("total_count") }, Arr->Num()))
+		: ReadIntAny(Body, { TEXT("total"), TEXT("total_count"), TEXT("total_quests") }, Arr->Num()));
+	Page = static_cast<int32>(FMath::Max<int64>(1, Pagination.IsValid()
+		? ReadIntAny(Pagination, { TEXT("page") }, ReadIntAny(Body, { TEXT("page") }, 1))
+		: ReadIntAny(Body, { TEXT("page") }, 1)));
+	TotalPages = static_cast<int32>(FMath::Max<int64>(1, Pagination.IsValid()
+		? ReadIntAny(Pagination, { TEXT("total_pages"), TEXT("pages") }, ReadIntAny(Body, { TEXT("total_pages"), TEXT("pages") }, 1))
+		: ReadIntAny(Body, { TEXT("total_pages"), TEXT("pages") }, 1)));
 
 	for (const TSharedPtr<FJsonValue>& Val : *Arr)
 	{
@@ -554,11 +772,11 @@ bool FProximaBetaQuestCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 		FProximaBetaQuestEntry Quest;
 		Quest.QuestId = ReadStringAny(Obj, { TEXT("quest_id"), TEXT("mission_id"), TEXT("id") });
 		Quest.Title = ReadStringAny(Obj, { TEXT("title"), TEXT("display_name"), TEXT("name") }, Quest.QuestId);
-		Quest.Tier = ReadStringAny(Obj, { TEXT("tier"), TEXT("phase"), TEXT("stage") }, TEXT("beginning")).ToLower();
+		Quest.Tier = ReadStringAny(Obj, { TEXT("tier"), TEXT("phase"), TEXT("stage") }, TEXT("Beginning")).ToLower();
 		Quest.FactionId = ReadStringAny(Obj, { TEXT("faction_id") });
-		Quest.FactionName = ReadStringAny(Obj, { TEXT("faction_name") }, Quest.FactionId);
-		Quest.SectorId = ReadStringAny(Obj, { TEXT("sector_id"), TEXT("map_id") });
-		Quest.Status = ReadStringAny(Obj, { TEXT("status") }, TEXT("available"));
+		Quest.FactionName = ReadStringAny(Obj, { TEXT("faction_name") }, PrettifyIdentifier(Quest.FactionId));
+		Quest.SectorId = ReadStringAny(Obj, { TEXT("map_id"), TEXT("sector_id") });
+		Quest.Status = ReadStringAny(Obj, { TEXT("status") }, TEXT("AVAILABLE"));
 		Quest.bAvailable = ReadBoolAny(Obj, { TEXT("available"), TEXT("can_accept") },
 			Quest.Status.Equals(TEXT("available"), ESearchCase::IgnoreCase));
 		Quest.bClaimable = ReadBoolAny(Obj, { TEXT("claimable"), TEXT("can_claim"), TEXT("ready_to_claim") },
@@ -567,9 +785,18 @@ bool FProximaBetaQuestCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 			Quest.Status.Equals(TEXT("ready_to_claim"), ESearchCase::IgnoreCase));
 		Quest.UnavailableReason = ReadStringAny(Obj, { TEXT("unavailable_reason"), TEXT("reason") });
 
-		const int64 RewardXp = ReadIntAny(Obj, { TEXT("reward_xp"), TEXT("xp_reward") }, 0);
-		const int64 RewardCredits = ReadIntAny(Obj, { TEXT("reward_credits"), TEXT("credits_reward") }, 0);
-		const int64 RewardRep = ReadIntAny(Obj, { TEXT("reward_rep"), TEXT("faction_rep_reward"), TEXT("reputation_reward") }, 0);
+		const TSharedPtr<FJsonObject>* RewardsObjPtr = nullptr;
+		const TSharedPtr<FJsonObject> RewardsObj = (Obj->TryGetObjectField(TEXT("rewards"), RewardsObjPtr) && RewardsObjPtr && RewardsObjPtr->IsValid())
+			? *RewardsObjPtr : nullptr;
+		const int64 RewardXp = RewardsObj.IsValid()
+			? ReadIntAny(RewardsObj, { TEXT("xp"), TEXT("reward_xp") }, 0)
+			: ReadIntAny(Obj, { TEXT("reward_xp"), TEXT("xp_reward") }, 0);
+		const int64 RewardCredits = RewardsObj.IsValid()
+			? ReadIntAny(RewardsObj, { TEXT("credits"), TEXT("reward_credits") }, 0)
+			: ReadIntAny(Obj, { TEXT("reward_credits"), TEXT("credits_reward") }, 0);
+		const int64 RewardRep = RewardsObj.IsValid()
+			? ReadIntAny(RewardsObj, { TEXT("standing"), TEXT("reputation"), TEXT("faction_standing_delta") }, 0)
+			: ReadIntAny(Obj, { TEXT("reward_rep"), TEXT("faction_rep_reward"), TEXT("reputation_reward") }, 0);
 		Quest.RewardSummary = ReadStringAny(Obj, { TEXT("reward_summary") });
 		if (Quest.RewardSummary.IsEmpty())
 		{
@@ -596,6 +823,15 @@ bool FProximaBetaQuestCatalog::Read(const TSharedPtr<FJsonObject>& Body)
 				}
 			}
 		}
+		if (Quest.Objectives.IsEmpty())
+		{
+			const FString Desc = ReadStringAny(Obj, { TEXT("description") });
+			if (!Desc.IsEmpty()) { Quest.Objectives.Add(Desc); }
+			const int64 Progress = FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("progress") }, 0));
+			const int64 Required = FMath::Max<int64>(1, ReadIntAny(Obj, { TEXT("required_count") }, 1));
+			Quest.Objectives.Add(FString::Printf(TEXT("Progress: %lld / %lld (%s)"),
+				static_cast<long long>(Progress), static_cast<long long>(Required), *PrettifyIdentifier(Quest.SectorId)));
+		}
 
 		if (!Quest.QuestId.IsEmpty())
 		{
@@ -613,8 +849,9 @@ bool FProximaBetaVoiceState::Read(const TSharedPtr<FJsonObject>& Body)
 	const TSharedPtr<FJsonObject> Source = (Body->TryGetObjectField(TEXT("session"), SessPtr) && SessPtr && SessPtr->IsValid())
 		? *SessPtr : Body;
 	Channel = ReadStringAny(Source, { TEXT("channel"), TEXT("active_channel"), TEXT("mode") }, TEXT("proximity")).ToLower();
-	SessionId = ReadStringAny(Source, { TEXT("session_id"), TEXT("id") });
-	bConnected = ReadBoolAny(Source, { TEXT("connected"), TEXT("active") }, true);
+	SessionId = ReadStringAny(Source, { TEXT("session_id"), TEXT("channel_token"), TEXT("id") });
+	const bool bDefaultConnected = !Channel.Equals(TEXT("muted"), ESearchCase::IgnoreCase) && !ReadBoolAny(Source, { TEXT("deafened") }, false);
+	bConnected = ReadBoolAny(Source, { TEXT("connected"), TEXT("active") }, bDefaultConnected);
 	bPushToTalk = ReadBoolAny(Source, { TEXT("push_to_talk"), TEXT("ptt") }, true);
 	bTransmitting = ReadBoolAny(Source, { TEXT("transmitting"), TEXT("speaking") }, false);
 	ActiveSpeakers = static_cast<int32>(FMath::Max<int64>(0, ReadIntAny(Source, { TEXT("active_speakers"), TEXT("participants") }, 0)));
@@ -657,7 +894,7 @@ bool FProximaBetaSocialOverview::Read(const TSharedPtr<FJsonObject>& Body)
 			}
 			else if (const TSharedPtr<FJsonObject> Obj = Val->AsObject())
 			{
-				const FString Name = ReadStringAny(Obj, { TEXT("display_name"), TEXT("account_id"), TEXT("accountId"), TEXT("name") });
+				const FString Name = ReadStringAny(Obj, { TEXT("display_name"), TEXT("friend_account_id"), TEXT("account_id"), TEXT("accountId"), TEXT("name") });
 				const FString Status = ReadStringAny(Obj, { TEXT("status"), TEXT("presence") });
 				if (!Name.IsEmpty())
 				{
@@ -710,8 +947,8 @@ bool FProximaBetaApiBridge::ParseSectorCatalog(const TSharedPtr<FJsonObject>& Bo
 		Sector.SectorNumber = static_cast<int32>(ReadIntAny(Obj, { TEXT("sector_number"), TEXT("index") }, Index));
 		Sector.Tier = ReadStringAny(Obj, { TEXT("tier"), TEXT("phase") },
 			Sector.SectorNumber <= 4 ? TEXT("beginning") : Sector.SectorNumber <= 8 ? TEXT("mid") : TEXT("end")).ToLower();
-		Sector.AreaKm2 = static_cast<float>(ReadDoubleAny(Obj, { TEXT("area_km2"), TEXT("size_km2") }, 0.28 + 0.015 * (Index - 1)));
-		const int32 Decks = static_cast<int32>(ReadIntAny(Obj, { TEXT("decks"), TEXT("deck_count") }, Sector.SectorNumber <= 4 ? 3 : 4));
+		Sector.AreaKm2 = static_cast<float>(ReadDoubleAny(Obj, { TEXT("size_km"), TEXT("area_km2"), TEXT("size_km2") }, 0.26 + 0.015 * (Index - 1)));
+		const int32 Decks = static_cast<int32>(ReadIntAny(Obj, { TEXT("stories"), TEXT("decks"), TEXT("deck_count") }, Sector.SectorNumber <= 4 ? 3 : 4));
 		Sector.VerticalityLabel = ReadStringAny(Obj, { TEXT("verticality"), TEXT("verticality_label") },
 			FString::Printf(TEXT("%d Decks / Ramps / Gantries / Vents"), Decks));
 		Sector.BossCount = static_cast<int32>(ReadIntAny(Obj, { TEXT("boss_count"), TEXT("bosses") }, Sector.SectorNumber <= 4 ? 1 : 2));
@@ -737,10 +974,12 @@ bool FProximaBetaApiBridge::ParseWorldEvents(const TSharedPtr<FJsonObject>& Body
 		FProximaBetaWorldEvent Event;
 		Event.EventId = ReadStringAny(Obj, { TEXT("event_id"), TEXT("id") });
 		Event.Title = ReadStringAny(Obj, { TEXT("title"), TEXT("name"), TEXT("display_name") });
-		Event.SectorId = ReadStringAny(Obj, { TEXT("sector_id"), TEXT("map_id"), TEXT("sector") }, TEXT("SHIPWIDE"));
-		Event.Severity = ReadStringAny(Obj, { TEXT("severity"), TEXT("level") }, TEXT("ALERT"));
-		Event.Description = ReadStringAny(Obj, { TEXT("description"), TEXT("summary") });
-		Event.RemainingSeconds = static_cast<int32>(FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("remaining_seconds"), TEXT("ttl_seconds"), TEXT("countdown_sec") }, 0)));
+		Event.SectorId = ReadStringAny(Obj, { TEXT("map_id"), TEXT("sector_id"), TEXT("sector") }, TEXT("SHIPWIDE"));
+		Event.Severity = ReadStringAny(Obj, { TEXT("severity"), TEXT("category"), TEXT("level") }, TEXT("ALERT"));
+		Event.Description = ReadStringAny(Obj, { TEXT("notice"), TEXT("description"), TEXT("summary") });
+		const int64 DurationMs = ReadIntAny(Obj, { TEXT("duration_ms") }, 0);
+		const int64 DefaultRemSec = DurationMs > 0 ? FMath::Max<int64>(1, DurationMs / 1000) : 0;
+		Event.RemainingSeconds = static_cast<int32>(FMath::Max<int64>(0, ReadIntAny(Obj, { TEXT("remaining_seconds"), TEXT("ttl_seconds"), TEXT("countdown_sec") }, DefaultRemSec)));
 		Event.bActive = ReadBoolAny(Obj, { TEXT("active") }, true);
 		if (!Event.Title.IsEmpty() && Event.bActive)
 		{
@@ -753,7 +992,14 @@ bool FProximaBetaApiBridge::ParseWorldEvents(const TSharedPtr<FJsonObject>& Body
 void FProximaFrontendBetaState::InvalidateRequests()
 {
 	++RequestGeneration;
+	++TradersRequestGeneration;
+	++MarketRequestGeneration;
+	++HideoutRequestGeneration;
+	++CraftingRequestGeneration;
+	++FactionsRequestGeneration;
+	++QuestsRequestGeneration;
 	bBusy = false;
+	bWalletRequestInFlight = false;
 }
 
 TArray<FProximaBetaSectorInfo> FProximaFrontendBetaState::GetFilteredSectors() const

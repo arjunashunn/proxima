@@ -78,12 +78,12 @@
           {
             "name": "Deck1_WestMezzanine",
             "center": [
-              4200,
+              6000,
               15600,
               425
             ],
             "size": [
-              6000,
+              2400,
               16800,
               50
             ]
@@ -3918,9 +3918,297 @@
           600,
           40
         ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3000,
+          9300,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_01",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3000,
+          9900,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_02",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3000,
+          10500,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_03",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3000,
+          11100,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3300,
+          9300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_01",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3900,
+          9300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_02",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          4500,
+          9300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3300,
+          11100,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_01",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3900,
+          11100,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_02",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          4500,
+          11100,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_00",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3600,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_01",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3600,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_02",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3600,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3600,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
       }
     ],
     "scaffolding": [
+      {
+        "name": "Scaffold_VestibuleSouth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          9600,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleSouth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          9600,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleNorth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          10800,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleNorth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          10800,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
       {
         "name": "Scaffold_NW_D0",
         "deck": 0,
@@ -4927,6 +5215,126 @@
       "mesh_role": "bulkhead"
     },
     {
+      "name": "VestibuleCoverForeSouth",
+      "center": [
+        2600,
+        9800,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverForeNorth",
+      "center": [
+        2650,
+        10600,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverMidSouth",
+      "center": [
+        3900,
+        9750,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverMidNorth",
+      "center": [
+        4200,
+        10650,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverApproachSouth",
+      "center": [
+        4950,
+        9780,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverApproachNorth",
+      "center": [
+        5100,
+        10620,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ApronEntryCoverSouth",
+      "center": [
+        8100,
+        9750,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ApronEntryCoverNorth",
+      "center": [
+        8100,
+        10650,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
       "name": "AtriumCoverWest",
       "center": [
         11400,
@@ -5567,6 +5975,294 @@
       "status": "approved",
       "bindings": [
         {
+          "id": "HabTerrace_VestibuleProp_00",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            2320,
+            9640,
+            0
+          ],
+          "yaw": 135
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_01",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            2560,
+            9380,
+            0
+          ],
+          "yaw": 20
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_02",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            2360,
+            10760,
+            65
+          ],
+          "yaw": 210
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_03",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            2620,
+            11020,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_04",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            2980,
+            9220,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_05",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            3040,
+            11180,
+            55
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_06",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            3260,
+            9220,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_07",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            3260,
+            11180,
+            110
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_08",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            3580,
+            9460,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_09",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            3620,
+            10940,
+            0
+          ],
+          "yaw": 250
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_10",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            3840,
+            9220,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_11",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
+          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
+          "position": [
+            3840,
+            11180,
+            110
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_12",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            4400,
+            9520,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_13",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            4450,
+            10880,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_14",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            4720,
+            9240,
+            65
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_15",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            4720,
+            11160,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_16",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            5250,
+            9480,
+            0
+          ],
+          "yaw": 120
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_17",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            5300,
+            10920,
+            55
+          ],
+          "yaw": 240
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_18",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
+          "position": [
+            6840,
+            9620,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_19",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            6840,
+            10780,
+            110
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_20",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
+          "position": [
+            7760,
+            9420,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_21",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
+          "position": [
+            7760,
+            10980,
+            0
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_22",
+          "category": "seating",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
+          "position": [
+            8480,
+            9540,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "HabTerrace_VestibuleProp_23",
+          "category": "kiosk",
+          "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
+          "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
+          "position": [
+            8480,
+            10860,
+            110
+          ],
+          "yaw": 270
+        },
+        {
           "id": "HabTerrace_Prop_00",
           "category": "kiosk",
           "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
@@ -5598,7 +6294,7 @@
           "position": [
             10200,
             3000,
-            0
+            65
           ],
           "yaw": 0
         },
@@ -5620,11 +6316,11 @@
           "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
           "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
           "position": [
-            31800,
-            3000,
+            16200,
+            12600,
             0
           ],
-          "yaw": 270
+          "yaw": 90
         },
         {
           "id": "HabTerrace_Prop_07",
@@ -5632,8 +6328,8 @@
           "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Case.SM_Clean_Case",
           "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Case.fbx",
           "position": [
-            31800,
-            16200,
+            18600,
+            19800,
             0
           ],
           "yaw": 270
@@ -5644,11 +6340,11 @@
           "asset_path": "/Game/ShipArt/Props/SM_TransitKiosk.SM_TransitKiosk",
           "source_path": "content/ship-art/kit/SM_TransitKiosk.obj",
           "position": [
-            11400,
-            29400,
-            0
+            31800,
+            3000,
+            110
           ],
-          "yaw": 180
+          "yaw": 270
         },
         {
           "id": "HabTerrace_Prop_09",
@@ -5656,11 +6352,11 @@
           "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
           "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
           "position": [
-            23400,
-            29400,
+            31800,
+            16200,
             0
           ],
-          "yaw": 180
+          "yaw": 270
         },
         {
           "id": "HabTerrace_Prop_10",
@@ -5668,11 +6364,11 @@
           "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Cabinet.SM_Clean_Cabinet",
           "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Cabinet.fbx",
           "position": [
-            3000,
-            16200,
-            450
+            11400,
+            29400,
+            0
           ],
-          "yaw": 90
+          "yaw": 180
         },
         {
           "id": "HabTerrace_Prop_11",
@@ -5680,21 +6376,9 @@
           "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
           "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
           "position": [
-            31800,
-            18600,
-            450
-          ],
-          "yaw": 270
-        },
-        {
-          "id": "HabTerrace_Prop_12",
-          "category": "kiosk",
-          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Terminal.SM_Clean_Terminal",
-          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Terminal.fbx",
-          "position": [
-            17400,
             23400,
-            450
+            29400,
+            55
           ],
           "yaw": 180
         },
@@ -5704,11 +6388,59 @@
           "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Bench.SM_Clean_Bench",
           "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Bench.fbx",
           "position": [
-            17400,
-            9000,
+            31800,
+            18600,
             450
           ],
-          "yaw": 0
+          "yaw": 270
+        },
+        {
+          "id": "HabTerrace_Prop_14",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            17400,
+            23400,
+            515
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "HabTerrace_Sign_VestibuleSouth",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit.SM_Sign_Transit",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit.obj",
+          "position": [
+            2840,
+            9600,
+            320
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "HabTerrace_Sign_VestibuleNorth",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit_Reverse.SM_Sign_Transit_Reverse",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit_Reverse.obj",
+          "position": [
+            2840,
+            10800,
+            320
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "HabTerrace_Sign_EntryDoorFlank",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Transit.SM_Sign_Transit",
+          "source_path": "content/ship-art/kit/SM_Sign_Transit.obj",
+          "position": [
+            7160,
+            9840,
+            330
+          ],
+          "yaw": 180
         },
         {
           "id": "HabTerrace_Sign_WestEntry",
@@ -6033,6 +6765,30 @@
             1760
           ],
           "yaw": 0
+        },
+        {
+          "id": "HabTerrace_Luminaire_Vestibule_00",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            2400,
+            10200,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "HabTerrace_Luminaire_Vestibule_01",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Clean/SM_Clean_Light.SM_Clean_Light",
+          "source_path": "content/ship-art/environment-studies/clean/SM_Clean_Light.fbx",
+          "position": [
+            6600,
+            10200,
+            390
+          ],
+          "yaw": 90
         }
       ],
       "owner_approved": true

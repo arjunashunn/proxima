@@ -203,3 +203,17 @@ must not repurpose art variants as authoritative state or balance data without
 the owning content/system contract. Changes that cross ownership boundaries
 require an interface proposal and integration review, consistent with the
 repository baseline.
+
+## Canonical Art Sheets & Visual Style Guides
+
+The following 5 authoritative *Helios Arc* visual reference sheets live in
+`docs/art/` and serve as the canonical source of truth for UI layout, operator
+equipment, faction NPCs, lootable containers, and lootable items:
+
+| Sheet | Scope | Primary Downstream Outputs |
+|---|---|---|
+| [`helios_arc_raid_selection_ui_guide.png`](./helios_arc_raid_selection_ui_guide.png) | Raid Selection Map & Operations Hub UI Style Guide | HUD/menu palette, sector map iconography, raid selection & hub widgets |
+| [`helios_arc_player_equipment_asset_sheet.png`](./helios_arc_player_equipment_asset_sheet.png) | Player Model, 9 Weapons, 9 Attachments, 8 Magazines, 7 Calibers, 3 Armor Rigs, 3 Helmets, 4 Hearing Protection | `content/game/ui/equipment/` (47 sprites), `content/ship-art/weapons/` (9 weapon OBJs), `/Game/UI/Equipment/`, `/Game/ShipArt/Weapons/` |
+| [`helios_arc_npc_asset_sheet.png`](./helios_arc_npc_asset_sheet.png) | 6 Factions / 32 Archetypes: Security, Civilians, Scavengers, Rebels, Quadruped Drones, Elite Units | `content/game/npc-archetypes.json`, `content/game/ui/npcs/`, `/Game/UI/NPCs/`, quadruped drone & faction character assets |
+| [`containers.png`](./containers.png) | 23 Lootable Container Types — Closed & Open States | `content/game/loot-containers.json`, `content/game/ui/containers/` (23 icons), `content/ship-art/containers/` (8 hard-sci-fi 3D container OBJs), `/Game/UI/Containers/`, `/Game/ShipArt/Containers/` |
+| [`lootables.png`](./lootables.png) | 82 Lootable Items across Generic, Food & Drink, Quest, Spendables, Valuables, and Equipment | `content/game/ui/lootables/` (82 icons), `content/game/database/items.json` (`helios.loot.*`), `/Game/UI/Lootables/` |

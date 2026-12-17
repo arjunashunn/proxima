@@ -3,6 +3,7 @@
 #include "Engine/Font.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/HUD.h"
+#include "Misc/App.h"
 #include "Misc/PackageName.h"
 #include "UI/ProximaFrontendData.h"
 
@@ -11,6 +12,259 @@ namespace
 	FString SanitizeIconKeyForAssetName(const FString& IconKey)
 	{
 		return IconKey.Replace(TEXT("."), TEXT("_"));
+	}
+
+	FString HeliosGearPath(const TCHAR* AssetStem)
+	{
+		return FString::Printf(TEXT("/Game/UI/Equipment/%s.%s"), AssetStem, AssetStem);
+	}
+
+	FString HeliosLootPath(const TCHAR* AssetStem)
+	{
+		return FString::Printf(TEXT("/Game/UI/Lootables/%s.%s"), AssetStem, AssetStem);
+	}
+
+	FString HeliosNpcPath(const TCHAR* AssetStem)
+	{
+		return FString::Printf(TEXT("/Game/UI/NPCs/%s.%s"), AssetStem, AssetStem);
+	}
+
+	const TMap<FString, const TCHAR*>& GetCanonicalHeliosGearMap()
+	{
+		static const TMap<FString, const TCHAR*> ExactMap = []()
+		{
+			TMap<FString, const TCHAR*> Map;
+			Map.Reserve(43);
+			// Weapons (9)
+			Map.Add(TEXT("helios.weapon.ar7c"),                  TEXT("T_Gear_Weapon_AR7C"));
+			Map.Add(TEXT("helios.weapon.kx9"),                   TEXT("T_Gear_Weapon_KX9"));
+			Map.Add(TEXT("helios.weapon.br47"),                  TEXT("T_Gear_Weapon_BR47"));
+			Map.Add(TEXT("helios.weapon.dm1_762"),               TEXT("T_Gear_Weapon_DM1_762"));
+			Map.Add(TEXT("helios.weapon.mcs12"),                 TEXT("T_Gear_Weapon_MCS12"));
+			Map.Add(TEXT("helios.weapon.lr9s"),                  TEXT("T_Gear_Weapon_LR9S"));
+			Map.Add(TEXT("helios.weapon.hmg556"),                TEXT("T_Gear_Weapon_HMG556"));
+			Map.Add(TEXT("helios.weapon.cp9"),                   TEXT("T_Gear_Weapon_CP9"));
+			Map.Add(TEXT("helios.weapon.cp45"),                  TEXT("T_Gear_Weapon_CP45"));
+			// Attachments (9)
+			Map.Add(TEXT("helios.attachment.red_dot"),           TEXT("T_Gear_Attach_RedDot"));
+			Map.Add(TEXT("helios.attachment.holographic"),       TEXT("T_Gear_Attach_Holographic"));
+			Map.Add(TEXT("helios.attachment.magnified_optic"),   TEXT("T_Gear_Attach_MagnifiedOptic"));
+			Map.Add(TEXT("helios.attachment.suppressor"),        TEXT("T_Gear_Attach_Suppressor"));
+			Map.Add(TEXT("helios.attachment.muzzle_brake"),      TEXT("T_Gear_Attach_MuzzleBrake"));
+			Map.Add(TEXT("helios.attachment.vertical_grip"),     TEXT("T_Gear_Attach_VerticalGrip"));
+			Map.Add(TEXT("helios.attachment.angled_grip"),       TEXT("T_Gear_Attach_AngledGrip"));
+			Map.Add(TEXT("helios.attachment.weapon_light"),      TEXT("T_Gear_Attach_WeaponLight"));
+			Map.Add(TEXT("helios.attachment.ir_laser"),          TEXT("T_Gear_Attach_IRLaser"));
+			// Magazines (8)
+			Map.Add(TEXT("helios.magazine.stanag_30"),           TEXT("T_Gear_Mag_STANAG"));
+			Map.Add(TEXT("helios.magazine.ak_30"),               TEXT("T_Gear_Mag_AK"));
+			Map.Add(TEXT("helios.magazine.sr25_20"),             TEXT("T_Gear_Mag_SR25"));
+			Map.Add(TEXT("helios.magazine.smg_30"),              TEXT("T_Gear_Mag_SMG"));
+			Map.Add(TEXT("helios.magazine.pistol_9mm_17"),       TEXT("T_Gear_Mag_Pistol9mm"));
+			Map.Add(TEXT("helios.magazine.pistol_45_10"),        TEXT("T_Gear_Mag_Pistol45"));
+			Map.Add(TEXT("helios.magazine.shotgun_8"),           TEXT("T_Gear_Mag_Shotgun"));
+			Map.Add(TEXT("helios.magazine.lmg_box_100"),         TEXT("T_Gear_Mag_LMGBox"));
+			// Ammunition (7)
+			Map.Add(TEXT("helios.ammo.556x45_fmj"),              TEXT("T_Gear_Ammo_556x45"));
+			Map.Add(TEXT("helios.ammo.762x39_fmj"),              TEXT("T_Gear_Ammo_762x39"));
+			Map.Add(TEXT("helios.ammo.762x51_fmj"),              TEXT("T_Gear_Ammo_762x51"));
+			Map.Add(TEXT("helios.ammo.9x19_fmj"),                TEXT("T_Gear_Ammo_9x19"));
+			Map.Add(TEXT("helios.ammo.45acp_fmj"),               TEXT("T_Gear_Ammo_45ACP"));
+			Map.Add(TEXT("helios.ammo.338lm_match"),             TEXT("T_Gear_Ammo_338LM"));
+			Map.Add(TEXT("helios.ammo.12ga_buck"),               TEXT("T_Gear_Ammo_12Ga"));
+			// Armor (3)
+			Map.Add(TEXT("helios.armor.light_rig"),              TEXT("T_Gear_Armor_LightRig"));
+			Map.Add(TEXT("helios.armor.medium_carrier"),         TEXT("T_Gear_Armor_MediumCarrier"));
+			Map.Add(TEXT("helios.armor.heavy_carrier"),          TEXT("T_Gear_Armor_HeavyCarrier"));
+			// Helmets (3)
+			Map.Add(TEXT("helios.helmet.base_bump"),             TEXT("T_Gear_Helmet_Base"));
+			Map.Add(TEXT("helios.helmet.tactical_ballistic"),    TEXT("T_Gear_Helmet_Tactical"));
+			Map.Add(TEXT("helios.helmet.heavy_enforcer"),        TEXT("T_Gear_Helmet_Heavy"));
+			// Headsets (4)
+			Map.Add(TEXT("helios.headset.ear_plugs"),            TEXT("T_Gear_Headset_EarPlugs"));
+			Map.Add(TEXT("helios.headset.passive_earmuff"),      TEXT("T_Gear_Headset_PassiveEarmuff"));
+			Map.Add(TEXT("helios.headset.electronic_earmuff"),   TEXT("T_Gear_Headset_ElectronicEarmuff"));
+			Map.Add(TEXT("helios.headset.comms_headset"),        TEXT("T_Gear_Headset_CommsHeadset"));
+			return Map;
+		}();
+		return ExactMap;
+	}
+
+	const TCHAR* MatchWeaponGearStem(const FString& DefLower)
+	{
+		if (DefLower.Contains(TEXT("lr9s")) || DefLower.Contains(TEXT("sniper")) || DefLower.Contains(TEXT("precision_rifle")) || DefLower.Contains(TEXT("338")))
+		{
+			return TEXT("T_Gear_Weapon_LR9S");
+		}
+		if (DefLower.Contains(TEXT("dm1")) || DefLower.Contains(TEXT("gauss_marksman")) || DefLower.Contains(TEXT("marksman")) || DefLower.Contains(TEXT("dmr")))
+		{
+			return TEXT("T_Gear_Weapon_DM1_762");
+		}
+		if (DefLower.Contains(TEXT("hmg556")) || DefLower.Contains(TEXT("bulkhead_lmg")) || DefLower.Contains(TEXT("lmg")) || DefLower.Contains(TEXT("machine_gun")))
+		{
+			return TEXT("T_Gear_Weapon_HMG556");
+		}
+		if (DefLower.Contains(TEXT("mcs12")) || DefLower.Contains(TEXT("flechette_shotgun")) || DefLower.Contains(TEXT("shotgun")) || DefLower.Contains(TEXT("flechette")))
+		{
+			return TEXT("T_Gear_Weapon_MCS12");
+		}
+		if (DefLower.Contains(TEXT("kx9")) || DefLower.Contains(TEXT("coil_smg")) || DefLower.Contains(TEXT("smg")) || DefLower.Contains(TEXT("submachine")))
+		{
+			return TEXT("T_Gear_Weapon_KX9");
+		}
+		if (DefLower.Contains(TEXT("br47")) || DefLower.Contains(TEXT("rail_rifle")) || DefLower.Contains(TEXT("plasma_cutter")) || DefLower.Contains(TEXT("battle_rifle")))
+		{
+			return TEXT("T_Gear_Weapon_BR47");
+		}
+		if (DefLower.Contains(TEXT("cp45")) || DefLower.Contains(TEXT("45_pistol")) || (DefLower.Contains(TEXT("sidearm")) && DefLower.Contains(TEXT("45"))))
+		{
+			return TEXT("T_Gear_Weapon_CP45");
+		}
+		if (DefLower.Contains(TEXT("cp9")) || DefLower.Contains(TEXT("zero_g_sidearm")) || DefLower.Contains(TEXT("pistol")) || DefLower.Contains(TEXT("sidearm")))
+		{
+			return TEXT("T_Gear_Weapon_CP9");
+		}
+		return TEXT("T_Gear_Weapon_AR7C");
+	}
+
+	const TCHAR* MatchAmmoGearStem(const FString& DefLower)
+	{
+		if (DefLower.Contains(TEXT("762x39"))) { return TEXT("T_Gear_Ammo_762x39"); }
+		if (DefLower.Contains(TEXT("762x51")) || DefLower.Contains(TEXT("bulkhead_762")) || DefLower.Contains(TEXT("rail_6mm")) || DefLower.Contains(TEXT("762"))) { return TEXT("T_Gear_Ammo_762x51"); }
+		if (DefLower.Contains(TEXT("9x19")) || DefLower.Contains(TEXT("zerog_9mm")) || DefLower.Contains(TEXT("coil_47mm")) || DefLower.Contains(TEXT("9mm"))) { return TEXT("T_Gear_Ammo_9x19"); }
+		if (DefLower.Contains(TEXT("45acp")) || DefLower.Contains(TEXT("45_acp")) || DefLower.Contains(TEXT("plasma_cell"))) { return TEXT("T_Gear_Ammo_45ACP"); }
+		if (DefLower.Contains(TEXT("338")) || DefLower.Contains(TEXT("lapua")) || DefLower.Contains(TEXT("gauss_88mm"))) { return TEXT("T_Gear_Ammo_338LM"); }
+		if (DefLower.Contains(TEXT("12ga")) || DefLower.Contains(TEXT("12g")) || DefLower.Contains(TEXT("flechette")) || DefLower.Contains(TEXT("captive_bolt")) || DefLower.Contains(TEXT("buck")) || DefLower.Contains(TEXT("slug"))) { return TEXT("T_Gear_Ammo_12Ga"); }
+		return TEXT("T_Gear_Ammo_556x45");
+	}
+
+	const TCHAR* MatchMagazineGearStem(const FString& DefLower)
+	{
+		if (DefLower.Contains(TEXT("ak")) || DefLower.Contains(TEXT("762x39"))) { return TEXT("T_Gear_Mag_AK"); }
+		if (DefLower.Contains(TEXT("sr25")) || DefLower.Contains(TEXT("762x51")) || DefLower.Contains(TEXT("dmr")) || DefLower.Contains(TEXT("marksman"))) { return TEXT("T_Gear_Mag_SR25"); }
+		if (DefLower.Contains(TEXT("smg")) || DefLower.Contains(TEXT("kx9")) || DefLower.Contains(TEXT("coil"))) { return TEXT("T_Gear_Mag_SMG"); }
+		if (DefLower.Contains(TEXT("45")) || DefLower.Contains(TEXT("cp45"))) { return TEXT("T_Gear_Mag_Pistol45"); }
+		if (DefLower.Contains(TEXT("9mm")) || DefLower.Contains(TEXT("pistol")) || DefLower.Contains(TEXT("cp9")) || DefLower.Contains(TEXT("sidearm"))) { return TEXT("T_Gear_Mag_Pistol9mm"); }
+		if (DefLower.Contains(TEXT("shotgun")) || DefLower.Contains(TEXT("shell")) || DefLower.Contains(TEXT("12g"))) { return TEXT("T_Gear_Mag_Shotgun"); }
+		if (DefLower.Contains(TEXT("lmg")) || DefLower.Contains(TEXT("box")) || DefLower.Contains(TEXT("belt")) || DefLower.Contains(TEXT("bulkhead"))) { return TEXT("T_Gear_Mag_LMGBox"); }
+		return TEXT("T_Gear_Mag_STANAG");
+	}
+
+	const TCHAR* MatchAttachmentGearStem(const FString& DefLower)
+	{
+		if (DefLower.Contains(TEXT("magazine")) || DefLower.Contains(TEXT(".mag"))) { return MatchMagazineGearStem(DefLower); }
+		if (DefLower.Contains(TEXT("thermal")) || DefLower.Contains(TEXT("magnified")) || DefLower.Contains(TEXT("scope")) || DefLower.Contains(TEXT("lco"))) { return TEXT("T_Gear_Attach_MagnifiedOptic"); }
+		if (DefLower.Contains(TEXT("holo"))) { return TEXT("T_Gear_Attach_Holographic"); }
+		if (DefLower.Contains(TEXT("red_dot")) || DefLower.Contains(TEXT("reflex")) || DefLower.Contains(TEXT("optic"))) { return TEXT("T_Gear_Attach_RedDot"); }
+		if (DefLower.Contains(TEXT("suppressor")) || DefLower.Contains(TEXT("silencer")) || DefLower.Contains(TEXT("baffle")) || DefLower.Contains(TEXT("barrel"))) { return TEXT("T_Gear_Attach_Suppressor"); }
+		if (DefLower.Contains(TEXT("muzzle")) || DefLower.Contains(TEXT("compensator")) || DefLower.Contains(TEXT("brake"))) { return TEXT("T_Gear_Attach_MuzzleBrake"); }
+		if (DefLower.Contains(TEXT("angled")) || DefLower.Contains(TEXT("stock"))) { return TEXT("T_Gear_Attach_AngledGrip"); }
+		if (DefLower.Contains(TEXT("vertical")) || DefLower.Contains(TEXT("underbarrel")) || DefLower.Contains(TEXT("foregrip")) || DefLower.Contains(TEXT("grip"))) { return TEXT("T_Gear_Attach_VerticalGrip"); }
+		if (DefLower.Contains(TEXT("light")) || DefLower.Contains(TEXT("lamp"))) { return TEXT("T_Gear_Attach_WeaponLight"); }
+		if (DefLower.Contains(TEXT("laser")) || DefLower.Contains(TEXT("rail"))) { return TEXT("T_Gear_Attach_IRLaser"); }
+		return TEXT("T_Gear_Attach_RedDot");
+	}
+
+	const TCHAR* MatchHelmetGearStem(const FString& DefLower)
+	{
+		if (DefLower.Contains(TEXT("heavy")) || DefLower.Contains(TEXT("enforcer")) || DefLower.Contains(TEXT("citadel")) || DefLower.Contains(TEXT("class_6")) || DefLower.Contains(TEXT("class6")))
+		{
+			return TEXT("T_Gear_Helmet_Heavy");
+		}
+		if (DefLower.Contains(TEXT("base")) || DefLower.Contains(TEXT("bump")) || DefLower.Contains(TEXT("light")))
+		{
+			return TEXT("T_Gear_Helmet_Base");
+		}
+		return TEXT("T_Gear_Helmet_Tactical");
+	}
+
+	const TCHAR* MatchArmorGearStem(const FString& DefLower)
+	{
+		if (DefLower.Contains(TEXT("helmet")) || DefLower.Contains(TEXT("visor")))
+		{
+			return MatchHelmetGearStem(DefLower);
+		}
+		if (DefLower.Contains(TEXT("heavy")) || DefLower.Contains(TEXT("exo_brace")) || DefLower.Contains(TEXT("juggernaut")) || DefLower.Contains(TEXT("class6")) || DefLower.Contains(TEXT("class_6")))
+		{
+			return TEXT("T_Gear_Armor_HeavyCarrier");
+		}
+		if (DefLower.Contains(TEXT("light")) || DefLower.Contains(TEXT("scout")) || DefLower.Contains(TEXT("chest_rig")) || DefLower.Contains(TEXT("coverall")) || DefLower.Contains(TEXT("radiation_vest")))
+		{
+			return TEXT("T_Gear_Armor_LightRig");
+		}
+		return TEXT("T_Gear_Armor_MediumCarrier");
+	}
+
+	const TCHAR* MatchHeadsetGearStem(const FString& DefLower)
+	{
+		if (DefLower.Contains(TEXT("plug"))) { return TEXT("T_Gear_Headset_EarPlugs"); }
+		if (DefLower.Contains(TEXT("passive"))) { return TEXT("T_Gear_Headset_PassiveEarmuff"); }
+		if (DefLower.Contains(TEXT("electronic")) || DefLower.Contains(TEXT("active"))) { return TEXT("T_Gear_Headset_ElectronicEarmuff"); }
+		return TEXT("T_Gear_Headset_CommsHeadset");
+	}
+
+	bool TryBuildLootableCandidates(const FString& DefLower, const FString& CatLower, TArray<FString>& OutPaths)
+	{
+		const auto Emit = [&OutPaths](const TCHAR* LootStem, const TCHAR* GearFallbackStem)
+		{
+			OutPaths.Add(HeliosLootPath(LootStem));
+			OutPaths.Add(HeliosGearPath(GearFallbackStem));
+		};
+
+		if (CatLower.Contains(TEXT("container")) || DefLower.Contains(TEXT("container")) || DefLower.Contains(TEXT("crate")) ||
+			DefLower.Contains(TEXT("locker")) || DefLower.Contains(TEXT("cache")) || DefLower.Contains(TEXT("backpack")))
+		{
+			Emit(TEXT("T_Loot_Container"), TEXT("T_Gear_Mag_LMGBox"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("medical")) || CatLower == TEXT("med") || DefLower.Contains(TEXT(".medical.")) ||
+			DefLower.Contains(TEXT("medkit")) || DefLower.Contains(TEXT("seal_patch")) || DefLower.Contains(TEXT("stim")) || DefLower.Contains(TEXT("bandage")))
+		{
+			Emit(TEXT("T_Loot_Medical"), TEXT("T_Gear_Armor_LightRig"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("key")) || DefLower.Contains(TEXT("keys_keycards")) || DefLower.Contains(TEXT("keycard")) || DefLower.Contains(TEXT("access_card")))
+		{
+			Emit(TEXT("T_Loot_Keycard"), TEXT("T_Gear_Attach_RedDot"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("electronic")) || DefLower.Contains(TEXT(".electronics.")) || DefLower.Contains(TEXT("lithium")) ||
+			DefLower.Contains(TEXT("circuit")) || DefLower.Contains(TEXT("battery")) || DefLower.Contains(TEXT("sensor")))
+		{
+			Emit(TEXT("T_Loot_Electronics"), TEXT("T_Gear_Attach_IRLaser"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("reactor")) || DefLower.Contains(TEXT("reactor_parts")) || DefLower.Contains(TEXT("fusion")) ||
+			DefLower.Contains(TEXT("coolant")) || DefLower.Contains(TEXT("filter_cartridge")))
+		{
+			Emit(TEXT("T_Loot_ReactorParts"), TEXT("T_Gear_Mag_LMGBox"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("tool")) || CatLower.Contains(TEXT("utility")) || DefLower.Contains(TEXT(".tools.")) ||
+			DefLower.Contains(TEXT("handlamp")) || DefLower.Contains(TEXT("wrench")) || DefLower.Contains(TEXT("cable_spool")))
+		{
+			Emit(TEXT("T_Loot_Tools"), TEXT("T_Gear_Attach_WeaponLight"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("ration")) || CatLower.Contains(TEXT("hydroponic")) || DefLower.Contains(TEXT(".rations.")) ||
+			DefLower.Contains(TEXT("hydroponics_specimens")) || DefLower.Contains(TEXT("food")) || DefLower.Contains(TEXT("water")))
+		{
+			Emit(TEXT("T_Loot_Rations"), TEXT("T_Gear_Mag_Shotgun"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("valuable")) || CatLower.Contains(TEXT("mission_record")) || DefLower.Contains(TEXT(".valuables.")) ||
+			DefLower.Contains(TEXT(".mission.")) || DefLower.Contains(TEXT("manifest")) || DefLower.Contains(TEXT("record")) || DefLower.Contains(TEXT("relic")))
+		{
+			Emit(TEXT("T_Loot_Valuables"), TEXT("T_Gear_Attach_Holographic"));
+			return true;
+		}
+		if (CatLower.Contains(TEXT("salvage")) || CatLower.Contains(TEXT("barter")) || DefLower.Contains(TEXT("barter_salvage")) ||
+			DefLower.Contains(TEXT(".salvage.")) || DefLower.Contains(TEXT("scrap")))
+		{
+			Emit(TEXT("T_Loot_Salvage"), TEXT("T_Gear_Mag_LMGBox"));
+			return true;
+		}
+		return false;
 	}
 
 	bool TryGetBadgeStyle(const FString& Category, const TCHAR*& OutCode, FLinearColor& OutFill, FLinearColor& OutAccent)
@@ -22,11 +276,46 @@ namespace
 			OutAccent = FLinearColor(0.95f, 0.63f, 0.24f, 1.0f);
 			return true;
 		}
-		if (Category.Equals(TEXT("ammunition"), ESearchCase::IgnoreCase))
+		if (Category.Equals(TEXT("ammunition"), ESearchCase::IgnoreCase) || Category.Equals(TEXT("ammo"), ESearchCase::IgnoreCase))
 		{
 			OutCode = TEXT("AMO");
 			OutFill = FLinearColor(0.16f, 0.14f, 0.06f, 1.0f);
 			OutAccent = FLinearColor(0.92f, 0.78f, 0.30f, 1.0f);
+			return true;
+		}
+		if (Category.Equals(TEXT("armor"), ESearchCase::IgnoreCase))
+		{
+			OutCode = TEXT("ARM");
+			OutFill = FLinearColor(0.08f, 0.14f, 0.20f, 1.0f);
+			OutAccent = FLinearColor(0.35f, 0.68f, 0.96f, 1.0f);
+			return true;
+		}
+		if (Category.Equals(TEXT("helmet"), ESearchCase::IgnoreCase))
+		{
+			OutCode = TEXT("HLM");
+			OutFill = FLinearColor(0.09f, 0.15f, 0.19f, 1.0f);
+			OutAccent = FLinearColor(0.42f, 0.78f, 0.94f, 1.0f);
+			return true;
+		}
+		if (Category.Equals(TEXT("attachment"), ESearchCase::IgnoreCase))
+		{
+			OutCode = TEXT("MOD");
+			OutFill = FLinearColor(0.14f, 0.12f, 0.08f, 1.0f);
+			OutAccent = FLinearColor(0.88f, 0.72f, 0.36f, 1.0f);
+			return true;
+		}
+		if (Category.Equals(TEXT("magazine"), ESearchCase::IgnoreCase))
+		{
+			OutCode = TEXT("MAG");
+			OutFill = FLinearColor(0.14f, 0.13f, 0.07f, 1.0f);
+			OutAccent = FLinearColor(0.86f, 0.76f, 0.32f, 1.0f);
+			return true;
+		}
+		if (Category.Equals(TEXT("headset"), ESearchCase::IgnoreCase))
+		{
+			OutCode = TEXT("COM");
+			OutFill = FLinearColor(0.10f, 0.11f, 0.20f, 1.0f);
+			OutAccent = FLinearColor(0.66f, 0.48f, 0.98f, 1.0f);
 			return true;
 		}
 		if (Category.Equals(TEXT("utility"), ESearchCase::IgnoreCase))
@@ -217,6 +506,462 @@ UTexture2D* UProximaFrontendIconRegistry::ResolveForRaidDefinition(FName Definit
 	return nullptr;
 }
 
+FString UProximaFrontendIconRegistry::ResolveHeliosGearAssetPath(const FString& DefinitionId, const FString& Category)
+{
+	const FString DefLower = DefinitionId.TrimStartAndEnd().ToLower();
+	const FString CatLower = Category.TrimStartAndEnd().ToLower();
+
+	// 1. Exact canonical 43 Helios Arc equipment definitions (content/game/ui/equipment/equipment-manifest.json)
+	static const TMap<FString, const TCHAR*> ExactMap = []()
+	{
+		TMap<FString, const TCHAR*> Map;
+		Map.Reserve(43);
+		// Weapons (9)
+		Map.Add(TEXT("helios.weapon.ar7c"),                  TEXT("T_Gear_Weapon_AR7C"));
+		Map.Add(TEXT("helios.weapon.kx9"),                   TEXT("T_Gear_Weapon_KX9"));
+		Map.Add(TEXT("helios.weapon.br47"),                  TEXT("T_Gear_Weapon_BR47"));
+		Map.Add(TEXT("helios.weapon.dm1_762"),               TEXT("T_Gear_Weapon_DM1_762"));
+		Map.Add(TEXT("helios.weapon.mcs12"),                 TEXT("T_Gear_Weapon_MCS12"));
+		Map.Add(TEXT("helios.weapon.lr9s"),                  TEXT("T_Gear_Weapon_LR9S"));
+		Map.Add(TEXT("helios.weapon.hmg556"),                TEXT("T_Gear_Weapon_HMG556"));
+		Map.Add(TEXT("helios.weapon.cp9"),                   TEXT("T_Gear_Weapon_CP9"));
+		Map.Add(TEXT("helios.weapon.cp45"),                  TEXT("T_Gear_Weapon_CP45"));
+		// Attachments (9)
+		Map.Add(TEXT("helios.attachment.red_dot"),           TEXT("T_Gear_Attach_RedDot"));
+		Map.Add(TEXT("helios.attachment.holographic"),       TEXT("T_Gear_Attach_Holographic"));
+		Map.Add(TEXT("helios.attachment.magnified_optic"),   TEXT("T_Gear_Attach_MagnifiedOptic"));
+		Map.Add(TEXT("helios.attachment.suppressor"),        TEXT("T_Gear_Attach_Suppressor"));
+		Map.Add(TEXT("helios.attachment.muzzle_brake"),      TEXT("T_Gear_Attach_MuzzleBrake"));
+		Map.Add(TEXT("helios.attachment.vertical_grip"),     TEXT("T_Gear_Attach_VerticalGrip"));
+		Map.Add(TEXT("helios.attachment.angled_grip"),       TEXT("T_Gear_Attach_AngledGrip"));
+		Map.Add(TEXT("helios.attachment.weapon_light"),      TEXT("T_Gear_Attach_WeaponLight"));
+		Map.Add(TEXT("helios.attachment.ir_laser"),          TEXT("T_Gear_Attach_IRLaser"));
+		// Magazines (8)
+		Map.Add(TEXT("helios.magazine.stanag_30"),           TEXT("T_Gear_Mag_STANAG"));
+		Map.Add(TEXT("helios.magazine.ak_30"),               TEXT("T_Gear_Mag_AK"));
+		Map.Add(TEXT("helios.magazine.sr25_20"),             TEXT("T_Gear_Mag_SR25"));
+		Map.Add(TEXT("helios.magazine.smg_30"),              TEXT("T_Gear_Mag_SMG"));
+		Map.Add(TEXT("helios.magazine.pistol_9mm_17"),       TEXT("T_Gear_Mag_Pistol9mm"));
+		Map.Add(TEXT("helios.magazine.pistol_45_10"),        TEXT("T_Gear_Mag_Pistol45"));
+		Map.Add(TEXT("helios.magazine.shotgun_8"),           TEXT("T_Gear_Mag_Shotgun"));
+		Map.Add(TEXT("helios.magazine.lmg_box_100"),         TEXT("T_Gear_Mag_LMGBox"));
+		// Ammunition (7)
+		Map.Add(TEXT("helios.ammo.556x45_fmj"),              TEXT("T_Gear_Ammo_556x45"));
+		Map.Add(TEXT("helios.ammo.762x39_fmj"),              TEXT("T_Gear_Ammo_762x39"));
+		Map.Add(TEXT("helios.ammo.762x51_fmj"),              TEXT("T_Gear_Ammo_762x51"));
+		Map.Add(TEXT("helios.ammo.9x19_fmj"),                TEXT("T_Gear_Ammo_9x19"));
+		Map.Add(TEXT("helios.ammo.45acp_fmj"),               TEXT("T_Gear_Ammo_45ACP"));
+		Map.Add(TEXT("helios.ammo.338lm_match"),             TEXT("T_Gear_Ammo_338LM"));
+		Map.Add(TEXT("helios.ammo.12ga_buck"),               TEXT("T_Gear_Ammo_12Ga"));
+		// Armor (3)
+		Map.Add(TEXT("helios.armor.light_rig"),              TEXT("T_Gear_Armor_LightRig"));
+		Map.Add(TEXT("helios.armor.medium_carrier"),         TEXT("T_Gear_Armor_MediumCarrier"));
+		Map.Add(TEXT("helios.armor.heavy_carrier"),          TEXT("T_Gear_Armor_HeavyCarrier"));
+		// Helmets (3)
+		Map.Add(TEXT("helios.helmet.base_bump"),             TEXT("T_Gear_Helmet_Base"));
+		Map.Add(TEXT("helios.helmet.tactical_ballistic"),    TEXT("T_Gear_Helmet_Tactical"));
+		Map.Add(TEXT("helios.helmet.heavy_enforcer"),        TEXT("T_Gear_Helmet_Heavy"));
+		// Headsets (4)
+		Map.Add(TEXT("helios.headset.ear_plugs"),            TEXT("T_Gear_Headset_EarPlugs"));
+		Map.Add(TEXT("helios.headset.passive_earmuff"),      TEXT("T_Gear_Headset_PassiveEarmuff"));
+		Map.Add(TEXT("helios.headset.electronic_earmuff"),   TEXT("T_Gear_Headset_ElectronicEarmuff"));
+		Map.Add(TEXT("helios.headset.comms_headset"),        TEXT("T_Gear_Headset_CommsHeadset"));
+		return Map;
+	}();
+
+	if (const TCHAR* const* Exact = ExactMap.Find(DefLower))
+	{
+		return HeliosGearPath(*Exact);
+	}
+
+	// 2. Token-level matching for variants (e.g. AP/HP ammo, mod suffixes, or weapon archetypes)
+	if (!DefLower.IsEmpty())
+	{
+		// Weapons
+		if (DefLower.Contains(TEXT("ar7c")) || DefLower.Contains(TEXT("carbine")) || DefLower.Contains(TEXT("assault_rifle"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_AR7C")); }
+		if (DefLower.Contains(TEXT("kx9")) || DefLower.Contains(TEXT("smg")) || DefLower.Contains(TEXT("submachine"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_KX9")); }
+		if (DefLower.Contains(TEXT("br47")) || DefLower.Contains(TEXT("battle_rifle"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_BR47")); }
+		if (DefLower.Contains(TEXT("dm1")) || DefLower.Contains(TEXT("marksman")) || DefLower.Contains(TEXT("dmr"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_DM1_762")); }
+		if (DefLower.Contains(TEXT("mcs12")) || DefLower.Contains(TEXT("shotgun")) || DefLower.Contains(TEXT("flechette"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_MCS12")); }
+		if (DefLower.Contains(TEXT("lr9s")) || DefLower.Contains(TEXT("sniper")) || DefLower.Contains(TEXT("precision_rifle"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_LR9S")); }
+		if (DefLower.Contains(TEXT("hmg556")) || DefLower.Contains(TEXT("lmg")) || DefLower.Contains(TEXT("machine_gun"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_HMG556")); }
+		if (DefLower.Contains(TEXT("cp45")) || DefLower.Contains(TEXT("45_pistol"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_CP45")); }
+		if (DefLower.Contains(TEXT("cp9")) || DefLower.Contains(TEXT("pistol")) || DefLower.Contains(TEXT("sidearm"))) { return HeliosGearPath(TEXT("T_Gear_Weapon_CP9")); }
+
+		// Attachments
+		if (DefLower.Contains(TEXT("red_dot")) || DefLower.Contains(TEXT("reflex"))) { return HeliosGearPath(TEXT("T_Gear_Attach_RedDot")); }
+		if (DefLower.Contains(TEXT("holo"))) { return HeliosGearPath(TEXT("T_Gear_Attach_Holographic")); }
+		if (DefLower.Contains(TEXT("magnified")) || DefLower.Contains(TEXT("scope")) || DefLower.Contains(TEXT("optic"))) { return HeliosGearPath(TEXT("T_Gear_Attach_MagnifiedOptic")); }
+		if (DefLower.Contains(TEXT("suppressor")) || DefLower.Contains(TEXT("silencer"))) { return HeliosGearPath(TEXT("T_Gear_Attach_Suppressor")); }
+		if (DefLower.Contains(TEXT("muzzle")) || DefLower.Contains(TEXT("compensator")) || DefLower.Contains(TEXT("brake"))) { return HeliosGearPath(TEXT("T_Gear_Attach_MuzzleBrake")); }
+		if (DefLower.Contains(TEXT("vertical_grip")) || DefLower.Contains(TEXT("foregrip"))) { return HeliosGearPath(TEXT("T_Gear_Attach_VerticalGrip")); }
+		if (DefLower.Contains(TEXT("angled_grip"))) { return HeliosGearPath(TEXT("T_Gear_Attach_AngledGrip")); }
+		if (DefLower.Contains(TEXT("weapon_light")) || DefLower.Contains(TEXT("flashlight")) || DefLower.Contains(TEXT("handlamp"))) { return HeliosGearPath(TEXT("T_Gear_Attach_WeaponLight")); }
+		if (DefLower.Contains(TEXT("ir_laser")) || DefLower.Contains(TEXT("laser"))) { return HeliosGearPath(TEXT("T_Gear_Attach_IRLaser")); }
+
+		// Magazines
+		if (DefLower.Contains(TEXT("mag")) || DefLower.Contains(TEXT("magazine")))
+		{
+			if (DefLower.Contains(TEXT("ak")) || DefLower.Contains(TEXT("762x39"))) { return HeliosGearPath(TEXT("T_Gear_Mag_AK")); }
+			if (DefLower.Contains(TEXT("sr25")) || DefLower.Contains(TEXT("762x51")) || DefLower.Contains(TEXT("dmr"))) { return HeliosGearPath(TEXT("T_Gear_Mag_SR25")); }
+			if (DefLower.Contains(TEXT("smg")) || DefLower.Contains(TEXT("kx9"))) { return HeliosGearPath(TEXT("T_Gear_Mag_SMG")); }
+			if (DefLower.Contains(TEXT("45")) || DefLower.Contains(TEXT("cp45"))) { return HeliosGearPath(TEXT("T_Gear_Mag_Pistol45")); }
+			if (DefLower.Contains(TEXT("9mm")) || DefLower.Contains(TEXT("pistol")) || DefLower.Contains(TEXT("cp9"))) { return HeliosGearPath(TEXT("T_Gear_Mag_Pistol9mm")); }
+			if (DefLower.Contains(TEXT("shotgun")) || DefLower.Contains(TEXT("shell"))) { return HeliosGearPath(TEXT("T_Gear_Mag_Shotgun")); }
+			if (DefLower.Contains(TEXT("lmg")) || DefLower.Contains(TEXT("box")) || DefLower.Contains(TEXT("belt"))) { return HeliosGearPath(TEXT("T_Gear_Mag_LMGBox")); }
+			return HeliosGearPath(TEXT("T_Gear_Mag_STANAG"));
+		}
+
+		// Ammunition calibers
+		if (DefLower.Contains(TEXT("ammo")) || DefLower.Contains(TEXT("round")) || DefLower.Contains(TEXT("cartridge")) || DefLower.Contains(TEXT("shell")))
+		{
+			if (DefLower.Contains(TEXT("762x39"))) { return HeliosGearPath(TEXT("T_Gear_Ammo_762x39")); }
+			if (DefLower.Contains(TEXT("762x51")) || DefLower.Contains(TEXT("762"))) { return HeliosGearPath(TEXT("T_Gear_Ammo_762x51")); }
+			if (DefLower.Contains(TEXT("9x19")) || DefLower.Contains(TEXT("9mm"))) { return HeliosGearPath(TEXT("T_Gear_Ammo_9x19")); }
+			if (DefLower.Contains(TEXT("45acp")) || DefLower.Contains(TEXT("45_acp"))) { return HeliosGearPath(TEXT("T_Gear_Ammo_45ACP")); }
+			if (DefLower.Contains(TEXT("338")) || DefLower.Contains(TEXT("lapua"))) { return HeliosGearPath(TEXT("T_Gear_Ammo_338LM")); }
+			if (DefLower.Contains(TEXT("12ga")) || DefLower.Contains(TEXT("buck")) || DefLower.Contains(TEXT("slug"))) { return HeliosGearPath(TEXT("T_Gear_Ammo_12Ga")); }
+			return HeliosGearPath(TEXT("T_Gear_Ammo_556x45"));
+		}
+
+		// Helmets
+		if (DefLower.Contains(TEXT("helmet")) || DefLower.Contains(TEXT("visor")))
+		{
+			if (DefLower.Contains(TEXT("heavy")) || DefLower.Contains(TEXT("enforcer")) || DefLower.Contains(TEXT("citadel"))) { return HeliosGearPath(TEXT("T_Gear_Helmet_Heavy")); }
+			if (DefLower.Contains(TEXT("base")) || DefLower.Contains(TEXT("bump")) || DefLower.Contains(TEXT("light"))) { return HeliosGearPath(TEXT("T_Gear_Helmet_Base")); }
+			return HeliosGearPath(TEXT("T_Gear_Helmet_Tactical"));
+		}
+
+		// Armor / Rigs
+		if (DefLower.Contains(TEXT("armor")) || DefLower.Contains(TEXT("carrier")) || DefLower.Contains(TEXT("rig")) || DefLower.Contains(TEXT("vest")) || DefLower.Contains(TEXT("plate")))
+		{
+			if (DefLower.Contains(TEXT("heavy")) || DefLower.Contains(TEXT("juggernaut")) || DefLower.Contains(TEXT("class6")) || DefLower.Contains(TEXT("class_6"))) { return HeliosGearPath(TEXT("T_Gear_Armor_HeavyCarrier")); }
+			if (DefLower.Contains(TEXT("light")) || DefLower.Contains(TEXT("scout")) || DefLower.Contains(TEXT("chest_rig"))) { return HeliosGearPath(TEXT("T_Gear_Armor_LightRig")); }
+			return HeliosGearPath(TEXT("T_Gear_Armor_MediumCarrier"));
+		}
+
+		// Headsets
+		if (DefLower.Contains(TEXT("headset")) || DefLower.Contains(TEXT("earmuff")) || DefLower.Contains(TEXT("ear_plug")) || DefLower.Contains(TEXT("earplug")) || DefLower.Contains(TEXT("comms")))
+		{
+			if (DefLower.Contains(TEXT("plug"))) { return HeliosGearPath(TEXT("T_Gear_Headset_EarPlugs")); }
+			if (DefLower.Contains(TEXT("passive"))) { return HeliosGearPath(TEXT("T_Gear_Headset_PassiveEarmuff")); }
+			if (DefLower.Contains(TEXT("electronic")) || DefLower.Contains(TEXT("active"))) { return HeliosGearPath(TEXT("T_Gear_Headset_ElectronicEarmuff")); }
+			return HeliosGearPath(TEXT("T_Gear_Headset_CommsHeadset"));
+		}
+	}
+
+	// 3. Category fallbacks so every item row across Traders, Marketplace, Crafting, and Stash shows crisp Helios Arc gear art
+	const FString ResolvedCat = CatLower.IsEmpty() ? FriendlyShipboardCategory(DefLower).ToLower() : CatLower;
+	if (ResolvedCat.Contains(TEXT("weapon")) || ResolvedCat.Contains(TEXT("firearm")) || ResolvedCat.Contains(TEXT("rifle")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Weapon_AR7C"));
+	}
+	if (ResolvedCat.Contains(TEXT("helmet")) || ResolvedCat.Contains(TEXT("headgear")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Helmet_Tactical"));
+	}
+	if (ResolvedCat.Contains(TEXT("armor")) || ResolvedCat.Contains(TEXT("rig")) || ResolvedCat.Contains(TEXT("vest")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Armor_MediumCarrier"));
+	}
+	if (ResolvedCat.Contains(TEXT("headset")) || ResolvedCat.Contains(TEXT("comms")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Headset_CommsHeadset"));
+	}
+	if (ResolvedCat.Contains(TEXT("magazine")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Mag_STANAG"));
+	}
+	if (ResolvedCat.Contains(TEXT("attachment")) || ResolvedCat.Contains(TEXT("mod")) || ResolvedCat.Contains(TEXT("optic")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Attach_RedDot"));
+	}
+	if (ResolvedCat.Contains(TEXT("ammo")) || ResolvedCat.Contains(TEXT("ammunition")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Ammo_556x45"));
+	}
+	if (ResolvedCat.Contains(TEXT("utility")) || ResolvedCat.Contains(TEXT("equipment")) || ResolvedCat.Contains(TEXT("tool")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Attach_WeaponLight"));
+	}
+	if (ResolvedCat.Contains(TEXT("medical")) || ResolvedCat.Contains(TEXT("med")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Armor_LightRig"));
+	}
+	if (ResolvedCat.Contains(TEXT("salvage")) || ResolvedCat.Contains(TEXT("material")) || ResolvedCat.Contains(TEXT("craft")))
+	{
+		return HeliosGearPath(TEXT("T_Gear_Mag_LMGBox"));
+	}
+	return HeliosGearPath(TEXT("T_Gear_Attach_RedDot"));
+}
+
+UTexture2D* UProximaFrontendIconRegistry::ResolveHeliosGearTexture(const FString& DefinitionId, const FString& Category) const
+{
+	if (!FApp::CanEverRender() || IsRunningDedicatedServer())
+	{
+		return nullptr;
+	}
+	const FString ObjectPath = ResolveHeliosGearAssetPath(DefinitionId, Category);
+	if (ObjectPath.IsEmpty())
+	{
+		return nullptr;
+	}
+	const FName CacheKey(*ObjectPath);
+	if (const TWeakObjectPtr<UTexture2D>* Existing = HeliosGearCache.Find(CacheKey))
+	{
+		if (Existing->IsValid())
+		{
+			return Existing->Get();
+		}
+	}
+	if (HeliosGearAttempted.Contains(CacheKey))
+	{
+		return nullptr;
+	}
+	HeliosGearAttempted.Add(CacheKey);
+
+	const FString PackagePath = FPackageName::ObjectPathToPackageName(ObjectPath);
+	if (!FPackageName::IsValidLongPackageName(PackagePath) || !FPackageName::DoesPackageExist(PackagePath))
+	{
+		return nullptr;
+	}
+	if (UTexture2D* Loaded = LoadObject<UTexture2D>(nullptr, *ObjectPath))
+	{
+		HeldTextures.AddUnique(Loaded);
+		HeliosGearCache.Add(CacheKey, Loaded);
+		return Loaded;
+	}
+	return nullptr;
+}
+
+TArray<FString> UProximaFrontendIconRegistry::ResolveExtendedItemIconCandidatePaths(
+	const FString& DefinitionId, const FString& Category)
+{
+	TArray<FString> Paths;
+	const FString DefLower = DefinitionId.TrimStartAndEnd().ToLower();
+	const FString CatLower = Category.TrimStartAndEnd().ToLower();
+	if (DefLower.IsEmpty() && CatLower.IsEmpty())
+	{
+		return Paths;
+	}
+
+	// 1. Exact canonical 43 Helios Arc equipment definitions.
+	if (const TCHAR* const* Exact = GetCanonicalHeliosGearMap().Find(DefLower))
+	{
+		Paths.Add(HeliosGearPath(*Exact));
+		return Paths;
+	}
+
+	// 2. Prefix/category-aware matching for the 5,200+ Proxima database items.
+	if (DefLower.Contains(TEXT(".ammo.")) || CatLower == TEXT("ammunition") || CatLower == TEXT("ammo"))
+	{
+		Paths.Add(HeliosGearPath(MatchAmmoGearStem(DefLower)));
+		return Paths;
+	}
+	if (DefLower.Contains(TEXT(".magazine.")) || DefLower.Contains(TEXT(".attachment.magazine")) || CatLower == TEXT("magazine"))
+	{
+		Paths.Add(HeliosGearPath(MatchMagazineGearStem(DefLower)));
+		return Paths;
+	}
+	if (DefLower.Contains(TEXT(".attachment.")) || CatLower == TEXT("attachment"))
+	{
+		Paths.Add(HeliosGearPath(MatchAttachmentGearStem(DefLower)));
+		return Paths;
+	}
+	if (DefLower.Contains(TEXT(".headset.")) || CatLower == TEXT("headset"))
+	{
+		Paths.Add(HeliosGearPath(MatchHeadsetGearStem(DefLower)));
+		return Paths;
+	}
+	if (DefLower.Contains(TEXT(".helmet.")) || DefLower.Contains(TEXT("eva_helmet")) || CatLower == TEXT("helmet"))
+	{
+		Paths.Add(HeliosGearPath(MatchHelmetGearStem(DefLower)));
+		return Paths;
+	}
+	if (DefLower.Contains(TEXT(".armor.")) || CatLower == TEXT("armor"))
+	{
+		Paths.Add(HeliosGearPath(MatchArmorGearStem(DefLower)));
+		return Paths;
+	}
+	if (DefLower.Contains(TEXT(".weapon.")) || CatLower == TEXT("weapon") || CatLower == TEXT("firearm"))
+	{
+		Paths.Add(HeliosGearPath(MatchWeaponGearStem(DefLower)));
+		return Paths;
+	}
+
+	// 3. Lootables & containers (/Game/UI/Lootables/T_Loot_* primary, /Game/UI/Equipment/T_Gear_* fallback).
+	if (TryBuildLootableCandidates(DefLower, CatLower, Paths))
+	{
+		return Paths;
+	}
+
+	// 4. Fallback to Helios gear token/category resolver.
+	const FString GearPath = ResolveHeliosGearAssetPath(DefinitionId, Category);
+	if (!GearPath.IsEmpty())
+	{
+		Paths.Add(GearPath);
+	}
+	return Paths;
+}
+
+FString UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(
+	const FString& DefinitionId, const FString& Category)
+{
+	const TArray<FString> Candidates = ResolveExtendedItemIconCandidatePaths(DefinitionId, Category);
+	return Candidates.IsEmpty() ? FString() : Candidates[0];
+}
+
+FString UProximaFrontendIconRegistry::ResolveNpcPortraitPath(const FString& FactionOrArchetypeKey)
+{
+	const FString Key = FactionOrArchetypeKey.TrimStartAndEnd().ToLower();
+	if (Key.IsEmpty())
+	{
+		return FString();
+	}
+
+	// Specific character / boss / drone portraits (npc-manifest.json)
+	if (Key.Contains(TEXT("iven")) || Key.Contains(TEXT("daro")) ||
+		Key.Contains(TEXT("shipboard-operations")) || Key.Contains(TEXT("civilian_maintenance")) ||
+		Key.Contains(TEXT("maintenance_dispatch")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Civilian_Maintenance"));
+	}
+	if (Key.Contains(TEXT("vanguard")) || Key.Contains(TEXT("juggernaut")) ||
+		Key.Contains(TEXT("heavy_boss")) || Key.Contains(TEXT("enforcer")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Elite_Vanguard"));
+	}
+	if (Key.Contains(TEXT("infiltrator")) || Key.Contains(TEXT("assassin")) || Key.Contains(TEXT("phantom")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Elite_Infiltrator"));
+	}
+	if (Key.Contains(TEXT("boss")) || Key.Contains(TEXT("commander")) ||
+		Key.Contains(TEXT("admiral")) || Key.Contains(TEXT("vance")) || Key.Contains(TEXT("warden_prime")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Elite_Commander"));
+	}
+	if (Key.Contains(TEXT("qd1")) || Key.Contains(TEXT("watcher"))) { return HeliosNpcPath(TEXT("T_NPC_Drone_QD1_Watcher")); }
+	if (Key.Contains(TEXT("qd2")) || Key.Contains(TEXT("warden_drone"))) { return HeliosNpcPath(TEXT("T_NPC_Drone_QD2_Warden")); }
+	if (Key.Contains(TEXT("qd3")) || Key.Contains(TEXT("carrier_drone"))) { return HeliosNpcPath(TEXT("T_NPC_Drone_QD3_Carrier")); }
+
+	if (Key.Contains(TEXT("security_patrol"))) { return HeliosNpcPath(TEXT("T_NPC_Security_Patrol")); }
+	if (Key.Contains(TEXT("security_operator"))) { return HeliosNpcPath(TEXT("T_NPC_Security_Operator")); }
+	if (Key.Contains(TEXT("security_riot"))) { return HeliosNpcPath(TEXT("T_NPC_Security_Riot")); }
+	if (Key.Contains(TEXT("security_admin"))) { return HeliosNpcPath(TEXT("T_NPC_Security_Admin")); }
+
+	if (Key.Contains(TEXT("civilian_medical"))) { return HeliosNpcPath(TEXT("T_NPC_Civilian_Medical")); }
+	if (Key.Contains(TEXT("civilian_researcher"))) { return HeliosNpcPath(TEXT("T_NPC_Civilian_Researcher")); }
+	if (Key.Contains(TEXT("civilian_resident"))) { return HeliosNpcPath(TEXT("T_NPC_Civilian_Resident")); }
+
+	if (Key.Contains(TEXT("scavenger_raider"))) { return HeliosNpcPath(TEXT("T_NPC_Scavenger_Raider")); }
+	if (Key.Contains(TEXT("scavenger_bruiser"))) { return HeliosNpcPath(TEXT("T_NPC_Scavenger_Bruiser")); }
+	if (Key.Contains(TEXT("scavenger_trader"))) { return HeliosNpcPath(TEXT("T_NPC_Scavenger_Trader")); }
+
+	if (Key.Contains(TEXT("rebel_rifleman"))) { return HeliosNpcPath(TEXT("T_NPC_Rebel_Rifleman")); }
+	if (Key.Contains(TEXT("rebel_marksman"))) { return HeliosNpcPath(TEXT("T_NPC_Rebel_Marksman")); }
+	if (Key.Contains(TEXT("rebel_operative"))) { return HeliosNpcPath(TEXT("T_NPC_Rebel_Operative")); }
+
+	// 6 Faction Cards (covering all 12 Helios Arc factions)
+	if (Key.Contains(TEXT("security")) || Key.Contains(TEXT("hull_security")) ||
+		Key.Contains(TEXT("transit_authority")) || Key.Contains(TEXT("watch")) || Key.Contains(TEXT("citadel")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Faction_Security"));
+	}
+	if (Key.Contains(TEXT("elite")) || Key.Contains(TEXT("command")) || Key.Contains(TEXT("astrogation")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Faction_Elite"));
+	}
+	if (Key.Contains(TEXT("scavenger")) || Key.Contains(TEXT("salvage")) ||
+		Key.Contains(TEXT("deep_keel")) || Key.Contains(TEXT("quartermaster")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Faction_Scavengers"));
+	}
+	if (Key.Contains(TEXT("rebel")) || Key.Contains(TEXT("reclamation")) || Key.Contains(TEXT("insurgent")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Faction_Rebels"));
+	}
+	if (Key.Contains(TEXT("drone")) || Key.Contains(TEXT("quadruped")) ||
+		Key.Contains(TEXT("ai_core")) || Key.Contains(TEXT("synthetic")) || Key.Contains(TEXT("cryo")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Faction_Drones"));
+	}
+	if (Key.Contains(TEXT("civilian")) || Key.Contains(TEXT("engineering")) ||
+		Key.Contains(TEXT("medical")) || Key.Contains(TEXT("hydroponics")) ||
+		Key.Contains(TEXT("agronomy")) || Key.Contains(TEXT("hab")))
+	{
+		return HeliosNpcPath(TEXT("T_NPC_Faction_Civilians"));
+	}
+
+	return HeliosNpcPath(TEXT("T_NPC_Faction_Civilians"));
+}
+
+FString UProximaFrontendIconRegistry::ResolveOperatorSheetPortraitPath()
+{
+	return HeliosGearPath(TEXT("T_Gear_Operator_Front"));
+}
+
+UTexture2D* UProximaFrontendIconRegistry::LoadAndCacheExtendedTexture(const TArray<FString>& CandidateObjectPaths) const
+{
+	if (!FApp::CanEverRender() || IsRunningDedicatedServer() || CandidateObjectPaths.IsEmpty())
+	{
+		return nullptr;
+	}
+
+	for (const FString& ObjectPath : CandidateObjectPaths)
+	{
+		if (ObjectPath.IsEmpty())
+		{
+			continue;
+		}
+		if (const TObjectPtr<UTexture2D>* Existing = ExtendedTextureCache.Find(ObjectPath))
+		{
+			if (IsValid(Existing->Get()))
+			{
+				return Existing->Get();
+			}
+		}
+		if (ExtendedTextureAttempted.Contains(ObjectPath))
+		{
+			continue;
+		}
+		ExtendedTextureAttempted.Add(ObjectPath);
+
+		const FString PackagePath = FPackageName::ObjectPathToPackageName(ObjectPath);
+		if (!FPackageName::IsValidLongPackageName(PackagePath) || !FPackageName::DoesPackageExist(PackagePath))
+		{
+			continue;
+		}
+		if (UTexture2D* Loaded = LoadObject<UTexture2D>(nullptr, *ObjectPath))
+		{
+			HeldTextures.AddUnique(Loaded);
+			ExtendedTextureCache.Add(ObjectPath, Loaded);
+			return Loaded;
+		}
+	}
+	return nullptr;
+}
+
+UTexture2D* UProximaFrontendIconRegistry::ResolveExtendedItemIcon(
+	const FString& DefinitionId, const FString& Category) const
+{
+	return LoadAndCacheExtendedTexture(ResolveExtendedItemIconCandidatePaths(DefinitionId, Category));
+}
+
+UTexture2D* UProximaFrontendIconRegistry::ResolveNpcPortrait(const FString& FactionOrArchetypeKey) const
+{
+	const FString ObjectPath = ResolveNpcPortraitPath(FactionOrArchetypeKey);
+	if (ObjectPath.IsEmpty())
+	{
+		return nullptr;
+	}
+	return LoadAndCacheExtendedTexture({ ObjectPath });
+}
+
+UTexture2D* UProximaFrontendIconRegistry::ResolveOperatorSheetPortrait() const
+{
+	return LoadAndCacheExtendedTexture({ ResolveOperatorSheetPortraitPath() });
+}
+
 bool UProximaFrontendIconRegistry::HasAllowlistEntry(const FString& DefinitionId, const FString& IconKey) const
 {
 	return Entries.ContainsByPredicate([&](const FProximaApprovedIconEntry& Entry)
@@ -264,12 +1009,17 @@ FString UProximaFrontendIconRegistry::FriendlyShipboardCategory(const FString& D
 	{
 		return CategoryHint;
 	}
-	if (DefinitionId.Contains(TEXT(".weapon."))) return TEXT("weapon");
-	if (DefinitionId.Contains(TEXT(".ammo."))) return TEXT("ammunition");
-	if (DefinitionId.Contains(TEXT(".equipment."))) return TEXT("utility");
-	if (DefinitionId.Contains(TEXT(".medical."))) return TEXT("medical");
-	if (DefinitionId.Contains(TEXT(".mission."))) return TEXT("mission_record");
-	if (DefinitionId.Contains(TEXT(".salvage."))) return TEXT("salvage");
+	if (DefinitionId.Contains(TEXT(".weapon."), ESearchCase::IgnoreCase)) return TEXT("weapon");
+	if (DefinitionId.Contains(TEXT(".ammo."), ESearchCase::IgnoreCase)) return TEXT("ammunition");
+	if (DefinitionId.Contains(TEXT(".armor."), ESearchCase::IgnoreCase)) return TEXT("armor");
+	if (DefinitionId.Contains(TEXT(".helmet."), ESearchCase::IgnoreCase)) return TEXT("helmet");
+	if (DefinitionId.Contains(TEXT(".attachment."), ESearchCase::IgnoreCase)) return TEXT("attachment");
+	if (DefinitionId.Contains(TEXT(".magazine."), ESearchCase::IgnoreCase)) return TEXT("magazine");
+	if (DefinitionId.Contains(TEXT(".headset."), ESearchCase::IgnoreCase)) return TEXT("headset");
+	if (DefinitionId.Contains(TEXT(".equipment."), ESearchCase::IgnoreCase)) return TEXT("utility");
+	if (DefinitionId.Contains(TEXT(".medical."), ESearchCase::IgnoreCase)) return TEXT("medical");
+	if (DefinitionId.Contains(TEXT(".mission."), ESearchCase::IgnoreCase)) return TEXT("mission_record");
+	if (DefinitionId.Contains(TEXT(".salvage."), ESearchCase::IgnoreCase)) return TEXT("salvage");
 	return FString();
 }
 
@@ -290,9 +1040,25 @@ void UProximaFrontendIconRegistry::DrawItemIconOrBadge(AHUD& HUD, UFont& Font, U
 	HUD.DrawRect(Accent, X, Y, Size, 2.0f);
 	if (IsValid(Icon))
 	{
-		const float Pad = FMath::Max(2.0f, Size * 0.08f);
-		HUD.DrawTexture(Icon, X + Pad, Y + Pad, Size - Pad * 2.0f, Size - Pad * 2.0f,
-			0.0f, 0.0f, 1.0f, 1.0f);
+		const float Pad = FMath::Max(2.0f, Size * 0.07f);
+		const float InnerSize = FMath::Max(2.0f, Size - Pad * 2.0f);
+		const float TexW = static_cast<float>(FMath::Max(1, Icon->GetSizeX()));
+		const float TexH = static_cast<float>(FMath::Max(1, Icon->GetSizeY()));
+		const float Aspect = TexW / TexH;
+		float DrawW = InnerSize;
+		float DrawH = InnerSize;
+		if (Aspect > 1.05f)
+		{
+			DrawH = InnerSize / Aspect;
+		}
+		else if (Aspect < 0.95f)
+		{
+			DrawW = InnerSize * Aspect;
+		}
+		const float DrawX = X + (Size - DrawW) * 0.5f;
+		const float DrawY = Y + (Size - DrawH) * 0.5f;
+		HUD.DrawTexture(Icon, DrawX, DrawY, DrawW, DrawH,
+			0.0f, 0.0f, 1.0f, 1.0f, FLinearColor::White, BLEND_Translucent);
 		return;
 	}
 

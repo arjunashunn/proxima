@@ -415,7 +415,7 @@ try {
     }
 
     $gameProcess = $localSession.Job.Start(
-        $executable, [string[]]@("-ProximaLocalRaid", "-log"),
+        $executable, [string[]]@("-ProximaLocalRaid"),
         (Split-Path -Parent $executable), $null, $null, 2)
     while ($localSession.Job.GameHasProcesses()) {
         if ($serviceProcess.HasExited) {

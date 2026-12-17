@@ -6,10 +6,10 @@
   "counts": {
     "maps": 12,
     "factions": 12,
-    "weapons": 520,
-    "attachments": 1050,
-    "armor": 260,
-    "items": 5240,
+    "weapons": 529,
+    "attachments": 1067,
+    "armor": 270,
+    "items": 5365,
     "quest_chains": 105,
     "quests": 525,
     "progression_hours": 126.17,
@@ -32,29 +32,29 @@
       "record_count": 54
     },
     "content/game/database/factions.json": {
-      "sha256": "97e5c73b8229cbfd3e6293267bcad83ba4170a1beafa20a6b2fa43d11793badc",
-      "bytes": 36289,
+      "sha256": "dbaf8f4c1dee8b3d55a456f09198810ac0cab0cede9c8ee2789af53be4c0b3fe",
+      "bytes": 35341,
       "record_count": 12
     },
     "content/game/database/weapons.json": {
-      "sha256": "4b71314a3b817cbd0d7bbdc1304de37df09ba9e8215f73c7b825e999f9a0e350",
-      "bytes": 651574,
-      "record_count": 520
+      "sha256": "fd9d6a0e6a142c7590f1b6b4617b18c59581f35d83697a4c70790a6b294eb40b",
+      "bytes": 664326,
+      "record_count": 529
     },
     "content/game/database/attachments.json": {
-      "sha256": "b16870e009563b790b02f913505df6679fd089608e0fb139ca8e22df5daf64ea",
-      "bytes": 1205401,
-      "record_count": 1050
+      "sha256": "873515e40ee1f050022372995f740615755fa3eff0e0046cf80510eb4cecadae",
+      "bytes": 1225835,
+      "record_count": 1067
     },
     "content/game/database/armor.json": {
-      "sha256": "70a7604d9ee71cd7f38b4f31d50c71548509ee8577ac14316f8ba0ff31f82e07",
-      "bytes": 239867,
-      "record_count": 260
+      "sha256": "a8689603b7d14c515d195c08cce9654763301d0777a29a8aa83d8e60e2808e22",
+      "bytes": 250730,
+      "record_count": 270
     },
     "content/game/database/items.json": {
-      "sha256": "d6fec701452c1062fece27fd14aa18d0ed377d90262711a19c1b8951f6277826",
-      "bytes": 3217579,
-      "record_count": 5240
+      "sha256": "aeadab676fb04a0e1310ab82889881d6394afc8351889135e00162452e7c4649",
+      "bytes": 3311600,
+      "record_count": 5365
     },
     "content/game/database/hideout-stations.json": {
       "sha256": "dbde52c5bde58c0b30efd290d90a63c41ea961c4ba65d27574835b5630c06e27",
@@ -62,18 +62,18 @@
       "record_count": 8
     },
     "content/game/database/crafting-recipes.json": {
-      "sha256": "31e63e8bb14979da7e9e57e024fad404f297a080d29c2492edb0d8ba39e1dfd6",
-      "bytes": 898542,
+      "sha256": "1c5973f50a8128402cc2507523d51be26fc72ff818f14982c5e672e718ee62c1",
+      "bytes": 898162,
       "record_count": 1040
     },
     "content/game/database/quests.json": {
-      "sha256": "9e18402b8426a0de25ef055a45b70c7188cefde7dca475c52a4afb66d6997385",
-      "bytes": 737051,
+      "sha256": "afd16fcb851b6105a8087dbbb536622e5905f7ad8032d5b61cf8103bf236d15b",
+      "bytes": 736259,
       "record_count": 525
     },
     "content/game/database/balance-and-loot-tables.json": {
-      "sha256": "00c339fd94795832f061694310eddb6c47ebbabda5ae1e0e70f11a00948f1537",
-      "bytes": 268209,
+      "sha256": "31681728df03846f2e392eb6b679b52cad28492fe3f696078180aff68dcbfac6",
+      "bytes": 267240,
       "record_count": 68
     },
     "content/game/shipboard-catalog.json": {

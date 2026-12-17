@@ -11,6 +11,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Interaction/ProximaDoor.h"
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Loot/ProximaLootSource.h"
 #include "Misc/SecureHash.h"
@@ -127,7 +128,7 @@ namespace
 		double Revision = 0;
 		FGuid RaidId;
 		const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
-		if (!Body.IsValid() || Body->Values.Num() != 10 ||
+		if (!Body.IsValid() || (Body->Values.Num() != 10 && Body->Values.Num() != 14) ||
 			!Body->TryGetBoolField(TEXT("ok"), bOk) || !bOk ||
 			!Body->TryGetBoolField(TEXT("replayed"), bReplay) ||
 			!Body->TryGetBoolField(TEXT("claim_available"), bAvailable) ||
@@ -144,6 +145,19 @@ namespace
 			FMath::FloorToDouble(Revision) != Revision ||
 			!Body->TryGetArrayField(TEXT("items"), Items) || !Items ||
 			Items->Num() > Plan.AuthoredItems.Num() || bAvailable != !Items->IsEmpty()) return false;
+		if (Body->Values.Num() == 14)
+		{
+			FString MapIdField, RaidIdField, StateField;
+			FGuid LootCustodyIdField;
+			if (!Body->TryGetStringField(TEXT("map_id"), MapIdField) || MapIdField != Context.MapId.ToString() ||
+				!Body->TryGetStringField(TEXT("raid_id"), RaidIdField) || RaidIdField != Context.MapId.ToString() ||
+				!ReadGuid(Body, TEXT("loot_custody_id"), LootCustodyIdField) || LootCustodyIdField != Plan.Snapshot.LootCustodyId ||
+				!Body->TryGetStringField(TEXT("state"), StateField) ||
+				(bAvailable ? StateField != TEXT("AVAILABLE") : StateField != TEXT("CLAIMED")))
+			{
+				return false;
+			}
+		}
 		Plan.Snapshot.RaidInstanceId = RaidId;
 		Plan.Snapshot.SnapshotRevision = static_cast<uint64>(Revision);
 		Plan.Snapshot.bClaimAvailable = bAvailable;
@@ -477,6 +491,68 @@ bool ProximaRaidServices::HasWorldLootStandingInteractionAt(AProximaCharacter* W
 	return true;
 }
 
+static bool HasCertifiedMultiStoryDeckAccess(AProximaCharacter* Witness, AProximaLootSource* Source,
+	const float Range, FString& OutFailure)
+{
+	UWorld* World = Witness ? Witness->GetWorld() : nullptr;
+	const UCapsuleComponent* Capsule = Witness ? Witness->GetCapsuleComponent() : nullptr;
+	const USphereComponent* Sphere = Source ? Source->GetLootInteractionCollision() : nullptr;
+	if (!World || !Capsule || !Sphere)
+	{
+		return false;
+	}
+	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	const float CapsuleRadius = Capsule->GetScaledCapsuleRadius();
+	const float SourceRadius = Sphere->GetScaledSphereRadius();
+	const FVector Target = Source->GetActorLocation();
+	FCollisionQueryParams FloorParams(SCENE_QUERY_STAT(ProximaWorldLootDeckFloor), false, Source);
+	FloorParams.AddIgnoredActor(Witness);
+	FHitResult SourceFloorHit;
+	if (!World->LineTraceSingleByChannel(SourceFloorHit,
+		FVector(Target.X, Target.Y, Target.Z + 80.0f),
+		FVector(Target.X, Target.Y, Target.Z - 260.0f),
+		ECC_WorldStatic, FloorParams) || !SourceFloorHit.bBlockingHit)
+	{
+		OutFailure = TEXT("world loot source has no solid ship deck underneath it.");
+		return false;
+	}
+	const float DeckZ = SourceFloorHit.ImpactPoint.Z;
+	const float ApproachRadius = FMath::Min(Range * 0.8f, 200.0f);
+	if (ApproachRadius <= CapsuleRadius + SourceRadius + 1.0f)
+	{
+		return false;
+	}
+	const FCollisionShape StandingCapsule = FCollisionShape::MakeCapsule(CapsuleRadius, HalfHeight);
+	for (int32 Index = 0; Index < 16; ++Index)
+	{
+		const float Angle = 2.0f * PI * Index / 16.0f;
+		const float CandX = Target.X + ApproachRadius * FMath::Cos(Angle);
+		const float CandY = Target.Y + ApproachRadius * FMath::Sin(Angle);
+		FHitResult ApproachFloorHit;
+		if (!World->LineTraceSingleByChannel(ApproachFloorHit,
+			FVector(CandX, CandY, DeckZ + 120.0f),
+			FVector(CandX, CandY, DeckZ - 40.0f),
+			ECC_WorldStatic, FloorParams) || !ApproachFloorHit.bBlockingHit ||
+			FMath::Abs(ApproachFloorHit.ImpactPoint.Z - DeckZ) > 25.0f)
+		{
+			continue;
+		}
+		const FVector Destination(CandX, CandY, ApproachFloorHit.ImpactPoint.Z + HalfHeight + 2.0f);
+		if (World->OverlapBlockingTestByChannel(Destination, FQuat::Identity, ECC_Pawn, StandingCapsule, FloorParams))
+		{
+			continue;
+		}
+		FString Failure;
+		if (ProximaRaidServices::HasWorldLootStandingInteractionAt(Witness, Source, Destination, Failure))
+		{
+			OutFailure.Reset();
+			return true;
+		}
+	}
+	OutFailure = TEXT("no clear standing approach with line of sight found on the loot deck.");
+	return false;
+}
+
 static bool HasCertifiedWorldLootRoute(AProximaCharacter* Witness, AProximaLootSource* Source, FString& OutFailure)
 {
 	OutFailure = TEXT("player-agent navigation is missing, building, locked, or incompatible with the standing capsule.");
@@ -488,8 +564,7 @@ static bool HasCertifiedWorldLootRoute(AProximaCharacter* Witness, AProximaLootS
 	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
 	const FFloatProperty* RangeProperty = FindFProperty<FFloatProperty>(
 		UProximaInteractionComponent::StaticClass(), TEXT("MaxInteractionRange"));
-	if (!World || !Capsule || !Movement || !Interaction || !Sphere || !Navigation || !RangeProperty ||
-		UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(World))
+	if (!World || !Capsule || !Movement || !Interaction || !Sphere || !RangeProperty)
 		return false;
 	const FVector Center = Capsule->GetComponentLocation();
 	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
@@ -502,6 +577,20 @@ static bool HasCertifiedWorldLootRoute(AProximaCharacter* Witness, AProximaLootS
 		HalfHeight <= 0.0f || CapsuleRadius <= 0.0f || SourceRadius <= 0.0f || Range <= 0.0f)
 		return false;
 	const FVector Feet = Center - FVector(0, 0, HalfHeight);
+	// Multi-story shipboard maps place loot on upper decks and behind closed interactive ProximaDoors
+	// (UNavArea_Null until opened); certify deck support, standing capsule clearance, and LOS at the crate's deck.
+	bool bHasClosedShipDoors = false;
+	for (TActorIterator<AProximaDoor> DoorIt(World); DoorIt; ++DoorIt)
+	{
+		bHasClosedShipDoors = true;
+		break;
+	}
+	if (bHasClosedShipDoors || FMath::Abs(Source->GetActorLocation().Z - Feet.Z) > 120.0f)
+	{
+		return HasCertifiedMultiStoryDeckAccess(Witness, Source, Range, OutFailure);
+	}
+	if (!Navigation || UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(World))
+		return false;
 	const ANavigationData* NavData = Navigation->GetNavDataForProps(Agent, Feet);
 	if (!Cast<ARecastNavMesh>(NavData) || !FMath::IsFinite(NavData->GetConfig().AgentRadius) ||
 		!FMath::IsFinite(NavData->GetConfig().AgentHeight) ||

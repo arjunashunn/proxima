@@ -42,7 +42,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogProximaPlayer, Log, All);
 
 namespace
 {
-	const FVector FirstPersonWeaponBaseLocation(38.0f, 16.0f, -15.0f);
+	const FVector FirstPersonWeaponBaseLocation(42.0f, 16.0f, -15.0f);
 	const TCHAR* FirstPersonWeaponPackagePath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine");
 	const TCHAR* FirstPersonWeaponAssetPath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine.SM_PressureRivetCarbine");
 	const FName MedicalSealPatchDefinitionId(TEXT("shipboard.medical.seal_patch"));
@@ -85,10 +85,11 @@ AProximaCharacter::AProximaCharacter(const FObjectInitializer& ObjectInitializer
 	HandlampLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HandlampLight"));
 	HandlampLight->SetupAttachment(FirstPersonCamera);
 	HandlampLight->SetRelativeLocation(FVector(12.0f, -10.0f, -6.0f));
-	HandlampLight->SetIntensity(6500.0f);
-	HandlampLight->SetAttenuationRadius(2600.0f);
-	HandlampLight->SetInnerConeAngle(14.0f);
-	HandlampLight->SetOuterConeAngle(28.0f);
+	HandlampLight->SetIntensityUnits(ELightUnits::Lumens);
+	HandlampLight->SetIntensity(18000.0f);
+	HandlampLight->SetAttenuationRadius(3500.0f);
+	HandlampLight->SetInnerConeAngle(16.0f);
+	HandlampLight->SetOuterConeAngle(36.0f);
 	HandlampLight->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
 	HandlampLight->SetVolumetricScatteringIntensity(1.5f);
 	HandlampLight->SetCastShadows(true);
@@ -282,6 +283,20 @@ void AProximaCharacter::UpdateFirstPersonWeaponPresentation(const float DeltaTim
 		return;
 	}
 
+	if (IsLocallyControlled() && IsValid(FirstPersonCamera))
+	{
+		FVector ViewOrigin;
+		if (!ResolveTrustedViewOrigin(ViewOrigin))
+		{
+			ViewOrigin = GetActorLocation() + FVector(0.0f, 0.0f, BaseEyeHeight);
+		}
+		FirstPersonCamera->SetWorldLocation(ViewOrigin);
+		if (IsValid(GetController()))
+		{
+			FirstPersonCamera->SetWorldRotation(GetControlRotation());
+		}
+	}
+
 	const bool bLocalLiving = IsLocallyControlled() && (!HealthComponent || !HealthComponent->IsEliminated());
 	const EProximaWeaponState WeaponState = WeaponComponent ? WeaponComponent->GetWeaponState() : EProximaWeaponState::Unconfigured;
 	const bool bShouldShowWeapon = bLocalLiving &&
@@ -469,6 +484,15 @@ void AProximaCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	else
 	{
 		OutResult.Location = GetActorLocation();
+	}
+	if (IsLocallyControlled() && IsValid(FirstPersonCamera))
+	{
+		const FVector ViewOrigin = bResolved ? Origin : (GetActorLocation() + FVector(0.0f, 0.0f, BaseEyeHeight));
+		FirstPersonCamera->SetWorldLocation(ViewOrigin);
+		if (IsValid(GetController()))
+		{
+			FirstPersonCamera->SetWorldRotation(GetControlRotation());
+		}
 	}
 	APlayerController* PlayerController = Cast<APlayerController>(GetController());
 	if (IsValid(PlayerController) && PlayerController->IsLocalController())

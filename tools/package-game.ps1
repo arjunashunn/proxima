@@ -258,6 +258,7 @@ $mapList = ($maps | ForEach-Object { $_.Package }) -join "+"
 $buildFlag = if ($SkipBuild) { "-nobuild" } else { "-build" }
 $arguments = @(
     "BuildCookRun",
+    "-NoCompile",
     "-project=$projectFile",
     "-target=proxima",
     "-noP4",

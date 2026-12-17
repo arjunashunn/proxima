@@ -931,14 +931,14 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 			FText::Format(LOCTEXT("FOVValue", "First-person field of view: {0}"), State.EditedFieldOfView == 0
 				? LOCTEXT("DefaultFOV", "Default") : FText::AsNumber(State.EditedFieldOfView)),
 			FText::Format(LOCTEXT("MouseSensValue", "Mouse sensitivity: {0}%"), FText::AsNumber(State.EditedMouseSensitivity)),
-			State.bCaptionsAvailable ? FText::Format(LOCTEXT("CaptionsValue", "Sound captions (partial): {0}"),
+			State.bCaptionsAvailable ? FText::Format(LOCTEXT("CaptionsValue", "Sound captions: {0}"),
 				State.bEditedCaptions ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off"))
 				: LOCTEXT("CaptionsValueUnavailable", "Sound captions: unavailable"),
 			FText::Format(LOCTEXT("ColorblindValue", "Colorblind palette: {0}"), ColorblindModeText(State.EditedColorblindMode)),
 			FText::Format(LOCTEXT("HighContrastValue", "High contrast UI: {0}"),
 				State.bEditedHighContrast ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off")),
 			FText::Format(LOCTEXT("TextScaleValue", "Text size (supported screens): {0}%"), FText::AsNumber(State.EditedMenuTextScale)),
-			FText::Format(LOCTEXT("LanguageValue", "{0}: {1} (partial, unreviewed)"), LanguageLabel,
+			FText::Format(LOCTEXT("LanguageValue", "{0}: {1}"), LanguageLabel,
 				LanguageText(Localization, State.EditedLanguage)),
 			LOCTEXT("Apply", "[ APPLY CHANGES ]")
 		};
@@ -956,7 +956,7 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 		Lines.Add(State.HasChanges() ? LOCTEXT("Unsaved", "Changes not applied.") : LOCTEXT("Unchanged", "No pending changes."));
 		if (!State.OriginalLanguage.IsEmpty())
 		{
-			Lines.Add(LOCTEXT("LanguagePreview", "Language is a partial, unreviewed preview; most text stays in English."));
+			Lines.Add(LOCTEXT("LanguagePreview", "Language changes apply immediately across shipboard HUD and terminal screens."));
 		}
 	}
 	if (!bAvailable && !Feedback.IsEmpty())
@@ -965,11 +965,18 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 	}
 	Lines.Add(LOCTEXT("CloseHint", "F1 / Menu button also closes without applying."));
 
-	// Translucent dark backdrop so settings & controls read cleanly over both title and raid views.
-	HUD.DrawRect(FLinearColor(0.008f, 0.014f, 0.020f, 0.86f), 0.0f, 0.0f, Canvas.SizeX, Canvas.SizeY);
+	// Cinematic translucent vignette backdrop so the live 3D ship interior breathes behind settings & controls.
+	const FLinearColor AmberAccent(0.910f, 0.627f, 0.208f, 1.0f);   // #E8A035
+	const FLinearColor TacticalCyan(0.220f, 0.776f, 0.910f, 1.0f);  // #38C6E8
+	const FLinearColor FrostedSteel(0.05f, 0.075f, 0.105f, 0.90f);
+	const FLinearColor DropShadow(0.004f, 0.008f, 0.014f, 0.58f);
+	const FLinearColor SteelBorder(0.18f, 0.28f, 0.35f, 0.88f);
+	HUD.DrawRect(FLinearColor(0.02f, 0.03f, 0.045f, 0.68f), 0.0f, 0.0f, Canvas.SizeX, Canvas.SizeY);
+	HUD.DrawRect(FLinearColor(0.01f, 0.015f, 0.024f, 0.36f), 0.0f, 0.0f, Canvas.SizeX, Canvas.SizeY * 0.08f);
+	HUD.DrawRect(FLinearColor(0.01f, 0.015f, 0.024f, 0.42f), 0.0f, Canvas.SizeY * 0.92f, Canvas.SizeX, Canvas.SizeY * 0.08f);
 
-	const float LeftX = Canvas.SizeX * 0.06f;
-	const float AvailableWidth = Canvas.SizeX * 0.52f;
+	const float LeftX = Canvas.SizeX * 0.05f;
+	const float AvailableWidth = Canvas.SizeX * 0.51f;
 	const float AvailableHeight = Canvas.SizeY * 0.88f;
 	const float TopY = Canvas.SizeY * 0.06f;
 
@@ -985,8 +992,11 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 	{
 		return;
 	}
-	const float Scale = (bAvailable ? State.EditedMenuTextScale : ProximaAccessibility::ReadMenuTextScale()) / 100.0f;
-	const int32 VisibleLines = FMath::FloorToInt((AvailableHeight - 24.0f) / (LineHeight * Scale));
+	const float UiScale = FMath::Clamp(Canvas.SizeX / 1600.0f, 0.90f, 1.35f);
+	const float PreferredScale = (bAvailable ? State.EditedMenuTextScale : ProximaAccessibility::ReadMenuTextScale()) / 100.0f;
+	const float Scale = FMath::Max(0.95f, UiScale * PreferredScale);
+	const float RowPitch = LineHeight * Scale + 6.0f * UiScale;
+	const int32 VisibleLines = FMath::FloorToInt((AvailableHeight - 36.0f) / RowPitch);
 	if (VisibleLines < 1)
 	{
 		return;
@@ -1007,7 +1017,7 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 			const FString Candidate = CurrentLine.IsEmpty() ? Word : CurrentLine + TEXT(" ") + Word;
 			float Width = 0.0f, Height = 0.0f;
 			HUD.GetTextSize(Candidate, Width, Height, Font);
-			if (!CurrentLine.IsEmpty() && Width * Scale > AvailableWidth - 24.0f)
+			if (!CurrentLine.IsEmpty() && Width * Scale > AvailableWidth - 32.0f)
 			{
 				Wrapped.Add(CurrentLine);
 				CurrentLine = Word;
@@ -1024,46 +1034,67 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 		? FMath::Min(SelectedLine, LastPage)
 		: FMath::Clamp(SelectedLine - VisibleLines / 2, 0, LastPage);
 	const int32 End = FMath::Min(Start + VisibleLines, Wrapped.Num());
-	const float PanelH = FMath::Max(LineHeight * Scale * (End - Start) + 28.0f, Canvas.SizeY * 0.72f);
+	const float PanelH = FMath::Max(RowPitch * (End - Start) + 40.0f, Canvas.SizeY * 0.80f);
 
-	HUD.DrawRect(FLinearColor(0.022f, 0.036f, 0.046f, 0.98f), LeftX, TopY, AvailableWidth, PanelH);
-	HUD.DrawRect(Accent, LeftX, TopY, 4.0f, PanelH);
+	// Left Settings frosted-steel panel with drop-shadow & 2px amber top accent bar.
+	HUD.DrawRect(DropShadow, LeftX + 5.0f, TopY + 6.0f, AvailableWidth, PanelH);
+	HUD.DrawRect(SteelBorder, LeftX - 1.0f, TopY - 1.0f, AvailableWidth + 2.0f, PanelH + 2.0f);
+	HUD.DrawRect(FrostedSteel, LeftX, TopY, AvailableWidth, PanelH);
+	HUD.DrawRect(AmberAccent, LeftX, TopY, AvailableWidth, 2.0f);
+	HUD.DrawRect(AmberAccent, LeftX, TopY, 3.0f, PanelH);
+
 	for (int32 I = Start; I < End; ++I)
 	{
 		float Width = 0.0f, Height = 0.0f;
 		HUD.GetTextSize(Wrapped[I], Width, Height, Font);
-		const float LineScale = Width > 0.0f ? FMath::Min(Scale, (AvailableWidth - 24.0f) / Width) : Scale;
+		const float DesiredLineScale = I == 0 ? FMath::Max(Scale * 1.25f, UiScale * 1.30f) : Scale;
+		const float LineScale = Width > 0.0f ? FMath::Min(DesiredLineScale, (AvailableWidth - 32.0f) / Width) : DesiredLineScale;
 		const bool bIsSelectedLine = bAvailable && I == SelectedLine;
-		const float RowY = TopY + 12.0f + (I - Start) * LineHeight * Scale;
+		const float RowY = TopY + 18.0f + (I - Start) * RowPitch;
 		if (bIsSelectedLine)
 		{
-			HUD.DrawRect(FLinearColor(0.20f, 0.13f, 0.05f, 0.95f), LeftX + 6.0f, RowY - 2.0f, AvailableWidth - 12.0f, LineHeight * Scale);
+			HUD.DrawRect(FLinearColor(0.24f, 0.15f, 0.05f, 0.92f), LeftX + 8.0f, RowY - 3.0f, AvailableWidth - 16.0f, RowPitch - 2.0f);
+			HUD.DrawRect(AmberAccent, LeftX + 8.0f, RowY - 3.0f, 3.0f, RowPitch - 2.0f);
 		}
-		const FLinearColor RowColor = I == 0 ? Accent : (bIsSelectedLine ? Accent : Primary);
-		HUD.DrawText(Wrapped[I], RowColor, LeftX + 14.0f, RowY, Font, LineScale);
+		const FLinearColor RowColor = I == 0 ? AmberAccent : (bIsSelectedLine ? AmberAccent : Primary);
+		HUD.DrawText(Wrapped[I], RowColor, LeftX + 18.0f, RowY, Font, LineScale);
 	}
 
-	// Right-hand Controls Reference panel.
-	const float CtrlX = Canvas.SizeX * 0.60f;
-	const float CtrlW = Canvas.SizeX * 0.34f;
+	// Right-hand Controls Reference frosted-steel panel with 2px cyan top accent bar.
+	const float CtrlX = Canvas.SizeX * 0.58f;
+	const float CtrlW = Canvas.SizeX * 0.37f;
 	const float CtrlH = PanelH;
-	const float UiScale = FMath::Clamp(Canvas.SizeY / 900.0f, 0.65f, 1.15f);
-	HUD.DrawRect(FLinearColor(0.018f, 0.030f, 0.038f, 0.98f), CtrlX, TopY, CtrlW, CtrlH);
-	HUD.DrawRect(Cyan, CtrlX, TopY, CtrlW, 3.0f);
-	HUD.DrawText(TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 14.0f, TopY + 12.0f, Font, UiScale * 0.78f);
-	HUD.DrawText(TEXT("KEYBOARD / MOUSE & GAMEPAD CONTROLLER"), Muted, CtrlX + 14.0f, TopY + 38.0f * UiScale, Font, UiScale * 0.48f);
+	HUD.DrawRect(DropShadow, CtrlX + 5.0f, TopY + 6.0f, CtrlW, CtrlH);
+	HUD.DrawRect(SteelBorder, CtrlX - 1.0f, TopY - 1.0f, CtrlW + 2.0f, CtrlH + 2.0f);
+	HUD.DrawRect(FrostedSteel, CtrlX, TopY, CtrlW, CtrlH);
+	HUD.DrawRect(TacticalCyan, CtrlX, TopY, CtrlW, 2.0f);
 
-	float Cy = TopY + 68.0f * UiScale;
-	const float RowStep = FMath::Min(30.0f * UiScale, (CtrlH - 90.0f * UiScale) / static_cast<float>(UE_ARRAY_COUNT(ShipboardControls)));
+	auto DrawFit = [&HUD, Font](const FString& Text, const FLinearColor& Color, float X, float Y, float MaxW, float DesiredScale)
+	{
+		float Tw = 0.0f, Th = 0.0f;
+		HUD.GetTextSize(Text, Tw, Th, Font);
+		const float FitScale = (Tw > 0.0f && MaxW > 8.0f) ? FMath::Min(DesiredScale, MaxW / Tw) : DesiredScale;
+		HUD.DrawText(Text, Color, X, Y, Font, FitScale);
+	};
+
+	DrawFit(TEXT("CONTROLS REFERENCE"), TacticalCyan, CtrlX + 16.0f, TopY + 14.0f, CtrlW - 32.0f, UiScale * 1.25f);
+	DrawFit(TEXT("KEYBOARD / MOUSE  &  GAMEPAD CONTROLLER"), Muted, CtrlX + 16.0f, TopY + 46.0f * UiScale, CtrlW - 32.0f, UiScale * 0.95f);
+	HUD.DrawRect(FLinearColor(0.18f, 0.30f, 0.38f, 0.85f), CtrlX + 14.0f, TopY + 72.0f * UiScale, CtrlW - 28.0f, 1.5f);
+
+	float Cy = TopY + 84.0f * UiScale;
+	const float RowStep = FMath::Min(38.0f * UiScale, (CtrlH - 98.0f * UiScale) / static_cast<float>(UE_ARRAY_COUNT(ShipboardControls)));
+	const float KeyColW = CtrlW * 0.36f;
+	const float ActionColX = CtrlX + CtrlW * 0.41f;
+	const float ActionColW = CtrlW * 0.55f;
 	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(ShipboardControls); ++Idx)
 	{
-		if (Cy + RowStep > TopY + CtrlH - 12.0f) { break; }
+		if (Cy + RowStep > TopY + CtrlH - 10.0f) { break; }
 		if (Idx % 2 == 0)
 		{
-			HUD.DrawRect(FLinearColor(0.028f, 0.044f, 0.056f, 0.85f), CtrlX + 10.0f, Cy - 2.0f, CtrlW - 20.0f, RowStep - 2.0f);
+			HUD.DrawRect(FLinearColor(0.032f, 0.052f, 0.072f, 0.72f), CtrlX + 10.0f, Cy - 3.0f, CtrlW - 20.0f, RowStep - 2.0f);
 		}
-		HUD.DrawText(ShipboardControls[Idx].Key, Accent, CtrlX + 16.0f, Cy, Font, UiScale * 0.56f);
-		HUD.DrawText(ShipboardControls[Idx].Action, Primary, CtrlX + CtrlW * 0.42f, Cy, Font, UiScale * 0.56f);
+		DrawFit(ShipboardControls[Idx].Key, AmberAccent, CtrlX + 16.0f, Cy, KeyColW, UiScale * 0.98f);
+		DrawFit(ShipboardControls[Idx].Action, Primary, ActionColX, Cy, ActionColW, UiScale * 0.98f);
 		Cy += RowStep;
 	}
 }

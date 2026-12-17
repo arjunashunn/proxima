@@ -4,6 +4,665 @@
   "catalog_version": "1.0.0",
   "attachments": [
     {
+      "definition_id": "helios.attachment.red_dot",
+      "display_name": "Helios Reflex Red Dot",
+      "description": "Compact sealed 1x reflex red-dot collimator for rapid target acquisition in shipboard CQB.",
+      "slot": "optic",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "flechette_shotgun",
+        "caseless_carbine",
+        "zero_g_sidearm",
+        "gauss_marksman",
+        "plasma_cutter",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 3,
+        "accuracy_moa_delta": -0.15,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 1
+      },
+      "weight_kg": 0.16,
+      "rarity": "common",
+      "tier": 1,
+      "base_value_credits": 1800,
+      "manufacturer_faction_id": "faction.hull_security_directorate",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_RedDot.T_Gear_Attach_RedDot",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "optic",
+        "tier_1",
+        "common",
+        "faction.hull_security_directorate"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.holographic",
+      "display_name": "Helios Holographic Sight",
+      "description": "Armored wide-window holographic reticle optic designed for fast two-eyes-open corridor sweeps.",
+      "slot": "optic",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "flechette_shotgun",
+        "caseless_carbine",
+        "zero_g_sidearm",
+        "gauss_marksman",
+        "plasma_cutter",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 2,
+        "accuracy_moa_delta": -0.22,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 1.25
+      },
+      "weight_kg": 0.28,
+      "rarity": "uncommon",
+      "tier": 2,
+      "base_value_credits": 3200,
+      "manufacturer_faction_id": "faction.hull_security_directorate",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_Holographic.T_Gear_Attach_Holographic",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "optic",
+        "tier_2",
+        "uncommon",
+        "faction.hull_security_directorate"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.magnified_optic",
+      "display_name": "Helios 1-6x Magnified Optic",
+      "description": "Variable-power illuminated LPVO scope suited for long reactor-ring and cargo-spine sightlines.",
+      "slot": "optic",
+      "compatible_weapon_classes": [
+        "rail_rifle",
+        "caseless_carbine",
+        "gauss_marksman",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": -3,
+        "accuracy_moa_delta": -0.45,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 6
+      },
+      "weight_kg": 0.56,
+      "rarity": "rare",
+      "tier": 3,
+      "base_value_credits": 6800,
+      "manufacturer_faction_id": "faction.command_cadre",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_MagnifiedOptic.T_Gear_Attach_MagnifiedOptic",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "optic",
+        "tier_3",
+        "rare",
+        "faction.command_cadre"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.suppressor",
+      "display_name": "Helios Baffled Suppressor",
+      "description": "Titanium multi-baffle acoustic suppressor that conceals muzzle flash and lowers shipboard echo signature.",
+      "slot": "muzzle",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "caseless_carbine",
+        "zero_g_sidearm",
+        "gauss_marksman",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": -8.5,
+        "recoil_horizontal_pct": -6,
+        "ergonomics_delta": -4,
+        "accuracy_moa_delta": -0.18,
+        "muzzle_velocity_pct": 3.5,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.44,
+      "rarity": "rare",
+      "tier": 3,
+      "base_value_credits": 7200,
+      "manufacturer_faction_id": "faction.command_cadre",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_Suppressor.T_Gear_Attach_Suppressor",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "muzzle",
+        "tier_3",
+        "rare",
+        "faction.command_cadre"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.muzzle_brake",
+      "display_name": "Helios Ported Muzzle Brake",
+      "description": "Dual-chamber lateral-port recoil brake engineered to keep rapid bursts dead flat on target.",
+      "slot": "muzzle",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "flechette_shotgun",
+        "caseless_carbine",
+        "gauss_marksman",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": -11.5,
+        "recoil_horizontal_pct": -9,
+        "ergonomics_delta": -1,
+        "accuracy_moa_delta": -0.1,
+        "muzzle_velocity_pct": 1.5,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.19,
+      "rarity": "uncommon",
+      "tier": 2,
+      "base_value_credits": 3400,
+      "manufacturer_faction_id": "faction.engineering_guild",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_MuzzleBrake.T_Gear_Attach_MuzzleBrake",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "muzzle",
+        "tier_2",
+        "uncommon",
+        "faction.engineering_guild"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.vertical_grip",
+      "display_name": "Helios Vertical Foregrip",
+      "description": "Knurled polymer vertical foregrip providing strong recoil leverage during sustained automatic fire.",
+      "slot": "underbarrel",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "flechette_shotgun",
+        "caseless_carbine",
+        "zero_g_sidearm",
+        "gauss_marksman",
+        "plasma_cutter",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": -7.5,
+        "recoil_horizontal_pct": -5.5,
+        "ergonomics_delta": 5,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.15,
+      "rarity": "common",
+      "tier": 2,
+      "base_value_credits": 2100,
+      "manufacturer_faction_id": "faction.hull_security_directorate",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_VerticalGrip.T_Gear_Attach_VerticalGrip",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "underbarrel",
+        "tier_2",
+        "common",
+        "faction.hull_security_directorate"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.angled_grip",
+      "display_name": "Helios Angled Foregrip",
+      "description": "Skeletonized angled handstop foregrip that maximizes ADS transition speed and ergonomics.",
+      "slot": "underbarrel",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "flechette_shotgun",
+        "caseless_carbine",
+        "zero_g_sidearm",
+        "gauss_marksman",
+        "plasma_cutter",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": -4.5,
+        "recoil_horizontal_pct": -4,
+        "ergonomics_delta": 9,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.12,
+      "rarity": "uncommon",
+      "tier": 2,
+      "base_value_credits": 2600,
+      "manufacturer_faction_id": "faction.transit_authority",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_AngledGrip.T_Gear_Attach_AngledGrip",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "underbarrel",
+        "tier_2",
+        "uncommon",
+        "faction.transit_authority"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.weapon_light",
+      "display_name": "Helios Tactical Weapon Light",
+      "description": "High-lumen rail-mounted tactical LED illuminator for dark maintenance bays and power-loss events.",
+      "slot": "rail",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "flechette_shotgun",
+        "caseless_carbine",
+        "zero_g_sidearm",
+        "gauss_marksman",
+        "plasma_cutter",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": -1.5,
+        "recoil_horizontal_pct": -1.5,
+        "ergonomics_delta": 2,
+        "accuracy_moa_delta": -0.05,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.18,
+      "rarity": "common",
+      "tier": 1,
+      "base_value_credits": 1650,
+      "manufacturer_faction_id": "faction.engineering_guild",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_WeaponLight.T_Gear_Attach_WeaponLight",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "rail",
+        "tier_1",
+        "common",
+        "faction.engineering_guild"
+      ]
+    },
+    {
+      "definition_id": "helios.attachment.ir_laser",
+      "display_name": "Helios IR Laser Module",
+      "description": "Dual visible/infrared laser aiming module tightening hip-fire point shooting and low-light target lock.",
+      "slot": "rail",
+      "compatible_weapon_classes": [
+        "pneumatic_carbine",
+        "rail_rifle",
+        "coil_smg",
+        "flechette_shotgun",
+        "caseless_carbine",
+        "zero_g_sidearm",
+        "gauss_marksman",
+        "plasma_cutter",
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": -2.5,
+        "recoil_horizontal_pct": -2.5,
+        "ergonomics_delta": 4,
+        "accuracy_moa_delta": -0.25,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 0,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.21,
+      "rarity": "rare",
+      "tier": 3,
+      "base_value_credits": 5400,
+      "manufacturer_faction_id": "faction.command_cadre",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Attach_IRLaser.T_Gear_Attach_IRLaser",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "helios_arc",
+        "rail",
+        "tier_3",
+        "rare",
+        "faction.command_cadre"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.stanag_30",
+      "display_name": "STANAG 5.56mm 30-Round Magazine",
+      "description": "Standard-issue 30-round polymer/aluminum 5.56x45mm STANAG box magazine for the AR-7C Assault Rifle.",
+      "slot": "magazine",
+      "caliber": "5.56x45mm",
+      "magazine_capacity": 30,
+      "compatible_weapon_classes": [
+        "caseless_carbine",
+        "rail_rifle"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 1,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 5,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.19,
+      "rarity": "common",
+      "tier": 1,
+      "base_value_credits": 650,
+      "manufacturer_faction_id": "faction.hull_security_directorate",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_STANAG.T_Gear_Mag_STANAG",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_1",
+        "common",
+        "faction.hull_security_directorate"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.ak_30",
+      "display_name": "AK 7.62x39mm 30-Round Magazine",
+      "description": "Ribbed steel-reinforced 30-round curved 7.62x39mm magazine for the BR-47 Battle Rifle.",
+      "slot": "magazine",
+      "caliber": "7.62x39mm",
+      "magazine_capacity": 30,
+      "compatible_weapon_classes": [
+        "caseless_carbine"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 0,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 3.5,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.28,
+      "rarity": "common",
+      "tier": 2,
+      "base_value_credits": 720,
+      "manufacturer_faction_id": "faction.deep_keel_salvagers",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_AK.T_Gear_Mag_AK",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_2",
+        "common",
+        "faction.deep_keel_salvagers"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.sr25_20",
+      "display_name": "SR-25 7.62x51mm 20-Round Magazine",
+      "description": "Straight-body 20-round 7.62x51mm precision feed magazine for the DM1-762 Designated Marksman Rifle.",
+      "slot": "magazine",
+      "caliber": "7.62x51mm",
+      "magazine_capacity": 20,
+      "compatible_weapon_classes": [
+        "gauss_marksman",
+        "rail_rifle"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": -1,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 4,
+        "magazine_capacity_delta": 5,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.31,
+      "rarity": "uncommon",
+      "tier": 3,
+      "base_value_credits": 1350,
+      "manufacturer_faction_id": "faction.command_cadre",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_SR25.T_Gear_Mag_SR25",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_3",
+        "uncommon",
+        "faction.command_cadre"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.smg_30",
+      "display_name": "KX-9 9x19mm 30-Round Magazine",
+      "description": "Lightweight 30-round curved 9x19mm stick magazine for rapid reloads on the KX-9 Submachine Gun.",
+      "slot": "magazine",
+      "caliber": "9x19mm",
+      "magazine_capacity": 30,
+      "compatible_weapon_classes": [
+        "coil_smg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 2,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 6.5,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.16,
+      "rarity": "common",
+      "tier": 1,
+      "base_value_credits": 580,
+      "manufacturer_faction_id": "faction.transit_authority",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_SMG.T_Gear_Mag_SMG",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_1",
+        "common",
+        "faction.transit_authority"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.pistol_9mm_17",
+      "display_name": "CP-9 9x19mm 17-Round Magazine",
+      "description": "Flush-fit 17-round 9x19mm double-stack pistol magazine with witness holes for the CP-9 sidearm.",
+      "slot": "magazine",
+      "caliber": "9x19mm",
+      "magazine_capacity": 17,
+      "compatible_weapon_classes": [
+        "zero_g_sidearm"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 2,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 8,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.11,
+      "rarity": "common",
+      "tier": 1,
+      "base_value_credits": 390,
+      "manufacturer_faction_id": "faction.transit_authority",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_Pistol9mm.T_Gear_Mag_Pistol9mm",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_1",
+        "common",
+        "faction.transit_authority"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.pistol_45_10",
+      "display_name": "CP-45 .45 ACP 10-Round Magazine",
+      "description": "Reinforced 10-round .45 ACP tactical sidearm magazine with extended bumper pad for the CP-45 pistol.",
+      "slot": "magazine",
+      "caliber": ".45 ACP",
+      "magazine_capacity": 10,
+      "compatible_weapon_classes": [
+        "zero_g_sidearm"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 1,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 7,
+        "magazine_capacity_delta": 0,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.13,
+      "rarity": "common",
+      "tier": 2,
+      "base_value_credits": 480,
+      "manufacturer_faction_id": "faction.hull_security_directorate",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_Pistol45.T_Gear_Mag_Pistol45",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_2",
+        "common",
+        "faction.hull_security_directorate"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.shotgun_8",
+      "display_name": "MCS-12 8-Shell Tube & Carrier",
+      "description": "Extended 8-round 12 Gauge magazine tube and quick-access shell carrier for the MCS-12 Combat Shotgun.",
+      "slot": "magazine",
+      "caliber": "12 Gauge",
+      "magazine_capacity": 8,
+      "compatible_weapon_classes": [
+        "flechette_shotgun"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": 0,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": 0,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": 4.5,
+        "magazine_capacity_delta": 2,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.34,
+      "rarity": "uncommon",
+      "tier": 2,
+      "base_value_credits": 980,
+      "manufacturer_faction_id": "faction.hull_security_directorate",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_Shotgun.T_Gear_Mag_Shotgun",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_2",
+        "uncommon",
+        "faction.hull_security_directorate"
+      ]
+    },
+    {
+      "definition_id": "helios.magazine.lmg_box_100",
+      "display_name": "HMG-556 100-Round Belt Box",
+      "description": "Hard-shell 100-round 5.56x45mm disintegrating-link ammunition cassette for the HMG-556 Light Machine Gun.",
+      "slot": "magazine",
+      "caliber": "5.56x45mm",
+      "magazine_capacity": 100,
+      "compatible_weapon_classes": [
+        "bulkhead_lmg"
+      ],
+      "stat_deltas": {
+        "recoil_vertical_pct": -2,
+        "recoil_horizontal_pct": 0,
+        "ergonomics_delta": -6,
+        "accuracy_moa_delta": 0,
+        "muzzle_velocity_pct": 0,
+        "reload_speed_pct": -3,
+        "magazine_capacity_delta": 40,
+        "zoom_level": 0
+      },
+      "weight_kg": 0.88,
+      "rarity": "rare",
+      "tier": 3,
+      "base_value_credits": 2450,
+      "manufacturer_faction_id": "faction.hull_security_directorate",
+      "icon_asset": "/Game/UI/Equipment/T_Gear_Mag_LMGBox.T_Gear_Mag_LMGBox",
+      "featured": true,
+      "loot_tags": [
+        "attachment",
+        "magazine",
+        "helios_arc",
+        "tier_3",
+        "rare",
+        "faction.hull_security_directorate"
+      ]
+    },
+    {
       "definition_id": "proxima.attachment.optic.sump_forge_reflex_ring_sight_001",
       "display_name": "Sump-Forge Reflex Ring Sight Gen-1 #001",
       "description": "Tier 1 optic module engineered by Sump-Forge for shipboard combat platforms.",

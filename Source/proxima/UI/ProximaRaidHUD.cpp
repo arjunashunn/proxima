@@ -705,6 +705,7 @@ void AProximaRaidHUD::BeginPlay()
 		GEngine->OnTravelFailure().AddUObject(this, &AProximaRaidHUD::HandleFrontendTravelFailure);
 		GEngine->OnNetworkFailure().AddUObject(this, &AProximaRaidHUD::HandleFrontendNetworkFailure);
 	}
+	EnsureBetaBootstrapSync(0.0f);
 }
 
 UProximaThreatWarningComponent* AProximaRaidHUD::GetLocalThreatWarning() const
@@ -1619,6 +1620,10 @@ void AProximaRaidHUD::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	RefreshPrimaryMenuInput();
+	if (IsPrimaryMenuContext())
+	{
+		EnsureBetaBootstrapSync(DeltaSeconds);
+	}
 	RefreshThreatWarningBinding();
 	RefreshInteractionBinding();
 	RefreshWeaponBinding();
@@ -1905,15 +1910,31 @@ void AProximaRaidHUD::DrawTacticalRaidHud(UCanvas& InCanvas, const FProximaRaidH
 			const float BossX = (W - BossW) * 0.5f;
 			DrawRect(FLinearColor(0.038f, 0.016f, 0.018f, 0.94f), BossX, TopCenterY, BossW, BossH);
 			DrawRect(Danger, BossX, TopCenterY, BossW, 3.0f);
-			DrawText(Boss.BossName.ToUpper().Left(36), Primary, BossX + 14.0f, TopCenterY + 7.0f * Scale, MedFont, Scale * 0.66f);
+
+			float BossContentX = BossX + 14.0f;
+			UTexture2D* BossPortrait = FrontendIconRegistry
+				? FrontendIconRegistry->ResolveNpcPortrait(Boss.BossName.IsEmpty() ? TEXT("boss_commander") : (Boss.BossName + TEXT(" boss")))
+				: nullptr;
+			if (IsValid(BossPortrait))
+			{
+				const float PortSz = FMath::Max(32.0f, BossH - 12.0f);
+				const float PortX = BossX + 8.0f;
+				const float PortY = TopCenterY + 7.0f;
+				DrawRect(Danger, PortX - 1.0f, PortY - 1.0f, PortSz + 2.0f, PortSz + 2.0f);
+				DrawTexture(BossPortrait, PortX, PortY, PortSz, PortSz,
+					0.0f, 0.0f, 1.0f, 1.0f, FLinearColor::White, BLEND_Translucent);
+				BossContentX = PortX + PortSz + 10.0f;
+			}
+
+			DrawText(Boss.BossName.ToUpper().Left(36), Primary, BossContentX, TopCenterY + 7.0f * Scale, MedFont, Scale * 0.66f);
 			const FString PhaseText = FProximaRaidHUDStatus::FormatBossPhase(BossRatio);
 			DrawLocalizedHudText(PhaseText, Amber, BossX + BossW - 148.0f * Scale, TopCenterY + 9.0f * Scale, SmallFont, Scale * 0.90f);
 			DrawText(FString::Printf(TEXT("%d / %d"), FMath::RoundToInt(Boss.Health), FMath::RoundToInt(Boss.MaxHealth)),
 				Danger, BossX + BossW - 76.0f * Scale, TopCenterY + 9.0f * Scale, SmallFont, Scale * 0.88f);
 
-			const float BarX = BossX + 14.0f;
+			const float BarX = BossContentX;
 			const float BarY = TopCenterY + 34.0f * Scale;
-			const float BarW = BossW - 28.0f;
+			const float BarW = FMath::Max(40.0f, (BossX + BossW - 14.0f) - BarX);
 			const float BarH = 11.0f * Scale;
 			DrawRect(FLinearColor(0.10f, 0.04f, 0.04f, 1.0f), BarX, BarY, BarW, BarH);
 			DrawRect(BossRatio > 0.33f ? Amber : Danger, BarX, BarY, BarW * BossRatio, BarH);
@@ -2375,9 +2396,13 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 				PanelX + 12.0f, Cy, PanelW - 24.0f, RowH);
 			DrawRect(bSelected ? Amber : FLinearColor(0.16f, 0.28f, 0.34f, 0.9f), PanelX + 12.0f, Cy, 3.0f, RowH);
 
+			const FString DefText = Item.DefinitionId.ToString();
 			UTexture2D* Icon = FrontendIconRegistry
 				? FrontendIconRegistry->ResolveForRaidDefinition(Item.DefinitionId) : nullptr;
-			const FString DefText = Item.DefinitionId.ToString();
+			if (!Icon && FrontendIconRegistry)
+			{
+				Icon = FrontendIconRegistry->ResolveExtendedItemIcon(DefText);
+			}
 			UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, *Font, Icon, DefText, FString(),
 				PanelX + 20.0f, Cy + 5.0f, IconSz);
 

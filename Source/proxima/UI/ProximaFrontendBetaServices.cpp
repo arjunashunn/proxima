@@ -13,7 +13,7 @@ namespace
 	};
 
 	const TCHAR* QuestTierFilterValues[] = {
-		TEXT(""), TEXT("beginning"), TEXT("mid"), TEXT("end")
+		TEXT(""), TEXT("Beginning"), TEXT("Mid%20Game"), TEXT("End%20Game")
 	};
 
 	FString NewIdempotencyKey(const TCHAR* Prefix)
@@ -22,15 +22,59 @@ namespace
 	}
 }
 
+void AProximaRaidHUD::EnsureBetaBootstrapSync(float DeltaSeconds)
+{
+	if (!FProximaBetaApiBridge::IsAvailable())
+	{
+		return;
+	}
+
+	if (!Beta.bBootstrapDispatched)
+	{
+		Beta.bBootstrapDispatched = true;
+		Beta.BootstrapRetryElapsed = 0.0f;
+		RequestBetaWallet();
+		RequestBetaSectors();
+		RequestBetaHideout(true);
+		RequestBetaFactions(true);
+		RequestBetaInsurance();
+		RequestBetaWorldEvents();
+		RequestBetaVoiceSession();
+		return;
+	}
+
+	// Rate-limited retry only if initial startup raced the local game-api listener.
+	if (!Beta.Wallet.bLoaded && !Beta.bWalletRequestInFlight && Beta.BootstrapRetryCount < 3 && DeltaSeconds > 0.0f)
+	{
+		Beta.BootstrapRetryElapsed += DeltaSeconds;
+		if (Beta.BootstrapRetryElapsed >= 4.0f)
+		{
+			Beta.BootstrapRetryElapsed = 0.0f;
+			++Beta.BootstrapRetryCount;
+			RequestBetaWallet();
+			if (Beta.Sectors.IsEmpty()) { RequestBetaSectors(); }
+			if (!Beta.bHideoutLoaded) { RequestBetaHideout(true); }
+			if (!Beta.bFactionsLoaded) { RequestBetaFactions(true); }
+			if (!Beta.Insurance.bLoaded) { RequestBetaInsurance(); }
+		}
+	}
+}
+
 void AProximaRaidHUD::RequestBetaWallet()
 {
+	if (Beta.bWalletRequestInFlight)
+	{
+		return;
+	}
+	Beta.bWalletRequestInFlight = true;
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
-	FProximaBetaApiBridge::SendRequest(TEXT("GET"), TEXT("/v1/economy/wallet"), nullptr,
+	if (!FProximaBetaApiBridge::SendRequest(TEXT("GET"), TEXT("/v1/economy/wallet"), nullptr,
 		FProximaBetaApiCompletion::CreateLambda([WeakHud](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
 			if (!HUD) { return; }
+			HUD->Beta.bWalletRequestInFlight = false;
 			if (Response.bSucceeded)
 			{
 				FProximaBetaWallet Parsed;
@@ -40,7 +84,10 @@ void AProximaRaidHUD::RequestBetaWallet()
 					HUD->FrontendLayout.Reset();
 				}
 			}
-		}), Failure);
+		}), Failure))
+	{
+		Beta.bWalletRequestInFlight = false;
+	}
 }
 
 void AProximaRaidHUD::RequestBetaSectors()
@@ -117,22 +164,38 @@ void AProximaRaidHUD::RequestBetaInsurance()
 void AProximaRaidHUD::ToggleLoadoutInsurance()
 {
 	if (Beta.bBusy) { return; }
+
+	TArray<TSharedPtr<FJsonValue>> InstanceIds;
+	for (const FProximaFrontendSlot& Slot : Frontend.FrontendProfile.Slots)
+	{
+		if (!Slot.InstanceId.IsEmpty())
+		{
+			InstanceIds.Add(MakeShared<FJsonValueString>(Slot.InstanceId));
+		}
+	}
+	if (InstanceIds.IsEmpty() && Frontend.bFrontendDataAvailable)
+	{
+		for (const FProximaFrontendItem& Item : Frontend.FrontendProfile.Stash)
+		{
+			if (!Item.InstanceId.IsEmpty())
+			{
+				InstanceIds.Add(MakeShared<FJsonValueString>(Item.InstanceId));
+				if (InstanceIds.Num() >= 4) { break; }
+			}
+		}
+	}
+	if (InstanceIds.IsEmpty())
+	{
+		Frontend.PrimaryMenuFeedback = TEXT("Load your operator profile & equip loadout items before insuring.");
+		return;
+	}
+
 	const uint64 Gen = ++Beta.RequestGeneration;
 	Beta.bBusy = true;
 	Beta.StatusFeedback = TEXT("Submitting loadout insurance coverage request...");
 	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
-	Payload->SetStringField(TEXT("scope"), TEXT("loadout"));
-	Payload->SetBoolField(TEXT("insured"), !Beta.Insurance.bLoadoutInsured);
+	Payload->SetArrayField(TEXT("instance_ids"), InstanceIds);
 	Payload->SetStringField(TEXT("idempotency_key"), NewIdempotencyKey(TEXT("insure")));
-	TArray<TSharedPtr<FJsonValue>> SlotArray;
-	for (const FProximaFrontendSlot& Slot : Frontend.FrontendProfile.Slots)
-	{
-		TSharedPtr<FJsonObject> Entry = MakeShared<FJsonObject>();
-		Entry->SetStringField(TEXT("slot_id"), Slot.SlotId);
-		Entry->SetStringField(TEXT("instance_id"), Slot.InstanceId);
-		SlotArray.Add(MakeShared<FJsonValueObject>(Entry));
-	}
-	Payload->SetArrayField(TEXT("slots"), SlotArray);
 
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
@@ -264,10 +327,13 @@ void AProximaRaidHUD::ToggleMatchmakingQueue()
 		Payload->SetStringField(TEXT("idempotency_key"), NewIdempotencyKey(TEXT("mmq")));
 	}
 
+	const FString Endpoint = bLeaving && !Beta.Matchmaking.TicketId.IsEmpty()
+		? FString::Printf(TEXT("/v1/matchmaking/tickets/%s"), *Beta.Matchmaking.TicketId)
+		: FString(TEXT("/v1/matchmaking/queue"));
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
 	if (!FProximaBetaApiBridge::SendRequest(bLeaving ? TEXT("DELETE") : TEXT("POST"),
-		TEXT("/v1/matchmaking/queue"), Payload,
+		Endpoint, Payload,
 		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen, bLeaving](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
@@ -304,17 +370,15 @@ void AProximaRaidHUD::ToggleMatchmakingQueue()
 
 void AProximaRaidHUD::RequestBetaTraders()
 {
-	const uint64 Gen = ++Beta.RequestGeneration;
-	Beta.bBusy = true;
+	const uint64 Gen = ++Beta.TradersRequestGeneration;
 	Beta.StatusFeedback = TEXT("Loading live shipboard traders...");
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
-	if (!FProximaBetaApiBridge::SendRequest(TEXT("GET"), TEXT("/v1/economy/traders"), nullptr,
+	if (!FProximaBetaApiBridge::SendRequest(TEXT("GET"), TEXT("/v1/economy/traders?page=1&page_size=100"), nullptr,
 		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
-			if (!HUD || HUD->Beta.RequestGeneration != Gen) { return; }
-			HUD->Beta.bBusy = false;
+			if (!HUD || HUD->Beta.TradersRequestGeneration != Gen) { return; }
 			TArray<FProximaBetaTraderItem> Items;
 			if (Response.bSucceeded && FProximaBetaApiBridge::ParseTraderItems(Response.Body, Items))
 			{
@@ -333,7 +397,6 @@ void AProximaRaidHUD::RequestBetaTraders()
 			HUD->FrontendLayout.Reset();
 		}), Failure))
 	{
-		Beta.bBusy = false;
 		Beta.StatusFeedback = Failure;
 		Frontend.PrimaryMenuFeedback = Failure;
 	}
@@ -437,8 +500,7 @@ void AProximaRaidHUD::SellSelectedStashToTrader()
 
 void AProximaRaidHUD::RequestBetaMarketplace()
 {
-	const uint64 Gen = ++Beta.RequestGeneration;
-	Beta.bBusy = true;
+	const uint64 Gen = ++Beta.MarketRequestGeneration;
 	Beta.StatusFeedback = TEXT("Loading live player marketplace listings...");
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
@@ -446,8 +508,7 @@ void AProximaRaidHUD::RequestBetaMarketplace()
 		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
-			if (!HUD || HUD->Beta.RequestGeneration != Gen) { return; }
-			HUD->Beta.bBusy = false;
+			if (!HUD || HUD->Beta.MarketRequestGeneration != Gen) { return; }
 			TArray<FProximaBetaMarketListing> Listings;
 			if (Response.bSucceeded && FProximaBetaApiBridge::ParseMarketListings(Response.Body, Listings))
 			{
@@ -462,11 +523,13 @@ void AProximaRaidHUD::RequestBetaMarketplace()
 				HUD->Beta.MarketListings.Reset();
 				HUD->Beta.StatusFeedback = FString::Printf(TEXT("Marketplace unavailable: %s"), *Response.ErrorMessage.Left(140));
 			}
-			HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+			if (HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::TradersMarketplace && HUD->Beta.CommerceSubTab == 1)
+			{
+				HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+			}
 			HUD->FrontendLayout.Reset();
 		}), Failure))
 	{
-		Beta.bBusy = false;
 		Beta.StatusFeedback = Failure;
 		Frontend.PrimaryMenuFeedback = Failure;
 	}
@@ -530,7 +593,7 @@ void AProximaRaidHUD::ListSelectedStashOnMarket()
 	Payload->SetStringField(TEXT("instance_id"), StashItem.InstanceId);
 	Payload->SetStringField(TEXT("definition_id"), StashItem.DefinitionId);
 	Payload->SetNumberField(TEXT("quantity"), 1);
-	Payload->SetNumberField(TEXT("price_credits"), 250);
+	Payload->SetNumberField(TEXT("unit_price"), 250);
 	Payload->SetStringField(TEXT("idempotency_key"), NewIdempotencyKey(TEXT("mkt-list")));
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
@@ -595,40 +658,47 @@ void AProximaRaidHUD::CancelSelectedMarketListing()
 	}
 }
 
-void AProximaRaidHUD::RequestBetaHideout()
+void AProximaRaidHUD::RequestBetaHideout(bool bSilent)
 {
-	const uint64 Gen = ++Beta.RequestGeneration;
-	Beta.bBusy = true;
-	Beta.StatusFeedback = TEXT("Loading shipboard hideout stations...");
+	const uint64 Gen = ++Beta.HideoutRequestGeneration;
+	if (!bSilent)
+	{
+		Beta.StatusFeedback = TEXT("Loading shipboard hideout stations...");
+	}
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
 	if (!FProximaBetaApiBridge::SendRequest(TEXT("GET"), TEXT("/v1/hideout/state"), nullptr,
-		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen](const FProximaBetaApiResponse& Response)
+		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen, bSilent](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
-			if (!HUD || HUD->Beta.RequestGeneration != Gen) { return; }
-			HUD->Beta.bBusy = false;
+			if (!HUD || HUD->Beta.HideoutRequestGeneration != Gen) { return; }
 			TArray<FProximaBetaHideoutStation> Stations;
 			if (Response.bSucceeded && FProximaBetaApiBridge::ParseHideoutStations(Response.Body, Stations))
 			{
 				HUD->Beta.HideoutStations = MoveTemp(Stations);
 				HUD->Beta.bHideoutLoaded = true;
 				HUD->Beta.HideoutSelected = FMath::Clamp(HUD->Beta.HideoutSelected, 0, FMath::Max(0, HUD->Beta.HideoutStations.Num() - 1));
-				HUD->Beta.StatusFeedback = FString::Printf(TEXT("Loaded %d hideout stations."), HUD->Beta.HideoutStations.Num());
+				if (!bSilent)
+				{
+					HUD->Beta.StatusFeedback = FString::Printf(TEXT("Loaded %d hideout stations."), HUD->Beta.HideoutStations.Num());
+					HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+				}
 			}
-			else
+			else if (!bSilent)
 			{
 				HUD->Beta.bHideoutLoaded = false;
 				HUD->Beta.HideoutStations.Reset();
 				HUD->Beta.StatusFeedback = FString::Printf(TEXT("Hideout state unavailable: %s"), *Response.ErrorMessage.Left(140));
+				HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
 			}
-			HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
 			HUD->FrontendLayout.Reset();
 		}), Failure))
 	{
-		Beta.bBusy = false;
-		Beta.StatusFeedback = Failure;
-		Frontend.PrimaryMenuFeedback = Failure;
+		if (!bSilent)
+		{
+			Beta.StatusFeedback = Failure;
+			Frontend.PrimaryMenuFeedback = Failure;
+		}
 	}
 }
 
@@ -674,11 +744,10 @@ void AProximaRaidHUD::UpgradeSelectedHideoutStation()
 
 void AProximaRaidHUD::RequestBetaCraftingRecipes()
 {
-	const uint64 Gen = ++Beta.RequestGeneration;
-	Beta.bBusy = true;
+	const uint64 Gen = ++Beta.CraftingRequestGeneration;
 	const int32 StationIdx = FMath::Clamp(Beta.CraftStationFilter, 0, static_cast<int32>(UE_ARRAY_COUNT(CraftStationFilterIds)) - 1);
 	const FString StationQuery = FCString::Strlen(CraftStationFilterIds[StationIdx]) > 0
-		? FString::Printf(TEXT("&station=%s"), CraftStationFilterIds[StationIdx]) : FString();
+		? FString::Printf(TEXT("&station_id=%s"), CraftStationFilterIds[StationIdx]) : FString();
 	const FString Path = FString::Printf(TEXT("/v1/crafting/recipes?page=%d&limit=8%s"),
 		FMath::Max(1, Beta.CraftPage), *StationQuery);
 
@@ -688,8 +757,7 @@ void AProximaRaidHUD::RequestBetaCraftingRecipes()
 		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
-			if (!HUD || HUD->Beta.RequestGeneration != Gen) { return; }
-			HUD->Beta.bBusy = false;
+			if (!HUD || HUD->Beta.CraftingRequestGeneration != Gen) { return; }
 			FProximaBetaCraftingCatalog Parsed;
 			if (Response.bSucceeded && Parsed.Read(Response.Body))
 			{
@@ -703,11 +771,13 @@ void AProximaRaidHUD::RequestBetaCraftingRecipes()
 				HUD->Beta.Crafting = FProximaBetaCraftingCatalog();
 				HUD->Beta.StatusFeedback = FString::Printf(TEXT("Crafting recipes unavailable: %s"), *Response.ErrorMessage.Left(140));
 			}
-			HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+			if (HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting && HUD->Beta.HideoutSubTab == 1)
+			{
+				HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+			}
 			HUD->FrontendLayout.Reset();
 		}), Failure))
 	{
-		Beta.bBusy = false;
 		Beta.StatusFeedback = Failure;
 		Frontend.PrimaryMenuFeedback = Failure;
 	}
@@ -754,45 +824,51 @@ void AProximaRaidHUD::ExecuteSelectedCraftingRecipe()
 	}
 }
 
-void AProximaRaidHUD::RequestBetaFactions()
+void AProximaRaidHUD::RequestBetaFactions(bool bSilent)
 {
-	const uint64 Gen = ++Beta.RequestGeneration;
-	Beta.bBusy = true;
+	const uint64 Gen = ++Beta.FactionsRequestGeneration;
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;
 	if (!FProximaBetaApiBridge::SendRequest(TEXT("GET"), TEXT("/v1/factions/standing"), nullptr,
-		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen](const FProximaBetaApiResponse& Response)
+		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen, bSilent](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
-			if (!HUD || HUD->Beta.RequestGeneration != Gen) { return; }
-			HUD->Beta.bBusy = false;
+			if (!HUD || HUD->Beta.FactionsRequestGeneration != Gen) { return; }
 			TArray<FProximaBetaFactionStanding> Parsed;
 			if (Response.bSucceeded && FProximaBetaApiBridge::ParseFactionStandings(Response.Body, Parsed))
 			{
 				HUD->Beta.Factions = MoveTemp(Parsed);
 				HUD->Beta.bFactionsLoaded = true;
 				HUD->Beta.FactionSelected = FMath::Clamp(HUD->Beta.FactionSelected, 0, FMath::Max(0, HUD->Beta.Factions.Num() - 1));
-				HUD->Beta.StatusFeedback = FString::Printf(TEXT("Loaded standing across %d shipboard factions."), HUD->Beta.Factions.Num());
+				if (!bSilent)
+				{
+					HUD->Beta.StatusFeedback = FString::Printf(TEXT("Loaded standing across %d shipboard factions."), HUD->Beta.Factions.Num());
+					if (HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders && HUD->Beta.FactionsQuestsSubTab == 2)
+					{
+						HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+					}
+				}
 			}
-			else
+			else if (!bSilent)
 			{
 				HUD->Beta.bFactionsLoaded = false;
 				HUD->Beta.Factions.Reset();
 				HUD->Beta.StatusFeedback = FString::Printf(TEXT("Faction standing unavailable: %s"), *Response.ErrorMessage.Left(140));
+				HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
 			}
-			HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
 			HUD->FrontendLayout.Reset();
 		}), Failure))
 	{
-		Beta.bBusy = false;
-		Frontend.PrimaryMenuFeedback = Failure;
+		if (!bSilent)
+		{
+			Frontend.PrimaryMenuFeedback = Failure;
+		}
 	}
 }
 
 void AProximaRaidHUD::RequestBetaQuests()
 {
-	const uint64 Gen = ++Beta.RequestGeneration;
-	Beta.bBusy = true;
+	const uint64 Gen = ++Beta.QuestsRequestGeneration;
 	const int32 TierIdx = FMath::Clamp(Beta.QuestTierFilter, 0, static_cast<int32>(UE_ARRAY_COUNT(QuestTierFilterValues)) - 1);
 	const FString TierQuery = FCString::Strlen(QuestTierFilterValues[TierIdx]) > 0
 		? FString::Printf(TEXT("&tier=%s"), QuestTierFilterValues[TierIdx]) : FString();
@@ -805,8 +881,7 @@ void AProximaRaidHUD::RequestBetaQuests()
 		FProximaBetaApiCompletion::CreateLambda([WeakHud, Gen](const FProximaBetaApiResponse& Response)
 		{
 			AProximaRaidHUD* HUD = WeakHud.Get();
-			if (!HUD || HUD->Beta.RequestGeneration != Gen) { return; }
-			HUD->Beta.bBusy = false;
+			if (!HUD || HUD->Beta.QuestsRequestGeneration != Gen) { return; }
 			FProximaBetaQuestCatalog Parsed;
 			if (Response.bSucceeded && Parsed.Read(Response.Body))
 			{
@@ -820,11 +895,13 @@ void AProximaRaidHUD::RequestBetaQuests()
 				HUD->Beta.Quests = FProximaBetaQuestCatalog();
 				HUD->Beta.StatusFeedback = FString::Printf(TEXT("Quest catalog unavailable: %s"), *Response.ErrorMessage.Left(140));
 			}
-			HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+			if (HUD->Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders && HUD->Beta.FactionsQuestsSubTab == 1)
+			{
+				HUD->Frontend.PrimaryMenuFeedback = HUD->Beta.StatusFeedback;
+			}
 			HUD->FrontendLayout.Reset();
 		}), Failure))
 	{
-		Beta.bBusy = false;
 		Frontend.PrimaryMenuFeedback = Failure;
 	}
 }
@@ -934,7 +1011,8 @@ void AProximaRaidHUD::QuickAddBetaFriend()
 	const uint64 Gen = ++Beta.RequestGeneration;
 	Beta.bBusy = true;
 	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
-	Payload->SetStringField(TEXT("account_id"), TEXT("shipboard-watch-ally"));
+	Payload->SetStringField(TEXT("friend_account_id"), TEXT("shipboard-watch-ally"));
+	Payload->SetStringField(TEXT("display_name"), TEXT("Shipboard Watch Ally"));
 	Payload->SetStringField(TEXT("idempotency_key"), NewIdempotencyKey(TEXT("friend")));
 	const TWeakObjectPtr<AProximaRaidHUD> WeakHud(this);
 	FString Failure;

@@ -22,6 +22,7 @@ struct PROXIMA_API FProximaBetaWallet
 	int32 OperatorLevel = 1;
 	int64 CurrentXp = 0;
 	int64 NextLevelXp = 1000;
+	FString ProgressionTier = TEXT("Beginning");
 	FString CurrencyLabel = TEXT("SHIP SCRIP");
 
 	bool Read(const TSharedPtr<FJsonObject>& Body);
@@ -41,6 +42,7 @@ struct PROXIMA_API FProximaBetaTraderItem
 	int64 SellCredits = 0;
 	int32 Stock = 0;
 	int32 RequiredRank = 0;
+	bool bUnlocked = true;
 };
 
 struct PROXIMA_API FProximaBetaMarketListing
@@ -226,6 +228,7 @@ struct PROXIMA_API FProximaBetaWorldEvent
 class PROXIMA_API FProximaBetaApiBridge
 {
 public:
+	static bool IsAvailable();
 	static bool ResolvePlayerServiceConfig(FString& OutBaseUrl, FString& OutBearerToken, FString& OutFailure);
 
 	static bool SendRequest(
@@ -246,7 +249,17 @@ public:
 struct PROXIMA_API FProximaFrontendBetaState
 {
 	uint64 RequestGeneration = 0;
+	uint64 TradersRequestGeneration = 0;
+	uint64 MarketRequestGeneration = 0;
+	uint64 HideoutRequestGeneration = 0;
+	uint64 CraftingRequestGeneration = 0;
+	uint64 FactionsRequestGeneration = 0;
+	uint64 QuestsRequestGeneration = 0;
 	bool bBusy = false;
+	bool bWalletRequestInFlight = false;
+	bool bBootstrapDispatched = false;
+	int32 BootstrapRetryCount = 0;
+	float BootstrapRetryElapsed = 0.0f;
 	FString StatusFeedback;
 
 	// Wallet & Insurance & Matchmaking
@@ -263,6 +276,7 @@ struct PROXIMA_API FProximaFrontendBetaState
 
 	// Traders & Marketplace
 	int32 CommerceSubTab = 0; // 0=Traders, 1=Marketplace
+	int32 SelectedVendorIndex = 1; // 0=Elara, 1=Marek, 2=Iris, 3=Rook, 4=Tamsin
 	int32 TraderCategoryFilter = 0; // 0=All, 1=Weapons, 2=Ammo, 3=Armor, 4=Medical, 5=Utility, 6=Salvage
 	int32 TraderPage = 0;
 	int32 TraderSelected = 0;

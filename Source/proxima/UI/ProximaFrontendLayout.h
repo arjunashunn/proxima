@@ -6,6 +6,7 @@ class AHUD;
 class UCanvas;
 class UFont;
 class UProximaFrontendIconRegistry;
+class UTexture2D;
 struct FProximaFrontendProfile;
 
 enum class EProximaFrontendHitAction : uint8
@@ -34,6 +35,7 @@ enum class EProximaFrontendHitAction : uint8
 	InsuranceClaim,
 	MatchmakingToggle,
 	CommerceSubTab,
+	TraderVendorSelect,
 	TraderCategory,
 	TraderItem,
 	TraderBuy,
@@ -98,7 +100,8 @@ struct FProximaFrontendLayout
 	bool IsCurrent(int32 Page, int32 Mode) const;
 	static bool ViewportToCanvas(const FVector2D& Mouse, const FVector2D& Viewport,
 		const FVector2D& Origin, const FVector2D& PlayerSize, const FVector2D& Canvas, FVector2D& Out);
-	static void DrawShell(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale, bool bTranslucentOverlay = false);
+	static void DrawShell(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale,
+		bool bTranslucentOverlay = false, UTexture2D* EmblemTexture = nullptr);
 	static void DrawSelectedItem(AHUD& HUD, UCanvas& Canvas, UFont& Font, float Scale,
 		const FProximaFrontendProfile& Profile, const UProximaFrontendIconRegistry* Icons,
 		int32 SelectedSlot, int32 SelectedItem);

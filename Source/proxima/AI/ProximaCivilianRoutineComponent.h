@@ -71,8 +71,11 @@ private:
     bool bReturningToPost = false;
     bool bMovementFailed = false;
 
+    static constexpr double NavRetryDelaySeconds = 3.0;
+
     bool BuildPath(const FVector& Goal);
     bool IsPathStillValid() const;
+    void HoldForNavigationRetry(const UWorld* World);
     void ClearPath();
     void FailMovement();
     void ArriveAtGoal();

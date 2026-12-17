@@ -52,6 +52,7 @@ class _FakeMaterial(_PropObj):
         self.connections: list = []
         self.property_links: list = []
         self.recompiled = 0
+        self.props_at_recompile: dict = {}
 
 
 class _FakeMaterialInstanceConstant(_PropObj):
@@ -263,6 +264,7 @@ def _build_fake_unreal(include_mannequin_parent: bool = True):
 
         @staticmethod
         def recompile_material(mat):
+            mat.props_at_recompile = dict(mat._props)
             mat.recompiled += 1
             return []
 
@@ -410,13 +412,39 @@ class ProductionAssetImporterTests(unittest.TestCase):
         self.assertEqual(report1["summary"]["crew_material_instances"], 3)
         self.assertEqual(report1["summary"]["ui_icons"], 11)
         self.assertEqual(report1["summary"]["audio_waves"], 12)
-        self.assertEqual(report1["summary"]["total_imported"], 142)
+        self.assertEqual(report1["summary"]["helios_ui_textures"], 34)
+        self.assertEqual(report1["summary"]["ui_helios_arc"], 15)
+        self.assertEqual(report1["summary"]["total_imported"], 191)
         self.assertEqual(fake._cvars["Interchange.FeatureFlags.Import.OBJ"], 1)
         self.assertEqual(fake._cvars["Interchange.FeatureFlags.Import.FBX"], 1)
 
-        # Verify 3 new sector PBR materials created in /Game/ShipArt/Materials/
-        for mat_name in ("M_ShipClean", "M_ShipOrganic", "M_ShipGantry"):
-            self.assertIn(f"/Game/ShipArt/Materials/{mat_name}.{mat_name}", fake._assets)
+        # Verify all 15 PBR materials exist and set InstancedStaticMeshes + StaticLighting usage flags before recompile
+        expected_materials = (
+            "M_ShipDeck",
+            "M_ShipHull",
+            "M_ShipMetal",
+            "M_ShipReclamation",
+            "M_ShipSafety",
+            "M_ShipTransit",
+            "M_ShipClean",
+            "M_ShipOrganic",
+            "M_ShipGantry",
+            "M_ShipDoorLeaf",
+            "M_ShipDoorFrame",
+            "M_ShipLootCrate",
+            "M_ShipWeapon",
+            "M_ShipLuminaire",
+            "M_ExtractionBeacon",
+        )
+        self.assertEqual(len(expected_materials), 15)
+        for mat_name in expected_materials:
+            obj_path = f"/Game/ShipArt/Materials/{mat_name}.{mat_name}"
+            self.assertIn(obj_path, fake._assets, mat_name)
+            mat = fake._assets[obj_path]
+            self.assertTrue(mat.get_editor_property("used_with_instanced_static_meshes"), mat_name)
+            self.assertTrue(mat.get_editor_property("used_with_static_lighting"), mat_name)
+            self.assertTrue(mat.props_at_recompile.get("used_with_instanced_static_meshes"), mat_name)
+            self.assertTrue(mat.props_at_recompile.get("used_with_static_lighting"), mat_name)
 
         # Verify door frame has complex-as-simple (non-blocking doorway) and weapon has no collision
         door_frame = fake._assets["/Game/ShipLayouts/Geometry/SM_RaidDoorFrame_300x400.SM_RaidDoorFrame_300x400"]
@@ -495,22 +523,56 @@ class ProductionAssetImporterTests(unittest.TestCase):
         self.assertEqual(style_by_name["SM_Organic_GrowRack"]["material_slots"]["foliage"], "/Game/ShipArt/Materials/M_ShipReclamation")
         self.assertEqual(style_by_name["SM_Organic_GrowLight"]["material_slots"]["diffuser"], "/Game/ShipArt/Materials/M_ShipLuminaire")
 
+        # Verify all 34 Helios Arc UI textures imported into /Game/UI/Frontend/ with UI texture settings
+        self.assertEqual(len(importer.HELIOS_UI_TEXTURE_NAMES), 34)
+        for tex_name in importer.HELIOS_UI_TEXTURE_NAMES:
+            obj_path = f"/Game/UI/Frontend/{tex_name}.{tex_name}"
+            self.assertIn(obj_path, fake._assets, tex_name)
+            tex = fake._assets[obj_path]
+            self.assertTrue(tex.get_editor_property("srgb"), tex_name)
+            self.assertFalse(tex.get_editor_property("compression_no_alpha"), tex_name)
+            self.assertEqual(tex.get_editor_property("lod_group"), "TEXTUREGROUP_UI", tex_name)
+            self.assertEqual(tex.get_editor_property("compression_settings"), "TC_EDITOR_ICON", tex_name)
+            self.assertEqual(tex.get_editor_property("mip_gen_settings"), "TMGS_NO_MIPMAPS", tex_name)
+            self.assertTrue(tex.get_editor_property("never_stream"), tex_name)
+
+        # Verify all 15 Helios Arc UI art textures imported into /Game/UI/HeliosArc/ with clean UI texture settings
+        self.assertEqual(len(importer.HELIOS_UI_ART_NAMES), 15)
+        for ui_name in importer.HELIOS_UI_ART_NAMES:
+            obj_path = f"/Game/UI/HeliosArc/{ui_name}.{ui_name}"
+            self.assertIn(obj_path, fake._assets, ui_name)
+            tex = fake._assets[obj_path]
+            self.assertIsInstance(tex, fake.Texture2D, ui_name)
+            self.assertTrue(tex.get_editor_property("srgb"), ui_name)
+            self.assertFalse(tex.get_editor_property("compression_no_alpha"), ui_name)
+            self.assertEqual(tex.get_editor_property("lod_group"), "TEXTUREGROUP_UI", ui_name)
+            self.assertEqual(tex.get_editor_property("compression_settings"), "TC_DEFAULT", ui_name)
+            self.assertEqual(tex.get_editor_property("mip_gen_settings"), "TMGS_NO_MIPMAPS", ui_name)
+
         # Verify JSON report written to Saved/Logs/asset_import_report.json
         report_file = self.scratch / "Saved" / "Logs" / "asset_import_report.json"
         self.assertTrue(report_file.is_file())
         parsed = json.loads(report_file.read_text(encoding="utf-8"))
-        self.assertEqual(parsed["summary"]["total_imported"], 142)
+        self.assertEqual(parsed["summary"]["total_imported"], 191)
 
         # Second run is 100% idempotent with zero errors
         report2 = importer.run(unreal_module=fake, project_dir_override=self.scratch)
         self.assertEqual(report2["status"], "ok", report2["errors"])
-        self.assertEqual(report2["summary"]["total_imported"], 142)
+        self.assertEqual(report2["summary"]["total_imported"], 191)
 
     def test_crew_material_fallback_when_mannequin_parent_missing(self):
         fake = _build_fake_unreal(include_mannequin_parent=False)
         report = importer.run(unreal_module=fake, project_dir_override=self.scratch)
         self.assertEqual(report["status"], "ok", report["errors"])
-        self.assertIn("/Game/Characters/ShipCrew/M_ShipCrewBase.M_ShipCrewBase", fake._assets)
+        crew_base_path = "/Game/Characters/ShipCrew/M_ShipCrewBase.M_ShipCrewBase"
+        self.assertIn(crew_base_path, fake._assets)
+        crew_base = fake._assets[crew_base_path]
+        self.assertTrue(crew_base.get_editor_property("used_with_instanced_static_meshes"))
+        self.assertTrue(crew_base.get_editor_property("used_with_static_lighting"))
+        self.assertTrue(crew_base.get_editor_property("used_with_skeletal_mesh"))
+        self.assertTrue(crew_base.props_at_recompile.get("used_with_instanced_static_meshes"))
+        self.assertTrue(crew_base.props_at_recompile.get("used_with_static_lighting"))
+        self.assertTrue(crew_base.props_at_recompile.get("used_with_skeletal_mesh"))
         for item in report["assets"]["crew_material_instances"]:
             self.assertEqual(item["parent"], "/Game/Characters/ShipCrew/M_ShipCrewBase")
             self.assertIn("PrimaryColor", item["applied_parameters"])

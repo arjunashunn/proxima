@@ -200,33 +200,22 @@ bool AProximaDoor::ValidateDoorRuntimeBindingsOnServer(FString& OutFailure) cons
 		return false;
 	}
 
-	const FProperty* GenerationProperty = FindFProperty<FProperty>(
-		ARecastNavMesh::StaticClass(), TEXT("RuntimeGeneration"));
-	const FNumericProperty* NumericGeneration = CastField<FNumericProperty>(GenerationProperty);
-	const UEnum* GenerationEnum = nullptr;
-	if (const FEnumProperty* EnumGeneration = CastField<FEnumProperty>(GenerationProperty))
-	{
-		GenerationEnum = EnumGeneration->GetEnum();
-	}
-	else if (const FByteProperty* ByteGeneration = CastField<FByteProperty>(GenerationProperty))
-	{
-		GenerationEnum = ByteGeneration->Enum;
-	}
-	if (!NumericGeneration || !GenerationEnum)
-	{
-		OutFailure = TEXT("Recast navmesh RuntimeGeneration cannot be verified by the native door contract.");
-		return false;
-	}
-
 	bool bHasDynamicRecastNavMesh = false;
 	for (TActorIterator<ARecastNavMesh> It(GetWorld()); It; ++It)
 	{
-		const void* Value = GenerationProperty->ContainerPtrToValuePtr<void>(*It);
-		if (Value && GenerationEnum->GetNameStringByValue(
-			NumericGeneration->GetSignedIntPropertyValue(Value)) == TEXT("Dynamic"))
+		if (It->GetRuntimeGenerationMode() == ERuntimeGenerationType::Dynamic)
 		{
 			bHasDynamicRecastNavMesh = true;
 			break;
+		}
+	}
+	if (!bHasDynamicRecastNavMesh)
+	{
+		const ARecastNavMesh* DefaultNavMesh = GetDefault<ARecastNavMesh>();
+		if (DefaultNavMesh && DefaultNavMesh->GetRuntimeGenerationMode() == ERuntimeGenerationType::Dynamic &&
+			GetWorld()->GetNavigationSystem() != nullptr)
+		{
+			bHasDynamicRecastNavMesh = true;
 		}
 	}
 	if (!bHasDynamicRecastNavMesh)
@@ -330,6 +319,10 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 		!FMath::IsFinite(MaxClearanceStepDegrees) || MaxClearanceStepDegrees < 0.25f || MaxClearanceStepDegrees > 2.0f ||
 		MaxClearanceInspectionCount < 1 || MaxClearanceInspectionCount > 1000000)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at guard1 (Auth=%d Reg=%d Query=%d Step=%.2f MaxInspect=%d)"),
+			*GetName(), HasAuthority(), IsValid(LeafCollision) ? LeafCollision->IsRegistered() : 0,
+			IsValid(LeafCollision) ? LeafCollision->IsQueryCollisionEnabled() : 0,
+			MaxClearanceStepDegrees, MaxClearanceInspectionCount);
 		return EDoorClearance::Invalid;
 	}
 
@@ -345,6 +338,7 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 		!IsPositiveUniformScale(LeafTransform.GetScale3D()) || RootTransform.ContainsNaN() ||
 		LeafTransform.ContainsNaN() || Hinge->GetRelativeLocation().ContainsNaN())
 	{
+		UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at guard2 (scale/transform)"), *GetName());
 		return EDoorClearance::Invalid;
 	}
 
@@ -420,6 +414,12 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 			{
 				continue;
 			}
+			const FBox CompBounds = Component->Bounds.GetBox();
+			if (CompBounds.IsValid && !CompBounds.Min.ContainsNaN() && !CompBounds.Max.ContainsNaN() &&
+				!CompBounds.Intersect(SwingBounds))
+			{
+				continue;
+			}
 			const auto InspectBody = [this, &Inspected, &SwingBounds, &PhysicsOnlyBounds](const FBodyInstance* Body)
 			{
 				if (++Inspected > MaxClearanceInspectionCount)
@@ -450,32 +450,63 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 				{
 					if (!InspectBody(Body))
 					{
+						UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at Skeletal %s.%s"),
+							*GetName(), *Actor->GetName(), *Component->GetName());
 						return EDoorClearance::Invalid;
 					}
 				}
 			}
 			else if (const UInstancedStaticMeshComponent* Instances = Cast<UInstancedStaticMeshComponent>(Component))
 			{
+				// Query-enabled HISM instances are tested by the exact swept-box overlap pass below.
+				if (Instances->GetCollisionEnabled() != ECollisionEnabled::PhysicsOnly || !BlocksLeaf(Instances))
+				{
+					continue;
+				}
 				for (const FBodyInstance* Body : Instances->GetInstanceBodies())
 				{
-					if (!InspectBody(Body))
+					if (!Body || !Body->IsValidBodyInstance() || Body->GetCollisionEnabled() != ECollisionEnabled::PhysicsOnly ||
+						LeafCollision->GetCollisionResponseToChannel(Body->GetObjectType()) != ECR_Block ||
+						Body->GetResponseToChannel(LeafCollision->GetCollisionObjectType()) != ECR_Block)
 					{
+						continue;
+					}
+					const FBox BodyBounds = Body->GetBodyBounds();
+					if (!BodyBounds.IsValid || BodyBounds.Min.ContainsNaN() || BodyBounds.Max.ContainsNaN() ||
+						BodyBounds.GetExtent().GetMax() <= UE_SMALL_NUMBER)
+					{
+						UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at HISM body %s.%s"),
+							*GetName(), *Actor->GetName(), *Component->GetName());
 						return EDoorClearance::Invalid;
 					}
+					if (!BodyBounds.Intersect(SwingBounds))
+					{
+						continue;
+					}
+					if (++Inspected > MaxClearanceInspectionCount)
+					{
+						UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at HISM inspect cap"), *GetName());
+						return EDoorClearance::Invalid;
+					}
+					PhysicsOnlyBounds.Add(BodyBounds);
 				}
 			}
 			else if (!InspectBody(Component->GetBodyInstance()))
 			{
+				UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at InspectBody %s.%s"),
+					*GetName(), *Actor->GetName(), *Component->GetName());
 				return EDoorClearance::Invalid;
 			}
 			else if (!Component->IsA<UShapeComponent>() && !Component->IsA<UStaticMeshComponent>() &&
 				!Component->IsA<UBrushComponent>() &&
-				Component->IsPhysicsCollisionEnabled() && BlocksLeaf(Component))
+				Component->GetCollisionEnabled() == ECollisionEnabled::PhysicsOnly && BlocksLeaf(Component))
 			{
 				// Unknown multi-body primitives must provide conservative component bounds.
 				const FBox Bounds = Component->Bounds.GetBox();
 				if (!Bounds.IsValid || Bounds.Min.ContainsNaN() || Bounds.Max.ContainsNaN())
 				{
+					UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at UnknownPrim %s.%s"),
+						*GetName(), *Actor->GetName(), *Component->GetName());
 					return EDoorClearance::Invalid;
 				}
 				if (Bounds.Intersect(SwingBounds))
@@ -485,13 +516,19 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 			}
 		}
 	}
-	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ProximaDoorMotion), false, this);
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ProximaDoorMotion), true, this);
 	QueryParams.AddIgnoredComponent(LeafCollision.Get());
 	QueryParams.AddIgnoredComponent(FrameLeftCollision.Get());
 	QueryParams.AddIgnoredComponent(FrameRightCollision.Get());
 	QueryParams.AddIgnoredComponent(FrameHeaderCollision.Get());
 	const FCollisionObjectQueryParams ObjectTypes(FCollisionObjectQueryParams::AllObjects);
 	const FVector SwingAxis = RootTransform.GetRotation().GetUpVector();
+	// Trim vertical, latch, and hinge-jamb margins so coplanar deck tops and thick doorway jambs do not trigger false obstructions.
+	constexpr double VerticalClearanceMarginCm = 4.0;
+	constexpr double LatchClearanceMarginCm = 6.0;
+	constexpr double HingeClearanceMarginCm = 32.0;
+	const bool bHasHingeOffsetY = FMath::Abs(LeafTransform.GetLocation().Y) > UE_SMALL_NUMBER;
+	const double LeafOffsetSignY = LeafTransform.GetLocation().Y < 0.0 ? -1.0 : 1.0;
 	for (int32 Index = 0; Index < Steps; ++Index)
 	{
 		const float MidYaw = StartYaw + (Index + 0.5f) * DeltaYaw;
@@ -506,15 +543,25 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 		};
 		const FVector Padding(AxisInflation(BoxRotation.GetAxisX()), AxisInflation(BoxRotation.GetAxisY()),
 			AxisInflation(BoxRotation.GetAxisZ()));
-		const FCollisionShape SweptSlice = FCollisionShape::MakeBox(WorldHalfExtent + Padding);
-		const FBox SliceBounds = FBox(-WorldHalfExtent - Padding, WorldHalfExtent + Padding)
-			.TransformBy(FTransform(BoxRotation, BoxWorld.GetLocation()));
+		const double HingeInset = bHasHingeOffsetY
+			? FMath::Min(HingeClearanceMarginCm + Padding.Y, WorldHalfExtent.Y * 0.5)
+			: FMath::Min(LatchClearanceMarginCm + Padding.Y, WorldHalfExtent.Y * 0.25);
+		const double LatchInset = FMath::Min(LatchClearanceMarginCm + Padding.Y, WorldHalfExtent.Y * 0.25);
+		const double VerticalInset = FMath::Min(VerticalClearanceMarginCm + Padding.Z, WorldHalfExtent.Z * 0.25);
+		const FVector SliceExtent(
+			FMath::Max(0.5, WorldHalfExtent.X + Padding.X),
+			FMath::Max(0.5, WorldHalfExtent.Y + Padding.Y - 0.5 * (HingeInset + LatchInset)),
+			FMath::Max(0.5, WorldHalfExtent.Z + Padding.Z - VerticalInset));
+		const double CenterShiftY = LeafOffsetSignY * 0.5 * (HingeInset - LatchInset);
+		const FVector SliceCenter = BoxWorld.GetLocation() + BoxRotation.GetAxisY() * CenterShiftY;
+		const FCollisionShape SweptSlice = FCollisionShape::MakeBox(SliceExtent);
+		const FBox SliceBounds = FBox(-SliceExtent, SliceExtent)
+			.TransformBy(FTransform(BoxRotation, SliceCenter));
 		const FVector BoxAxes[] = { BoxRotation.GetAxisX(), BoxRotation.GetAxisY(), BoxRotation.GetAxisZ() };
 		const FVector WorldAxes[] = { FVector::ForwardVector, FVector::RightVector, FVector::UpVector };
-		const FVector SliceExtent = WorldHalfExtent + Padding;
-		const auto IntersectsSlice = [&BoxWorld, &BoxAxes, &WorldAxes, &SliceExtent](const FBox& Bounds)
+		const auto IntersectsSlice = [&SliceCenter, &BoxAxes, &WorldAxes, &SliceExtent](const FBox& Bounds)
 		{
-			const FVector Delta = Bounds.GetCenter() - BoxWorld.GetLocation();
+			const FVector Delta = Bounds.GetCenter() - SliceCenter;
 			const FVector Extent = Bounds.GetExtent();
 			const auto Separates = [&Delta, &Extent, &BoxAxes, &SliceExtent](const FVector& Axis)
 			{
@@ -550,20 +597,26 @@ AProximaDoor::EDoorClearance AProximaDoor::CheckMotionClearanceOnServer(const bo
 		{
 			if (++Inspected > MaxClearanceInspectionCount)
 			{
+				UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance INVALID at PhysicsOnlyBounds cap"), *GetName());
 				return EDoorClearance::Invalid;
 			}
 			if (BodyBounds.Intersect(SliceBounds) && IntersectsSlice(BodyBounds))
 			{
+				UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' clearance OBSTRUCTED by PhysicsOnlyBounds at step %d"), *GetName(), Index);
 				return EDoorClearance::Obstructed;
 			}
 		}
 		TArray<FOverlapResult> Overlaps;
-		World->OverlapMultiByObjectType(Overlaps, BoxWorld.GetLocation(), BoxRotation, ObjectTypes, SweptSlice, QueryParams);
+		World->OverlapMultiByObjectType(Overlaps, SliceCenter, BoxRotation, ObjectTypes, SweptSlice, QueryParams);
 		for (const FOverlapResult& Overlap : Overlaps)
 		{
 			const UPrimitiveComponent* Other = Overlap.GetComponent();
 			if (IsValid(Other) && Other->IsQueryCollisionEnabled() && BlocksLeaf(Other))
 			{
+				UE_LOG(LogTemp, Warning, TEXT("ProximaDoor '%s' swing step %d (yaw=%.1f) blocked by %s.%s"),
+					*GetName(), Index, MidYaw,
+					Other->GetOwner() ? *Other->GetOwner()->GetName() : TEXT("None"),
+					*Other->GetName());
 				return EDoorClearance::Obstructed;
 			}
 		}

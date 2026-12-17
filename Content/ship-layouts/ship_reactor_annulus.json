@@ -78,12 +78,12 @@
           {
             "name": "Deck1_WestMezzanine",
             "center": [
-              4800,
+              7200,
               19800,
               425
             ],
             "size": [
-              7200,
+              2400,
               22800,
               50
             ]
@@ -5294,9 +5294,361 @@
           600,
           40
         ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3000,
+          10500,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_01",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3000,
+          11100,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_02",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3000,
+          11700,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_03",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3000,
+          12300,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3300,
+          10500,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_01",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3900,
+          10500,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_02",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          4500,
+          10500,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_03",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          5100,
+          10500,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_04",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          5700,
+          10500,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3300,
+          12300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_01",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3900,
+          12300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_02",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          4500,
+          12300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_03",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          5100,
+          12300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_04",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          5700,
+          12300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_00",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3600,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_01",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3600,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_02",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3600,
+          11700,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3600,
+          12300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
       }
     ],
     "scaffolding": [
+      {
+        "name": "Scaffold_VestibuleSouth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          10800,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleSouth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          10800,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleNorth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          12000,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleNorth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          12000,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
       {
         "name": "Scaffold_NW_D0",
         "deck": 0,
@@ -6303,6 +6655,126 @@
       "mesh_role": "bulkhead"
     },
     {
+      "name": "VestibuleCoverForeSouth",
+      "center": [
+        2600,
+        11000,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverForeNorth",
+      "center": [
+        2650,
+        11800,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverMidSouth",
+      "center": [
+        3900,
+        10950,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverMidNorth",
+      "center": [
+        4200,
+        11850,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverApproachSouth",
+      "center": [
+        4950,
+        10980,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverApproachNorth",
+      "center": [
+        5100,
+        11820,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ApronEntryCoverSouth",
+      "center": [
+        9300,
+        10950,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ApronEntryCoverNorth",
+      "center": [
+        9300,
+        11850,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
       "name": "AtriumCoverWest",
       "center": [
         12600,
@@ -6943,6 +7415,294 @@
       "status": "approved",
       "bindings": [
         {
+          "id": "ReactorAnnulus_VestibuleProp_00",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            2320,
+            10840,
+            0
+          ],
+          "yaw": 135
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_01",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            2560,
+            10580,
+            0
+          ],
+          "yaw": 20
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_02",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            2360,
+            11960,
+            65
+          ],
+          "yaw": 210
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_03",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_MachineBench.SM_Industrial_MachineBench",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_MachineBench.fbx",
+          "position": [
+            2620,
+            12220,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_04",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            2980,
+            10420,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_05",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            3040,
+            12380,
+            55
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_06",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_PressureVessel.SM_Industrial_PressureVessel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_PressureVessel.fbx",
+          "position": [
+            3260,
+            10420,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_07",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            3260,
+            12380,
+            110
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_08",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_EngineModule.fbx",
+          "position": [
+            3580,
+            10660,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_09",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            3620,
+            12140,
+            0
+          ],
+          "yaw": 250
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_10",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            3840,
+            10420,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_11",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            3840,
+            12380,
+            0
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_12",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            4400,
+            10720,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_13",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            4450,
+            12080,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_14",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            4720,
+            10440,
+            65
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_15",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_MachineBench.SM_Industrial_MachineBench",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_MachineBench.fbx",
+          "position": [
+            4720,
+            12360,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_16",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            5250,
+            10680,
+            0
+          ],
+          "yaw": 120
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_17",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            5300,
+            12120,
+            55
+          ],
+          "yaw": 240
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_18",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_PressureVessel.SM_Industrial_PressureVessel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_PressureVessel.fbx",
+          "position": [
+            8040,
+            10820,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_19",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            8040,
+            11980,
+            110
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_20",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_EngineModule.fbx",
+          "position": [
+            8960,
+            10620,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_21",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            8960,
+            12180,
+            0
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_22",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            9680,
+            10740,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReactorAnnulus_VestibuleProp_23",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            9680,
+            12060,
+            0
+          ],
+          "yaw": 270
+        },
+        {
           "id": "ReactorAnnulus_Prop_00",
           "category": "machinery",
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
@@ -6974,7 +7734,7 @@
           "position": [
             11400,
             3000,
-            0
+            110
           ],
           "yaw": 0
         },
@@ -6996,11 +7756,11 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_MachineBench.SM_Industrial_MachineBench",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_MachineBench.fbx",
           "position": [
-            37800,
-            3000,
+            18600,
+            16200,
             0
           ],
-          "yaw": 270
+          "yaw": 90
         },
         {
           "id": "ReactorAnnulus_Prop_07",
@@ -7008,8 +7768,8 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Vent.SM_Industrial_Vent",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Vent.fbx",
           "position": [
-            37800,
-            19800,
+            21000,
+            23400,
             0
           ],
           "yaw": 270
@@ -7020,11 +7780,11 @@
           "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
           "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
           "position": [
-            12600,
             37800,
-            0
+            3000,
+            55
           ],
-          "yaw": 180
+          "yaw": 270
         },
         {
           "id": "ReactorAnnulus_Prop_09",
@@ -7032,11 +7792,11 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_PressureVessel.SM_Industrial_PressureVessel",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_PressureVessel.fbx",
           "position": [
-            28200,
             37800,
+            19800,
             0
           ],
-          "yaw": 180
+          "yaw": 270
         },
         {
           "id": "ReactorAnnulus_Prop_10",
@@ -7044,11 +7804,11 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Conduit.SM_Industrial_Conduit",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Conduit.fbx",
           "position": [
-            3000,
-            19800,
-            450
+            12600,
+            37800,
+            0
           ],
-          "yaw": 90
+          "yaw": 180
         },
         {
           "id": "ReactorAnnulus_Prop_11",
@@ -7056,21 +7816,9 @@
           "asset_path": "/Game/ShipArt/Props/SM_ReclamationVessel.SM_ReclamationVessel",
           "source_path": "content/ship-art/kit/SM_ReclamationVessel.obj",
           "position": [
+            28200,
             37800,
-            22200,
-            450
-          ],
-          "yaw": 270
-        },
-        {
-          "id": "ReactorAnnulus_Prop_12",
-          "category": "machinery",
-          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
-          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_EngineModule.fbx",
-          "position": [
-            19800,
-            30600,
-            450
+            100
           ],
           "yaw": 180
         },
@@ -7080,11 +7828,59 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
           "position": [
-            19800,
-            10200,
+            37800,
+            22200,
             450
           ],
-          "yaw": 0
+          "yaw": 270
+        },
+        {
+          "id": "ReactorAnnulus_Prop_14",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            19800,
+            30600,
+            560
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReactorAnnulus_Sign_VestibuleSouth",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Maintenance.SM_Sign_Maintenance",
+          "source_path": "content/ship-art/kit/SM_Sign_Maintenance.obj",
+          "position": [
+            2840,
+            10800,
+            320
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReactorAnnulus_Sign_VestibuleNorth",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Maintenance_Reverse.SM_Sign_Maintenance_Reverse",
+          "source_path": "content/ship-art/kit/SM_Sign_Maintenance_Reverse.obj",
+          "position": [
+            2840,
+            12000,
+            320
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReactorAnnulus_Sign_EntryDoorFlank",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Maintenance.SM_Sign_Maintenance",
+          "source_path": "content/ship-art/kit/SM_Sign_Maintenance.obj",
+          "position": [
+            8360,
+            11040,
+            330
+          ],
+          "yaw": 180
         },
         {
           "id": "ReactorAnnulus_Sign_WestEntry",
@@ -7409,6 +8205,30 @@
             1760
           ],
           "yaw": 0
+        },
+        {
+          "id": "ReactorAnnulus_Luminaire_Vestibule_00",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Light.SM_Industrial_Light",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Light.fbx",
+          "position": [
+            2400,
+            11400,
+            1760
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReactorAnnulus_Luminaire_Vestibule_01",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Light.SM_Industrial_Light",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Light.fbx",
+          "position": [
+            7800,
+            11400,
+            390
+          ],
+          "yaw": 90
         }
       ],
       "owner_approved": true

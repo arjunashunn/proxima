@@ -76,12 +76,12 @@
           {
             "name": "Deck1_WestMezzanine",
             "center": [
-              3600,
+              4800,
               15000,
               425
             ],
             "size": [
-              4800,
+              2400,
               15600,
               50
             ]
@@ -2112,9 +2112,233 @@
           600,
           40
         ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3000,
+          9300,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_01",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3000,
+          9900,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_02",
+        "deck": 1,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3000,
+          10500,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleCross_03",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3000,
+          11100,
+          450
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurSouth_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3300,
+          9300,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D1_VestibuleSpurNorth_00",
+        "deck": 1,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3300,
+          11100,
+          450
+        ],
+        "yaw": 0,
+        "size": [
+          600,
+          300,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_00",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3600,
+          9300,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_01",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3600,
+          9900,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_02",
+        "deck": 2,
+        "asset": "SM_ShipGantryOpen_600x300",
+        "center": [
+          3600,
+          10500,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          40
+        ]
+      },
+      {
+        "name": "Gantry_D2_VestibuleHighCross_03",
+        "deck": 2,
+        "asset": "SM_ShipGantry_600x300",
+        "center": [
+          3600,
+          11100,
+          900
+        ],
+        "yaw": 90,
+        "size": [
+          300,
+          600,
+          120
+        ]
       }
     ],
     "scaffolding": [
+      {
+        "name": "Scaffold_VestibuleSouth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          9600,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleSouth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          9600,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleNorth_D0",
+        "deck": 0,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          10800,
+          225
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
+      {
+        "name": "Scaffold_VestibuleNorth_D1",
+        "deck": 1,
+        "asset": "SM_ShipScaffolding_300x300x450",
+        "center": [
+          3000,
+          10800,
+          675
+        ],
+        "yaw": 0,
+        "size": [
+          300,
+          300,
+          450
+        ]
+      },
       {
         "name": "Scaffold_NW_D0",
         "deck": 0,
@@ -3025,6 +3249,126 @@
       "mesh_role": "bulkhead"
     },
     {
+      "name": "VestibuleCoverForeSouth",
+      "center": [
+        2600,
+        9800,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverForeNorth",
+      "center": [
+        2650,
+        10600,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverMidSouth",
+      "center": [
+        3900,
+        9750,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverMidNorth",
+      "center": [
+        4200,
+        10650,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverApproachSouth",
+      "center": [
+        4950,
+        9780,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "VestibuleCoverApproachNorth",
+      "center": [
+        5100,
+        10620,
+        100
+      ],
+      "size": [
+        300,
+        50,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ApronEntryCoverSouth",
+      "center": [
+        6900,
+        9750,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
+      "name": "ApronEntryCoverNorth",
+      "center": [
+        6900,
+        10650,
+        100
+      ],
+      "size": [
+        50,
+        300,
+        200
+      ],
+      "deck": 0,
+      "mesh_role": "cover"
+    },
+    {
       "name": "AtriumCoverWest",
       "center": [
         10200,
@@ -3654,6 +3998,294 @@
       "status": "approved",
       "bindings": [
         {
+          "id": "ReclamationPlant_VestibuleProp_00",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            2320,
+            9640,
+            0
+          ],
+          "yaw": 135
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_01",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            2560,
+            9380,
+            0
+          ],
+          "yaw": 20
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_02",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            2360,
+            10760,
+            65
+          ],
+          "yaw": 210
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_03",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_MachineBench.SM_Industrial_MachineBench",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_MachineBench.fbx",
+          "position": [
+            2620,
+            11020,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_04",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            2980,
+            9220,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_05",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            3040,
+            11180,
+            55
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_06",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_PressureVessel.SM_Industrial_PressureVessel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_PressureVessel.fbx",
+          "position": [
+            3260,
+            9220,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_07",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            3260,
+            11180,
+            110
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_08",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_EngineModule.fbx",
+          "position": [
+            3580,
+            9460,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_09",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            3620,
+            10940,
+            0
+          ],
+          "yaw": 250
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_10",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            3840,
+            9220,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_11",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            3840,
+            11180,
+            0
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_12",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            4400,
+            9520,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_13",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            4450,
+            10880,
+            0
+          ],
+          "yaw": 270
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_14",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceCart.SM_ServiceCart",
+          "source_path": "content/ship-art/kit/SM_ServiceCart.obj",
+          "position": [
+            4720,
+            9240,
+            65
+          ],
+          "yaw": 0
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_15",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_MachineBench.SM_Industrial_MachineBench",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_MachineBench.fbx",
+          "position": [
+            4720,
+            11160,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_16",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            5250,
+            9480,
+            0
+          ],
+          "yaw": 120
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_17",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
+          "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
+          "position": [
+            5300,
+            10920,
+            55
+          ],
+          "yaw": 240
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_18",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_PressureVessel.SM_Industrial_PressureVessel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_PressureVessel.fbx",
+          "position": [
+            5640,
+            9620,
+            0
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_19",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            5640,
+            10780,
+            110
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_20",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_EngineModule.fbx",
+          "position": [
+            6560,
+            9420,
+            0
+          ],
+          "yaw": 45
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_21",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_BulkCrate.SM_Industrial_BulkCrate",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_BulkCrate.fbx",
+          "position": [
+            6560,
+            10980,
+            0
+          ],
+          "yaw": 315
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_22",
+          "category": "workstation",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ControlPanel.SM_Industrial_ControlPanel",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ControlPanel.fbx",
+          "position": [
+            7280,
+            9540,
+            0
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReclamationPlant_VestibuleProp_23",
+          "category": "prop",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
+          "position": [
+            7280,
+            10860,
+            0
+          ],
+          "yaw": 270
+        },
+        {
           "id": "ReclamationPlant_Prop_00",
           "category": "machinery",
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
@@ -3685,7 +4317,7 @@
           "position": [
             9000,
             3000,
-            0
+            110
           ],
           "yaw": 0
         },
@@ -3707,11 +4339,11 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_MachineBench.SM_Industrial_MachineBench",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_MachineBench.fbx",
           "position": [
-            24600,
-            3000,
+            12600,
+            11400,
             0
           ],
-          "yaw": 270
+          "yaw": 90
         },
         {
           "id": "ReclamationPlant_Prop_07",
@@ -3719,8 +4351,8 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Vent.SM_Industrial_Vent",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Vent.fbx",
           "position": [
-            24600,
             15000,
+            18600,
             0
           ],
           "yaw": 270
@@ -3731,11 +4363,11 @@
           "asset_path": "/Game/ShipArt/Props/SM_ServiceBench.SM_ServiceBench",
           "source_path": "content/ship-art/kit/SM_ServiceBench.obj",
           "position": [
-            10200,
-            28200,
-            0
+            24600,
+            3000,
+            55
           ],
-          "yaw": 180
+          "yaw": 270
         },
         {
           "id": "ReclamationPlant_Prop_09",
@@ -3743,11 +4375,11 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_PressureVessel.SM_Industrial_PressureVessel",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_PressureVessel.fbx",
           "position": [
-            17400,
-            28200,
+            24600,
+            15000,
             0
           ],
-          "yaw": 180
+          "yaw": 270
         },
         {
           "id": "ReclamationPlant_Prop_10",
@@ -3755,11 +4387,11 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Conduit.SM_Industrial_Conduit",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Conduit.fbx",
           "position": [
-            3000,
-            15000,
-            450
+            10200,
+            28200,
+            0
           ],
-          "yaw": 90
+          "yaw": 180
         },
         {
           "id": "ReclamationPlant_Prop_11",
@@ -3767,21 +4399,9 @@
           "asset_path": "/Game/ShipArt/Props/SM_ReclamationVessel.SM_ReclamationVessel",
           "source_path": "content/ship-art/kit/SM_ReclamationVessel.obj",
           "position": [
-            24600,
             17400,
-            450
-          ],
-          "yaw": 270
-        },
-        {
-          "id": "ReclamationPlant_Prop_12",
-          "category": "machinery",
-          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_EngineModule.SM_Industrial_EngineModule",
-          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_EngineModule.fbx",
-          "position": [
-            13800,
-            22200,
-            450
+            28200,
+            100
           ],
           "yaw": 180
         },
@@ -3791,11 +4411,59 @@
           "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_ToolChest.SM_Industrial_ToolChest",
           "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_ToolChest.fbx",
           "position": [
-            13800,
-            9000,
+            24600,
+            17400,
             450
           ],
-          "yaw": 0
+          "yaw": 270
+        },
+        {
+          "id": "ReclamationPlant_Prop_14",
+          "category": "machinery",
+          "asset_path": "/Game/ShipArt/Props/SM_CoolantManifold.SM_CoolantManifold",
+          "source_path": "content/ship-art/kit/SM_CoolantManifold.obj",
+          "position": [
+            13800,
+            22200,
+            560
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReclamationPlant_Sign_VestibuleSouth",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Reclamation.SM_Sign_Reclamation",
+          "source_path": "content/ship-art/kit/SM_Sign_Reclamation.obj",
+          "position": [
+            2840,
+            9600,
+            320
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReclamationPlant_Sign_VestibuleNorth",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Reclamation_Reverse.SM_Sign_Reclamation_Reverse",
+          "source_path": "content/ship-art/kit/SM_Sign_Reclamation_Reverse.obj",
+          "position": [
+            2840,
+            10800,
+            320
+          ],
+          "yaw": 180
+        },
+        {
+          "id": "ReclamationPlant_Sign_EntryDoorFlank",
+          "category": "signage",
+          "asset_path": "/Game/ShipArt/Props/SM_Sign_Reclamation.SM_Sign_Reclamation",
+          "source_path": "content/ship-art/kit/SM_Sign_Reclamation.obj",
+          "position": [
+            5960,
+            9840,
+            330
+          ],
+          "yaw": 180
         },
         {
           "id": "ReclamationPlant_Sign_WestEntry",
@@ -4120,6 +4788,30 @@
             1310
           ],
           "yaw": 0
+        },
+        {
+          "id": "ReclamationPlant_Luminaire_Vestibule_00",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Light.SM_Industrial_Light",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Light.fbx",
+          "position": [
+            2400,
+            10200,
+            1310
+          ],
+          "yaw": 90
+        },
+        {
+          "id": "ReclamationPlant_Luminaire_Vestibule_01",
+          "category": "luminaire",
+          "asset_path": "/Game/ShipArt/Styles/Industrial/SM_Industrial_Light.SM_Industrial_Light",
+          "source_path": "content/ship-art/environment-studies/industrial/SM_Industrial_Light.fbx",
+          "position": [
+            5400,
+            10200,
+            390
+          ],
+          "yaw": 90
         }
       ],
       "owner_approved": true

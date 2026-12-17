@@ -841,27 +841,27 @@ function buildShipBulkheadSpan() {
 function buildShipDoorwayWall() {
   const m = new VertMesh(
     "SM_ShipDoorwayWall_1200x60x450",
-    "1200x60x450 cm bulkhead with clear 300x400 cm central doorway; X -600..600, Y -30..30, Z 0..450"
+    "1200x60x450 cm bulkhead with clear 336x418 cm rough opening for 300x400 door + frame; X -600..600, Y -30..30, Z 0..450"
   );
 
-  // Left and right solid bulkhead piers (strictly |X| >= 150)
-  for (const [x0, x1] of [[-600, -150], [150, 600]]) {
+  // Left and right solid bulkhead piers (strictly |X| >= 168 to clear the 332 cm door frame & 90-deg leaf swing)
+  for (const [x0, x1] of [[-600, -168], [168, 600]]) {
     m.box(x0, x1, -20, 20, 0, 450, "BulkheadHull");
     for (const sy of [-1, 1]) {
       const face = (d0, d1) => (sy < 0 ? [-d1, -d0] : [d0, d1]);
       m.box(x0, x1, ...face(19.5, 28.0), 0, 24, "DeckPlate");
       m.box(x0, x1, ...face(19.5, 29.0), 112, 132, "StructMetal");
       m.box(x0, x1, ...face(19.5, 27.5), 132, 140, "SafetyTrim");
-      m.box(x0, x1, ...face(19.5, 29.0), 416, 450, "StructMetal");
+      m.box(x0, x1, ...face(19.5, 29.0), 418, 450, "StructMetal");
     }
   }
 
-  // Vertical structural pilasters & heavy doorway jamb columns (strictly |X| >= 150)
+  // Vertical structural pilasters & heavy doorway jamb columns (strictly |X| >= 168)
   const pierPilasters = [
     [-600, -580],
     [-310, -290],
-    [-170, -150], // Left doorway jamb
-    [150, 170],   // Right doorway jamb
+    [-188, -168], // Left doorway rough-opening jamb
+    [168, 188],   // Right doorway rough-opening jamb
     [290, 310],
     [580, 600],
   ];
@@ -871,25 +871,25 @@ function buildShipDoorwayWall() {
 
   // Bay details on left & right piers
   addBulkheadBayDetail(m, -580, -310);
-  addBulkheadBayDetail(m, -290, -170);
-  addBulkheadBayDetail(m, 170, 290);
+  addBulkheadBayDetail(m, -290, -188);
+  addBulkheadBayDetail(m, 188, 290);
   addBulkheadBayDetail(m, 310, 580);
 
-  // Reinforced header lintel above central 300 x 400 doorway (strictly Z >= 400)
-  m.box(-150, 150, -22, 22, 400, 450, "BulkheadHull");
-  // Heavy steel soffit flange at Z = 400..408
-  m.box(-150, 150, -28, 28, 400, 408, "StructMetal");
-  // Safety-amber doorway header clearance band on both faces (Z = 408..416)
+  // Reinforced header lintel above central 336 x 418 rough opening (strictly Z >= 418)
+  m.box(-168, 168, -22, 22, 418, 450, "BulkheadHull");
+  // Heavy steel soffit flange at Z = 418..424
+  m.box(-168, 168, -28, 28, 418, 424, "StructMetal");
+  // Safety-amber doorway header clearance band on both faces (Z = 424..432)
   for (const sy of [-1, 1]) {
     const face = (d0, d1) => (sy < 0 ? [-d1, -d0] : [d0, d1]);
-    m.box(-150, 150, ...face(21.5, 29.0), 408, 416, "SafetyTrim");
-    m.box(-150, 150, ...face(21.5, 29.0), 416, 450, "StructMetal");
+    m.box(-168, 168, ...face(21.5, 29.0), 424, 432, "SafetyTrim");
+    m.box(-168, 168, ...face(21.5, 29.0), 432, 450, "StructMetal");
   }
   // Lintel vertical stiffener brackets on both sides of doorway header
   for (const sx of [-1, 1]) {
-    const x0 = sx < 0 ? -150 : 134;
-    const x1 = sx < 0 ? -134 : 150;
-    m.box(x0, x1, -30, 30, 400, 450, "StructMetal");
+    const x0 = sx < 0 ? -168 : 152;
+    const x1 = sx < 0 ? -152 : 168;
+    m.box(x0, x1, -30, 30, 418, 450, "StructMetal");
   }
 
   m.save();
@@ -1057,7 +1057,7 @@ const EXPECTED_SPECS = {
   SM_ShipDoorwayWall_1200x60x450: {
     min: [-600, -30, 0],
     max: [600, 30, 450],
-    clearVoid: [[-150, -30, 0], [150, 30, 400]],
+    clearVoid: [[-168, -30, 0], [168, 30, 418]],
   },
 };
 

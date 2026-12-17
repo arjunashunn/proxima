@@ -9,6 +9,7 @@
 #include "UI/ProximaFrontendViewModel.h"
 #include "UI/ProximaFrontendLayout.h"
 #include "UI/ProximaFrontendBetaApi.h"
+#include "UI/ProximaFrontendHeliosMap.h"
 #include "UI/ProximaSocialView.h"
 #include "ProximaRaidHUD.generated.h"
 
@@ -25,6 +26,7 @@ class UProximaThreatWarningComponent;
 class UProximaWeaponComponent;
 class UProximaSocialSubsystem;
 class UTexture;
+class UTexture2D;
 
 enum class EProximaShipboardNpcStatus : uint8
 {
@@ -127,6 +129,7 @@ private:
 	friend class FProximaGraphicsMenuInputTest;
 	friend class FProximaPrimaryMenuNavigationTest;
 	friend class FProximaFrontendModeInputTest;
+	friend class FProximaHeliosArcMapMetadataTest;
 
 	UPROPERTY(VisibleAnywhere, Category = "Proxima|Settings")
 	TObjectPtr<UProximaGraphicsSettingsMenu> GraphicsSettingsMenu;
@@ -136,6 +139,12 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Proxima|UI")
 	TObjectPtr<UProximaFrontendIconRegistry> FrontendIconRegistry;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2D>> HeliosHeldTextures;
+	FProximaHeliosTextureCache HeliosTextureCache;
+	int32 LastClickedRaidOptionIndex = INDEX_NONE;
+	double LastClickedRaidOptionTime = 0.0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputComponent> PrimaryMenuInput;
@@ -209,8 +218,10 @@ private:
 	void DrawPauseMenu(UCanvas& InCanvas);
 	void DrawLoadingFallbackBanner(UCanvas& InCanvas);
 	void DrawPrimaryMenu();
+	void DrawHeliosRaidSelectionScreen(UFont& Font, float Scale);
 	void DrawFrontendTopNavBar(UFont& Font, float Scale);
 	void DrawFrontendWalletStrip(UFont& Font, float Scale, float X, float Y, float W);
+	void DrawOperationsBriefingRightPanel(UFont& Font, float Scale, const TCHAR* ContextTitle, const FString& ContextDetail, bool bIsAlert = false, bool bShowSectors = false);
 	void DrawTradersMarketplacePage(UFont& Font, float Scale);
 	void DrawHideoutCraftingPage(UFont& Font, float Scale);
 	void DrawFactionsQuestsSubPage(UFont& Font, float Scale);
@@ -279,6 +290,7 @@ private:
 	void SwitchFrontendHubTab(int32 TabIndex);
 	void CycleFrontendHubTab(int32 Direction);
 	void CycleFrontendSubTab(int32 Direction);
+	void EnsureBetaBootstrapSync(float DeltaSeconds = 0.0f);
 	void RequestBetaWallet();
 	void RequestBetaSectors();
 	void RequestBetaWorldEvents();
@@ -294,11 +306,11 @@ private:
 	void BuySelectedMarketListing();
 	void ListSelectedStashOnMarket();
 	void CancelSelectedMarketListing();
-	void RequestBetaHideout();
+	void RequestBetaHideout(bool bSilent = false);
 	void UpgradeSelectedHideoutStation();
 	void RequestBetaCraftingRecipes();
 	void ExecuteSelectedCraftingRecipe();
-	void RequestBetaFactions();
+	void RequestBetaFactions(bool bSilent = false);
 	void RequestBetaQuests();
 	void AcceptSelectedBetaQuest();
 	void ClaimSelectedBetaQuest();

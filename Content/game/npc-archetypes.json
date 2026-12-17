@@ -1,0 +1,707 @@
+{
+  "schema_version": 1,
+  "catalog_id": "helios_arc.npc_archetypes",
+  "catalog_version": "1.0.0",
+  "setting_scope": "helios_arc_generation_ship",
+  "reference_sheet": "content/ship-art/reference/helios_arc_npc_sheet.png",
+  "portrait_manifest": "content/game/ui/npcs/npc-manifest.json",
+  "faction_count": 6,
+  "archetype_count": 32,
+  "factions": [
+    {
+      "faction_id": "security",
+      "display_name": "Security",
+      "description": "Ship security force. Maintains order, protects critical systems, and restricts access. Well-equipped and disciplined.",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard",
+      "default_hostility": "hostile",
+      "archetype_count": 6,
+      "color_palette_hex": {
+        "primary": "#1C2126",
+        "secondary": "#46515B",
+        "accent": "#D1DBE6"
+      }
+    },
+    {
+      "faction_id": "civilians",
+      "display_name": "Civilians",
+      "description": "Colony residents, specialists, and support staff. Mostly unarmed and non-hostile, but can be scared, cooperative, or opportunistic depending on the situation.",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian.MI_Crew_Civilian",
+      "medsci_material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian_MedSci.MI_Crew_Civilian_MedSci",
+      "default_hostility": "neutral_civilian",
+      "archetype_count": 6,
+      "color_palette_hex": {
+        "primary": "#384757",
+        "secondary": "#C7D6DB",
+        "accent": "#C26B2E"
+      }
+    },
+    {
+      "faction_id": "scavengers",
+      "display_name": "Scavengers",
+      "description": "Opportunists who scavenge the ship for supplies and salvage. Loosely organized, variably equipped, and often hostile.",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Scavenger.MI_Crew_Scavenger",
+      "default_hostility": "hostile",
+      "archetype_count": 6,
+      "color_palette_hex": {
+        "primary": "#474030",
+        "secondary": "#6B5843",
+        "accent": "#DBAD29"
+      }
+    },
+    {
+      "faction_id": "rebels",
+      "display_name": "Rebels",
+      "description": "An organized resistance against the colony's current control. Better trained, coordinated, and equipped than scavengers, with a mix of fighters and support staff.",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Rebel.MI_Crew_Rebel",
+      "default_hostility": "hostile",
+      "archetype_count": 6,
+      "color_palette_hex": {
+        "primary": "#262929",
+        "secondary": "#4A4F4A",
+        "accent": "#D12929"
+      }
+    },
+    {
+      "faction_id": "quadruped_drones",
+      "display_name": "Quadruped Drones",
+      "description": "Autonomous security and utility platforms. Used for patrol, inspection, logistics, and incident response. Can be reprogrammed or hostile.",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Drones.T_NPC_Faction_Drones",
+      "material_instance": "/Game/ShipArt/Materials/M_ShipHull.M_ShipHull",
+      "default_hostility": "programmable_drone",
+      "archetype_count": 3,
+      "color_palette_hex": {
+        "primary": "#CDD4D9",
+        "secondary": "#293036",
+        "accent": "#E0AE24"
+      }
+    },
+    {
+      "faction_id": "elite_units",
+      "display_name": "Elite Units",
+      "description": "Specialized, high-threat forces deployed for critical objectives and containment. Heavily armed, armored, and equipped with advanced systems.",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_EliteBoss.MI_Crew_EliteBoss",
+      "default_hostility": "boss",
+      "archetype_count": 5,
+      "color_palette_hex": {
+        "primary": "#171A1F",
+        "secondary": "#333A42",
+        "accent": "#F58F1F"
+      }
+    }
+  ],
+  "archetypes": [
+    {
+      "archetype_id": "helios.npc.security.patrol",
+      "display_name": "Armed Security",
+      "role": "Patrol",
+      "faction": "security",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Security_Patrol.T_NPC_Security_Patrol",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security",
+      "default_weapon_id": "helios.weapon.ar7c",
+      "color_palette_hex": {
+        "primary": "#1C2126",
+        "secondary": "#545E68",
+        "accent": "#D1DBE6"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.security.operator",
+      "display_name": "Security Operator",
+      "role": "Assault",
+      "faction": "security",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Security_Operator.T_NPC_Security_Operator",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security",
+      "default_weapon_id": "helios.weapon.ar7c",
+      "color_palette_hex": {
+        "primary": "#1A1F24",
+        "secondary": "#434C54",
+        "accent": "#D1DBE6"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.security.riot",
+      "display_name": "Riot Unit",
+      "role": "Crowd Control",
+      "faction": "security",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Security_Riot.T_NPC_Security_Riot",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security",
+      "default_weapon_id": "helios.weapon.kx9",
+      "color_palette_hex": {
+        "primary": "#1C2126",
+        "secondary": "#3D454D",
+        "accent": "#D1DBE6"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.security.officer",
+      "display_name": "Unarmed Security",
+      "role": "Officer",
+      "faction": "security",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Security_Admin.T_NPC_Security_Admin",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security",
+      "default_weapon_id": "helios.weapon.cp9",
+      "color_palette_hex": {
+        "primary": "#1F262E",
+        "secondary": "#4E5B68",
+        "accent": "#D1DBE6"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.security.access_control",
+      "display_name": "Security Staff",
+      "role": "Access Control",
+      "faction": "security",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Security_Admin.T_NPC_Security_Admin",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security",
+      "default_weapon_id": "helios.weapon.cp9",
+      "color_palette_hex": {
+        "primary": "#202730",
+        "secondary": "#525F6B",
+        "accent": "#D1DBE6"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.security.admin",
+      "display_name": "Security Admin",
+      "role": "Station",
+      "faction": "security",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Security_Admin.T_NPC_Security_Admin",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#222A33",
+        "secondary": "#596673",
+        "accent": "#D1DBE6"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.civilian.researcher",
+      "display_name": "Researcher",
+      "role": "Scientist",
+      "faction": "civilians",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian_MedSci.MI_Crew_Civilian_MedSci",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Civilian_Researcher.T_NPC_Civilian_Researcher",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#C7D6DB",
+        "secondary": "#4B636E",
+        "accent": "#2E8F94"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.civilian.maintenance",
+      "display_name": "Maintenance (Iven Daro)",
+      "role": "Technician",
+      "faction": "civilians",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian.MI_Crew_Civilian",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Civilian_Maintenance.T_NPC_Civilian_Maintenance",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#384757",
+        "secondary": "#55606B",
+        "accent": "#C26B2E"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.civilian.resident",
+      "display_name": "Resident",
+      "role": "Civilian",
+      "faction": "civilians",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian.MI_Crew_Civilian",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Civilian_Resident.T_NPC_Civilian_Resident",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#3A4959",
+        "secondary": "#8C959E",
+        "accent": "#C26B2E"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.civilian.elder",
+      "display_name": "Elder",
+      "role": "Non-Combatant",
+      "faction": "civilians",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian.MI_Crew_Civilian",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Civilian_Resident.T_NPC_Civilian_Resident",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#4A545E",
+        "secondary": "#808890",
+        "accent": "#C26B2E"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.civilian.medical",
+      "display_name": "Medical Staff",
+      "role": "Nurse",
+      "faction": "civilians",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian_MedSci.MI_Crew_Civilian_MedSci",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Civilian_Medical.T_NPC_Civilian_Medical",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#C7D6DB",
+        "secondary": "#50787D",
+        "accent": "#2E8F94"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.civilian.service",
+      "display_name": "Service Staff",
+      "role": "Food / Retail",
+      "faction": "civilians",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Civilian.MI_Crew_Civilian",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Civilian_Maintenance.T_NPC_Civilian_Maintenance",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#384757",
+        "secondary": "#6B747D",
+        "accent": "#C26B2E"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.scavenger.raider",
+      "display_name": "Scavenger Raider",
+      "role": "Armed",
+      "faction": "scavengers",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Scavenger.MI_Crew_Scavenger",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Scavenger_Raider.T_NPC_Scavenger_Raider",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers",
+      "default_weapon_id": "helios.weapon.kx9",
+      "color_palette_hex": {
+        "primary": "#474030",
+        "secondary": "#6B5843",
+        "accent": "#DBAD29"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.scavenger.hunter",
+      "display_name": "Scavenger Hunter",
+      "role": "Mid-Range",
+      "faction": "scavengers",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Scavenger.MI_Crew_Scavenger",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Scavenger_Raider.T_NPC_Scavenger_Raider",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers",
+      "default_weapon_id": "helios.weapon.br47",
+      "color_palette_hex": {
+        "primary": "#453E2F",
+        "secondary": "#695A45",
+        "accent": "#DBAD29"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.scavenger.bruiser",
+      "display_name": "Scavenger Bruiser",
+      "role": "Heavy",
+      "faction": "scavengers",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Scavenger.MI_Crew_Scavenger",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Scavenger_Bruiser.T_NPC_Scavenger_Bruiser",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers",
+      "default_weapon_id": "helios.weapon.mcs12",
+      "color_palette_hex": {
+        "primary": "#4D4233",
+        "secondary": "#705942",
+        "accent": "#DBAD29"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.scavenger.looter",
+      "display_name": "Scavenger",
+      "role": "Looting",
+      "faction": "scavengers",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Scavenger.MI_Crew_Scavenger",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Scavenger_Trader.T_NPC_Scavenger_Trader",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers",
+      "default_weapon_id": "helios.weapon.cp9",
+      "color_palette_hex": {
+        "primary": "#474030",
+        "secondary": "#5E5648",
+        "accent": "#DBAD29"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.scavenger.forager",
+      "display_name": "Scavenger",
+      "role": "Forager",
+      "faction": "scavengers",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Scavenger.MI_Crew_Scavenger",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Scavenger_Trader.T_NPC_Scavenger_Trader",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#4A4232",
+        "secondary": "#665B4A",
+        "accent": "#DBAD29"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.scavenger.trader",
+      "display_name": "Scavenger",
+      "role": "Trader",
+      "faction": "scavengers",
+      "hostility": "neutral_civilian",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Scavenger.MI_Crew_Scavenger",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Scavenger_Trader.T_NPC_Scavenger_Trader",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers",
+      "default_weapon_id": "helios.weapon.cp45",
+      "color_palette_hex": {
+        "primary": "#474030",
+        "secondary": "#6E5A42",
+        "accent": "#DBAD29"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.rebel.rifleman",
+      "display_name": "Rebel Rifleman",
+      "role": "Assault",
+      "faction": "rebels",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Rebel.MI_Crew_Rebel",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Rebel_Rifleman.T_NPC_Rebel_Rifleman",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels",
+      "default_weapon_id": "helios.weapon.ar7c",
+      "color_palette_hex": {
+        "primary": "#262929",
+        "secondary": "#4A4F4A",
+        "accent": "#D12929"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.rebel.marksman",
+      "display_name": "Rebel Marksman",
+      "role": "Long-Range",
+      "faction": "rebels",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Rebel.MI_Crew_Rebel",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Rebel_Marksman.T_NPC_Rebel_Marksman",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels",
+      "default_weapon_id": "helios.weapon.dm1_762",
+      "color_palette_hex": {
+        "primary": "#262929",
+        "secondary": "#4D524A",
+        "accent": "#D12929"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.rebel.gunner",
+      "display_name": "Rebel Gunner",
+      "role": "Support",
+      "faction": "rebels",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Rebel.MI_Crew_Rebel",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Rebel_Rifleman.T_NPC_Rebel_Rifleman",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels",
+      "default_weapon_id": "helios.weapon.hmg556",
+      "color_palette_hex": {
+        "primary": "#242727",
+        "secondary": "#464B46",
+        "accent": "#D12929"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.rebel.operative",
+      "display_name": "Rebel Operative",
+      "role": "Coordinator",
+      "faction": "rebels",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Rebel.MI_Crew_Rebel",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Rebel_Operative.T_NPC_Rebel_Operative",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels",
+      "default_weapon_id": "helios.weapon.kx9",
+      "color_palette_hex": {
+        "primary": "#262929",
+        "secondary": "#4F5450",
+        "accent": "#D12929"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.rebel.engineer",
+      "display_name": "Rebel Engineer",
+      "role": "Sabotage",
+      "faction": "rebels",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Rebel.MI_Crew_Rebel",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Rebel_Operative.T_NPC_Rebel_Operative",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels",
+      "default_weapon_id": "helios.weapon.cp45",
+      "color_palette_hex": {
+        "primary": "#262929",
+        "secondary": "#545249",
+        "accent": "#D12929"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.rebel.medic",
+      "display_name": "Rebel Medic",
+      "role": "Field Care",
+      "faction": "rebels",
+      "hostility": "hostile",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_Rebel.MI_Crew_Rebel",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Rebel_Operative.T_NPC_Rebel_Operative",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels",
+      "default_weapon_id": "helios.weapon.cp9",
+      "color_palette_hex": {
+        "primary": "#262929",
+        "secondary": "#525754",
+        "accent": "#D12929"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.drone.qd1_watcher",
+      "display_name": "QD-1 \"Watcher\"",
+      "role": "Patrol / Surveillance",
+      "faction": "quadruped_drones",
+      "hostility": "programmable_drone",
+      "skeletal_mesh": null,
+      "static_mesh": "/Game/ShipArt/Drones/SM_Drone_QD1_Watcher.SM_Drone_QD1_Watcher",
+      "animation_class": null,
+      "material_instance": "/Game/ShipArt/Materials/M_ShipClean.M_ShipClean",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Drone_QD1_Watcher.T_NPC_Drone_QD1_Watcher",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Drones.T_NPC_Faction_Drones",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#CDD4D9",
+        "secondary": "#242A30",
+        "accent": "#1AB8E0"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.drone.qd2_warden",
+      "display_name": "QD-2 \"Warden\"",
+      "role": "Security / Combat",
+      "faction": "quadruped_drones",
+      "hostility": "programmable_drone",
+      "skeletal_mesh": null,
+      "static_mesh": "/Game/ShipArt/Drones/SM_Drone_QD2_Warden.SM_Drone_QD2_Warden",
+      "animation_class": null,
+      "material_instance": "/Game/ShipArt/Materials/M_ShipHull.M_ShipHull",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Drone_QD2_Warden.T_NPC_Drone_QD2_Warden",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Drones.T_NPC_Faction_Drones",
+      "default_weapon_id": "helios.weapon.br47",
+      "color_palette_hex": {
+        "primary": "#293036",
+        "secondary": "#1A1E22",
+        "accent": "#F58F1F"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.drone.qd3_carrier",
+      "display_name": "QD-3 \"Carrier\"",
+      "role": "Logistics / Utility",
+      "faction": "quadruped_drones",
+      "hostility": "programmable_drone",
+      "skeletal_mesh": null,
+      "static_mesh": "/Game/ShipArt/Drones/SM_Drone_QD3_Carrier.SM_Drone_QD3_Carrier",
+      "animation_class": null,
+      "material_instance": "/Game/ShipArt/Materials/M_ShipSafety.M_ShipSafety",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Drone_QD3_Carrier.T_NPC_Drone_QD3_Carrier",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Drones.T_NPC_Faction_Drones",
+      "default_weapon_id": null,
+      "color_palette_hex": {
+        "primary": "#E0AE24",
+        "secondary": "#32383D",
+        "accent": "#F5A623"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.elite.operator",
+      "display_name": "Elite Operator",
+      "role": "Assault",
+      "faction": "elite_units",
+      "hostility": "boss",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_EliteBoss.MI_Crew_EliteBoss",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Elite_Vanguard.T_NPC_Elite_Vanguard",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite",
+      "default_weapon_id": "helios.weapon.ar7c",
+      "color_palette_hex": {
+        "primary": "#171A1F",
+        "secondary": "#333A42",
+        "accent": "#F58F1F"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.elite.breacher",
+      "display_name": "Elite Breacher",
+      "role": "CQB / Entry",
+      "faction": "elite_units",
+      "hostility": "boss",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_EliteBoss.MI_Crew_EliteBoss",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Elite_Vanguard.T_NPC_Elite_Vanguard",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite",
+      "default_weapon_id": "helios.weapon.mcs12",
+      "color_palette_hex": {
+        "primary": "#171A1F",
+        "secondary": "#353C45",
+        "accent": "#F58F1F"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.elite.vanguard",
+      "display_name": "Elite Vanguard",
+      "role": "Heavy / Suppression",
+      "faction": "elite_units",
+      "hostility": "boss",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_EliteBoss.MI_Crew_EliteBoss",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Elite_Vanguard.T_NPC_Elite_Vanguard",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite",
+      "default_weapon_id": "helios.weapon.hmg556",
+      "color_palette_hex": {
+        "primary": "#171A1F",
+        "secondary": "#384048",
+        "accent": "#F58F1F"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.elite.infiltrator",
+      "display_name": "Elite Infiltrator",
+      "role": "Stealth",
+      "faction": "elite_units",
+      "hostility": "boss",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_EliteBoss.MI_Crew_EliteBoss",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Elite_Infiltrator.T_NPC_Elite_Infiltrator",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite",
+      "default_weapon_id": "helios.weapon.lr9s",
+      "color_palette_hex": {
+        "primary": "#171A1F",
+        "secondary": "#3A3C38",
+        "accent": "#F58F1F"
+      }
+    },
+    {
+      "archetype_id": "helios.npc.elite.commander",
+      "display_name": "Elite Commander",
+      "role": "Leader",
+      "faction": "elite_units",
+      "hostility": "boss",
+      "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+      "static_mesh": null,
+      "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
+      "material_instance": "/Game/Characters/ShipCrew/MI_Crew_EliteBoss.MI_Crew_EliteBoss",
+      "portrait_texture": "/Game/UI/NPCs/T_NPC_Elite_Commander.T_NPC_Elite_Commander",
+      "faction_card_texture": "/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite",
+      "default_weapon_id": "helios.weapon.ar7c",
+      "color_palette_hex": {
+        "primary": "#171A1F",
+        "secondary": "#B85A1E",
+        "accent": "#F58F1F"
+      }
+    }
+  ]
+}

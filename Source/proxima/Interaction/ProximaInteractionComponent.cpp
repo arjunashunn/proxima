@@ -350,7 +350,7 @@ void UProximaInteractionComponent::RefreshLocalInteractionTarget()
 		SetAutomaticTarget(nullptr);
 		if (!bReportedMissingRange)
 		{
-			UE_LOG(LogProximaInteraction, Warning, TEXT("%s requires a positive finite interaction range for local targeting."), *GetNameSafe(GetOwner()));
+			UE_LOG(LogProximaInteraction, Verbose, TEXT("%s requires a positive finite interaction range for local targeting."), *GetNameSafe(GetOwner()));
 			bReportedMissingRange = true;
 		}
 		return;
