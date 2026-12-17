@@ -21,10 +21,11 @@ namespace
 		}
 		Light->SetLightColor(Color);
 		Light->SetIntensity(Intensity);
-		Light->SetAttenuationRadius(750.0f);
-		Light->SetSourceRadius(32.0f);
+		Light->SetAttenuationRadius(900.0f);
+		Light->SetSourceRadius(36.0f);
 		Light->SetCastShadows(false);
-		Light->bUseInverseSquaredFalloff = true;
+		Light->bUseInverseSquaredFalloff = false;
+		Light->SetLightFalloffExponent(1.6f);
 		Light->LightingChannels.bChannel0 = false;
 		Light->LightingChannels.bChannel1 = false;
 		Light->LightingChannels.bChannel2 = true;
@@ -65,15 +66,15 @@ AProximaFrontendCharacterPreview::AProximaFrontendCharacterPreview()
 	// 3-point hard-sci-fi studio lighting isolated to Lighting Channel 2.
 	KeyLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StudioKeyLight"));
 	KeyLight->SetupAttachment(StudioRoot);
-	ConfigureStudioLight(KeyLight, FLinearColor(1.0f, 0.89f, 0.76f, 1.0f), 5500.0f, FVector(210.0f, 155.0f, 175.0f));
+	ConfigureStudioLight(KeyLight, FLinearColor(1.0f, 0.93f, 0.85f, 1.0f), 16.0f, FVector(210.0f, 155.0f, 175.0f));
 
 	RimLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StudioRimLight"));
 	RimLight->SetupAttachment(StudioRoot);
-	ConfigureStudioLight(RimLight, FLinearColor(0.32f, 0.78f, 1.0f, 1.0f), 7200.0f, FVector(-185.0f, -150.0f, 165.0f));
+	ConfigureStudioLight(RimLight, FLinearColor(0.38f, 0.82f, 1.0f, 1.0f), 14.0f, FVector(-185.0f, -150.0f, 165.0f));
 
 	FillLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StudioFillLight"));
 	FillLight->SetupAttachment(StudioRoot);
-	ConfigureStudioLight(FillLight, FLinearColor(0.46f, 0.62f, 0.74f, 1.0f), 1900.0f, FVector(160.0f, -185.0f, 95.0f));
+	ConfigureStudioLight(FillLight, FLinearColor(0.62f, 0.74f, 0.86f, 1.0f), 8.5f, FVector(160.0f, -185.0f, 95.0f));
 }
 
 bool AProximaFrontendCharacterPreview::SetAppearance(USkeletalMesh* Mesh,
@@ -104,7 +105,7 @@ bool AProximaFrontendCharacterPreview::SetAppearance(USkeletalMesh* Mesh,
 	{
 		RenderTarget = NewObject<UTextureRenderTarget2D>(this);
 		RenderTarget->RenderTargetFormat = RTF_RGBA8;
-		RenderTarget->ClearColor = FLinearColor(0.016f, 0.025f, 0.032f, 1.0f);
+		RenderTarget->ClearColor = FLinearColor(0.026f, 0.042f, 0.056f, 1.0f);
 		RenderTarget->InitAutoFormat(512, 768);
 		RenderTarget->UpdateResourceImmediate(true);
 	}

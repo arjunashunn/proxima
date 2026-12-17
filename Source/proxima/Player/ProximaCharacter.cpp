@@ -84,14 +84,14 @@ AProximaCharacter::AProximaCharacter(const FObjectInitializer& ObjectInitializer
 
 	HandlampLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HandlampLight"));
 	HandlampLight->SetupAttachment(FirstPersonCamera);
-	HandlampLight->SetRelativeLocation(FVector(12.0f, -10.0f, -6.0f));
+	HandlampLight->SetRelativeLocation(FVector(105.0f, 14.0f, -12.0f));
 	HandlampLight->SetIntensityUnits(ELightUnits::Lumens);
-	HandlampLight->SetIntensity(18000.0f);
-	HandlampLight->SetAttenuationRadius(3500.0f);
-	HandlampLight->SetInnerConeAngle(16.0f);
-	HandlampLight->SetOuterConeAngle(36.0f);
+	HandlampLight->SetIntensity(6500.0f);
+	HandlampLight->SetAttenuationRadius(2800.0f);
+	HandlampLight->SetInnerConeAngle(14.0f);
+	HandlampLight->SetOuterConeAngle(30.0f);
 	HandlampLight->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
-	HandlampLight->SetVolumetricScatteringIntensity(1.5f);
+	HandlampLight->SetVolumetricScatteringIntensity(0.8f);
 	HandlampLight->SetCastShadows(true);
 	HandlampLight->SetVisibility(false);
 
@@ -1104,6 +1104,13 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 		BoundPlayerInputComponent = PlayerInputComponent;
 		BoundInputConfig.Reset();
 		bBoundNativeInput = true;
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			if (PC->IsLocalController() && !PC->bShowMouseCursor && GetWorld() && GetWorld()->GetGameViewport())
+			{
+				PC->SetInputMode(FInputModeGameOnly());
+			}
+		}
 		return;
 	}
 

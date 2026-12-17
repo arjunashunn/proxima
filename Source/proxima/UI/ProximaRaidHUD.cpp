@@ -906,9 +906,10 @@ FString FProximaRaidHUDStatus::WeaponActionText(FName Result)
 	if (Result == TEXT("ReloadCancelled")) return TEXT("Last weapon action: reload cancelled");
 	if (Result == TEXT("ReloadResolutionPending")) return TEXT("Last reload action: unresolved; no outcome confirmed.");
 	if (Result == TEXT("Empty")) return TEXT("Last weapon action: empty");
+	if (Result == TEXT("MagazineFull")) return TEXT("Last weapon action: magazine full");
 	if (Result == TEXT("Cadence")) return TEXT("Last weapon action: not ready");
 	if (Result == TEXT("Reloading")) return TEXT("Last weapon action: reloading");
-	if (Result == TEXT("NoReserve")) return TEXT("Last weapon action: no reserve ammunition");
+	if (Result == TEXT("NoReserve") || Result == TEXT("NoReserveAmmo")) return TEXT("Last weapon action: no reserve ammunition");
 	if (Result == TEXT("DurableAmmoUnavailable"))
 	{
 		return TEXT("Weapon unavailable: persistent ammunition authority is unavailable.");
@@ -1510,6 +1511,10 @@ void AProximaRaidHUD::ClosePauseMenu()
 	if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController() && !IsPrimaryMenuContext())
 	{
 		PlayerOwner->bShowMouseCursor = bPausePreviousMouseCursor;
+		if (!bPausePreviousMouseCursor && GetWorld() && GetWorld()->GetGameViewport())
+		{
+			PlayerOwner->SetInputMode(FInputModeGameOnly());
+		}
 	}
 	if (GraphicsSettingsMenu)
 	{

@@ -278,6 +278,10 @@ void AProximaRaidHUD::RemovePrimaryMenuInput()
 	{
 		Controller->PopInputComponent(PrimaryMenuInput);
 		Controller->bShowMouseCursor = bFrontendPreviousMouseCursor;
+		if (!bFrontendPreviousMouseCursor && Controller->IsLocalController() && GetWorld() && GetWorld()->GetGameViewport())
+		{
+			Controller->SetInputMode(FInputModeGameOnly());
+		}
 	}
 	if (IsValid(PrimaryMenuInput))
 	{
