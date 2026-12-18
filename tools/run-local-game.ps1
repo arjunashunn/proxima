@@ -327,7 +327,8 @@ $environmentNames = @(
     "PROXIMA_LOCAL_ACCOUNT_ID",
     "PROXIMA_LOCAL_CHARACTER_ID",
     "PROXIMA_LOCAL_RAID_CONFIG_PATH",
-    "PROXIMA_LOCAL_STATE_DIRECTORY"
+    "PROXIMA_LOCAL_STATE_DIRECTORY",
+    "PROXIMA_LOG_HTTP_ERRORS"
 )
 $previousEnvironment = @{}
 foreach ($name in $environmentNames) {
@@ -373,6 +374,29 @@ try {
     $env:PROXIMA_LOCAL_CHARACTER_ID = $identity.character_id
     $env:PROXIMA_LOCAL_RAID_CONFIG_PATH = $raidConfig
     $env:PROXIMA_LOCAL_STATE_DIRECTORY = $stateDirectory
+    $env:PROXIMA_LOG_HTTP_ERRORS = "1"
+
+    function Write-ServiceDiagnosticLog([string] $Message) {
+        try {
+            $stream = [IO.File]::Open(
+                $serviceLog,
+                [IO.FileMode]::Append,
+                [IO.FileAccess]::Write,
+                [IO.FileShare]::ReadWrite)
+            try {
+                $writer = [IO.StreamWriter]::new($stream, [Text.Encoding]::UTF8)
+                try {
+                    $writer.WriteLine("[$([DateTime]::UtcNow.ToString('o'))] [launcher] $Message")
+                } finally {
+                    $writer.Dispose()
+                }
+            } finally {
+                $stream.Dispose()
+            }
+        } catch {
+            # Best-effort diagnostic logging must never block local launch.
+        }
+    }
 
     $epoch = Invoke-LocalLeaseIssuer "issue"
     [long] $epochNumber = 0
@@ -389,6 +413,7 @@ try {
     $ready = $false
     for ($attempt = 0; $attempt -lt 40; $attempt++) {
         if ($serviceProcess.HasExited) {
+            Write-ServiceDiagnosticLog "Local service exited before readiness (exit=$($serviceProcess.ExitCode)) url=$($env:PROXIMA_SERVICE_BASE_URL) port=$servicePort"
             Stop-WithError "Local service exited before readiness; inspect $serviceErrorLog."
         }
         try {
@@ -398,10 +423,18 @@ try {
                 break
             }
         } catch {
+            $statusCode = $null
+            if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
+                $statusCode = [int]$_.Exception.Response.StatusCode
+            }
+            if ($statusCode -and $statusCode -ge 400) {
+                Write-ServiceDiagnosticLog "Readiness probe HTTP $statusCode url=$($env:PROXIMA_SERVICE_BASE_URL)/v1/health/ready port=$servicePort"
+            }
             Start-Sleep -Milliseconds 250
         }
     }
     if (-not $ready) {
+        Write-ServiceDiagnosticLog "Local API failed readiness timeout url=$($env:PROXIMA_SERVICE_BASE_URL) port=$servicePort"
         Stop-WithError "Local API did not become ready; inspect $serviceErrorLog."
     }
     $connectionCommand = Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue
@@ -413,6 +446,7 @@ try {
     if (-not $listener -or $listener.OwningProcess -ne $serviceProcess.Id) {
         Stop-WithError "Local API listener ownership did not match the launched companion process."
     }
+    Write-ServiceDiagnosticLog "Local service ready url=$($env:PROXIMA_SERVICE_BASE_URL) port=$servicePort pid=$($serviceProcess.Id) epoch=$epoch db=$databasePath"
 
     $gameProcess = $localSession.Job.Start(
         $executable, [string[]]@("-ProximaLocalRaid"),

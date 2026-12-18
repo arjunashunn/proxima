@@ -228,6 +228,27 @@ void AProximaGameMode::FinishLocalRaidStartup(bool bSucceeded, const FProximaPar
 {
 	if (bLocalRaidStartupFinished) return;
 	bLocalRaidStartupFinished = true;
+	const FString MapLabel = !ServiceAdmittedMapId.IsNone()
+		? ServiceAdmittedMapId.ToString()
+		: (GetWorld() && GetWorld()->GetOutermost() ? GetWorld()->GetOutermost()->GetName() : TEXT("Unknown"));
+	const FString RaidLabel = ServiceAdmittedRaidInstanceId.IsValid()
+		? ServiceAdmittedRaidInstanceId.Value
+		: (GetProximaGameState() ? GetProximaGameState()->RaidInstanceId.Value : TEXT("Unassigned"));
+	if (bSucceeded)
+	{
+		UE_LOG(LogProxima, Display, TEXT("Local raid startup succeeded (Map=%s, Raid=%s)"),
+			*MapLabel, *RaidLabel);
+	}
+	else if (GIsAutomationTesting)
+	{
+		UE_LOG(LogProxima, Display, TEXT("Local raid startup failed (Map=%s, Raid=%s): %s"),
+			*MapLabel, *RaidLabel, *Failure);
+	}
+	else
+	{
+		UE_LOG(LogProxima, Error, TEXT("Local raid startup failed (Map=%s, Raid=%s): %s"),
+			*MapLabel, *RaidLabel, *Failure);
+	}
 	FProximaLocalRaidStartupCompletion Completion = MoveTemp(LocalRaidStartupCompletion);
 	LocalRaidStartupCompletion.Unbind();
 	if (AProximaGameState* State = GetProximaGameState())

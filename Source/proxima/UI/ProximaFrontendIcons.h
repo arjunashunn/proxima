@@ -51,9 +51,13 @@ public:
 	FString GetPrimaryAssetPath(const FString& DefinitionId) const;
 
 	// Draws the resolved item icon texture, or a crisp hard-sci-fi category badge if the texture is unavailable.
+	// Preserves the texture's natural aspect ratio (centered letterboxed/pillarboxed, never squished).
 	static void DrawItemIconOrBadge(AHUD& HUD, UFont& Font, UTexture2D* Icon,
 		const FString& DefinitionId, const FString& CategoryHint,
 		float X, float Y, float Size);
+	static void DrawItemIconOrBadgeRect(AHUD& HUD, UFont& Font, UTexture2D* Icon,
+		const FString& DefinitionId, const FString& CategoryHint,
+		float X, float Y, float Width, float Height);
 
 	static FString FriendlyShipboardDisplayName(FName DefinitionId);
 	static FString FriendlyShipboardCategory(const FString& DefinitionId, const FString& CategoryHint = FString());
@@ -65,7 +69,8 @@ private:
 	void RegisterApprovedIcon(const FString& DefinitionId, const FString& IconKey, const FString& ManifestVersion,
 		UTexture2D* Texture);
 	void RegisterApprovedAllowlistAsset(const FString& DefinitionId, const FString& IconKey,
-		const FString& ItemToken, const FString& PascalName);
+		const FString& ItemToken, const FString& PascalName,
+		const TArray<FString>& PreferredArtSheetPaths = TArray<FString>());
 	UTexture2D* ResolveEntryTexture(const FProximaApprovedIconEntry& Entry) const;
 	UTexture2D* LoadAndCacheExtendedTexture(const TArray<FString>& CandidateObjectPaths) const;
 

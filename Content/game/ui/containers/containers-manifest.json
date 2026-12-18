@@ -18,14 +18,15 @@
       "source_file": "content/game/ui/containers/T_Container_LargeStorageCrate.png",
       "source_rect": {
         "x": 14,
-        "y": 98,
+        "y": 96,
         "w": 392,
-        "h": 140
+        "h": 143
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.small_storage_crate",
@@ -37,14 +38,15 @@
       "source_file": "content/game/ui/containers/T_Container_SmallStorageCrate.png",
       "source_rect": {
         "x": 426,
-        "y": 109,
+        "y": 112,
         "w": 306,
-        "h": 129
+        "h": 126
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.weapon_crate",
@@ -56,14 +58,15 @@
       "source_file": "content/game/ui/containers/T_Container_WeaponCrate.png",
       "source_rect": {
         "x": 748,
-        "y": 110,
-        "w": 396,
-        "h": 128
+        "y": 111,
+        "w": 398,
+        "h": 127
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.foot_locker",
@@ -75,14 +78,15 @@
       "source_file": "content/game/ui/containers/T_Container_FootLocker.png",
       "source_rect": {
         "x": 1158,
-        "y": 110,
+        "y": 112,
         "w": 364,
-        "h": 128
+        "h": 126
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.locker_single",
@@ -101,7 +105,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.locker_multi",
@@ -115,12 +120,13 @@
         "x": 302,
         "y": 306,
         "w": 302,
-        "h": 156
+        "h": 158
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.cabinet_metal",
@@ -139,7 +145,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.cabinet_glass",
@@ -158,7 +165,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.hutch_shelf_unit",
@@ -170,14 +178,15 @@
       "source_file": "content/game/ui/containers/T_Container_HutchShelfUnit.png",
       "source_rect": {
         "x": 1222,
-        "y": 302,
+        "y": 303,
         "w": 294,
-        "h": 160
+        "h": 159
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.cardboard_box_small",
@@ -196,7 +205,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.cardboard_box_large",
@@ -210,12 +220,13 @@
         "x": 320,
         "y": 524,
         "w": 286,
-        "h": 105
+        "h": 106
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.plastic_bin_tote",
@@ -234,7 +245,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.utility_container",
@@ -253,7 +265,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.cooler_insulated",
@@ -272,7 +285,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.smugglers_cache",
@@ -284,14 +298,15 @@
       "source_file": "content/game/ui/containers/T_Container_SmugglersCache.png",
       "source_rect": {
         "x": 26,
-        "y": 695,
+        "y": 691,
         "w": 350,
-        "h": 110
+        "h": 113
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.secure_container",
@@ -303,14 +318,15 @@
       "source_file": "content/game/ui/containers/T_Container_SecureContainer.png",
       "source_rect": {
         "x": 406,
-        "y": 694,
+        "y": 688,
         "w": 362,
-        "h": 111
+        "h": 116
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.safe",
@@ -322,14 +338,15 @@
       "source_file": "content/game/ui/containers/T_Container_Safe.png",
       "source_rect": {
         "x": 804,
-        "y": 694,
+        "y": 684,
         "w": 324,
-        "h": 111
+        "h": 122
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.security_case_biometric",
@@ -341,14 +358,15 @@
       "source_file": "content/game/ui/containers/T_Container_SecurityCaseBiometric.png",
       "source_rect": {
         "x": 1168,
-        "y": 694,
+        "y": 688,
         "w": 350,
-        "h": 111
+        "h": 116
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.computer_terminal",
@@ -360,14 +378,15 @@
       "source_file": "content/game/ui/containers/T_Container_ComputerTerminal.png",
       "source_rect": {
         "x": 18,
-        "y": 866,
-        "w": 315,
-        "h": 128
+        "y": 864,
+        "w": 317,
+        "h": 131
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.laptop",
@@ -386,7 +405,8 @@
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.server_rack_data_node",
@@ -398,14 +418,15 @@
       "source_file": "content/game/ui/containers/T_Container_ServerRackDataNode.png",
       "source_rect": {
         "x": 638,
-        "y": 865,
+        "y": 862,
         "w": 245,
-        "h": 130
+        "h": 133
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.medical_storage",
@@ -417,14 +438,15 @@
       "source_file": "content/game/ui/containers/T_Container_MedicalStorage.png",
       "source_rect": {
         "x": 934,
-        "y": 865,
+        "y": 860,
         "w": 244,
-        "h": 130
+        "h": 135
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "container_id": "container.tool_chest",
@@ -436,14 +458,15 @@
       "source_file": "content/game/ui/containers/T_Container_ToolChest.png",
       "source_rect": {
         "x": 1226,
-        "y": 865,
+        "y": 861,
         "w": 296,
-        "h": 130
+        "h": 134
       },
       "output_size": {
         "w": 512,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     }
   ]
 }

@@ -157,6 +157,12 @@ export async function startLocalListenServerFromEnvironment({
   let server;
   let localMissions = null;
   try {
+    const recoveredCustody = store.recoverOrphanedLocalRaidCustody(env.PROXIMA_LOCAL_ACCOUNT_ID);
+    if (recoveredCustody.recovered) {
+      console.info(
+        `[${new Date().toISOString()}] Recovered orphaned unactivated raid custody: raids=${recoveredCustody.recovered_raid_instance_ids.join(',')} items=${recoveredCustody.recovered_item_ids.length}`,
+      );
+    }
     const starterGrant = store.ensureStarterGrant(env.PROXIMA_LOCAL_ACCOUNT_ID);
     if (starterGrant.ok !== true) {
       throw new Error(`local starter grant could not be committed: ${starterGrant.code}`);
@@ -190,6 +196,13 @@ export async function startLocalListenServerFromEnvironment({
         catalog: createShipboardMissionCatalog(gameplayCatalog),
       })
       : null;
+    const onHttpError = env.PROXIMA_LOG_HTTP_ERRORS === '1'
+      ? ({ status, method, path, code, message, correlationId }) => {
+        console.info(
+          `[${new Date().toISOString()}] HTTP ${status} ${method} ${path} code=${code} correlation_id=${correlationId}${message ? ` message=${JSON.stringify(message)}` : ''}`,
+        );
+      }
+      : null;
     server = createGameApiServer({
       mode: 'local-listen-server',
       authenticator,
@@ -197,6 +210,7 @@ export async function startLocalListenServerFromEnvironment({
       gameplayCatalog,
       missionProvider: missionProvider ?? configuredMissionProvider ?? localMissions,
       admissionProvider,
+      onHttpError,
     });
     const address = await listenLocalGameApi(server, {
       host: env.PROXIMA_LOCAL_HOST,
@@ -208,6 +222,7 @@ export async function startLocalListenServerFromEnvironment({
       address,
       close() {
         return new Promise((resolve, reject) => {
+          server.closeAllConnections?.();
           server.close((error) => {
             localMissions?.close();
             store.close();

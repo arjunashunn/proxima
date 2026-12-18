@@ -7,6 +7,267 @@
   "selected_weapon_slot_id": "weapon_primary",
   "items": [
     {
+      "definition_id": "helios.weapon.ar7c",
+      "display_name": "AR-7C Assault Rifle",
+      "description": "Helios Arc standard-issue 5.56x45mm modular carbine with reflex optic and vertical foregrip.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.556x45_fmj",
+        "capacity": 30,
+        "initial_ammo": 30,
+        "fire_interval": 0.09,
+        "reload_duration": 2.1,
+        "range": 4500,
+        "damage": 34,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.br47",
+      "display_name": "BR-47 Battle Rifle",
+      "description": "Heavy-hitting 7.62x39mm tactical battle rifle built for bulkhead corridors and armored patrols.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.762x39_fmj",
+        "capacity": 30,
+        "initial_ammo": 30,
+        "fire_interval": 0.11,
+        "reload_duration": 2.3,
+        "range": 5000,
+        "damage": 44,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.kx9",
+      "display_name": "KX-9 Submachine Gun",
+      "description": "Compact 9x19mm high-rate-of-fire submachine gun tuned for close-quarters transit sweeps.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.9x19_fmj",
+        "capacity": 30,
+        "initial_ammo": 30,
+        "fire_interval": 0.07,
+        "reload_duration": 1.7,
+        "range": 2600,
+        "damage": 24,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.mcs12",
+      "display_name": "MCS-12 Combat Shotgun",
+      "description": "12 Gauge breaching shotgun with side-saddle shell carrier for devastating short-range stops.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.12ga_buck",
+        "capacity": 8,
+        "initial_ammo": 8,
+        "fire_interval": 0.65,
+        "reload_duration": 2.6,
+        "range": 1800,
+        "damage": 72,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.dm1_762",
+      "display_name": "DM1-762 Marksman Rifle",
+      "description": "Semi-automatic 7.62x51mm designated marksman rifle with magnified optic for long deck sightlines.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.762x51_fmj",
+        "capacity": 20,
+        "initial_ammo": 20,
+        "fire_interval": 0.25,
+        "reload_duration": 2.4,
+        "range": 7500,
+        "damage": 62,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.lr9s",
+      "display_name": "LR-9S Precision Rifle",
+      "description": "Bolt-action .338 Lapua Magnum precision rifle engineered to defeat heavy citadel plating.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.338lm_match",
+        "capacity": 5,
+        "initial_ammo": 5,
+        "fire_interval": 0.95,
+        "reload_duration": 2.9,
+        "range": 11000,
+        "damage": 95,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.hmg556",
+      "display_name": "HMG-556 Light Machine Gun",
+      "description": "Belt-fed 5.56x45mm squad automatic weapon with 100-round box magazine for sustained suppression.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.556x45_fmj",
+        "capacity": 100,
+        "initial_ammo": 100,
+        "fire_interval": 0.09,
+        "reload_duration": 3.8,
+        "range": 5200,
+        "damage": 36,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.cp9",
+      "display_name": "CP-9 Service Pistol",
+      "description": "Standard Helios Arc 9x19mm service sidearm with 17-round magazine and crisp handling.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.9x19_fmj",
+        "capacity": 17,
+        "initial_ammo": 17,
+        "fire_interval": 0.16,
+        "reload_duration": 1.4,
+        "range": 2200,
+        "damage": 26,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.weapon.cp45",
+      "display_name": "CP-45 Tactical Pistol",
+      "description": "Heavy-caliber .45 ACP tactical sidearm delivering decisive stopping power in tight bulkheads.",
+      "category": "weapon",
+      "max_stack_quantity": 1,
+      "equipment_slot_id": "weapon_primary",
+      "weapon": {
+        "ammo_definition_id": "helios.ammo.45acp_fmj",
+        "capacity": 10,
+        "initial_ammo": 10,
+        "fire_interval": 0.19,
+        "reload_duration": 1.5,
+        "range": 2200,
+        "damage": 34,
+        "channel": "ECC_Visibility",
+        "max_shot_transactions": 256,
+        "approved_trace_policy": true,
+        "no_mitigation": true,
+        "rewind_policy": "none"
+      }
+    },
+    {
+      "definition_id": "helios.ammo.556x45_fmj",
+      "display_name": "5.56x45mm FMJ",
+      "description": "Standard full-metal-jacket 5.56x45mm cartridges for the AR-7C and HMG-556 platforms.",
+      "category": "ammunition",
+      "max_stack_quantity": 120,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
+      "definition_id": "helios.ammo.762x39_fmj",
+      "display_name": "7.62x39mm FMJ",
+      "description": "Intermediate 7.62x39mm rifle cartridges built for the BR-47 Battle Rifle.",
+      "category": "ammunition",
+      "max_stack_quantity": 60,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
+      "definition_id": "helios.ammo.762x51_fmj",
+      "display_name": "7.62x51mm FMJ",
+      "description": "Full-power 7.62x51mm marksman cartridges loaded for the DM1-762 Marksman Rifle.",
+      "category": "ammunition",
+      "max_stack_quantity": 40,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
+      "definition_id": "helios.ammo.9x19_fmj",
+      "display_name": "9x19mm FMJ",
+      "description": "Reliable 9x19mm service cartridges for the KX-9 Submachine Gun and CP-9 Service Pistol.",
+      "category": "ammunition",
+      "max_stack_quantity": 80,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
+      "definition_id": "helios.ammo.45acp_fmj",
+      "display_name": ".45 ACP FMJ",
+      "description": "Subsonic .45 ACP heavy pistol cartridges issued for the CP-45 Tactical Pistol.",
+      "category": "ammunition",
+      "max_stack_quantity": 60,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
+      "definition_id": "helios.ammo.338lm_match",
+      "display_name": ".338 Lapua Magnum Match",
+      "description": "Precision-turned .338 Lapua Magnum match cartridges chambered for the LR-9S Precision Rifle.",
+      "category": "ammunition",
+      "max_stack_quantity": 20,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
+      "definition_id": "helios.ammo.12ga_buck",
+      "display_name": "12 Gauge Buckshot",
+      "description": "High-brass 12 Gauge tactical buckshot shells for the MCS-12 Combat Shotgun.",
+      "category": "ammunition",
+      "max_stack_quantity": 40,
+      "equipment_slot_id": "ammo_reserve",
+      "weapon": null
+    },
+    {
       "definition_id": "shipboard.weapon.pressure_rivet_carbine",
       "display_name": "Pressure Rivet Carbine",
       "description": "A repair-yard fastening tool rebuilt as a short-range, single-shot security weapon.",
@@ -116,12 +377,32 @@
     {
       "slot_id": "weapon_primary",
       "display_name": "Primary",
-      "allowed_definition_ids": ["shipboard.weapon.pressure_rivet_carbine"]
+      "allowed_definition_ids": [
+        "helios.weapon.ar7c",
+        "helios.weapon.br47",
+        "helios.weapon.kx9",
+        "helios.weapon.mcs12",
+        "helios.weapon.dm1_762",
+        "helios.weapon.lr9s",
+        "helios.weapon.hmg556",
+        "helios.weapon.cp9",
+        "helios.weapon.cp45",
+        "shipboard.weapon.pressure_rivet_carbine"
+      ]
     },
     {
       "slot_id": "ammo_reserve",
       "display_name": "Ammunition",
-      "allowed_definition_ids": ["shipboard.ammo.captive_bolt_round"]
+      "allowed_definition_ids": [
+        "helios.ammo.556x45_fmj",
+        "helios.ammo.762x39_fmj",
+        "helios.ammo.762x51_fmj",
+        "helios.ammo.9x19_fmj",
+        "helios.ammo.45acp_fmj",
+        "helios.ammo.338lm_match",
+        "helios.ammo.12ga_buck",
+        "shipboard.ammo.captive_bolt_round"
+      ]
     },
     {
       "slot_id": "utility",
@@ -139,13 +420,13 @@
     "items": [
       {
         "slot_id": "weapon_primary",
-        "definition_id": "shipboard.weapon.pressure_rivet_carbine",
+        "definition_id": "helios.weapon.ar7c",
         "quantity": 1
       },
       {
         "slot_id": "ammo_reserve",
-        "definition_id": "shipboard.ammo.captive_bolt_round",
-        "quantity": 18
+        "definition_id": "helios.ammo.556x45_fmj",
+        "quantity": 60
       },
       {
         "slot_id": "utility",
@@ -155,7 +436,7 @@
       {
         "slot_id": "medical",
         "definition_id": "shipboard.medical.seal_patch",
-        "quantity": 2
+        "quantity": 3
       }
     ]
   },
@@ -256,7 +537,7 @@
       "marker_id": "OptionalSalvage",
       "items": [
         {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 8},
-        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 12}
+        {"definition_id": "helios.ammo.556x45_fmj", "quantity": 30}
       ]
     },
     {
@@ -328,7 +609,7 @@
       "marker_id": "OptionalSalvage",
       "items": [
         {"definition_id": "shipboard.salvage.ceramic_rivet_cache", "quantity": 12},
-        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 18}
+        {"definition_id": "helios.ammo.762x39_fmj", "quantity": 30}
       ]
     },
     {
@@ -336,7 +617,7 @@
       "map_id": "ship_security_citadel",
       "marker_id": "PrimaryParcel",
       "items": [
-        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 24},
+        {"definition_id": "helios.ammo.556x45_fmj", "quantity": 60},
         {"definition_id": "shipboard.medical.seal_patch", "quantity": 3}
       ]
     },
@@ -373,7 +654,7 @@
       "marker_id": "PrimaryParcel",
       "items": [
         {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 4},
-        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 30}
+        {"definition_id": "helios.ammo.762x51_fmj", "quantity": 30}
       ]
     },
     {
@@ -400,8 +681,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.ar7c",
+      "ammo_definition_id": "helios.ammo.556x45_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
         {"definition_id": "shipboard.medical.seal_patch", "quantity": 1}
@@ -443,8 +724,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.kx9",
+      "ammo_definition_id": "helios.ammo.9x19_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1}
       ],
@@ -485,8 +766,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.mcs12",
+      "ammo_definition_id": "helios.ammo.12ga_buck",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
         {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 1}
@@ -528,8 +809,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.ar7c",
+      "ammo_definition_id": "helios.ammo.556x45_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
         {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 1}
@@ -571,8 +852,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.mcs12",
+      "ammo_definition_id": "helios.ammo.12ga_buck",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
         {"definition_id": "shipboard.salvage.cable_spool", "quantity": 1}
@@ -614,8 +895,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.kx9",
+      "ammo_definition_id": "helios.ammo.9x19_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
         {"definition_id": "shipboard.medical.seal_patch", "quantity": 1}
@@ -657,8 +938,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.cp9",
+      "ammo_definition_id": "helios.ammo.9x19_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
       ],
@@ -699,8 +980,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.br47",
+      "ammo_definition_id": "helios.ammo.762x39_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
         {"definition_id": "shipboard.salvage.filter_cartridge", "quantity": 2}
@@ -742,8 +1023,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.br47",
+      "ammo_definition_id": "helios.ammo.762x39_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 1},
         {"definition_id": "shipboard.medical.seal_patch", "quantity": 1}
@@ -785,10 +1066,10 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.hmg556",
+      "ammo_definition_id": "helios.ammo.556x45_fmj",
       "additional_equipment": [
-        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 12},
+        {"definition_id": "helios.ammo.556x45_fmj", "quantity": 30},
         {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
       ],
       "behavior": {
@@ -828,8 +1109,8 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.dm1_762",
+      "ammo_definition_id": "helios.ammo.762x51_fmj",
       "additional_equipment": [
         {"definition_id": "shipboard.equipment.handlamp", "quantity": 1},
         {"definition_id": "shipboard.salvage.recovered_lithium_cell", "quantity": 2}
@@ -871,10 +1152,10 @@
         "animation_class": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C",
         "mesh_relative_transform": [0, 0, -50, 0, -90, 0, 1]
       },
-      "weapon_definition_id": "shipboard.weapon.pressure_rivet_carbine",
-      "ammo_definition_id": "shipboard.ammo.captive_bolt_round",
+      "weapon_definition_id": "helios.weapon.lr9s",
+      "ammo_definition_id": "helios.ammo.338lm_match",
       "additional_equipment": [
-        {"definition_id": "shipboard.ammo.captive_bolt_round", "quantity": 18},
+        {"definition_id": "helios.ammo.338lm_match", "quantity": 10},
         {"definition_id": "shipboard.medical.seal_patch", "quantity": 2}
       ],
       "behavior": {

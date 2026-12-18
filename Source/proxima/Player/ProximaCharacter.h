@@ -125,6 +125,7 @@ public:
 	FProximaHitscanShotValidator MakeRaidShotValidator();
 
 protected:
+	virtual void BeginPlay() override;
 	virtual void PostInitializeComponents() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnRep_Controller() override;
@@ -268,6 +269,7 @@ private:
 	bool bBoundNativeInput = false;
 	bool bHandlampActive = false;
 	bool bAttemptedWeaponMeshLoad = false;
+	FName LoadedWeaponMeshDefinitionId;
 	float WeaponRecoilOffset = 0.0f;
 	float WeaponRecoilPitch = 0.0f;
 	float WeaponReloadDipAlpha = 0.0f;

@@ -697,6 +697,7 @@ export function createGameApiServer(options) {
     betaSystems = null,
     iconManifestPath = undefined,
     combatLedger = null, combatRecoveryAnchor = null,
+    onHttpError = null,
     reportShotCompletionError = (error, correlationId) => console.error(
       'Shot completion failed', { correlation_id: correlationId, error },
     ),
@@ -2440,6 +2441,18 @@ export function createGameApiServer(options) {
       throw new ApiError(404, 'NOT_FOUND', 'No service endpoint matches this request.');
     } catch (error) {
       const failure = apiFailure(error, correlationId);
+      if (failure.status >= 400 && typeof onHttpError === 'function') {
+        try {
+          onHttpError({
+            status: failure.status,
+            method: request.method,
+            path: request.url,
+            code: failure.body?.error?.code ?? 'UNKNOWN',
+            message: failure.body?.error?.message ?? '',
+            correlationId,
+          });
+        } catch {}
+      }
       send(response, failure.status, failure.body, correlationId);
     }
   };

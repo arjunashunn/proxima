@@ -796,4 +796,90 @@ bool FProximaFrontendModeInputTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProximaUiMouseAndHoverTest,
+	"Proxima.UI.MouseInputAndClickHandling", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProximaUiMouseAndHoverTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = ProximaAutomation::CreateTestWorld(TEXT("ProximaUiMouseAndHoverTest"), UWorld::InitializationValues()
+		.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+	if (!TestNotNull(TEXT("World exists"), World))
+	{
+		return false;
+	}
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	AProximaRaidHUD* HUD = World->SpawnActor<AProximaRaidHUD>();
+	if (!TestNotNull(TEXT("Controller exists"), Controller) || !TestNotNull(TEXT("HUD exists"), HUD))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	Controller->Player = NewObject<ULocalPlayer>(GEngine);
+	Controller->PlayerInput = NewObject<UPlayerInput>(Controller);
+	HUD->PlayerOwner = Controller;
+	Controller->bShowMouseCursor = false;
+	Controller->bEnableClickEvents = false;
+	Controller->bEnableMouseOverEvents = false;
+
+	// Verify ApplyUiMouseInputMode activates cursor and click/hover events
+	HUD->ApplyUiMouseInputMode(Controller, true);
+	TestTrue(TEXT("UI mouse mode shows cursor"), Controller->bShowMouseCursor);
+	TestTrue(TEXT("UI mouse mode enables click events"), Controller->bEnableClickEvents);
+	TestTrue(TEXT("UI mouse mode enables mouse-over events"), Controller->bEnableMouseOverEvents);
+
+	// Verify Pause Menu opens and closes cursor cleanly
+	Controller->bShowMouseCursor = false;
+	HUD->TogglePauseMenu();
+	TestTrue(TEXT("Pause menu opens and reports overlay active"), HUD->IsPauseMenuOpen() && HUD->IsAnyUiOverlayOpen());
+	TestTrue(TEXT("Pause menu enables mouse cursor"), Controller->bShowMouseCursor);
+	HUD->ClosePauseMenu();
+	TestFalse(TEXT("Closing pause menu clears overlay state"), HUD->IsPauseMenuOpen() || HUD->IsAnyUiOverlayOpen());
+	TestFalse(TEXT("Closing pause menu restores hidden cursor"), Controller->bShowMouseCursor);
+
+	// Verify Loot View opens and restores cursor cleanly
+	HUD->ToggleLootView();
+	TestTrue(TEXT("Loot view opens and reports overlay active"), HUD->IsLootViewOpen() && HUD->IsAnyUiOverlayOpen());
+	TestTrue(TEXT("Loot view enables mouse cursor"), Controller->bShowMouseCursor);
+	HUD->CloseLootView();
+	TestFalse(TEXT("Closing loot view clears overlay state"), HUD->IsLootViewOpen() || HUD->IsAnyUiOverlayOpen());
+	TestFalse(TEXT("Closing loot view restores hidden cursor"), Controller->bShowMouseCursor);
+
+	// Verify Settings menu mouse click handling for toggle, left/right chevron, slider, reset, and close
+	UProximaGraphicsSettingsMenu* Menu = HUD->GraphicsSettingsMenu;
+	if (TestNotNull(TEXT("HUD owns settings menu"), Menu))
+	{
+		FProximaPlayerGraphicsSettings Graphics;
+		Graphics.bVSync = false;
+		Graphics.OverallQuality = 2;
+		FProximaAudioSettings Audio;
+		Audio.Master = 0.5f;
+		Menu->bOpen = true;
+		Menu->bAvailable = true;
+		Menu->State.Reset(Graphics, 100, &Audio, true);
+		Menu->HitRegions.Reset();
+		Menu->HitRegions.Add({ FBox2D(FVector2D(10, 10), FVector2D(100, 40)), UProximaGraphicsSettingsMenu::EProximaSettingsHitKind::RowToggle, EProximaGraphicsMenuRow::VSync });
+		Menu->HitRegions.Add({ FBox2D(FVector2D(10, 50), FVector2D(40, 80)), UProximaGraphicsSettingsMenu::EProximaSettingsHitKind::RowLeft, EProximaGraphicsMenuRow::Quality });
+		Menu->HitRegions.Add({ FBox2D(FVector2D(60, 50), FVector2D(90, 80)), UProximaGraphicsSettingsMenu::EProximaSettingsHitKind::RowRight, EProximaGraphicsMenuRow::Quality });
+		Menu->HitRegions.Add({ FBox2D(FVector2D(100, 100), FVector2D(300, 130)), UProximaGraphicsSettingsMenu::EProximaSettingsHitKind::RowSlider, EProximaGraphicsMenuRow::MasterVolume });
+		Menu->HitRegions.Add({ FBox2D(FVector2D(10, 150), FVector2D(100, 180)), UProximaGraphicsSettingsMenu::EProximaSettingsHitKind::ResetButton, EProximaGraphicsMenuRow::VSync });
+		Menu->HitRegions.Add({ FBox2D(FVector2D(120, 150), FVector2D(200, 180)), UProximaGraphicsSettingsMenu::EProximaSettingsHitKind::CloseButton, EProximaGraphicsMenuRow::Apply });
+
+		TestTrue(TEXT("Toggle click flips VSync"), Menu->HandleCanvasClick(FVector2D(50, 25)) && Menu->State.Edited.bVSync);
+		TestTrue(TEXT("Left chevron decrements quality"), Menu->HandleCanvasClick(FVector2D(25, 65)) && Menu->State.Edited.OverallQuality == 1);
+		TestTrue(TEXT("Right chevron increments quality"), Menu->HandleCanvasClick(FVector2D(75, 65)) && Menu->State.Edited.OverallQuality == 2);
+		TestTrue(TEXT("Slider click sets audio master proportionally"), Menu->HandleCanvasClick(FVector2D(260, 115)) && FMath::IsNearlyEqual(Menu->State.EditedAudio.Master, 0.8f, 0.01f));
+		TestTrue(TEXT("Reset button reverts pending edits"), Menu->HandleCanvasClick(FVector2D(50, 165)) && !Menu->State.HasChanges());
+		TestTrue(TEXT("Close button closes settings when clean"), Menu->HandleCanvasClick(FVector2D(160, 165)) && !Menu->bOpen);
+	}
+
+	HUD->Destroy();
+	Controller->Player = nullptr;
+	World->DestroyWorld(false);
+	return true;
+}
+
 #endif

@@ -110,8 +110,10 @@ void AProximaRaidHUD::DrawOperationsBriefingRightPanel(UFont& Font, float Scale,
 	DrawMenuFitText(*this, Font, TEXT("VESSEL OPERATIONS BRIEFING"), Accent, Rx, Ry, Rw, UiScale * 1.18f);
 	Ry += Height * 0.036f;
 
+	const FLinearColor GlassBg(0.039f, 0.090f, 0.133f, 0.94f);
+	const FLinearColor Hairline(0.129f, 0.259f, 0.322f, 0.92f);
 	const float CardH = Height * 0.178f;
-	DrawRect(FLinearColor(0.034f, 0.054f, 0.074f, 0.92f), Rx, Ry, Rw, CardH);
+	FProximaFrontendLayout::DrawHeliosPanel(*this, Rx, Ry, Rw, CardH, GlassBg, Hairline, Cyan, true);
 	DrawRect(Cyan, Rx, Ry, 3.0f, CardH);
 	DrawMenuFitText(*this, Font, TEXT("HELIOS ARC — GENERATION COLONY SHIP"), Primary, Rx + 12.0f, Ry + 8.0f, Rw - 24.0f, UiScale * 1.10f);
 	DrawMenuFitText(*this, Font, TEXT("12 Sectors (0.26-0.43 km2)  |  3-4 Vertical Decks"),
@@ -151,10 +153,12 @@ void AProximaRaidHUD::DrawOperationsBriefingRightPanel(UFont& Font, float Scale,
 	if (ContextTitle && FCString::Strlen(ContextTitle) > 0)
 	{
 		const float DiagH = Height * 0.255f;
-		DrawRect(bIsAlert ? FLinearColor(0.24f, 0.07f, 0.06f, 0.92f) : FLinearColor(0.032f, 0.052f, 0.070f, 0.92f),
-			Rx, Ry, Rw, DiagH);
-		DrawRect(bIsAlert ? Danger : Accent, Rx, Ry, 4.0f, DiagH);
-		DrawMenuFitText(*this, Font, ContextTitle, bIsAlert ? Danger : Accent, Rx + 12.0f, Ry + 10.0f, Rw - 24.0f, UiScale * 1.12f);
+		FProximaFrontendLayout::DrawHeliosPanel(*this, Rx, Ry, Rw, DiagH,
+			bIsAlert ? FLinearColor(0.22f, 0.06f, 0.06f, 0.94f) : GlassBg,
+			bIsAlert ? Danger : Hairline,
+			bIsAlert ? Danger : Emerald, true);
+		DrawRect(bIsAlert ? Danger : Emerald, Rx, Ry, 3.5f, DiagH);
+		DrawMenuFitText(*this, Font, ContextTitle, bIsAlert ? Danger : Emerald, Rx + 12.0f, Ry + 10.0f, Rw - 24.0f, UiScale * 1.12f);
 
 		// Wrap ContextDetail cleanly up to 3 lines.
 		FString Remaining = ContextDetail.Left(260).Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\r"), TEXT(" "));
@@ -318,56 +322,33 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			Remaining = Remaining.Mid(Length).TrimStart();
 		}
 	};
-	auto DrawButton = [this, Font, Scale, &Y, Height, Left, LeftW, &Primary, &Emerald](
-		const FString& Label, EProximaFrontendHitAction Action, int32 Index, bool bSelected)
+	auto DrawButton = [this, Font, Scale, &Y, Height, Left, LeftW](
+		const FString& Label, EProximaFrontendHitAction Action, int32 Index, bool bSelected, bool bPrimaryCta = false)
 	{
 		const float StartY = Y;
-		const float BtnH = FMath::Max(32.0f * Scale, Height * 0.052f);
+		const float BtnH = FMath::Max(34.0f * Scale, Height * 0.052f);
 		if (StartY + BtnH >= Height * 0.858f)
 		{
 			return;
 		}
-		const FLinearColor BorderCol = bSelected ? Emerald : FLinearColor(0.129f, 0.259f, 0.322f, 0.90f);
-		DrawRect(BorderCol, Left - 1.0f, StartY - 1.0f, LeftW + 2.0f, BtnH + 2.0f);
-		DrawRect(bSelected ? FLinearColor(0.055f, 0.215f, 0.195f, 0.96f) : FLinearColor(0.039f, 0.090f, 0.133f, 0.92f),
-			Left, StartY, LeftW, BtnH);
-		DrawRect(bSelected ? Emerald : FLinearColor(0.129f, 0.259f, 0.322f, 0.95f),
-			Left, StartY, 3.0f, BtnH);
-		const float DesiredScale = Scale * 1.02f;
-		float Tw = 0.0f, Th = 0.0f;
-		GetTextSize(Label, Tw, Th, Font);
-		const float FitScale = (Tw > 0.0f && LeftW > 24.0f) ? FMath::Min(DesiredScale, (LeftW - 22.0f) / Tw) : DesiredScale;
-		DrawText(Label, bSelected ? Emerald : Primary, Left + 12.0f,
-			StartY + (BtnH - Font->GetMaxCharHeight() * FitScale) * 0.45f, Font, FitScale);
+		const bool bHovered = IsCanvasRectHovered(Left, StartY, LeftW, BtnH);
+		FProximaFrontendLayout::DrawHeliosButton(*this, *Font, Left, StartY, LeftW, BtnH,
+			Label, Scale * 1.00f, bSelected, bHovered, bPrimaryCta, true, bPrimaryCta);
 		Y += BtnH + 6.0f * Scale;
 		FrontendLayout.Add(FBox2D(FVector2D(Left, StartY),
 			FVector2D(Left + LeftW, StartY + BtnH)), Action, Index);
 	};
-	auto DrawSideButton = [this, Width, Height, Font, Scale, &Primary, &Emerald, &Cyan, &Muted](
+	auto DrawSideButton = [this, Width, Height, Font, Scale](
 		const TCHAR* Label, EProximaFrontendHitAction Action, float Vertical, bool bSelected = false,
 		bool bEnabled = true, bool bPrimaryCta = false)
 	{
 		const float X = Width * 0.598f;
 		const float YPos = Height * Vertical;
 		const float ButtonWidth = Width * 0.334f;
-		const float ButtonHeight = FMath::Max(32.0f, Height * 0.052f);
-		const FLinearColor BorderCol = !bEnabled ? FLinearColor(0.09f, 0.16f, 0.21f, 0.72f)
-			: (bSelected || bPrimaryCta ? Emerald : FLinearColor(0.129f, 0.259f, 0.322f, 0.92f));
-		const FLinearColor Bg = !bEnabled ? FLinearColor(0.028f, 0.055f, 0.080f, 0.84f)
-			: bSelected ? FLinearColor(0.060f, 0.235f, 0.205f, 0.96f)
-			: bPrimaryCta ? FLinearColor(0.055f, 0.210f, 0.165f, 0.96f)
-			: FLinearColor(0.039f, 0.090f, 0.133f, 0.94f);
-		DrawRect(BorderCol, X - 1.0f, YPos - 1.0f, ButtonWidth + 2.0f, ButtonHeight + 2.0f);
-		DrawRect(Bg, X, YPos, ButtonWidth, ButtonHeight);
-		DrawRect(!bEnabled ? FLinearColor(0.10f, 0.18f, 0.23f, 0.7f) : (bSelected || bPrimaryCta ? Emerald : Cyan),
-			X, YPos, 3.0f, ButtonHeight);
-		const float DesiredScale = Scale * 0.98f;
-		float Tw = 0.0f, Th = 0.0f;
-		GetTextSize(Label, Tw, Th, Font);
-		const float FitScale = (Tw > 0.0f && ButtonWidth > 22.0f) ? FMath::Min(DesiredScale, (ButtonWidth - 20.0f) / Tw) : DesiredScale;
-		DrawText(Label, !bEnabled ? Muted : (bSelected || bPrimaryCta ? Emerald : Primary),
-			X + 12.0f, YPos + (ButtonHeight - Font->GetMaxCharHeight() * FitScale) * 0.45f,
-			Font, FitScale);
+		const float ButtonHeight = FMath::Max(34.0f, Height * 0.052f);
+		const bool bHovered = bEnabled && IsCanvasRectHovered(X, YPos, ButtonWidth, ButtonHeight);
+		FProximaFrontendLayout::DrawHeliosButton(*this, *Font, X, YPos, ButtonWidth, ButtonHeight,
+			Label, Scale * 0.96f, bSelected, bHovered, bPrimaryCta, bEnabled, bPrimaryCta);
 		if (bEnabled)
 		{
 			FrontendLayout.Add(FBox2D(FVector2D(X, YPos), FVector2D(X + ButtonWidth, YPos + ButtonHeight)), Action);
@@ -379,18 +360,22 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 		const FString PendingStatus = GameState ? (GameState->FrontendStatusMessage.IsEmpty()
 			? FString(TEXT("Raid admission and server startup have not completed.")) : GameState->FrontendStatusMessage)
 			: FString(TEXT("Waiting for authoritative session state."));
-		DrawLine(TEXT("AWAITING SHIPBOARD ADMISSION"), Accent, 1.25f);
+		DrawLine(TEXT("AWAITING SHIPBOARD ADMISSION"), Cyan, 1.25f);
 		Y += 4.0f;
+		const float StatusCardH = Height * 0.165f;
+		FProximaFrontendLayout::DrawHeliosPanel(*this, Left, Y, LeftW, StatusCardH,
+			FLinearColor(0.035f, 0.082f, 0.122f, 0.94f), FLinearColor(0.129f, 0.259f, 0.322f, 0.92f), Cyan, true);
+		Y += 12.0f;
 		DrawLine(PendingStatus, Primary, 1.00f);
-		DrawLine(TEXT("No progress or cancellation is available here."), Muted, 0.96f);
-		Y += 8.0f;
+		DrawLine(TEXT("No progress or cancellation is available here."), Muted, 0.94f);
+		Y = FMath::Max(Y + 12.0f, Height * 0.210f + StatusCardH + 54.0f);
 		DrawButton(Frontend.bWaitingExitConfirmation ? TEXT("CONFIRM EXIT GAME") : TEXT("EXIT GAME"),
-			EProximaFrontendHitAction::ExitWhileWaiting, INDEX_NONE, true);
+			EProximaFrontendHitAction::ExitWhileWaiting, INDEX_NONE, true, true);
 		if (!Frontend.PrimaryMenuFeedback.IsEmpty())
 		{
 			DrawLine(Frontend.PrimaryMenuFeedback, Accent, 0.96f);
 		}
-		DrawLine(TEXT("Enter / South or Esc / East: exit game (confirm twice)."), Muted, 0.95f);
+		DrawLine(TEXT("Click button or press Enter / Esc twice to exit game."), Muted, 0.92f);
 		DrawOperationsBriefingRightPanel(*Font, Scale,
 			TEXT("ADMISSION HANDSHAKE TELEMETRY"), PendingStatus, false, false);
 		DrawMenuFitText(*this, *Font,
@@ -400,24 +385,30 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 	}
 	if (Terminal.bVisible)
 	{
-		DrawLine(Terminal.Title, Terminal.bRejected ? Danger : Accent, 1.25f);
+		DrawLine(Terminal.Title, Terminal.bRejected ? Danger : Emerald, 1.28f);
 		Y += 4.0f;
+		const float DiagCardY = Y;
+		const float DiagCardH = Height * (Terminal.bRejected ? 0.185f : 0.265f);
+		FProximaFrontendLayout::DrawHeliosPanel(*this, Left, DiagCardY, LeftW, DiagCardH,
+			Terminal.bRejected ? FLinearColor(0.18f, 0.05f, 0.06f, 0.94f) : FLinearColor(0.035f, 0.088f, 0.125f, 0.94f),
+			Terminal.bRejected ? Danger : FLinearColor(0.129f, 0.259f, 0.322f, 0.92f),
+			Terminal.bRejected ? Danger : Emerald, true);
+		Y = DiagCardY + 12.0f;
 		DrawLine(Terminal.Status, Primary, 1.00f);
 		if (!Terminal.bRejected)
 		{
-			DrawLine(Terminal.Outcome, Cyan, 1.00f);
-			DrawLine(Terminal.ItemDetails, Muted, 0.96f);
-			DrawLine(TEXT("Refresh your profile after returning for current inventory."), Muted, 0.95f);
-			DrawLine(TEXT("Refresh security status after returning to verify probation recovery."), Muted, 0.95f);
+			DrawLine(Terminal.Outcome, Emerald, 1.02f);
+			DrawLine(Terminal.ItemDetails, Muted, 0.94f);
+			DrawLine(TEXT("Refresh your profile after returning for current inventory & security standing."), Muted, 0.92f);
 		}
-		Y += 8.0f;
+		Y = FMath::Max(Y + 14.0f, DiagCardY + DiagCardH + 14.0f);
 		const bool bWaitingForTravel = Frontend.bFrontendReturnTravelPending ||
 			Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading;
 		DrawButton(bWaitingForTravel
 			? (Frontend.bWaitingExitConfirmation ? TEXT("CONFIRM EXIT GAME") : TEXT("EXIT GAME"))
-			: TEXT("RETURN TO SHIP HUB"),
+			: TEXT("RETURN TO SHIP HUB  ->"),
 			bWaitingForTravel ? EProximaFrontendHitAction::ExitWhileWaiting : EProximaFrontendHitAction::ReturnToTitle,
-			INDEX_NONE, true);
+			INDEX_NONE, true, true);
 		if (!Frontend.PrimaryMenuFeedback.IsEmpty())
 		{
 			DrawLine(Frontend.PrimaryMenuFeedback.Left(180), Accent, 0.96f);
@@ -429,21 +420,21 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 				: FString::Printf(TEXT("%s  |  %s"), *Terminal.Outcome, *Terminal.Status),
 			Terminal.bRejected, false);
 		DrawMenuFitText(*this, *Font,
-			TEXT("Enter / A: Return to Ship Hub    F1 / Start: Settings & Controls"),
+			TEXT("Click RETURN TO SHIP HUB or press Enter / A    F1 / Start: Settings & Controls"),
 			Muted, Left, Height * 0.952f, Width * 0.88f, Scale * 0.95f);
 		return;
 	}
 	if (Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::Main &&
 		Frontend.PrimaryMenuState.Page != EProximaPrimaryMenuPage::Loading)
 	{
-		const float BackX = Width * 0.448f;
+		const float BackW = Width * 0.118f;
+		const float BackH = FMath::Max(30.0f, Height * 0.044f);
+		const float BackX = Width * 0.546f - BackW;
 		const float BackY = Height * 0.124f;
-		const float BackW = Width * 0.098f;
-		const float BackH = Height * 0.044f;
-		DrawRect(FLinearColor(0.055f, 0.090f, 0.118f, 0.94f), BackX, BackY, BackW, BackH);
-		DrawRect(Cyan, BackX, BackY + BackH - 2.0f, BackW, 2.0f);
-		DrawMenuFitText(*this, *Font, bMissionProviderOverlayOpen ? TEXT("[ CLOSE ]") : TEXT("[ BACK ]"),
-			Cyan, BackX + 10.0f, BackY + (BackH - Font->GetMaxCharHeight() * Scale * 0.96f) * 0.44f, BackW - 18.0f, Scale * 0.96f);
+		const bool bBackHovered = IsCanvasRectHovered(BackX, BackY, BackW, BackH);
+		FProximaFrontendLayout::DrawHeliosButton(*this, *Font, BackX, BackY, BackW, BackH,
+			bMissionProviderOverlayOpen ? TEXT("<  CLOSE") : TEXT("<  SHIP HUB"), Scale * 0.92f,
+			false, bBackHovered, false, true, true);
 		FrontendLayout.Add(FBox2D(FVector2D(BackX, BackY),
 			FVector2D(BackX + BackW, BackY + BackH)), EProximaFrontendHitAction::Back);
 	}
@@ -477,18 +468,14 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			{
 				const bool bSelected = Frontend.PrimaryMenuState.SelectedOption == Index;
 				const FString Label = bSelected
-					? FString::Printf(TEXT("> %s (%d/%d)"), Options[Index], Index + 1, static_cast<int32>(UE_ARRAY_COUNT(Options)))
-					: FString::Printf(TEXT("  %s"), Options[Index]);
-				float TextWidth = 0.0f, TextHeight = 0.0f;
-				GetTextSize(Label, TextWidth, TextHeight, Font);
-				const float FitScale = TextWidth > 0.0f ? FMath::Min(LargeFontScale, (LeftW - 22.0f) / TextWidth) : LargeFontScale;
-				DrawRect(bSelected ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.042f, 0.066f, 0.088f, 0.92f),
-					Left, Y - 2.0f, LeftW, LargeLineHeight);
-				DrawRect(bSelected ? Accent : FLinearColor(0.18f, 0.30f, 0.38f, 0.90f), Left, Y - 2.0f, 3.0f, LargeLineHeight);
-				DrawText(Label, bSelected ? Accent : Primary, Left + 12.0f, Y + 2.0f, Font, FitScale);
+					? FString::Printf(TEXT("%s (%d/%d)"), Options[Index], Index + 1, static_cast<int32>(UE_ARRAY_COUNT(Options)))
+					: FString(Options[Index]);
+				const bool bRowHovered = IsCanvasRectHovered(Left, Y - 2.0f, LeftW, LargeLineHeight);
+				FProximaFrontendLayout::DrawHeliosButton(*this, *Font, Left, Y - 2.0f, LeftW, LargeLineHeight,
+					Label, LargeFontScale, bSelected, bRowHovered, Index == 0, true, false);
 				FrontendLayout.Add(FBox2D(FVector2D(Left, Y - 2.0f),
 					FVector2D(Left + LeftW, Y + LargeLineHeight - 2.0f)), EProximaFrontendHitAction::MainOption, Index);
-				Y += LargeLineHeight + 2.0f;
+				Y += LargeLineHeight + 4.0f;
 			}
 		}
 		else
@@ -496,8 +483,8 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Options); ++Index)
 			{
 				const bool bSelected = Frontend.PrimaryMenuState.SelectedOption == Index;
-				DrawButton(FString::Printf(TEXT("%s %s"), bSelected ? TEXT(">") : TEXT(" "), Options[Index]),
-					EProximaFrontendHitAction::MainOption, Index, bSelected);
+				DrawButton(Options[Index],
+					EProximaFrontendHitAction::MainOption, Index, bSelected, Index == 0);
 			}
 		}
 
@@ -606,22 +593,22 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 				Frontend.FrontendProfile.ItemAvailability(Frontend.PrimaryMenuState.SelectedOption, Frontend.SelectedStashItem)
 					== EProximaFrontendItemAvailability::Compatible;
 
-			DrawSideButton(TEXT("[ EQUIP SELECTED ITEM ]"), EProximaFrontendHitAction::EquipSelected, 0.598f,
+			DrawSideButton(TEXT("EQUIP SELECTED ITEM"), EProximaFrontendHitAction::EquipSelected, 0.598f,
 				false, !Frontend.bFrontendRequestPending && bCanEquip, bCanEquip);
-			DrawSideButton(TEXT("[ UNEQUIP SLOT ]"), EProximaFrontendHitAction::SlotClear, 0.654f,
+			DrawSideButton(TEXT("UNEQUIP SLOT"), EProximaFrontendHitAction::SlotClear, 0.654f,
 				false, !Frontend.bFrontendRequestPending && bHasBinding);
 			if (Beta.Insurance.ClaimableCount > 0)
 			{
-				const FString ClaimLabel = FString::Printf(TEXT("[ CLAIM INSURED GEAR (%d) ]"), Beta.Insurance.ClaimableCount);
+				const FString ClaimLabel = FString::Printf(TEXT("CLAIM INSURED GEAR (%d)"), Beta.Insurance.ClaimableCount);
 				DrawSideButton(*ClaimLabel, EProximaFrontendHitAction::InsuranceClaim, 0.710f,
 					false, !Beta.bBusy, true);
 			}
 			else
 			{
-				DrawSideButton(TEXT("[ REFRESH PROFILE ]"), EProximaFrontendHitAction::Refresh, 0.710f,
+				DrawSideButton(TEXT("REFRESH PROFILE"), EProximaFrontendHitAction::Refresh, 0.710f,
 					Frontend.PrimaryMenuState.SelectedOption == SlotIds.Num(), !Frontend.bFrontendRequestPending);
 			}
-			DrawSideButton(TEXT("[ SAVE LOADOUT ]"), EProximaFrontendHitAction::Save, 0.766f,
+			DrawSideButton(TEXT("SAVE LOADOUT"), EProximaFrontendHitAction::Save, 0.766f,
 				Frontend.PrimaryMenuState.SelectedOption == SlotIds.Num() + 1,
 				!Frontend.bFrontendRequestPending && Frontend.bFrontendProfileEdited, Frontend.bFrontendProfileEdited);
 
@@ -715,16 +702,14 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			const float SubY = Height * 0.242f;
 			const float SubH = Height * 0.038f;
 			const float SubW = (LeftW - 10.0f) / 3.0f;
-			static const TCHAR* SubTabs[] = { TEXT("[1] DISPATCH"), TEXT("[2] QUESTS (500+)"), TEXT("[3] FACTIONS (12)") };
+			static const TCHAR* SubTabs[] = { TEXT("1  DISPATCH"), TEXT("2  QUESTS (500+)"), TEXT("3  FACTIONS (12)") };
 			for (int32 T = 0; T < 3; ++T)
 			{
 				const float Tx = SubX + T * (SubW + 5.0f);
 				const bool bAct = (Beta.FactionsQuestsSubTab == T);
-				DrawRect(bAct ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.045f, 0.072f, 0.098f, 0.92f),
-					Tx, SubY, SubW, SubH);
-				DrawRect(bAct ? Accent : Cyan, Tx, SubY + SubH - 2.0f, SubW, 2.0f);
-				DrawMenuFitText(*this, *Font, SubTabs[T], bAct ? Accent : Primary,
-					Tx + 8.0f, SubY + (SubH - Font->GetMaxCharHeight() * Scale * 0.95f) * 0.44f, SubW - 14.0f, Scale * 0.95f);
+				const bool bSubHovered = IsCanvasRectHovered(Tx, SubY, SubW, SubH);
+				FProximaFrontendLayout::DrawHeliosButton(*this, *Font, Tx, SubY, SubW, SubH,
+					SubTabs[T], Scale * 0.92f, bAct, bSubHovered, false, true, true);
 				FrontendLayout.Add(FBox2D(FVector2D(Tx, SubY), FVector2D(Tx + SubW, SubY + SubH)),
 					EProximaFrontendHitAction::FactionsSubTab, T);
 			}
@@ -804,10 +789,10 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			!Frontend.bFrontendRequestPending && bMission && Frontend.FrontendObjectiveOffset + FProximaFrontendLayout::ObjectivePageSize < ObjectiveCount);
 		DrawSideButton(Frontend.SecurityStatus.Probation == EProximaFrontendProbation::Active
 			? TEXT("ACCEPT BLOCKED (PROBATION)")
-			: TEXT("[ ACCEPT SELECTED MISSION ]"),
+			: TEXT("ACCEPT SELECTED MISSION"),
 			EProximaFrontendHitAction::MissionAccept, 0.390f, false,
 			Frontend.CanAcceptSelectedMission(), Frontend.CanAcceptSelectedMission());
-		DrawSideButton(TEXT("[ REFRESH DISPATCH ]"), EProximaFrontendHitAction::Refresh, 0.452f, false, !Frontend.bFrontendRequestPending);
+		DrawSideButton(TEXT("REFRESH DISPATCH"), EProximaFrontendHitAction::Refresh, 0.452f, false, !Frontend.bFrontendRequestPending);
 		if (bRetryPending)
 		{
 			DrawSideButton(Frontend.PendingMissionRetry.bConfirmRetry ? TEXT("Confirm retry") : TEXT("Retry acceptance"),
@@ -970,8 +955,8 @@ void AProximaRaidHUD::DrawPrimaryMenu()
 			SocialView.SelectedAcceptOperation(Operation, SelectedId);
 		DrawSideButton(TEXT("Accept (confirm twice)"), EProximaFrontendHitAction::SocialAccept, 0.375f, false, bCanAccept);
 		DrawSideButton(TEXT("Refresh crew & voice"), EProximaFrontendHitAction::Refresh, 0.435f, false, !SocialView.bPending);
-		DrawSideButton(TEXT("[ + ADD SHIPBOARD FRIEND ]"), EProximaFrontendHitAction::SocialAddFriend, 0.495f, false, !Beta.bBusy);
-		DrawSideButton(TEXT("[ + CREATE SHIPBOARD GUILD ]"), EProximaFrontendHitAction::SocialCreateGuild, 0.555f, false, !Beta.bBusy);
+		DrawSideButton(TEXT("+ ADD SHIPBOARD FRIEND"), EProximaFrontendHitAction::SocialAddFriend, 0.495f, false, !Beta.bBusy);
+		DrawSideButton(TEXT("+ CREATE SHIPBOARD GUILD"), EProximaFrontendHitAction::SocialCreateGuild, 0.555f, false, !Beta.bBusy);
 		DrawSideButton(TEXT("Retry pending operation"), EProximaFrontendHitAction::SocialRetry, 0.615f, false,
 			Social && Social->IsAuthenticated() && Social->HasPendingMutation() && !Social->IsBusy() && !SocialView.bPending);
 		DrawVoiceCommsSidePanel(*Font, Scale);

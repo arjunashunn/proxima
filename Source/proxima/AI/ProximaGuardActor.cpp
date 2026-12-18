@@ -7,7 +7,9 @@
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Dom/JsonObject.h"
@@ -29,6 +31,65 @@ namespace
     const TCHAR* GuardCrewMaterialAsset = TEXT("/Game/Characters/ShipCrew/MI_Crew_SecurityGuard.MI_Crew_SecurityGuard");
     const TCHAR* NpcDeathAnimPackage = TEXT("/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_01");
     const TCHAR* NpcDeathAnimAsset = TEXT("/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_01.MM_Death_Front_01");
+    const TCHAR* DefaultGuardWeaponPackage = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C");
+    const TCHAR* DefaultGuardWeaponAsset = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C.SM_Weapon_AR7C");
+    const TCHAR* LegacyGuardWeaponPackage = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine");
+    const TCHAR* LegacyGuardWeaponAsset = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine.SM_PressureRivetCarbine");
+    const FName GuardWeaponVisualTag(TEXT("ProximaGuardWeaponVisual"));
+
+    void ResolveGuardWeaponMeshPaths(const FName WeaponDefinitionId, const TCHAR*& OutPackagePath, const TCHAR*& OutAssetPath)
+    {
+        if (WeaponDefinitionId == FName(TEXT("helios.weapon.ar7c")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C.SM_Weapon_AR7C");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.br47")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_BR47");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_BR47.SM_Weapon_BR47");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.kx9")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_KX9");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_KX9.SM_Weapon_KX9");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.mcs12")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_MCS12");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_MCS12.SM_Weapon_MCS12");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.dm1_762")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_DM1_762");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_DM1_762.SM_Weapon_DM1_762");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.lr9s")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_LR9S");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_LR9S.SM_Weapon_LR9S");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.hmg556")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_HMG556");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_HMG556.SM_Weapon_HMG556");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.cp9")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP9");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP9.SM_Weapon_CP9");
+        }
+        else if (WeaponDefinitionId == FName(TEXT("helios.weapon.cp45")))
+        {
+            OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP45");
+            OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP45.SM_Weapon_CP45");
+        }
+        else
+        {
+            OutPackagePath = DefaultGuardWeaponPackage;
+            OutAssetPath = DefaultGuardWeaponAsset;
+        }
+    }
 
     bool IsValidChannel(ECollisionChannel Channel)
     {
@@ -734,6 +795,17 @@ void AProximaGuardActor::ApplyReplicatedPresentation()
     {
         return;
     }
+    UStaticMeshComponent* WeaponVisual = nullptr;
+    TArray<UStaticMeshComponent*> StaticMeshes;
+    GetComponents<UStaticMeshComponent>(StaticMeshes);
+    for (UStaticMeshComponent* Candidate : StaticMeshes)
+    {
+        if (IsValid(Candidate) && Candidate->ComponentHasTag(GuardWeaponVisualTag))
+        {
+            WeaponVisual = Candidate;
+            break;
+        }
+    }
     if (IsValid(ReplicatedCharacterMesh) && IsValid(ReplicatedAnimationClass.Get()))
     {
         Visual->SetSkeletalMesh(ReplicatedCharacterMesh);
@@ -750,10 +822,60 @@ void AProximaGuardActor::ApplyReplicatedPresentation()
                 }
             }
         }
+        if (!IsRunningDedicatedServer())
+        {
+            const FName WeaponDefId = IsValid(Weapon) ? Weapon->GetWeaponDefinitionId() : NAME_None;
+            const TCHAR* WeaponPkg = nullptr;
+            const TCHAR* WeaponAsset = nullptr;
+            ResolveGuardWeaponMeshPaths(WeaponDefId, WeaponPkg, WeaponAsset);
+            UStaticMesh* WeaponMesh = nullptr;
+            if (WeaponPkg && FPackageName::DoesPackageExist(WeaponPkg))
+            {
+                WeaponMesh = LoadObject<UStaticMesh>(nullptr, WeaponAsset);
+            }
+            if (!WeaponMesh && FPackageName::DoesPackageExist(DefaultGuardWeaponPackage))
+            {
+                WeaponMesh = LoadObject<UStaticMesh>(nullptr, DefaultGuardWeaponAsset);
+            }
+            if (!WeaponMesh && FPackageName::DoesPackageExist(LegacyGuardWeaponPackage))
+            {
+                WeaponMesh = LoadObject<UStaticMesh>(nullptr, LegacyGuardWeaponAsset);
+            }
+            if (WeaponMesh)
+            {
+                if (!IsValid(WeaponVisual))
+                {
+                    WeaponVisual = NewObject<UStaticMeshComponent>(this, TEXT("GuardWeaponVisual"));
+                    WeaponVisual->ComponentTags.Add(GuardWeaponVisualTag);
+                    WeaponVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                    WeaponVisual->SetCollisionResponseToAllChannels(ECR_Ignore);
+                    WeaponVisual->SetCanEverAffectNavigation(false);
+                    AddInstanceComponent(WeaponVisual);
+                    WeaponVisual->RegisterComponent();
+                }
+                WeaponVisual->SetStaticMesh(WeaponMesh);
+                const FName HandSocket(TEXT("hand_r"));
+                if (Visual->DoesSocketExist(HandSocket))
+                {
+                    WeaponVisual->AttachToComponent(Visual, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocket);
+                    WeaponVisual->SetRelativeLocationAndRotation(FVector(8.0f, 0.0f, 0.0f), FRotator(0.0f, 90.0f, 0.0f));
+                }
+                else
+                {
+                    WeaponVisual->AttachToComponent(Visual, FAttachmentTransformRules::KeepRelativeTransform);
+                    WeaponVisual->SetRelativeLocationAndRotation(FVector(20.0f, 18.0f, 115.0f), FRotator(0.0f, 90.0f, 0.0f));
+                }
+                WeaponVisual->SetVisibility(true, false);
+            }
+        }
         Visual->SetVisibility(true, true);
     }
     else
     {
+        if (IsValid(WeaponVisual))
+        {
+            WeaponVisual->SetVisibility(false, false);
+        }
         Visual->SetVisibility(false, true);
     }
 }

@@ -18,11 +18,155 @@
   },
   "assets": [
     {
+      "definition_id": "helios.weapon.ar7c",
+      "icon_key": "icon.shipboard.ar7c.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.ar7c.png",
+      "sha256": "c8d3d3b4f62ae6aadfb6d136b3fee7cb14082ecad0873523ac80b2e945282745",
+      "source_image_id": "sha256:a801846bd00f7895934a6a42708da410c5ee2ef974bf9572bb2ddd74fedfba28",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_AR7C",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.br47",
+      "icon_key": "icon.shipboard.br47.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.br47.png",
+      "sha256": "84cd6107faa337bec3124ff7772fa88db670ffa7b78a781dea5d74c0c61daae2",
+      "source_image_id": "sha256:0aad7039c9ace06d5c5bf51ef4461644926fe7db1d2234f1644d874d5c13238d",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_BR47",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.kx9",
+      "icon_key": "icon.shipboard.kx9.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.kx9.png",
+      "sha256": "4533bd169417b9912d56adebf03064083dfd4a7618e5fd813997164d16e30f44",
+      "source_image_id": "sha256:a4431811dbcc498a1aba24fcec90e40cc7b49529e4c927f679bcc2440593867a",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_KX9",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.mcs12",
+      "icon_key": "icon.shipboard.mcs12.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.mcs12.png",
+      "sha256": "b4ff39f8d3eb763a2364df34bb5cb0d309df7ae6e6b803d3422b82ac5b944cf4",
+      "source_image_id": "sha256:36198bbae9b26b2d88e90b060190de22a2461cacd892ac6488b24104c2f6b486",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_MCS12",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.dm1_762",
+      "icon_key": "icon.shipboard.dm1_762.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.dm1_762.png",
+      "sha256": "81ce825d970a9cc994eff5b52a02452c8963797434dc6759df89d9b316730764",
+      "source_image_id": "sha256:cd15f930b1f0dcb8644311719ac549628d980a3bdfaf0819693b7a9124223f52",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_DM1_762",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.lr9s",
+      "icon_key": "icon.shipboard.lr9s.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.lr9s.png",
+      "sha256": "99351f8df782de183c0d6303c4d732f337c399e69bfb4167b9f8ccb604deb59b",
+      "source_image_id": "sha256:ad91250473f5e5e7eab22b3a3c1af37e618e08e3a85e32f38d9ae76015485a71",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_LR9S",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.hmg556",
+      "icon_key": "icon.shipboard.hmg556.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.hmg556.png",
+      "sha256": "2578caa3f84e68921b6fe0c6976a21ce52348990a63642303c077e8eef27c84a",
+      "source_image_id": "sha256:ddfa2e8648f86b6f636f7324172085fbfba0c98f66a40aa454232df222fe60be",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_HMG556",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.cp9",
+      "icon_key": "icon.shipboard.cp9.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.cp9.png",
+      "sha256": "ea7812ff0cd00357b18b1698f3f5814d8f6d58114d7bf37b04ab46d37778dc82",
+      "source_image_id": "sha256:e13a97b54a67ef8caba5504b72b1d2a3fcf81b7047818a8d2ec2583f8b61a739",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_CP9",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.weapon.cp45",
+      "icon_key": "icon.shipboard.cp45.v1",
+      "source_path": "content/game/icons/shipboard/helios.weapon.cp45.png",
+      "sha256": "bcbef6b969be806ae8994c171993807b4136527630dc5b307506aa730034e601",
+      "source_image_id": "sha256:5c16d641985da6bf7aab1bb43dd301f7633c8255e8e8ba826298c8eda96cbafd",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Weapon_CP45",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.ammo.556x45_fmj",
+      "icon_key": "icon.shipboard.556x45_fmj.v1",
+      "source_path": "content/game/icons/shipboard/helios.ammo.556x45_fmj.png",
+      "sha256": "74c058f833b98f926b32a485b4984585c378ef2f612fb5ec7781eddebafcde18",
+      "source_image_id": "sha256:3d26bff96999515d737a2dd61774766bb15a18653ea07d7df8fdf0eb7e0046ee",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Ammo_556x45",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.ammo.762x39_fmj",
+      "icon_key": "icon.shipboard.762x39_fmj.v1",
+      "source_path": "content/game/icons/shipboard/helios.ammo.762x39_fmj.png",
+      "sha256": "f0496f770b00beac3fa64f7af78614912bee224c9d591f0516e569c1b5bb8ab2",
+      "source_image_id": "sha256:d1a27f6d826a1b35037fb8acf27963e0447cb08e4ef1f2c32e78084b2f647812",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Ammo_762x39",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.ammo.762x51_fmj",
+      "icon_key": "icon.shipboard.762x51_fmj.v1",
+      "source_path": "content/game/icons/shipboard/helios.ammo.762x51_fmj.png",
+      "sha256": "311647d05ef9e7a66d82b75c650b2d2ebd16d48c97b8c742dbfd9fcfc0aa5293",
+      "source_image_id": "sha256:2983649d2202d2141c361d03742401d12dc7f4c8273f2b839a509a031fc75a0a",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Ammo_762x51",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.ammo.9x19_fmj",
+      "icon_key": "icon.shipboard.9x19_fmj.v1",
+      "source_path": "content/game/icons/shipboard/helios.ammo.9x19_fmj.png",
+      "sha256": "7f6ce6d31bd1965e0df37fcd4007fdf6f4e2b1a7e6b73406b9cffc10c7162e42",
+      "source_image_id": "sha256:22440934534324b56164821917035c1eb5e4e5132d35907e3b0813e39a7137ae",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Ammo_9x19",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.ammo.45acp_fmj",
+      "icon_key": "icon.shipboard.45acp_fmj.v1",
+      "source_path": "content/game/icons/shipboard/helios.ammo.45acp_fmj.png",
+      "sha256": "62ffd5988ba87db46a89ca1eb9c09b2899753dec6832a4bcaa33b87f4e539fb4",
+      "source_image_id": "sha256:1910c07c1001813fb06c7e191e22815ae419ec9865ac4f3e5c3ffc9bb443f911",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Ammo_45ACP",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.ammo.338lm_match",
+      "icon_key": "icon.shipboard.338lm_match.v1",
+      "source_path": "content/game/icons/shipboard/helios.ammo.338lm_match.png",
+      "sha256": "ee1289fecfddbfff6b8863891e50c8503f63c64c309529c1dbba44ca60cd71a4",
+      "source_image_id": "sha256:7cb0157f75c5edefccb78f7b1fe31094dc6af71c1bec0e5020b4846e7d5d7d2e",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Ammo_338LM",
+      "import_status": "not_imported"
+    },
+    {
+      "definition_id": "helios.ammo.12ga_buck",
+      "icon_key": "icon.shipboard.12ga_buck.v1",
+      "source_path": "content/game/icons/shipboard/helios.ammo.12ga_buck.png",
+      "sha256": "cea66763a0fc256db1d91c0bd309bbfb8df5eddc7e173f866fc43d6f0b70bab5",
+      "source_image_id": "sha256:3515b3680d76815328ecdc5530755ada64479aec24897315ed6f111bb23ff179",
+      "proposed_unreal_package": "/Game/UI/Equipment/T_Gear_Ammo_12Ga",
+      "import_status": "not_imported"
+    },
+    {
       "definition_id": "shipboard.weapon.pressure_rivet_carbine",
       "icon_key": "icon.shipboard.pressure_rivet_carbine.v1",
       "source_path": "content/game/icons/shipboard/shipboard.weapon.pressure_rivet_carbine.png",
-      "sha256": "eb33e97950710e7a8ae90ece7bc38273990bd64b10b35a9c62fdd732d7641ad2",
-      "source_image_id": "sha256:68653ec044e1efbf8552fa7a3a984db9e61393557f43ce515a90b43926dfe65f",
+      "sha256": "c8d3d3b4f62ae6aadfb6d136b3fee7cb14082ecad0873523ac80b2e945282745",
+      "source_image_id": "sha256:a801846bd00f7895934a6a42708da410c5ee2ef974bf9572bb2ddd74fedfba28",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_PressureRivetCarbine",
       "import_status": "not_imported"
     },
@@ -30,8 +174,8 @@
       "definition_id": "shipboard.ammo.captive_bolt_round",
       "icon_key": "icon.shipboard.captive_bolt_round.v1",
       "source_path": "content/game/icons/shipboard/shipboard.ammo.captive_bolt_round.png",
-      "sha256": "be158744448a83712a994bc649d863f5d43109c4e59fe3d6de0b5dca2a5da9b0",
-      "source_image_id": "sha256:96bdd05a2021cd16524097beccdd9792c3790546908d333c3a5ee01105501286",
+      "sha256": "74c058f833b98f926b32a485b4984585c378ef2f612fb5ec7781eddebafcde18",
+      "source_image_id": "sha256:3d26bff96999515d737a2dd61774766bb15a18653ea07d7df8fdf0eb7e0046ee",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_CaptiveBoltRound",
       "import_status": "not_imported"
     },
@@ -39,8 +183,8 @@
       "definition_id": "shipboard.equipment.handlamp",
       "icon_key": "icon.shipboard.handlamp.v1",
       "source_path": "content/game/icons/shipboard/shipboard.equipment.handlamp.png",
-      "sha256": "de989d5d89862f769e31920265a83cefc9c868bda49a9bcae78957b21220813b",
-      "source_image_id": "sha256:9cdf8ef7cbb32a328fb1bf05b4bb52705527b50ee7717d2d14b11a03e4d71a3b",
+      "sha256": "172e8c908b0e9acf569f3b1635cf5183b3399773ab4d47e9d07c6bea4d5a5ef9",
+      "source_image_id": "sha256:cddc6612174b999425b1f2b4afdd1c5f7cd965656b681472a2d94068112484fc",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_Handlamp",
       "import_status": "not_imported"
     },
@@ -48,8 +192,8 @@
       "definition_id": "shipboard.medical.seal_patch",
       "icon_key": "icon.shipboard.seal_patch.v1",
       "source_path": "content/game/icons/shipboard/shipboard.medical.seal_patch.png",
-      "sha256": "cd78286a57225b5886d1b6a0958a48643cebee4e02414fa15a1dd493e9689152",
-      "source_image_id": "sha256:9defbe62722921442d26be644316bdf0444ddae83e1f0dd85a61f2fefb404f11",
+      "sha256": "105a31b216c62de6419d294b3cd745c29ab06b794d35a3977fdb8c9220481f80",
+      "source_image_id": "sha256:a40469c190a1b825ef8a53bbe4c1c79ee14123e345277d008026301ed37a8458",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_SealPatch",
       "import_status": "not_imported"
     },
@@ -57,8 +201,8 @@
       "definition_id": "shipboard.salvage.filter_cartridge",
       "icon_key": "icon.shipboard.filter_cartridge.v1",
       "source_path": "content/game/icons/shipboard/shipboard.salvage.filter_cartridge.png",
-      "sha256": "bca20791fc36a65cef0acd54a3192e3445623eb455ed0716090e59df04e1d7de",
-      "source_image_id": "sha256:b66a1c2bb5095dda3da17934d3abbd00859c1a94f662b32e7434f73264f9e3c1",
+      "sha256": "614ceea823c8786447644924a14340513c0032402b5fbfafb3e06dcb6a9897c9",
+      "source_image_id": "sha256:036f2d6b63a7d991dc86922dcf03a4c47edc7bc7c8170aa358ef87dda068da5c",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_FilterCartridge",
       "import_status": "not_imported"
     },
@@ -66,8 +210,8 @@
       "definition_id": "shipboard.salvage.cable_spool",
       "icon_key": "icon.shipboard.cable_spool.v1",
       "source_path": "content/game/icons/shipboard/shipboard.salvage.cable_spool.png",
-      "sha256": "90a720c70ed47d5dd6736c4581b201578094e1c57b207707bbbf335a1af67601",
-      "source_image_id": "sha256:32f5020f4d3bf3c1c0f6927b4107b335900b48749f58a6d8680f1dd158d2fa0c",
+      "sha256": "e830ec656c82f08dcc7bc0183ede44ce442f74e83e81a2185b47978e56fe0cfa",
+      "source_image_id": "sha256:4e65d7c25ed58e497fc6de7b9f7320bdf0d69cb7b7cfd12ec5240e4145205d44",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_CableSpool",
       "import_status": "not_imported"
     },
@@ -102,8 +246,8 @@
       "definition_id": "shipboard.salvage.ceramic_rivet_cache",
       "icon_key": "icon.shipboard.ceramic_rivet_cache.v1",
       "source_path": "content/game/icons/shipboard/shipboard.salvage.ceramic_rivet_cache.png",
-      "sha256": "62e1736c5aff6fb5f45cd915cc2d5219e8a1ed9d968ffa40e4d826b39d7ce67f",
-      "source_image_id": "sha256:21111132db0959d1bf95cc10dac3dbbf80c8a1bfc62643404a4239de168f4bee",
+      "sha256": "6c07fc6a1611823befbb8b7596f7245e28bc5b03d449c39d2bf98df22964e5a3",
+      "source_image_id": "sha256:755ebb7e25f398e323efb1efe1e13224f2018314ffa5d9d3b77fc0128aea46b9",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_CeramicRivetCache",
       "import_status": "not_imported"
     },
@@ -111,8 +255,8 @@
       "definition_id": "shipboard.salvage.recovered_lithium_cell",
       "icon_key": "icon.shipboard.recovered_lithium_cell.v1",
       "source_path": "content/game/icons/shipboard/shipboard.salvage.recovered_lithium_cell.png",
-      "sha256": "ed049a0187efe2ab0d185c6e110ba3579e43e9d05c39c94bb358c76d63fa5e4c",
-      "source_image_id": "sha256:26d14b77cdfcc8fb79397234983a4d0838f75eefbf27448581f6f1f78720adc2",
+      "sha256": "411cc6fdec08d0572360399b05b21a29d4298c4fa54b6e1278b86cd7dedef167",
+      "source_image_id": "sha256:c2e81f0e0a58d548c95dc52f01f99070a00ae6c0a7669f4e849be2cca38914c1",
       "proposed_unreal_package": "/Game/ShipArt/ItemIcons/Shipboard/T_Icon_RecoveredLithiumCell",
       "import_status": "not_imported"
     }

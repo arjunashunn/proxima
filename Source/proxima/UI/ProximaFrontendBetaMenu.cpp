@@ -172,21 +172,13 @@ namespace
 		const FLinearColor& Cyan,
 		const FLinearColor& Muted)
 	{
-		const FLinearColor Emerald(0.220f, 0.878f, 0.557f, 1.0f);         // #38E08E
-		const FLinearColor Border(0.129f, 0.259f, 0.322f, 0.92f);         // #214252
-		const FLinearColor Bg = !bEnabled ? FLinearColor(0.024f, 0.055f, 0.082f, 0.84f)
-			: bActive ? FLinearColor(0.055f, 0.215f, 0.195f, 0.96f)
-			: FLinearColor(0.039f, 0.090f, 0.133f, 0.92f);
-		HUD.DrawRect(!bEnabled ? FLinearColor(0.08f, 0.14f, 0.19f, 0.72f) : (bActive ? Emerald : Border),
-			X - 1.0f, Y - 1.0f, W + 2.0f, H + 2.0f);
-		HUD.DrawRect(Bg, X, Y, W, H);
-		HUD.DrawRect(!bEnabled ? FLinearColor(0.10f, 0.18f, 0.24f, 0.7f) : (bActive ? Emerald : Cyan),
-			X, Y + H - 2.0f, W, 2.0f);
-		float Tw = 0.0f, Th = 0.0f;
-		HUD.GetTextSize(Label, Tw, Th, &Font);
-		const float FitScale = (Tw > 0.0f && W > 14.0f) ? FMath::Min(FontScale, (W - 12.0f) / Tw) : FontScale;
-		HUD.DrawText(Label, !bEnabled ? Muted : (bActive ? Emerald : Primary),
-			X + 7.0f, Y + (H - Font.GetMaxCharHeight() * FitScale) * 0.44f, &Font, FitScale);
+		(void)Primary;
+		(void)Accent;
+		(void)Cyan;
+		(void)Muted;
+		const bool bHovered = bEnabled && HUD.IsCanvasRectHovered(X, Y, W, H);
+		FProximaFrontendLayout::DrawHeliosButton(HUD, Font, X, Y, W, H, Label, FontScale,
+			bActive, bHovered, false, bEnabled, true);
 		if (bEnabled)
 		{
 			Layout.Add(FBox2D(FVector2D(X, Y), FVector2D(X + W, Y + H)), Action, Index);
@@ -209,21 +201,13 @@ namespace
 		const FLinearColor& Cyan,
 		const FLinearColor& Muted)
 	{
-		const FLinearColor Emerald(0.220f, 0.878f, 0.557f, 1.0f);         // #38E08E
-		const FLinearColor Border(0.129f, 0.259f, 0.322f, 0.92f);         // #214252
-		const FLinearColor Bg = !bEnabled ? FLinearColor(0.028f, 0.055f, 0.080f, 0.84f)
-			: bPrimaryCta ? FLinearColor(0.055f, 0.225f, 0.175f, 0.96f)
-			: FLinearColor(0.039f, 0.090f, 0.133f, 0.94f);
-		HUD.DrawRect(!bEnabled ? FLinearColor(0.08f, 0.14f, 0.19f, 0.72f) : (bPrimaryCta ? Emerald : Border),
-			X - 1.0f, Y - 1.0f, W + 2.0f, H + 2.0f);
-		HUD.DrawRect(Bg, X, Y, W, H);
-		HUD.DrawRect(!bEnabled ? FLinearColor(0.10f, 0.18f, 0.24f, 0.7f) : (bPrimaryCta ? Emerald : Cyan),
-			X, Y, 3.0f, H);
-		float Tw = 0.0f, Th = 0.0f;
-		HUD.GetTextSize(Label, Tw, Th, &Font);
-		const float FitScale = (Tw > 0.0f && W > 20.0f) ? FMath::Min(FontScale, (W - 18.0f) / Tw) : FontScale;
-		HUD.DrawText(Label, !bEnabled ? Muted : (bPrimaryCta ? Emerald : Primary),
-			X + 10.0f, Y + (H - Font.GetMaxCharHeight() * FitScale) * 0.44f, &Font, FitScale);
+		(void)Primary;
+		(void)Accent;
+		(void)Cyan;
+		(void)Muted;
+		const bool bHovered = bEnabled && HUD.IsCanvasRectHovered(X, Y, W, H);
+		FProximaFrontendLayout::DrawHeliosButton(HUD, Font, X, Y, W, H, Label, FontScale,
+			false, bHovered, bPrimaryCta, bEnabled, true);
 		if (bEnabled)
 		{
 			Layout.Add(FBox2D(FVector2D(X, Y), FVector2D(X + W, Y + H)), Action, Index);
@@ -359,18 +343,18 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 	const float SubY = H * 0.242f;
 	const float SubH = H * 0.040f;
 	const float SubW = (LeftW - 8.0f) * 0.5f;
-	DrawPillButton(*this, FrontendLayout, Font, TEXT("[1] SHIP TRADERS"), LeftX, SubY, SubW, SubH,
-		UiScale * 0.98f, Beta.CommerceSubTab == 0, !Beta.bBusy, EProximaFrontendHitAction::CommerceSubTab, 0,
+	DrawPillButton(*this, FrontendLayout, Font, TEXT("1  SHIP TRADERS"), LeftX, SubY, SubW, SubH,
+		UiScale * 0.96f, Beta.CommerceSubTab == 0, !Beta.bBusy, EProximaFrontendHitAction::CommerceSubTab, 0,
 		Primary, Accent, Cyan, Muted);
-	DrawPillButton(*this, FrontendLayout, Font, TEXT("[2] PLAYER MARKETPLACE"), LeftX + SubW + 8.0f, SubY, SubW, SubH,
-		UiScale * 0.98f, Beta.CommerceSubTab == 1, !Beta.bBusy, EProximaFrontendHitAction::CommerceSubTab, 1,
+	DrawPillButton(*this, FrontendLayout, Font, TEXT("2  PLAYER MARKETPLACE"), LeftX + SubW + 8.0f, SubY, SubW, SubH,
+		UiScale * 0.96f, Beta.CommerceSubTab == 1, !Beta.bBusy, EProximaFrontendHitAction::CommerceSubTab, 1,
 		Primary, Accent, Cyan, Muted);
 
 	DrawFrontendWalletStrip(Font, UiScale, Rx, H * 0.126f, Rw);
 
 	if (Beta.CommerceSubTab == 0)
 	{
-		// 5-Vendor Helios Arc Showcase Strip (Portraits, Names, Roles, Accent Bars)
+		// 5-Vendor Helios Arc Showcase Strip (Portraits, Names, Roles, Accent Bars + Hover Glow)
 		const TArray<FProximaHeliosVendorInfo>& Vendors = FProximaHeliosMapRegistry::GetAllVendors();
 		if (Vendors.Num() > 0)
 		{
@@ -387,13 +371,21 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 			const FProximaHeliosVendorInfo& Vendor = Vendors[VIdx];
 			const bool bActiveVendor = (VIdx == Beta.SelectedVendorIndex);
 			const float Vx = LeftX + VIdx * (CardW + CardGap);
-			const FLinearColor BorderCol = bActiveVendor
+			const bool bVendorHovered = !Beta.bBusy && IsCanvasRectHovered(Vx, StripY, CardW, StripH);
+			if (bActiveVendor || bVendorHovered)
+			{
+				DrawRect(FLinearColor(Vendor.AccentColor.R, Vendor.AccentColor.G, Vendor.AccentColor.B,
+					bActiveVendor ? 0.28f : 0.20f), Vx - 2.0f, StripY - 2.0f, CardW + 4.0f, StripH + 4.0f);
+			}
+			const FLinearColor BorderCol = (bActiveVendor || bVendorHovered)
 				? Vendor.AccentColor
 				: FLinearColor(0.129f, 0.259f, 0.322f, 0.88f);
 			DrawRect(BorderCol, Vx - 1.0f, StripY - 1.0f, CardW + 2.0f, StripH + 2.0f);
-			DrawRect(bActiveVendor ? FLinearColor(0.058f, 0.110f, 0.148f, 0.98f) : FLinearColor(0.028f, 0.056f, 0.082f, 0.94f),
+			DrawRect(bActiveVendor ? FLinearColor(0.058f, 0.115f, 0.155f, 0.98f)
+				: bVendorHovered ? FLinearColor(0.050f, 0.105f, 0.145f, 0.96f)
+				: FLinearColor(0.028f, 0.056f, 0.082f, 0.94f),
 				Vx, StripY, CardW, StripH);
-			DrawRect(Vendor.AccentColor, Vx, StripY, CardW, bActiveVendor ? 3.0f : 2.0f);
+			DrawRect(Vendor.AccentColor, Vx, StripY, CardW, (bActiveVendor || bVendorHovered) ? 3.0f : 2.0f);
 
 			const float PortY = StripY + (bActiveVendor ? 3.0f : 2.0f);
 			const float PortH = StripH * 0.58f;
@@ -464,20 +456,29 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 			{
 				const FProximaBetaTraderItem& Item = Items[Idx];
 				const bool bSel = (Idx == Beta.TraderSelected);
-				DrawRect(bSel ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.042f, 0.066f, 0.088f, 0.92f),
+				const bool bRowHovered = IsCanvasRectHovered(LeftX, RowY, LeftW, RowH);
+				DrawRect(bSel ? FLinearColor(0.055f, 0.205f, 0.195f, 0.96f)
+					: bRowHovered ? FLinearColor(0.065f, 0.155f, 0.215f, 0.95f)
+					: FLinearColor(0.036f, 0.078f, 0.115f, 0.92f),
 					LeftX, RowY, LeftW, RowH);
-				DrawRect(bSel ? Accent : Cyan, LeftX, RowY, 3.0f, RowH);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY + RowH - 1.0f, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : Cyan, LeftX, RowY, (bSel || bRowHovered) ? 3.5f : 2.5f, RowH);
 
-				const float IconSz = FMath::Min(36.0f, FMath::Max(24.0f, RowH - 6.0f));
+				const float IconH = FMath::Min(38.0f, FMath::Max(26.0f, RowH - 6.0f));
 				UTexture2D* GearIcon = ResolveItemGearIcon(FrontendIconRegistry, Frontend.FrontendProfile,
 					Item.DefinitionId, Item.Category);
-				UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, Font, GearIcon,
-					Item.DefinitionId, Item.Category, LeftX + 7.0f, RowY + (RowH - IconSz) * 0.5f, IconSz);
+				const float Aspect = (IsValid(GearIcon) && GearIcon->GetSizeY() > 0)
+					? FMath::Clamp(static_cast<float>(GearIcon->GetSizeX()) / static_cast<float>(GearIcon->GetSizeY()), 1.0f, 1.85f)
+					: 1.0f;
+				const float IconW = FMath::Min(LeftW * 0.16f, IconH * Aspect);
+				FProximaFrontendLayout::DrawAspectFitItemIcon(*this, Font, GearIcon,
+					Item.DefinitionId, Item.Category, LeftX + 7.0f, RowY + (RowH - IconH) * 0.5f, IconW, IconH);
 
-				const float TextX = LeftX + IconSz + 14.0f;
-				const float TextW = FMath::Max(40.0f, LeftW - IconSz - 22.0f);
-				DrawFitText(*this, Font, FString::Printf(TEXT("%s %s"), bSel ? TEXT(">") : TEXT(" "), *Item.DisplayName),
-					bSel ? Accent : Primary, TextX, RowY + 3.0f, TextW * 0.68f, UiScale * 0.95f);
+				const float TextX = LeftX + IconW + 14.0f;
+				const float TextW = FMath::Max(40.0f, LeftW - IconW - 22.0f);
+				DrawFitText(*this, Font, Item.DisplayName,
+					bSel ? Emerald : Primary, TextX, RowY + 3.0f, TextW * 0.68f, UiScale * 0.95f);
 				DrawFitText(*this, Font, FString::Printf(TEXT("%lld SCRIP"), static_cast<long long>(Item.BuyCredits)),
 					Emerald, TextX + TextW * 0.70f, RowY + 3.0f, TextW * 0.30f, UiScale * 0.92f);
 				DrawFitText(*this, Font, FString::Printf(TEXT("%s  |  %s  |  Stock %d"), *Item.TraderName, *Item.Rarity, Item.Stock),
@@ -559,23 +560,27 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 				ActiveVendor.AccentColor, Rx + 10.0f, Vy + Vh - 22.0f * UiScale, Rw - 20.0f, UiScale * 0.78f);
 		}
 
-		// Right mid panel: Selected Offer Inspector with Helios Arc Gear Icon
+		// Right mid panel: Selected Offer Inspector with Helios Arc Aspect-Fit Gear Icon
 		const float Iy = H * 0.434f;
 		const float Ih = H * 0.136f;
-		DrawRect(FLinearColor(0.034f, 0.054f, 0.074f, 0.94f), Rx, Iy, Rw, Ih);
-		DrawRect(Cyan, Rx, Iy, Rw, 2.0f);
+		FProximaFrontendLayout::DrawHeliosPanel(*this, Rx, Iy, Rw, Ih,
+			FLinearColor(0.036f, 0.082f, 0.122f, 0.94f), FLinearColor(0.129f, 0.259f, 0.322f, 0.92f), Cyan, true);
 		DrawFitText(*this, Font, TEXT("TRADER OFFER INSPECTOR"), Cyan, Rx + 10.0f, Iy + 6.0f, Rw - 20.0f, UiScale * 0.96f);
 		if (Items.IsValidIndex(Beta.TraderSelected))
 		{
 			const FProximaBetaTraderItem& Sel = Items[Beta.TraderSelected];
-			const float IconSz = FMath::Clamp(Ih - 34.0f, 44.0f, 74.0f);
+			const float IconH = FMath::Clamp(Ih - 34.0f, 44.0f, 74.0f);
 			UTexture2D* SelIcon = ResolveItemGearIcon(FrontendIconRegistry, Frontend.FrontendProfile,
 				Sel.DefinitionId, Sel.Category);
-			UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, Font, SelIcon,
-				Sel.DefinitionId, Sel.Category, Rx + 10.0f, Iy + 28.0f, IconSz);
+			const float Aspect = (IsValid(SelIcon) && SelIcon->GetSizeY() > 0)
+				? FMath::Clamp(static_cast<float>(SelIcon->GetSizeX()) / static_cast<float>(SelIcon->GetSizeY()), 1.0f, 1.9f)
+				: 1.0f;
+			const float IconW = FMath::Min(Rw * 0.34f, IconH * Aspect);
+			FProximaFrontendLayout::DrawAspectFitItemIcon(*this, Font, SelIcon,
+				Sel.DefinitionId, Sel.Category, Rx + 10.0f, Iy + 28.0f, IconW, IconH);
 
-			const float Tx = Rx + IconSz + 18.0f;
-			const float Tw = FMath::Max(40.0f, Rw - IconSz - 28.0f);
+			const float Tx = Rx + IconW + 18.0f;
+			const float Tw = FMath::Max(40.0f, Rw - IconW - 28.0f);
 			DrawFitText(*this, Font, Sel.DisplayName, Primary, Tx, Iy + 26.0f, Tw, UiScale * 0.98f);
 			DrawFitText(*this, Font, FString::Printf(TEXT("%s (T%d)  |  %s  |  %s"),
 				*Sel.TraderName, Sel.RequiredRank, *Sel.Rarity, *Sel.Category),
@@ -593,12 +598,12 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 		}
 
 		const bool bCanBuy = !Beta.bBusy && Items.IsValidIndex(Beta.TraderSelected);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ BUY SELECTED OFFER ]"), Rx, H * 0.582f, Rw, H * 0.052f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("BUY SELECTED OFFER"), Rx, H * 0.582f, Rw, H * 0.052f,
 			UiScale * 0.98f, bCanBuy, true, EProximaFrontendHitAction::TraderBuy, 0, Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ SELL STASH ITEM TO TRADER ]"), Rx, H * 0.646f, Rw, H * 0.050f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("SELL STASH ITEM TO TRADER"), Rx, H * 0.646f, Rw, H * 0.050f,
 			UiScale * 0.96f, !Beta.bBusy && Frontend.bFrontendDataAvailable && !Frontend.FrontendProfile.Stash.IsEmpty(), false,
 			EProximaFrontendHitAction::TraderSell, 0, Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ REFRESH TRADERS (F5) ]"), Rx, H * 0.708f, Rw, H * 0.048f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("REFRESH TRADERS  (F5)"), Rx, H * 0.708f, Rw, H * 0.048f,
 			UiScale * 0.94f, !Beta.bBusy, false, EProximaFrontendHitAction::Refresh, 0, Primary, Accent, Cyan, Muted);
 	}
 	else
@@ -627,20 +632,29 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 			{
 				const FProximaBetaMarketListing& Listing = Beta.MarketListings[Idx];
 				const bool bSel = (Idx == Beta.MarketSelected);
-				DrawRect(bSel ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.042f, 0.066f, 0.088f, 0.92f),
+				const bool bRowHovered = IsCanvasRectHovered(LeftX, RowY, LeftW, RowH);
+				DrawRect(bSel ? FLinearColor(0.055f, 0.205f, 0.195f, 0.96f)
+					: bRowHovered ? FLinearColor(0.065f, 0.155f, 0.215f, 0.95f)
+					: FLinearColor(0.036f, 0.078f, 0.115f, 0.92f),
 					LeftX, RowY, LeftW, RowH);
-				DrawRect(bSel ? Accent : (Listing.bOwnedByPlayer ? Emerald : Cyan), LeftX, RowY, 3.0f, RowH);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY + RowH - 1.0f, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (Listing.bOwnedByPlayer ? Emerald : Cyan), LeftX, RowY, (bSel || bRowHovered) ? 3.5f : 2.5f, RowH);
 
-				const float IconSz = FMath::Min(36.0f, FMath::Max(24.0f, RowH - 6.0f));
+				const float IconH = FMath::Min(38.0f, FMath::Max(26.0f, RowH - 8.0f));
 				UTexture2D* ListingIcon = ResolveItemGearIcon(FrontendIconRegistry, Frontend.FrontendProfile,
 					Listing.DefinitionId, Listing.Category);
-				UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, Font, ListingIcon,
-					Listing.DefinitionId, Listing.Category, LeftX + 7.0f, RowY + (RowH - IconSz) * 0.5f, IconSz);
+				const float Aspect = (IsValid(ListingIcon) && ListingIcon->GetSizeY() > 0)
+					? FMath::Clamp(static_cast<float>(ListingIcon->GetSizeX()) / static_cast<float>(ListingIcon->GetSizeY()), 1.0f, 1.85f)
+					: 1.0f;
+				const float IconW = FMath::Min(LeftW * 0.16f, IconH * Aspect);
+				FProximaFrontendLayout::DrawAspectFitItemIcon(*this, Font, ListingIcon,
+					Listing.DefinitionId, Listing.Category, LeftX + 7.0f, RowY + (RowH - IconH) * 0.5f, IconW, IconH);
 
-				const float TextX = LeftX + IconSz + 14.0f;
-				const float TextW = FMath::Max(40.0f, LeftW - IconSz - 22.0f);
-				DrawFitText(*this, Font, FString::Printf(TEXT("%s %s x%d"), bSel ? TEXT(">") : TEXT(" "), *Listing.DisplayName, Listing.Quantity),
-					bSel ? Accent : Primary, TextX, RowY + 6.0f, TextW * 0.68f, UiScale * 0.98f);
+				const float TextX = LeftX + IconW + 14.0f;
+				const float TextW = FMath::Max(40.0f, LeftW - IconW - 22.0f);
+				DrawFitText(*this, Font, FString::Printf(TEXT("%s x%d"), *Listing.DisplayName, Listing.Quantity),
+					bSel ? Emerald : Primary, TextX, RowY + 6.0f, TextW * 0.68f, UiScale * 0.98f);
 				DrawFitText(*this, Font, FString::Printf(TEXT("%lld SCRIP"), static_cast<long long>(Listing.PriceCredits)),
 					Emerald, TextX + TextW * 0.70f, RowY + 6.0f, TextW * 0.30f, UiScale * 0.94f);
 				DrawFitText(*this, Font, FString::Printf(TEXT("Seller: %s%s  |  %s"),
@@ -665,20 +679,24 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 		// Right panel: Listing inspector + Buy / List / Cancel
 		const bool bHasSel = Beta.MarketListings.IsValidIndex(Beta.MarketSelected);
 		const bool bOwnSel = bHasSel && Beta.MarketListings[Beta.MarketSelected].bOwnedByPlayer;
-		DrawRect(FLinearColor(0.034f, 0.054f, 0.074f, 0.92f), Rx, H * 0.196f, Rw, H * 0.265f);
-		DrawRect(Accent, Rx, H * 0.196f, Rw, 2.0f);
-		DrawFitText(*this, Font, TEXT("MARKETPLACE ORDER SETTLEMENT"), Accent, Rx + 12.0f, H * 0.206f, Rw - 24.0f, UiScale * 1.10f);
+		FProximaFrontendLayout::DrawHeliosPanel(*this, Rx, H * 0.196f, Rw, H * 0.265f,
+			FLinearColor(0.036f, 0.082f, 0.122f, 0.94f), FLinearColor(0.129f, 0.259f, 0.322f, 0.92f), Cyan, true);
+		DrawFitText(*this, Font, TEXT("MARKETPLACE ORDER SETTLEMENT"), Cyan, Rx + 12.0f, H * 0.206f, Rw - 24.0f, UiScale * 1.10f);
 		if (bHasSel)
 		{
 			const FProximaBetaMarketListing& Sel = Beta.MarketListings[Beta.MarketSelected];
-			const float IconSz = FMath::Clamp(H * 0.088f, 48.0f, 76.0f);
+			const float IconH = FMath::Clamp(H * 0.088f, 48.0f, 76.0f);
 			UTexture2D* SelIcon = ResolveItemGearIcon(FrontendIconRegistry, Frontend.FrontendProfile,
 				Sel.DefinitionId, Sel.Category);
-			UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, Font, SelIcon,
-				Sel.DefinitionId, Sel.Category, Rx + 12.0f, H * 0.252f, IconSz);
+			const float Aspect = (IsValid(SelIcon) && SelIcon->GetSizeY() > 0)
+				? FMath::Clamp(static_cast<float>(SelIcon->GetSizeX()) / static_cast<float>(SelIcon->GetSizeY()), 1.0f, 1.9f)
+				: 1.0f;
+			const float IconW = FMath::Min(Rw * 0.34f, IconH * Aspect);
+			FProximaFrontendLayout::DrawAspectFitItemIcon(*this, Font, SelIcon,
+				Sel.DefinitionId, Sel.Category, Rx + 12.0f, H * 0.252f, IconW, IconH);
 
-			const float Tx = Rx + IconSz + 20.0f;
-			const float Tw = FMath::Max(40.0f, Rw - IconSz - 32.0f);
+			const float Tx = Rx + IconW + 20.0f;
+			const float Tw = FMath::Max(40.0f, Rw - IconW - 32.0f);
 			DrawFitText(*this, Font, FString::Printf(TEXT("%s  x%d"), *Sel.DisplayName, Sel.Quantity), Primary, Tx, H * 0.252f, Tw, UiScale * 1.02f);
 			DrawFitText(*this, Font, FString::Printf(TEXT("Ask Price: %lld Ship Scrip"), static_cast<long long>(Sel.PriceCredits)), Emerald, Tx, H * 0.296f, Tw, UiScale * 0.96f);
 			DrawFitText(*this, Font, FString::Printf(TEXT("Seller: %s  |  Status: %s"), *Sel.SellerId, *Sel.Status), Muted, Tx, H * 0.340f, Tw, UiScale * 0.90f);
@@ -689,16 +707,16 @@ void AProximaRaidHUD::DrawTradersMarketplacePage(UFont& Font, float Scale)
 			DrawFitText(*this, Font, TEXT("Select a listing to buy or cancel."), Muted, Rx + 12.0f, H * 0.260f, Rw - 24.0f, UiScale * 0.95f);
 		}
 
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ BUY SELECTED LISTING ]"), Rx, H * 0.484f, Rw, H * 0.054f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("BUY SELECTED LISTING"), Rx, H * 0.484f, Rw, H * 0.054f,
 			UiScale * 1.00f, !Beta.bBusy && bHasSel && !bOwnSel, true, EProximaFrontendHitAction::MarketBuy, 0,
 			Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ LIST STASH ITEM (250 SCRIP) ]"), Rx, H * 0.550f, Rw, H * 0.052f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("LIST STASH ITEM (250 SCRIP)"), Rx, H * 0.550f, Rw, H * 0.052f,
 			UiScale * 0.96f, !Beta.bBusy && Frontend.bFrontendDataAvailable && !Frontend.FrontendProfile.Stash.IsEmpty(), false,
 			EProximaFrontendHitAction::MarketListStash, 0, Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ CANCEL OWN LISTING ]"), Rx, H * 0.616f, Rw, H * 0.052f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("CANCEL OWN LISTING"), Rx, H * 0.616f, Rw, H * 0.052f,
 			UiScale * 0.96f, !Beta.bBusy && bOwnSel, false, EProximaFrontendHitAction::MarketCancel, 0,
 			Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ REFRESH MARKET (F5) ]"), Rx, H * 0.682f, Rw, H * 0.050f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("REFRESH MARKET  (F5)"), Rx, H * 0.682f, Rw, H * 0.050f,
 			UiScale * 0.96f, !Beta.bBusy, false, EProximaFrontendHitAction::Refresh, 0, Primary, Accent, Cyan, Muted);
 	}
 }
@@ -723,11 +741,11 @@ void AProximaRaidHUD::DrawHideoutCraftingPage(UFont& Font, float Scale)
 	const float SubY = H * 0.242f;
 	const float SubH = H * 0.040f;
 	const float SubW = (LeftW - 8.0f) * 0.5f;
-	DrawPillButton(*this, FrontendLayout, Font, TEXT("[1] SHIPBOARD HIDEOUT (8)"), LeftX, SubY, SubW, SubH,
-		UiScale * 0.98f, Beta.HideoutSubTab == 0, !Beta.bBusy, EProximaFrontendHitAction::HideoutSubTab, 0,
+	DrawPillButton(*this, FrontendLayout, Font, TEXT("1  SHIPBOARD HIDEOUT (8)"), LeftX, SubY, SubW, SubH,
+		UiScale * 0.96f, Beta.HideoutSubTab == 0, !Beta.bBusy, EProximaFrontendHitAction::HideoutSubTab, 0,
 		Primary, Accent, Cyan, Muted);
-	DrawPillButton(*this, FrontendLayout, Font, TEXT("[2] CRAFTING BENCH (1000+)"), LeftX + SubW + 8.0f, SubY, SubW, SubH,
-		UiScale * 0.98f, Beta.HideoutSubTab == 1, !Beta.bBusy, EProximaFrontendHitAction::HideoutSubTab, 1,
+	DrawPillButton(*this, FrontendLayout, Font, TEXT("2  CRAFTING BENCH (1000+)"), LeftX + SubW + 8.0f, SubY, SubW, SubH,
+		UiScale * 0.96f, Beta.HideoutSubTab == 1, !Beta.bBusy, EProximaFrontendHitAction::HideoutSubTab, 1,
 		Primary, Accent, Cyan, Muted);
 
 	DrawFrontendWalletStrip(Font, UiScale, Rx, H * 0.126f, Rw);
@@ -752,12 +770,17 @@ void AProximaRaidHUD::DrawHideoutCraftingPage(UFont& Font, float Scale)
 			{
 				const FProximaBetaHideoutStation& St = Beta.HideoutStations[Idx];
 				const bool bSel = (Idx == Beta.HideoutSelected);
-				DrawRect(bSel ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.042f, 0.066f, 0.088f, 0.92f),
+				const bool bRowHovered = IsCanvasRectHovered(LeftX, RowY, LeftW, RowH);
+				DrawRect(bSel ? FLinearColor(0.055f, 0.205f, 0.195f, 0.96f)
+					: bRowHovered ? FLinearColor(0.065f, 0.155f, 0.215f, 0.95f)
+					: FLinearColor(0.036f, 0.078f, 0.115f, 0.92f),
 					LeftX, RowY, LeftW, RowH);
-				DrawRect(bSel ? Accent : (St.Level >= St.MaxLevel ? Emerald : Cyan), LeftX, RowY, 3.0f, RowH);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY + RowH - 1.0f, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (St.Level >= St.MaxLevel ? Emerald : Cyan), LeftX, RowY, (bSel || bRowHovered) ? 3.5f : 2.5f, RowH);
 
-				DrawFitText(*this, Font, FString::Printf(TEXT("%s %s"), bSel ? TEXT(">") : TEXT(" "), *St.DisplayName),
-					bSel ? Accent : Primary, LeftX + 10.0f, RowY + 5.0f, LeftW * 0.72f, UiScale * 0.98f);
+				DrawFitText(*this, Font, St.DisplayName,
+					bSel ? Emerald : Primary, LeftX + 12.0f, RowY + 5.0f, LeftW * 0.72f, UiScale * 0.98f);
 				DrawFitText(*this, Font, FString::Printf(TEXT("LV %d / %d"), St.Level, St.MaxLevel),
 					St.Level >= St.MaxLevel ? Emerald : Accent, LeftX + LeftW * 0.76f, RowY + 5.0f, LeftW * 0.22f, UiScale * 0.96f);
 
@@ -778,8 +801,8 @@ void AProximaRaidHUD::DrawHideoutCraftingPage(UFont& Font, float Scale)
 		}
 
 		// Right station detail & upgrade CTA
-		DrawRect(FLinearColor(0.034f, 0.054f, 0.074f, 0.92f), Rx, H * 0.196f, Rw, H * 0.340f);
-		DrawRect(Emerald, Rx, H * 0.196f, Rw, 2.0f);
+		FProximaFrontendLayout::DrawHeliosPanel(*this, Rx, H * 0.196f, Rw, H * 0.340f,
+			FLinearColor(0.036f, 0.082f, 0.122f, 0.94f), FLinearColor(0.129f, 0.259f, 0.322f, 0.92f), Emerald, true);
 		DrawFitText(*this, Font, TEXT("STATION UPGRADE MODULE"), Emerald, Rx + 12.0f, H * 0.206f, Rw - 24.0f, UiScale * 1.12f);
 		bool bCanUpgrade = false;
 		if (Beta.HideoutStations.IsValidIndex(Beta.HideoutSelected))
@@ -805,9 +828,9 @@ void AProximaRaidHUD::DrawHideoutCraftingPage(UFont& Font, float Scale)
 					Muted, Rx + 12.0f, H * 0.436f, Rw - 24.0f, UiScale * 0.95f);
 			}
 		}
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ UPGRADE STATION ]"), Rx, H * 0.558f, Rw, H * 0.056f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("UPGRADE STATION"), Rx, H * 0.558f, Rw, H * 0.056f,
 			UiScale * 1.00f, bCanUpgrade, true, EProximaFrontendHitAction::HideoutUpgrade, 0, Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ REFRESH HIDEOUT (F5) ]"), Rx, H * 0.628f, Rw, H * 0.050f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("REFRESH HIDEOUT  (F5)"), Rx, H * 0.628f, Rw, H * 0.050f,
 			UiScale * 0.96f, !Beta.bBusy, false, EProximaFrontendHitAction::Refresh, 0, Primary, Accent, Cyan, Muted);
 	}
 	else
@@ -844,20 +867,29 @@ void AProximaRaidHUD::DrawHideoutCraftingPage(UFont& Font, float Scale)
 			{
 				const FProximaBetaCraftingRecipe& Recipe = Beta.Crafting.Recipes[Idx];
 				const bool bSel = (Idx == Beta.CraftSelected);
-				DrawRect(bSel ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.042f, 0.066f, 0.088f, 0.92f),
+				const bool bRowHovered = IsCanvasRectHovered(LeftX, RowY, LeftW, RowH);
+				DrawRect(bSel ? FLinearColor(0.055f, 0.205f, 0.195f, 0.96f)
+					: bRowHovered ? FLinearColor(0.065f, 0.155f, 0.215f, 0.95f)
+					: FLinearColor(0.036f, 0.078f, 0.115f, 0.92f),
 					LeftX, RowY, LeftW, RowH);
-				DrawRect(bSel ? Accent : (Recipe.bCraftable ? Emerald : Muted), LeftX, RowY, 3.0f, RowH);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY + RowH - 1.0f, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (Recipe.bCraftable ? Emerald : Muted), LeftX, RowY, (bSel || bRowHovered) ? 3.5f : 2.5f, RowH);
 
-				const float IconSz = FMath::Max(24.0f, RowH - 8.0f);
+				const float IconH = FMath::Max(24.0f, RowH - 8.0f);
 				UTexture2D* RecipeIcon = ResolveItemGearIcon(FrontendIconRegistry, Frontend.FrontendProfile,
 					Recipe.OutputDefinitionId, FString());
-				UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, Font, RecipeIcon,
-					Recipe.OutputDefinitionId, FString(), LeftX + 7.0f, RowY + 4.0f, IconSz);
+				const float Aspect = (IsValid(RecipeIcon) && RecipeIcon->GetSizeY() > 0)
+					? FMath::Clamp(static_cast<float>(RecipeIcon->GetSizeX()) / static_cast<float>(RecipeIcon->GetSizeY()), 1.0f, 1.85f)
+					: 1.0f;
+				const float IconW = FMath::Min(LeftW * 0.16f, IconH * Aspect);
+				FProximaFrontendLayout::DrawAspectFitItemIcon(*this, Font, RecipeIcon,
+					Recipe.OutputDefinitionId, FString(), LeftX + 7.0f, RowY + 4.0f, IconW, IconH);
 
-				const float TextX = LeftX + IconSz + 14.0f;
-				const float TextW = FMath::Max(40.0f, LeftW - IconSz - 22.0f);
-				DrawFitText(*this, Font, FString::Printf(TEXT("%s %s"), bSel ? TEXT(">") : TEXT(" "), *Recipe.DisplayName),
-					bSel ? Accent : Primary, TextX, RowY + 4.0f, TextW * 0.74f, UiScale * 0.94f);
+				const float TextX = LeftX + IconW + 14.0f;
+				const float TextW = FMath::Max(40.0f, LeftW - IconW - 22.0f);
+				DrawFitText(*this, Font, Recipe.DisplayName,
+					bSel ? Emerald : Primary, TextX, RowY + 4.0f, TextW * 0.74f, UiScale * 0.94f);
 				DrawFitText(*this, Font, Recipe.bCraftable ? TEXT("READY") : TEXT("MISSING"),
 					Recipe.bCraftable ? Emerald : Danger, TextX + TextW * 0.76f, RowY + 4.0f, TextW * 0.24f, UiScale * 0.90f);
 				DrawFitText(*this, Font, FString::Printf(TEXT("%s  ->  %s x%d"), *Recipe.StationName, *Recipe.OutputName, Recipe.OutputQuantity),
@@ -880,22 +912,26 @@ void AProximaRaidHUD::DrawHideoutCraftingPage(UFont& Font, float Scale)
 		}
 
 		// Right recipe blueprint card & Craft CTA
-		DrawRect(FLinearColor(0.034f, 0.054f, 0.074f, 0.92f), Rx, H * 0.196f, Rw, H * 0.340f);
-		DrawRect(Accent, Rx, H * 0.196f, Rw, 2.0f);
-		DrawFitText(*this, Font, TEXT("CRAFTING SCHEMATIC"), Accent, Rx + 12.0f, H * 0.206f, Rw - 24.0f, UiScale * 1.12f);
+		FProximaFrontendLayout::DrawHeliosPanel(*this, Rx, H * 0.196f, Rw, H * 0.340f,
+			FLinearColor(0.036f, 0.082f, 0.122f, 0.94f), FLinearColor(0.129f, 0.259f, 0.322f, 0.92f), Cyan, true);
+		DrawFitText(*this, Font, TEXT("CRAFTING SCHEMATIC"), Cyan, Rx + 12.0f, H * 0.206f, Rw - 24.0f, UiScale * 1.12f);
 		bool bCanCraft = false;
 		if (Beta.Crafting.Recipes.IsValidIndex(Beta.CraftSelected))
 		{
 			const FProximaBetaCraftingRecipe& Sel = Beta.Crafting.Recipes[Beta.CraftSelected];
 			bCanCraft = !Beta.bBusy && Sel.bCraftable;
-			const float IconSz = FMath::Clamp(H * 0.088f, 48.0f, 76.0f);
+			const float IconH = FMath::Clamp(H * 0.088f, 48.0f, 76.0f);
 			UTexture2D* SelIcon = ResolveItemGearIcon(FrontendIconRegistry, Frontend.FrontendProfile,
 				Sel.OutputDefinitionId, FString());
-			UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, Font, SelIcon,
-				Sel.OutputDefinitionId, FString(), Rx + 12.0f, H * 0.252f, IconSz);
+			const float Aspect = (IsValid(SelIcon) && SelIcon->GetSizeY() > 0)
+				? FMath::Clamp(static_cast<float>(SelIcon->GetSizeX()) / static_cast<float>(SelIcon->GetSizeY()), 1.0f, 1.9f)
+				: 1.0f;
+			const float IconW = FMath::Min(Rw * 0.34f, IconH * Aspect);
+			FProximaFrontendLayout::DrawAspectFitItemIcon(*this, Font, SelIcon,
+				Sel.OutputDefinitionId, FString(), Rx + 12.0f, H * 0.252f, IconW, IconH);
 
-			const float Tx = Rx + IconSz + 20.0f;
-			const float Tw = FMath::Max(40.0f, Rw - IconSz - 32.0f);
+			const float Tx = Rx + IconW + 20.0f;
+			const float Tw = FMath::Max(40.0f, Rw - IconW - 32.0f);
 			DrawFitText(*this, Font, Sel.DisplayName, Primary, Tx, H * 0.252f, Tw, UiScale * 1.02f);
 			DrawFitText(*this, Font, FString::Printf(TEXT("Station: %s"), *Sel.StationName), Cyan, Tx, H * 0.296f, Tw, UiScale * 0.92f);
 			DrawFitText(*this, Font, FString::Printf(TEXT("Output: %s x%d"), *Sel.OutputName, Sel.OutputQuantity), Emerald, Tx, H * 0.338f, Tw, UiScale * 0.94f);
@@ -905,9 +941,9 @@ void AProximaRaidHUD::DrawHideoutCraftingPage(UFont& Font, float Scale)
 				Sel.bCraftable ? TEXT("ELIGIBLE — INSTANT INTO STASH") : *Sel.IneligibleReason),
 				Sel.bCraftable ? Emerald : Danger, Rx + 12.0f, H * 0.448f, Rw - 24.0f, UiScale * 0.92f);
 		}
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ CRAFT INTO DURABLE STASH ]"), Rx, H * 0.558f, Rw, H * 0.056f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("CRAFT INTO DURABLE STASH"), Rx, H * 0.558f, Rw, H * 0.056f,
 			UiScale * 1.00f, bCanCraft, true, EProximaFrontendHitAction::CraftExecute, 0, Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ REFRESH RECIPES (F5) ]"), Rx, H * 0.628f, Rw, H * 0.050f,
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("REFRESH RECIPES  (F5)"), Rx, H * 0.628f, Rw, H * 0.050f,
 			UiScale * 0.96f, !Beta.bBusy, false, EProximaFrontendHitAction::Refresh, 0, Primary, Accent, Cyan, Muted);
 	}
 }
@@ -963,12 +999,17 @@ void AProximaRaidHUD::DrawFactionsQuestsSubPage(UFont& Font, float Scale)
 			{
 				const FProximaBetaQuestEntry& Q = Beta.Quests.Quests[Idx];
 				const bool bSel = (Idx == Beta.QuestSelected);
-				DrawRect(bSel ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.042f, 0.066f, 0.088f, 0.92f),
+				const bool bRowHovered = IsCanvasRectHovered(LeftX, RowY, LeftW, RowH);
+				DrawRect(bSel ? FLinearColor(0.055f, 0.205f, 0.195f, 0.96f)
+					: bRowHovered ? FLinearColor(0.065f, 0.155f, 0.215f, 0.95f)
+					: FLinearColor(0.036f, 0.078f, 0.115f, 0.92f),
 					LeftX, RowY, LeftW, RowH);
-				DrawRect(bSel ? Accent : (Q.bClaimable ? Emerald : Cyan), LeftX, RowY, 3.0f, RowH);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY + RowH - 1.0f, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (Q.bClaimable ? Emerald : Cyan), LeftX, RowY, (bSel || bRowHovered) ? 3.5f : 2.5f, RowH);
 
-				DrawFitText(*this, Font, FString::Printf(TEXT("%s %s"), bSel ? TEXT(">") : TEXT(" "), *Q.Title),
-					bSel ? Accent : Primary, LeftX + 10.0f, RowY + 4.0f, LeftW * 0.74f, UiScale * 0.96f);
+				DrawFitText(*this, Font, Q.Title,
+					bSel ? Emerald : Primary, LeftX + 12.0f, RowY + 4.0f, LeftW * 0.74f, UiScale * 0.96f);
 				const FString Badge = Q.bClaimable ? TEXT("CLAIM!") : Q.Status.ToUpper();
 				DrawFitText(*this, Font, Badge.Left(12), Q.bClaimable ? Emerald : Cyan, LeftX + LeftW * 0.78f, RowY + 4.0f, LeftW * 0.20f, UiScale * 0.95f);
 				DrawFitText(*this, Font, FString::Printf(TEXT("[%s] %s  |  %s"), *Q.Tier.ToUpper(), *Q.FactionName, *Q.RewardSummary),
@@ -1044,13 +1085,13 @@ void AProximaRaidHUD::DrawFactionsQuestsSubPage(UFont& Font, float Scale)
 			}
 		}
 
-		DrawActionCta(*this, FrontendLayout, Font, bProbation ? TEXT("ACCEPT BLOCKED (PROBATION)") : TEXT("[ ACCEPT QUEST ]"),
+		DrawActionCta(*this, FrontendLayout, Font, bProbation ? TEXT("ACCEPT BLOCKED (PROBATION)") : TEXT("ACCEPT QUEST"),
 			Rx, H * 0.552f, Rw, H * 0.054f, UiScale * 1.00f, bCanAccept, bCanAccept && !bCanClaim,
 			EProximaFrontendHitAction::QuestAccept, 0, Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ CLAIM QUEST REWARD ]"),
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("CLAIM QUEST REWARD"),
 			Rx, H * 0.618f, Rw, H * 0.054f, UiScale * 1.00f, bCanClaim, bCanClaim,
 			EProximaFrontendHitAction::QuestClaim, 0, Primary, Accent, Cyan, Muted);
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ REFRESH QUESTS (F5) ]"),
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("REFRESH QUESTS  (F5)"),
 			Rx, H * 0.684f, Rw, H * 0.050f, UiScale * 0.96f, !Beta.bBusy, false,
 			EProximaFrontendHitAction::Refresh, 0, Primary, Accent, Cyan, Muted);
 	}
@@ -1075,9 +1116,14 @@ void AProximaRaidHUD::DrawFactionsQuestsSubPage(UFont& Font, float Scale)
 			{
 				const FProximaBetaFactionStanding& Fac = Beta.Factions[Idx];
 				const bool bSel = (Idx == Beta.FactionSelected);
-				DrawRect(bSel ? FLinearColor(0.24f, 0.15f, 0.05f, 0.96f) : FLinearColor(0.040f, 0.064f, 0.086f, 0.92f),
+				const bool bRowHovered = IsCanvasRectHovered(LeftX, RowY, LeftW, RowH);
+				DrawRect(bSel ? FLinearColor(0.055f, 0.205f, 0.195f, 0.96f)
+					: bRowHovered ? FLinearColor(0.065f, 0.155f, 0.215f, 0.95f)
+					: FLinearColor(0.036f, 0.078f, 0.115f, 0.92f),
 					LeftX, RowY, LeftW, RowH);
-				DrawRect(bSel ? Accent : Cyan, LeftX, RowY, 3.0f, RowH);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : (bRowHovered ? Cyan : FLinearColor(0.129f, 0.259f, 0.322f, 0.80f)), LeftX, RowY + RowH - 1.0f, LeftW, 1.0f);
+				DrawRect(bSel ? Emerald : Cyan, LeftX, RowY, (bSel || bRowHovered) ? 3.5f : 2.5f, RowH);
 
 				// Faction portrait thumbnail beside each faction card.
 				const float ThumbH = FMath::Max(24.0f, RowH - 6.0f);
@@ -1175,7 +1221,7 @@ void AProximaRaidHUD::DrawFactionsQuestsSubPage(UFont& Font, float Scale)
 					Rx + 12.0f, BarY + 14.0f, Rw - 24.0f, UiScale * 0.86f, Font.GetMaxCharHeight() * UiScale * 0.88f + 4.0f, 2);
 			}
 		}
-		DrawActionCta(*this, FrontendLayout, Font, TEXT("[ REFRESH FACTIONS (F5) ]"),
+		DrawActionCta(*this, FrontendLayout, Font, TEXT("REFRESH FACTIONS  (F5)"),
 			Rx, H * 0.584f, Rw, H * 0.052f, UiScale * 0.98f, !Beta.bBusy, false,
 			EProximaFrontendHitAction::Refresh, 0, Primary, Accent, Cyan, Muted);
 	}
@@ -1197,9 +1243,12 @@ void AProximaRaidHUD::DrawVoiceCommsSidePanel(UFont& Font, float Scale)
 	const float Rw = W * 0.334f;
 	const float Vy = H * 0.736f;
 	const float Vh = H * 0.120f;
+	const bool bMutedVoice = Beta.Voice.Channel.Equals(TEXT("muted"), ESearchCase::IgnoreCase);
 
-	DrawRect(FLinearColor(0.030f, 0.050f, 0.068f, 0.94f), Rx, Vy, Rw, Vh);
-	DrawRect(Beta.Voice.Channel.Equals(TEXT("muted"), ESearchCase::IgnoreCase) ? Danger : Emerald, Rx, Vy, 4.0f, Vh);
+	FProximaFrontendLayout::DrawHeliosPanel(*this, Rx, Vy, Rw, Vh,
+		FLinearColor(0.036f, 0.082f, 0.122f, 0.94f), FLinearColor(0.129f, 0.259f, 0.322f, 0.92f),
+		bMutedVoice ? Danger : Emerald, true);
+	DrawRect(bMutedVoice ? Danger : Emerald, Rx, Vy, 3.5f, Vh);
 
 	const FString ChannelStr = Beta.Voice.DisplayChannelUpper();
 	DrawFitText(*this, Font, FString::Printf(TEXT("VOICE COMMS: %s"), *ChannelStr),

@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "catalog_id": "proxima.helios_arc.ui_kit_manifest",
+  "texture_count": 16,
+  "items": [
+    {
+      "stem": "T_UI_Emblem_Security",
+      "display_name": "Ship Security Faction Emblem",
+      "category": "faction_emblem",
+      "width": 256,
+      "height": 256,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Emblem_Security.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Security",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Security.T_UI_Emblem_Security"
+    },
+    {
+      "stem": "T_UI_Emblem_Civilians",
+      "display_name": "Ship Civilians Faction Emblem",
+      "category": "faction_emblem",
+      "width": 256,
+      "height": 256,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Emblem_Civilians.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Civilians",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Civilians.T_UI_Emblem_Civilians"
+    },
+    {
+      "stem": "T_UI_Emblem_Scavengers",
+      "display_name": "Scavengers Faction Emblem",
+      "category": "faction_emblem",
+      "width": 256,
+      "height": 256,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Emblem_Scavengers.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Scavengers",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Scavengers.T_UI_Emblem_Scavengers"
+    },
+    {
+      "stem": "T_UI_Emblem_Rebels",
+      "display_name": "Rebels Faction Emblem",
+      "category": "faction_emblem",
+      "width": 256,
+      "height": 256,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Emblem_Rebels.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Rebels",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Rebels.T_UI_Emblem_Rebels"
+    },
+    {
+      "stem": "T_UI_Emblem_Drones",
+      "display_name": "Quadruped Drones Faction Emblem",
+      "category": "faction_emblem",
+      "width": 256,
+      "height": 256,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Emblem_Drones.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Drones",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Drones.T_UI_Emblem_Drones"
+    },
+    {
+      "stem": "T_UI_Emblem_Elites",
+      "display_name": "Elite Units Faction Emblem",
+      "category": "faction_emblem",
+      "width": 256,
+      "height": 256,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Emblem_Elites.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Elites",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Emblem_Elites.T_UI_Emblem_Elites"
+    },
+    {
+      "stem": "T_UI_Icon_Stance_Stand",
+      "display_name": "Operator Stance: Standing",
+      "category": "stance_icon",
+      "width": 128,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Icon_Stance_Stand.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Stance_Stand",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Stance_Stand.T_UI_Icon_Stance_Stand"
+    },
+    {
+      "stem": "T_UI_Icon_Stance_Crouch",
+      "display_name": "Operator Stance: Crouched",
+      "category": "stance_icon",
+      "width": 128,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Icon_Stance_Crouch.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Stance_Crouch",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Stance_Crouch.T_UI_Icon_Stance_Crouch"
+    },
+    {
+      "stem": "T_UI_Icon_Stance_Prone",
+      "display_name": "Operator Stance: Prone",
+      "category": "stance_icon",
+      "width": 128,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Icon_Stance_Prone.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Stance_Prone",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Stance_Prone.T_UI_Icon_Stance_Prone"
+    },
+    {
+      "stem": "T_UI_Icon_Extract",
+      "display_name": "Tactical HUD Icon: Extraction",
+      "category": "hud_icon",
+      "width": 128,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Icon_Extract.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Extract",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Extract.T_UI_Icon_Extract"
+    },
+    {
+      "stem": "T_UI_Icon_Medical",
+      "display_name": "Tactical HUD Icon: Medical",
+      "category": "hud_icon",
+      "width": 128,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Icon_Medical.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Medical",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Medical.T_UI_Icon_Medical"
+    },
+    {
+      "stem": "T_UI_Icon_Ammo",
+      "display_name": "Tactical HUD Icon: Ammunition",
+      "category": "hud_icon",
+      "width": 128,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Icon_Ammo.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Ammo",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Ammo.T_UI_Icon_Ammo"
+    },
+    {
+      "stem": "T_UI_Icon_Warning",
+      "display_name": "Tactical HUD Icon: Hazard Warning",
+      "category": "hud_icon",
+      "width": 128,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Icon_Warning.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Warning",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Icon_Warning.T_UI_Icon_Warning"
+    },
+    {
+      "stem": "T_UI_Frame_GlassPanel",
+      "display_name": "Glassmorphic Panel Frame",
+      "category": "ui_frame",
+      "width": 512,
+      "height": 512,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Frame_GlassPanel.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Frame_GlassPanel",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Frame_GlassPanel.T_UI_Frame_GlassPanel",
+      "nine_slice_margin": {
+        "top": 0.14,
+        "left": 0.14,
+        "bottom": 0.14,
+        "right": 0.14
+      }
+    },
+    {
+      "stem": "T_UI_Frame_ButtonPrimary",
+      "display_name": "Primary Glassmorphic Button Frame",
+      "category": "ui_frame",
+      "width": 512,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Frame_ButtonPrimary.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Frame_ButtonPrimary",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Frame_ButtonPrimary.T_UI_Frame_ButtonPrimary",
+      "nine_slice_margin": {
+        "top": 0.25,
+        "left": 0.12,
+        "bottom": 0.25,
+        "right": 0.12
+      }
+    },
+    {
+      "stem": "T_UI_Frame_ButtonSecondary",
+      "display_name": "Secondary Glassmorphic Button",
+      "category": "ui_frame",
+      "width": 512,
+      "height": 128,
+      "transparent_rgba": true,
+      "source_file": "content/game/ui/helios-arc/kit/T_UI_Frame_ButtonSecondary.png",
+      "package_path": "/Game/UI/HeliosArc/Kit/T_UI_Frame_ButtonSecondary",
+      "texture_asset": "/Game/UI/HeliosArc/Kit/T_UI_Frame_ButtonSecondary.T_UI_Frame_ButtonSecondary",
+      "nine_slice_margin": {
+        "top": 0.25,
+        "left": 0.12,
+        "bottom": 0.25,
+        "right": 0.12
+      }
+    }
+  ]
+}

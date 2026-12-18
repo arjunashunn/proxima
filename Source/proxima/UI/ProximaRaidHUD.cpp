@@ -12,6 +12,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -1102,21 +1103,118 @@ void AProximaRaidHUD::ToggleLootView()
 		return;
 	}
 	bLootViewOpen = true;
+	bLootClaimAllActive = false;
+	LootHitRegions.Reset();
 	SelectedLootItemId.Invalidate();
 	TArray<FProximaLootViewItem> Items;
 	if (GetLootSnapshot(Items) && !Items.IsEmpty())
 	{
 		SelectedLootItemId = Items[0].ItemId;
 	}
+	if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController())
+	{
+		bLootPreviousMouseCursor = PlayerOwner->bShowMouseCursor;
+		ApplyUiMouseInputMode(PlayerOwner, true);
+	}
 }
 
 void AProximaRaidHUD::CloseLootView()
 {
+	const bool bWasOpen = bLootViewOpen;
 	bLootViewOpen = false;
+	bLootClaimAllActive = false;
+	LootHitRegions.Reset();
 	SelectedLootItemId.Invalidate();
 	if (GraphicsSettingsMenu)
 	{
 		GraphicsSettingsMenu->OnLootViewClosed();
+	}
+	if (bWasOpen && IsValid(PlayerOwner) && PlayerOwner->IsLocalController() && !IsAnyUiOverlayOpen())
+	{
+		PlayerOwner->bShowMouseCursor = bLootPreviousMouseCursor;
+		ApplyUiMouseInputMode(PlayerOwner, false);
+	}
+}
+
+void AProximaRaidHUD::RequestClaimAllLoot()
+{
+	if (!bLootViewOpen || PendingLootOperationId.IsValid())
+	{
+		return;
+	}
+	TArray<FProximaLootViewItem> Items;
+	if (!GetLootSnapshot(Items) || Items.IsEmpty())
+	{
+		bLootClaimAllActive = false;
+		LastLootFeedback = TEXT("No items available to claim.");
+		return;
+	}
+	bLootClaimAllActive = true;
+	SelectedLootItemId = Items[0].ItemId;
+	if (!RequestLootTake(0))
+	{
+		bLootClaimAllActive = false;
+	}
+}
+
+void AProximaRaidHUD::HandleLootViewClick()
+{
+	if (!bLootViewOpen || !IsValid(PlayerOwner) || !PlayerOwner->GetLocalPlayer() ||
+		LootCanvasSize.X <= 0.0 || LootCanvasSize.Y <= 0.0)
+	{
+		return;
+	}
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	int32 ViewportX = 0;
+	int32 ViewportY = 0;
+	PlayerOwner->GetViewportSize(ViewportX, ViewportY);
+	FVector2D Local;
+	if (!PlayerOwner->GetMousePosition(MouseX, MouseY) ||
+		!FProximaFrontendLayout::ViewportToCanvas(FVector2D(MouseX, MouseY), FVector2D(ViewportX, ViewportY),
+			PlayerOwner->GetLocalPlayer()->Origin, PlayerOwner->GetLocalPlayer()->Size, LootCanvasSize, Local))
+	{
+		return;
+	}
+	for (int32 i = LootHitRegions.Num() - 1; i >= 0; --i)
+	{
+		if (!LootHitRegions[i].Bounds.IsInside(Local))
+		{
+			continue;
+		}
+		const FProximaLootHitRegion Hit = LootHitRegions[i];
+		switch (Hit.Action)
+		{
+		case 0: // ItemRow -> select and claim immediately
+		{
+			bLootClaimAllActive = false;
+			TArray<FProximaLootViewItem> Items;
+			if (GetLootSnapshot(Items) && Items.IsValidIndex(Hit.Index))
+			{
+				SelectedLootItemId = Items[Hit.Index].ItemId;
+				RequestLootTake(Hit.Index);
+			}
+			return;
+		}
+		case 1: // ClaimSelected
+			bLootClaimAllActive = false;
+			RequestSelectedLootTake();
+			return;
+		case 2: // ClaimAll
+			RequestClaimAllLoot();
+			return;
+		case 3: // Close
+			CloseLootView();
+			return;
+		case 4: // RecoveryPrev
+			MoveLootRecoveryPage(-1);
+			return;
+		case 5: // RecoveryNext
+			MoveLootRecoveryPage(1);
+			return;
+		default:
+			return;
+		}
 	}
 }
 
@@ -1373,6 +1471,29 @@ void AProximaRaidHUD::HandleLootTakeResult(FGuid OperationId, bool bAccepted, FN
 	bLootRetrySnapshotReady = false;
 	bLootOperationConflict = false;
 	LastLootFeedback = bAccepted ? TEXT("Last loot take: accepted") : TEXT("Last loot take: unavailable");
+	if (bLootClaimAllActive)
+	{
+		if (bAccepted && bLootViewOpen)
+		{
+			TArray<FProximaLootViewItem> Remaining;
+			if (GetLootSnapshot(Remaining) && !Remaining.IsEmpty())
+			{
+				SelectedLootItemId = Remaining[0].ItemId;
+				if (!RequestLootTake(0))
+				{
+					bLootClaimAllActive = false;
+				}
+			}
+			else
+			{
+				bLootClaimAllActive = false;
+			}
+		}
+		else
+		{
+			bLootClaimAllActive = false;
+		}
+	}
 }
 
 void AProximaRaidHUD::RefreshRaidScopedStatus(float DeltaSeconds)
@@ -1468,6 +1589,121 @@ void AProximaRaidHUD::ApplySavedMouseSensitivity()
 	}
 }
 
+void AProximaRaidHUD::ApplyUiMouseInputMode(APlayerController* Controller, bool bUiActive)
+{
+	if (!IsValid(Controller))
+	{
+		return;
+	}
+	if (bUiActive)
+	{
+		Controller->bShowMouseCursor = true;
+		Controller->bEnableClickEvents = true;
+		Controller->bEnableMouseOverEvents = true;
+		if (Controller->IsLocalController() && GetWorld() && GetWorld()->GetGameViewport())
+		{
+			FInputModeGameAndUI InputMode;
+			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			InputMode.SetHideCursorDuringCapture(false);
+			Controller->SetInputMode(InputMode);
+			if (UGameViewportClient* VP = GetWorld()->GetGameViewport())
+			{
+				VP->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+				VP->SetMouseLockMode(EMouseLockMode::DoNotLock);
+			}
+		}
+		return;
+	}
+	if (IsAnyUiOverlayOpen())
+	{
+		ApplyUiMouseInputMode(Controller, true);
+		return;
+	}
+	if (!Controller->bShowMouseCursor && Controller->IsLocalController() && GetWorld() && GetWorld()->GetGameViewport())
+	{
+		Controller->bEnableClickEvents = false;
+		Controller->bEnableMouseOverEvents = false;
+		Controller->SetInputMode(FInputModeGameOnly());
+		if (UGameViewportClient* VP = GetWorld()->GetGameViewport())
+		{
+			VP->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
+			VP->SetMouseLockMode(EMouseLockMode::LockOnCapture);
+		}
+	}
+}
+
+bool AProximaRaidHUD::IsAnyUiOverlayOpen() const
+{
+	return IsPrimaryMenuContext() || IsGraphicsSettingsOpen() || bPauseMenuOpen || bLootViewOpen || bMissionProviderOverlayOpen;
+}
+
+void AProximaRaidHUD::EnsureUiMouseInputModeActive()
+{
+	if (!IsValid(PlayerOwner) || !PlayerOwner->IsLocalController() || !IsAnyUiOverlayOpen())
+	{
+		return;
+	}
+	bool bNeedsApply = !PlayerOwner->bShowMouseCursor || !PlayerOwner->bEnableClickEvents || !PlayerOwner->bEnableMouseOverEvents;
+	if (!bNeedsApply && GetWorld())
+	{
+		if (UGameViewportClient* VP = GetWorld()->GetGameViewport())
+		{
+			if (VP->GetMouseCaptureMode() != EMouseCaptureMode::NoCapture ||
+				VP->GetMouseLockMode() != EMouseLockMode::DoNotLock)
+			{
+				bNeedsApply = true;
+			}
+		}
+	}
+	if (bNeedsApply)
+	{
+		ApplyUiMouseInputMode(PlayerOwner, true);
+	}
+}
+
+void AProximaRaidHUD::UpdateCanvasMousePosition(UCanvas& InCanvas)
+{
+	if (!IsValid(PlayerOwner) || !PlayerOwner->IsLocalController())
+	{
+		FrontendLayout.ClearMousePosition();
+		return;
+	}
+	ULocalPlayer* LocalPlayer = PlayerOwner->GetLocalPlayer();
+	if (!LocalPlayer)
+	{
+		FrontendLayout.ClearMousePosition();
+		return;
+	}
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	int32 ViewportX = 0;
+	int32 ViewportY = 0;
+	PlayerOwner->GetViewportSize(ViewportX, ViewportY);
+	FVector2D CanvasPos;
+	if (PlayerOwner->GetMousePosition(MouseX, MouseY) &&
+		FProximaFrontendLayout::ViewportToCanvas(
+			FVector2D(MouseX, MouseY), FVector2D(ViewportX, ViewportY),
+			LocalPlayer->Origin, LocalPlayer->Size,
+			FVector2D(InCanvas.SizeX, InCanvas.SizeY), CanvasPos))
+	{
+		FrontendLayout.SetMousePosition(CanvasPos);
+	}
+	else
+	{
+		FrontendLayout.ClearMousePosition();
+	}
+}
+
+bool AProximaRaidHUD::IsCanvasRectHovered(float X, float Y, float W, float H) const
+{
+	return FrontendLayout.IsHoveredRect(X, Y, W, H);
+}
+
+bool AProximaRaidHUD::IsCanvasBoxHovered(const FBox2D& Bounds) const
+{
+	return FrontendLayout.IsHovered(Bounds);
+}
+
 void AProximaRaidHUD::TogglePauseMenu()
 {
 	if (IsPrimaryMenuContext())
@@ -1489,7 +1725,7 @@ void AProximaRaidHUD::TogglePauseMenu()
 	if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController())
 	{
 		bPausePreviousMouseCursor = PlayerOwner->bShowMouseCursor;
-		PlayerOwner->bShowMouseCursor = true;
+		ApplyUiMouseInputMode(PlayerOwner, true);
 	}
 	if (GraphicsSettingsMenu)
 	{
@@ -1508,17 +1744,14 @@ void AProximaRaidHUD::ClosePauseMenu()
 	bPauseReturnConfirm = false;
 	PauseMenuFeedback.Reset();
 	PauseMenuButtonBounds.Reset();
-	if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController() && !IsPrimaryMenuContext())
-	{
-		PlayerOwner->bShowMouseCursor = bPausePreviousMouseCursor;
-		if (!bPausePreviousMouseCursor && GetWorld() && GetWorld()->GetGameViewport())
-		{
-			PlayerOwner->SetInputMode(FInputModeGameOnly());
-		}
-	}
 	if (GraphicsSettingsMenu)
 	{
 		GraphicsSettingsMenu->OnPauseMenuStateChanged(false);
+	}
+	if (IsValid(PlayerOwner) && PlayerOwner->IsLocalController() && !IsAnyUiOverlayOpen())
+	{
+		PlayerOwner->bShowMouseCursor = bPausePreviousMouseCursor;
+		ApplyUiMouseInputMode(PlayerOwner, false);
 	}
 }
 
@@ -1625,6 +1858,7 @@ void AProximaRaidHUD::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	RefreshPrimaryMenuInput();
+	EnsureUiMouseInputModeActive();
 	if (IsPrimaryMenuContext())
 	{
 		EnsureBetaBootstrapSync(DeltaSeconds);
@@ -1658,6 +1892,7 @@ void AProximaRaidHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	RefreshPrimaryMenuInput();
+	EnsureUiMouseInputModeActive();
 	RefreshThreatWarningBinding();
 	RefreshInteractionBinding();
 	RefreshWeaponBinding();
@@ -1667,6 +1902,7 @@ void AProximaRaidHUD::DrawHUD()
 	{
 		return;
 	}
+	UpdateCanvasMousePosition(*Canvas);
 
 	if (IsPrimaryMenuContext())
 	{
@@ -2226,65 +2462,83 @@ void AProximaRaidHUD::DrawPauseMenu(UCanvas& InCanvas)
 	}
 	const float W = InCanvas.SizeX;
 	const float H = InCanvas.SizeY;
-	const float Scale = FMath::Clamp(H / 900.0f, 0.68f, 1.20f);
-	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
-	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
+	const float Scale = FMath::Clamp(H / 900.0f, 0.72f, 1.25f);
+	const FLinearColor Primary(0.945f, 0.961f, 0.976f, 1.0f);
+	const FLinearColor Muted(0.580f, 0.680f, 0.745f, 1.0f);
+	const FLinearColor Emerald(0.220f, 0.878f, 0.557f, 1.0f);
+	const FLinearColor Cyan(0.294f, 0.886f, 0.961f, 1.0f);
 	const FLinearColor Amber(0.95f, 0.63f, 0.24f, 1.0f);
-	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
 	const FLinearColor Danger(0.94f, 0.28f, 0.24f, 1.0f);
+	const FLinearColor GlassBg(0.039f, 0.090f, 0.133f, 0.95f);
+	const FLinearColor Hairline(0.129f, 0.259f, 0.322f, 0.92f);
 
 	PauseMenuButtonBounds.Reset();
 	PauseMenuCanvasSize = FVector2D(W, H);
 
-	DrawRect(FLinearColor(0.008f, 0.014f, 0.020f, 0.80f), 0.0f, 0.0f, W, H);
+	// Deep space frosted vignette backdrop
+	DrawRect(FLinearColor(0.014f, 0.032f, 0.052f, 0.78f), 0.0f, 0.0f, W, H);
 
-	const float CardW = bPauseMenuShowControls ? W * 0.34f : FMath::Clamp(W * 0.32f, 320.0f, 440.0f);
-	const float CardH = H * 0.46f;
-	const float CardX = bPauseMenuShowControls ? W * 0.14f : (W - CardW) * 0.5f;
+	const float CardW = bPauseMenuShowControls ? W * 0.34f : FMath::Clamp(W * 0.33f, 340.0f, 470.0f);
+	const float CardH = FMath::Clamp(H * 0.50f, 360.0f, 520.0f);
+	const float CardX = bPauseMenuShowControls ? W * 0.13f : (W - CardW) * 0.5f;
 	const float CardY = (H - CardH) * 0.5f;
 
-	DrawRect(FLinearColor(0.022f, 0.036f, 0.046f, 0.98f), CardX, CardY, CardW, CardH);
-	DrawRect(Amber, CardX, CardY, 4.0f, CardH);
-	DrawText(TEXT("RAID PAUSED"), Amber, CardX + 20.0f, CardY + 18.0f * Scale, Font, Scale * 0.92f);
-	DrawText(TEXT("SHIPBOARD OPERATIONS  //  LIVE SESSION"), Muted, CardX + 20.0f, CardY + 46.0f * Scale, SmallFont, Scale * 0.88f);
+	FProximaFrontendLayout::DrawHeliosPanel(*this, CardX, CardY, CardW, CardH, GlassBg, Hairline, Emerald, true);
+	DrawRect(Emerald, CardX, CardY, 3.0f, CardH);
+	DrawText(TEXT("RAID PAUSED"), Primary, CardX + 22.0f, CardY + 18.0f * Scale, Font, Scale * 0.96f);
+	DrawText(TEXT("HELIOS ARC  //  LIVE OPERATIONS SESSION"), Cyan, CardX + 22.0f, CardY + 48.0f * Scale, SmallFont, Scale * 0.88f);
+	DrawRect(Hairline, CardX + 18.0f, CardY + 72.0f * Scale, CardW - 36.0f, 1.0f);
 
 	const TCHAR* Options[] = {
 		TEXT("RESUME RAID"),
-		TEXT("SETTINGS"),
-		TEXT("CONTROLS"),
+		TEXT("SETTINGS & ACCESSIBILITY"),
+		TEXT("CONTROLS REFERENCE"),
 		bPauseReturnConfirm ? TEXT("CONFIRM RETURN TO SHIP HUB") : TEXT("RETURN TO SHIP HUB")
 	};
-	float By = CardY + 86.0f * Scale;
-	const float Bh = 42.0f * Scale;
+	float By = CardY + 90.0f * Scale;
+	const float Bh = FMath::Max(40.0f, 46.0f * Scale);
+	const float Bx = CardX + 20.0f;
+	const float Bw = CardW - 40.0f;
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Options); ++Index)
 	{
+		const FBox2D Bounds(FVector2D(Bx, By), FVector2D(Bx + Bw, By + Bh));
+		const bool bHovered = IsCanvasBoxHovered(Bounds);
 		const bool bSelected = PauseMenuSelectedOption == Index;
 		const bool bConfirmWarn = (Index == 3 && bPauseReturnConfirm);
-		DrawRect(bConfirmWarn ? FLinearColor(0.32f, 0.08f, 0.06f, 0.98f)
-			: bSelected ? FLinearColor(0.22f, 0.14f, 0.06f, 0.98f)
-			: FLinearColor(0.050f, 0.078f, 0.092f, 0.95f),
-			CardX + 18.0f, By, CardW - 36.0f, Bh);
-		DrawRect(bConfirmWarn ? Danger : (bSelected ? Amber : Cyan), CardX + 18.0f, By, 3.0f, Bh);
-		DrawText(FString::Printf(TEXT("%s %s"), bSelected ? TEXT(">") : TEXT(" "), Options[Index]),
-			bConfirmWarn ? Danger : (bSelected ? Amber : Primary),
-			CardX + 30.0f, By + 10.0f * Scale, Font, Scale * 0.68f);
-		PauseMenuButtonBounds.Add(FBox2D(FVector2D(CardX + 18.0f, By), FVector2D(CardX + CardW - 18.0f, By + Bh)));
+		if (bConfirmWarn)
+		{
+			if (bHovered || bSelected)
+			{
+				DrawRect(FLinearColor(Danger.R, Danger.G, Danger.B, 0.28f), Bx - 2.0f, By - 2.0f, Bw + 4.0f, Bh + 4.0f);
+			}
+			DrawRect(bHovered ? FLinearColor(0.42f, 0.10f, 0.08f, 0.98f) : FLinearColor(0.32f, 0.08f, 0.06f, 0.96f), Bx, By, Bw, Bh);
+			DrawRect(Danger, Bx, By, 3.5f, Bh);
+			DrawRect(Danger, Bx, By, Bw, 1.0f);
+			DrawRect(Danger, Bx, By + Bh - 1.0f, Bw, 1.0f);
+			DrawText(Options[Index], Primary, Bx + 14.0f, By + (Bh - Font->GetMaxCharHeight() * Scale * 0.72f) * 0.45f, Font, Scale * 0.72f);
+		}
+		else
+		{
+			FProximaFrontendLayout::DrawHeliosButton(*this, *Font, Bx, By, Bw, Bh,
+				Options[Index], Scale * 0.72f, bSelected, bHovered, Index == 0, true, false);
+		}
+		PauseMenuButtonBounds.Add(Bounds);
 		By += Bh + 10.0f * Scale;
 	}
 	if (!PauseMenuFeedback.IsEmpty())
 	{
-		DrawText(PauseMenuFeedback, Amber, CardX + 20.0f, By + 4.0f, SmallFont, Scale * 0.88f);
+		DrawText(PauseMenuFeedback, Amber, CardX + 22.0f, By + 4.0f, SmallFont, Scale * 0.88f);
 	}
-	DrawText(TEXT("[Esc] Resume   [Up/Down] Select   [Enter / Click] Confirm"),
-		Muted, CardX + 20.0f, CardY + CardH - 26.0f * Scale, SmallFont, Scale * 0.82f);
+	DrawText(TEXT("Click or [Enter] Confirm   |   [Esc] Resume Raid"),
+		Muted, CardX + 22.0f, CardY + CardH - 28.0f * Scale, SmallFont, Scale * 0.82f);
 
 	if (bPauseMenuShowControls)
 	{
-		const float CtrlX = CardX + CardW + W * 0.03f;
-		const float CtrlW = W * 0.35f;
-		DrawRect(FLinearColor(0.018f, 0.030f, 0.038f, 0.98f), CtrlX, CardY, CtrlW, CardH);
-		DrawRect(Cyan, CtrlX, CardY, CtrlW, 3.0f);
-		DrawText(TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 18.0f, CardY + 18.0f * Scale, Font, Scale * 0.78f);
+		const float CtrlX = CardX + CardW + W * 0.025f;
+		const float CtrlW = W * 0.37f;
+		FProximaFrontendLayout::DrawHeliosPanel(*this, CtrlX, CardY, CtrlW, CardH, GlassBg, Hairline, Cyan, true);
+		DrawText(TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 20.0f, CardY + 18.0f * Scale, Font, Scale * 0.84f);
+		DrawRect(Hairline, CtrlX + 18.0f, CardY + 50.0f * Scale, CtrlW - 36.0f, 1.0f);
 		const TCHAR* BindLines[] = {
 			TEXT("WASD / L-Stick  —  Move   |   Mouse / R-Stick  —  Look"),
 			TEXT("Shift / L3  —  Run        |   Alt  —  Walk"),
@@ -2295,11 +2549,16 @@ void AProximaRaidHUD::DrawPauseMenu(UCanvas& InCanvas)
 			TEXT("V  —  Voice Channel       |   Tab / View  —  Loot"),
 			TEXT("F1 / Start  —  Settings   |   Esc / B  —  Pause / Back")
 		};
-		float Cy = CardY + 62.0f * Scale;
-		for (const TCHAR* Line : BindLines)
+		float Cy = CardY + 64.0f * Scale;
+		const float Step = FMath::Min(34.0f * Scale, (CardH - 80.0f * Scale) / static_cast<float>(UE_ARRAY_COUNT(BindLines)));
+		for (int32 i = 0; i < UE_ARRAY_COUNT(BindLines); ++i)
 		{
-			DrawText(Line, Primary, CtrlX + 18.0f, Cy, SmallFont, Scale * 0.88f);
-			Cy += 30.0f * Scale;
+			if (i % 2 == 0)
+			{
+				DrawRect(FLinearColor(0.024f, 0.055f, 0.082f, 0.72f), CtrlX + 14.0f, Cy - 3.0f, CtrlW - 28.0f, Step - 2.0f);
+			}
+			DrawText(BindLines[i], Primary, CtrlX + 20.0f, Cy + 2.0f, SmallFont, Scale * 0.86f);
+			Cy += Step;
 		}
 	}
 }
@@ -2343,63 +2602,99 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 
 	const float W = InCanvas.SizeX;
 	const float H = InCanvas.SizeY;
-	const float Scale = FMath::Clamp(H / 900.0f, 0.70f, 1.15f);
-	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
-	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
+	const float Scale = FMath::Clamp(H / 900.0f, 0.72f, 1.18f);
+	const FLinearColor Primary(0.945f, 0.961f, 0.976f, 1.0f);
+	const FLinearColor Muted(0.580f, 0.680f, 0.745f, 1.0f);
+	const FLinearColor Emerald(0.220f, 0.878f, 0.557f, 1.0f);
+	const FLinearColor Cyan(0.294f, 0.886f, 0.961f, 1.0f);
 	const FLinearColor Amber(0.95f, 0.63f, 0.24f, 1.0f);
-	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
+	const FLinearColor GlassBg(0.039f, 0.090f, 0.133f, 0.95f);
+	const FLinearColor Hairline(0.129f, 0.259f, 0.322f, 0.92f);
 
-	const float PanelW = FMath::Clamp(W * 0.44f, 380.0f, 580.0f);
-	const float MaxPanelH = FMath::Min(H * 0.86f,
+	LootHitRegions.Reset();
+	LootCanvasSize = FVector2D(W, H);
+
+	const float PanelW = FMath::Clamp(W * 0.45f, 400.0f, 600.0f);
+	const float MaxPanelH = FMath::Min(H * 0.88f,
 		H * 0.92f - (Captions ? Captions->GetReservedHeight(InCanvas) : 0.0f));
 	const float PanelX = W - PanelW - 24.0f;
 	const float PanelY = H * 0.05f;
 
-	DrawRect(FLinearColor(0.016f, 0.026f, 0.035f, 0.95f), PanelX, PanelY, PanelW, MaxPanelH);
-	DrawRect(Amber, PanelX, PanelY, PanelW, 3.0f);
+	FProximaFrontendLayout::DrawHeliosPanel(*this, PanelX, PanelY, PanelW, MaxPanelH, GlassBg, Hairline, Emerald, true);
 
-	float Cy = PanelY + 12.0f * Scale;
+	float Cy = PanelY + 14.0f * Scale;
 	auto DrawLocalizedLootLine = [this](FString Line, const FLinearColor& Color, float X, float YPos, UFont* InFont, float InScale)
 	{
 		Line = LocalizeRaidHudText(this, Line);
 		DrawText(Line, Color, X, YPos, InFont, InScale);
 	};
-	DrawLocalizedLootLine(TEXT("LOOT - LAST SERVER VIEW"), Amber, PanelX + 14.0f, Cy, MedFont, Scale * 0.76f);
-	Cy += 28.0f * Scale;
-	DrawText(TEXT("[Up/Down / D-Pad] Select   [Enter / A] Take   [Tab / Esc / B] Close"), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.84f);
-	Cy += 24.0f * Scale;
+	DrawLocalizedLootLine(TEXT("LOOT - LAST SERVER VIEW"), Emerald, PanelX + 16.0f, Cy, MedFont, Scale * 0.78f);
+
+	// Top-right sleek CLOSE button
+	const float TopCloseW = 92.0f * Scale;
+	const float TopCloseH = 28.0f * Scale;
+	const float TopCloseX = PanelX + PanelW - TopCloseW - 14.0f;
+	const float TopCloseY = Cy - 2.0f;
+	const FBox2D TopCloseBox(FVector2D(TopCloseX, TopCloseY), FVector2D(TopCloseX + TopCloseW, TopCloseY + TopCloseH));
+	FProximaFrontendLayout::DrawHeliosButton(*this, *Font, TopCloseX, TopCloseY, TopCloseW, TopCloseH,
+		TEXT("CLOSE"), Scale * 0.84f, false, IsCanvasBoxHovered(TopCloseBox), false, true, true);
+	LootHitRegions.Add({ TopCloseBox, 3, INDEX_NONE });
+
+	Cy += 30.0f * Scale;
+	DrawText(TEXT("Click any item to claim  |  Scroll / Arrows: Select  |  Tab / Esc: Close"), Muted, PanelX + 16.0f, Cy, Font, Scale * 0.82f);
+	Cy += 22.0f * Scale;
+	DrawRect(Hairline, PanelX + 14.0f, Cy, PanelW - 28.0f, 1.0f);
+	Cy += 8.0f * Scale;
 
 	TArray<FProximaLootViewItem> Items;
-	if (!GetLootSnapshot(Items))
+	const bool bHasSnapshot = GetLootSnapshot(Items);
+	int32 SelectedIndex = INDEX_NONE;
+	if (!bHasSnapshot)
 	{
 		SelectedLootItemId.Invalidate();
-		DrawLocalizedLootLine(TEXT("No current view. Close and search again."), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
+		DrawLocalizedLootLine(TEXT("No current view. Close and search again."), Muted, PanelX + 16.0f, Cy, Font, Scale * 0.95f);
 		Cy += 28.0f * Scale;
 	}
 	else if (Items.IsEmpty())
 	{
 		SelectedLootItemId.Invalidate();
-		DrawLocalizedLootLine(TEXT("No items in the last server view."), Muted, PanelX + 14.0f, Cy, Font, Scale * 0.95f);
+		DrawLocalizedLootLine(TEXT("No items in the last server view."), Muted, PanelX + 16.0f, Cy, Font, Scale * 0.95f);
 		Cy += 28.0f * Scale;
 	}
 	else
 	{
-		const int32 SelectedIndex = Items.IndexOfByPredicate([this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; });
+		SelectedIndex = Items.IndexOfByPredicate([this](const FProximaLootViewItem& Item) { return Item.ItemId == SelectedLootItemId; });
 		const int32 First = SelectedIndex == INDEX_NONE ? 0 : (SelectedIndex / 6) * 6;
 		const int32 End = FMath::Min(First + 6, Items.Num());
 		DrawLocalizedLootLine(FString::Printf(TEXT("Items %d-%d of %d"), First + 1, End, Items.Num()),
-			Cyan, PanelX + 14.0f, Cy, Font, Scale * 0.90f);
+			Cyan, PanelX + 16.0f, Cy, Font, Scale * 0.90f);
 		Cy += 22.0f * Scale;
 
 		const float RowH = 54.0f * Scale;
-		const float IconSz = RowH - 10.0f;
-		for (int32 Index = First; Index < End && Cy + RowH < PanelY + MaxPanelH - 96.0f * Scale; ++Index)
+		const float RowX = PanelX + 14.0f;
+		const float RowW = PanelW - 28.0f;
+		const float BottomReserve = 152.0f * Scale;
+		for (int32 Index = First; Index < End && Cy + RowH < PanelY + MaxPanelH - BottomReserve; ++Index)
 		{
 			const FProximaLootViewItem& Item = Items[Index];
 			const bool bSelected = Index == SelectedIndex;
-			DrawRect(bSelected ? FLinearColor(0.20f, 0.13f, 0.05f, 0.98f) : FLinearColor(0.036f, 0.058f, 0.070f, 0.94f),
-				PanelX + 12.0f, Cy, PanelW - 24.0f, RowH);
-			DrawRect(bSelected ? Amber : FLinearColor(0.16f, 0.28f, 0.34f, 0.9f), PanelX + 12.0f, Cy, 3.0f, RowH);
+			const FBox2D RowBox(FVector2D(RowX, Cy), FVector2D(RowX + RowW, Cy + RowH));
+			const bool bHovered = IsCanvasBoxHovered(RowBox);
+
+			if (bHovered || bSelected)
+			{
+				const FLinearColor GlowCol = bSelected
+					? FLinearColor(Emerald.R, Emerald.G, Emerald.B, bHovered ? 0.28f : 0.16f)
+					: FLinearColor(Cyan.R, Cyan.G, Cyan.B, 0.20f);
+				DrawRect(GlowCol, RowX - 2.0f, Cy - 2.0f, RowW + 4.0f, RowH + 4.0f);
+			}
+			DrawRect(bSelected ? FLinearColor(0.055f, 0.215f, 0.195f, 0.96f)
+				: bHovered ? FLinearColor(0.070f, 0.175f, 0.240f, 0.96f)
+				: FLinearColor(0.032f, 0.068f, 0.098f, 0.94f),
+				RowX, Cy, RowW, RowH);
+			DrawRect(bSelected ? Emerald : (bHovered ? Cyan : Hairline), RowX, Cy, RowW, 1.0f);
+			DrawRect(bSelected ? Emerald : (bHovered ? Cyan : Hairline), RowX, Cy + RowH - 1.0f, RowW, 1.0f);
+			DrawRect(bSelected ? Emerald : (bHovered ? Cyan : Hairline), RowX, Cy, bSelected || bHovered ? 3.5f : 2.5f, RowH);
 
 			const FString DefText = Item.DefinitionId.ToString();
 			UTexture2D* Icon = FrontendIconRegistry
@@ -2408,50 +2703,114 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 			{
 				Icon = FrontendIconRegistry->ResolveExtendedItemIcon(DefText);
 			}
-			UProximaFrontendIconRegistry::DrawItemIconOrBadge(*this, *Font, Icon, DefText, FString(),
-				PanelX + 20.0f, Cy + 5.0f, IconSz);
+			const float IconH = RowH - 10.0f;
+			const float TexAspect = (IsValid(Icon) && Icon->GetSizeY() > 0)
+				? FMath::Clamp(static_cast<float>(Icon->GetSizeX()) / static_cast<float>(Icon->GetSizeY()), 1.0f, 1.85f)
+				: 1.0f;
+			const float IconW = FMath::Min(RowW * 0.24f, IconH * TexAspect);
+			FProximaFrontendLayout::DrawAspectFitItemIcon(*this, *Font, Icon, DefText, FString(),
+				RowX + 8.0f, Cy + 5.0f, IconW, IconH);
 
-			const float TextX = PanelX + 28.0f + IconSz;
+			const float TextX = RowX + 16.0f + IconW;
 			const FString FriendlyName = UProximaFrontendIconRegistry::FriendlyShipboardDisplayName(Item.DefinitionId);
-			DrawText(FString::Printf(TEXT("%s %s"), bSelected ? TEXT(">") : TEXT(" "), *FriendlyName.Left(42)),
-				bSelected ? Amber : Primary, TextX, Cy + 7.0f * Scale, MedFont, Scale * 0.62f);
+			DrawText(FriendlyName.Left(40),
+				bSelected ? Emerald : Primary, TextX, Cy + 7.0f * Scale, MedFont, Scale * 0.62f);
 			const FString Cat = UProximaFrontendIconRegistry::FriendlyShipboardCategory(DefText).ToUpper();
 			DrawText(FString::Printf(TEXT("QTY x%d   |   %s"), Item.Quantity, Cat.IsEmpty() ? TEXT("ITEM") : *Cat),
-				bSelected ? Cyan : Muted, TextX, Cy + 30.0f * Scale, Font, Scale * 0.85f);
+				bSelected || bHovered ? Cyan : Muted, TextX, Cy + 30.0f * Scale, Font, Scale * 0.84f);
 
+			if (bHovered || bSelected)
+			{
+				DrawText(TEXT("CLAIM ->"), Emerald, RowX + RowW - 76.0f * Scale, Cy + 18.0f * Scale, Font, Scale * 0.84f);
+			}
+
+			LootHitRegions.Add({ RowBox, 0, Index });
 			Cy += RowH + 6.0f * Scale;
 		}
 		if (SelectedIndex == INDEX_NONE)
 		{
-			DrawText(LocalizeRaidHudText(this, TEXT("Select an item before taking.")), Amber, PanelX + 14.0f, Cy, Font, Scale * 0.90f);
+			DrawText(LocalizeRaidHudText(this, TEXT("Select an item before taking.")), Amber, PanelX + 16.0f, Cy, Font, Scale * 0.88f);
 			Cy += 20.0f * Scale;
 		}
 	}
+
+	// Action buttons bar: CLAIM SELECTED | CLAIM ALL | CLOSE
+	const float ActionH = FMath::Max(34.0f, 38.0f * Scale);
+	const float ActionY = PanelY + MaxPanelH - ActionH - 14.0f * Scale;
+	const float ActionGap = 8.0f;
+	const float ActionTotalW = PanelW - 28.0f;
+	const float ClaimSelW = ActionTotalW * 0.42f;
+	const float ClaimAllW = ActionTotalW * 0.34f;
+	const float CloseBtnW = ActionTotalW - ClaimSelW - ClaimAllW - ActionGap * 2.0f;
+	const float BtnStartX = PanelX + 14.0f;
+
+	const bool bCanClaimSelected = bHasSnapshot && SelectedIndex != INDEX_NONE && !PendingLootOperationId.IsValid();
+	const bool bCanClaimAll = bHasSnapshot && !Items.IsEmpty() && !PendingLootOperationId.IsValid();
+
+	const FBox2D ClaimSelBox(FVector2D(BtnStartX, ActionY), FVector2D(BtnStartX + ClaimSelW, ActionY + ActionH));
+	FProximaFrontendLayout::DrawHeliosButton(*this, *Font, BtnStartX, ActionY, ClaimSelW, ActionH,
+		TEXT("CLAIM SELECTED"), Scale * 0.86f, false, bCanClaimSelected && IsCanvasBoxHovered(ClaimSelBox),
+		bCanClaimSelected, bCanClaimSelected, true);
+	if (bCanClaimSelected)
+	{
+		LootHitRegions.Add({ ClaimSelBox, 1, INDEX_NONE });
+	}
+
+	const float ClaimAllX = BtnStartX + ClaimSelW + ActionGap;
+	const FBox2D ClaimAllBox(FVector2D(ClaimAllX, ActionY), FVector2D(ClaimAllX + ClaimAllW, ActionY + ActionH));
+	FProximaFrontendLayout::DrawHeliosButton(*this, *Font, ClaimAllX, ActionY, ClaimAllW, ActionH,
+		TEXT("CLAIM ALL"), Scale * 0.86f, false, bCanClaimAll && IsCanvasBoxHovered(ClaimAllBox),
+		false, bCanClaimAll, true);
+	if (bCanClaimAll)
+	{
+		LootHitRegions.Add({ ClaimAllBox, 2, INDEX_NONE });
+	}
+
+	const float CloseX = ClaimAllX + ClaimAllW + ActionGap;
+	const FBox2D CloseBox(FVector2D(CloseX, ActionY), FVector2D(CloseX + CloseBtnW, ActionY + ActionH));
+	FProximaFrontendLayout::DrawHeliosButton(*this, *Font, CloseX, ActionY, CloseBtnW, ActionH,
+		TEXT("CLOSE"), Scale * 0.86f, false, IsCanvasBoxHovered(CloseBox), false, true, true);
+	LootHitRegions.Add({ CloseBox, 3, INDEX_NONE });
 
 	const FString FooterState = PendingLootOperationId.IsValid()
 		? (bLootRetrySnapshotReady ? TEXT("Enter / South: retry the same operation.")
 			: bLootTakeRetryable ? TEXT("Close loot, search the original source, then reopen to retry.")
 			: TEXT("Waiting for server confirmation."))
 		: TEXT("Take is rechecked by the server.");
-	DrawText(LocalizeRaidHudText(this, FooterState), Cyan, PanelX + 14.0f, Cy + 4.0f, Font, Scale * 0.86f);
+	DrawText(LocalizeRaidHudText(this, FooterState), Cyan, PanelX + 16.0f, Cy + 4.0f, Font, Scale * 0.86f);
 	Cy += 22.0f * Scale;
 	if (!LastLootFeedback.IsEmpty())
 	{
-		DrawText(LocalizeRaidHudText(this, LastLootFeedback), Amber, PanelX + 14.0f, Cy, Font, Scale * 0.86f);
+		DrawText(LocalizeRaidHudText(this, LastLootFeedback), Amber, PanelX + 16.0f, Cy, Font, Scale * 0.86f);
 		Cy += 22.0f * Scale;
 	}
 
 	TArray<FProximaLootRecoveryUpdate> Updates;
-	if (GetLootRecoveryUpdates(Updates) && !Updates.IsEmpty() && Cy + 50.0f < PanelY + MaxPanelH)
+	if (GetLootRecoveryUpdates(Updates) && !Updates.IsEmpty() && Cy + 48.0f < ActionY - 6.0f)
 	{
 		const int32 LastPage = FMath::Max(0, (Updates.Num() - 1) / 2);
 		LootRecoveryOffset = FMath::Clamp(LootRecoveryOffset, 0, LastPage);
 		const int32 First = LootRecoveryOffset * 2;
 		DrawText(LocalizeRaidHudText(this, FString::Printf(TEXT("RECOVERY %d-%d / %d  (Left/Right: page)"),
 			First + 1, FMath::Min(First + 2, Updates.Num()), Updates.Num())),
-			Amber, PanelX + 14.0f, Cy, Font, Scale * 0.84f);
-		Cy += 18.0f * Scale;
-		for (int32 Index = First; Index < FMath::Min(First + 2, Updates.Num()) && Cy + 32.0f < PanelY + MaxPanelH; ++Index)
+			Amber, PanelX + 16.0f, Cy, Font, Scale * 0.84f);
+		if (LastPage > 0)
+		{
+			const float PBtnW = 54.0f * Scale;
+			const float PBtnH = 20.0f * Scale;
+			const float NextX = PanelX + PanelW - PBtnW - 14.0f;
+			const float PrevX = NextX - PBtnW - 6.0f;
+			const FBox2D PrevBox(FVector2D(PrevX, Cy - 2.0f), FVector2D(PrevX + PBtnW, Cy - 2.0f + PBtnH));
+			const FBox2D NextBox(FVector2D(NextX, Cy - 2.0f), FVector2D(NextX + PBtnW, Cy - 2.0f + PBtnH));
+			FProximaFrontendLayout::DrawHeliosButton(*this, *Font, PrevX, Cy - 2.0f, PBtnW, PBtnH,
+				TEXT("<"), Scale * 0.80f, false, LootRecoveryOffset > 0 && IsCanvasBoxHovered(PrevBox), false, LootRecoveryOffset > 0, true);
+			FProximaFrontendLayout::DrawHeliosButton(*this, *Font, NextX, Cy - 2.0f, PBtnW, PBtnH,
+				TEXT(">"), Scale * 0.80f, false, LootRecoveryOffset < LastPage && IsCanvasBoxHovered(NextBox), false, LootRecoveryOffset < LastPage, true);
+			if (LootRecoveryOffset > 0) { LootHitRegions.Add({ PrevBox, 4, INDEX_NONE }); }
+			if (LootRecoveryOffset < LastPage) { LootHitRegions.Add({ NextBox, 5, INDEX_NONE }); }
+		}
+		Cy += 20.0f * Scale;
+		for (int32 Index = First; Index < FMath::Min(First + 2, Updates.Num()) && Cy + 20.0f < ActionY - 6.0f; ++Index)
 		{
 			const FProximaLootRecoveryUpdate& Update = Updates[Index];
 			const TCHAR* State = Update.Status == EProximaLootRecoveryStatus::Pending ? TEXT("pending") :
@@ -2460,7 +2819,7 @@ void AProximaRaidHUD::DrawLootView(UCanvas& InCanvas)
 			DrawText(FString::Printf(TEXT("Op %s: %s (%s)"),
 				*Update.OperationId.ToString().Left(8), State,
 				Update.Reason.IsNone() ? TEXT("no reason") : *Update.Reason.ToString()),
-				Muted, PanelX + 14.0f, Cy, Font, Scale * 0.80f);
+				Muted, PanelX + 16.0f, Cy, Font, Scale * 0.80f);
 			Cy += 18.0f * Scale;
 		}
 	}

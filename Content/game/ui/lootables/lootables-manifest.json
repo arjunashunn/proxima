@@ -25,7 +25,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.screws",
@@ -44,7 +45,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.washers",
@@ -63,7 +65,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.copper_wire",
@@ -82,7 +85,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.welding_epoxy",
@@ -101,7 +105,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.lubricant",
@@ -120,7 +125,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.tape_duct",
@@ -139,7 +145,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.tape_electrical",
@@ -158,7 +165,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.tape_kapton",
@@ -177,7 +185,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.rope_paracord",
@@ -196,7 +205,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.zip_ties",
@@ -215,7 +225,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.adhesive",
@@ -234,7 +245,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.rags",
@@ -253,7 +265,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.filter_air_fluid",
@@ -272,7 +285,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.oxygen_tank",
@@ -291,7 +305,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.battery_aa",
@@ -310,7 +325,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.battery_industrial",
@@ -329,7 +345,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.circuit_board",
@@ -348,7 +365,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.ration_pack",
@@ -362,12 +380,13 @@
         "x": 901,
         "y": 115,
         "w": 111,
-        "h": 80
+        "h": 82
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.dehydrated_meal",
@@ -386,7 +405,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.protein_bar",
@@ -405,7 +425,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.canned_food",
@@ -424,7 +445,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.fresh_produce",
@@ -438,12 +460,13 @@
         "x": 1393,
         "y": 116,
         "w": 125,
-        "h": 79
+        "h": 78
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.water_pouch",
@@ -462,7 +485,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.water_bottle",
@@ -476,12 +500,13 @@
         "x": 998,
         "y": 229,
         "w": 44,
-        "h": 84
+        "h": 86
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.sports_drink",
@@ -500,7 +525,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.colony_coffee",
@@ -519,7 +545,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.tea_loose",
@@ -538,7 +565,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.soda",
@@ -557,7 +585,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.nutrient_drink",
@@ -576,7 +605,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.mission_document",
@@ -595,7 +625,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.research_file",
@@ -609,12 +640,13 @@
         "x": 131,
         "y": 415,
         "w": 91,
-        "h": 98
+        "h": 100
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.crew_log",
@@ -633,7 +665,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.access_card",
@@ -652,7 +685,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.data_cartridge",
@@ -671,7 +705,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.data_disc",
@@ -690,7 +725,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.memory_crystal",
@@ -709,7 +745,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.dna_sample",
@@ -728,7 +765,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.tissue_sample",
@@ -747,7 +785,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.pathogen_sample",
@@ -766,7 +805,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.experiment_data",
@@ -785,7 +825,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.scrip_standard",
@@ -804,7 +845,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.scrip_high_value",
@@ -823,7 +865,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.digital_credits",
@@ -842,7 +885,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.faction_token",
@@ -861,7 +905,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.trade_voucher",
@@ -880,7 +925,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.access_permit",
@@ -899,7 +945,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.contraband",
@@ -913,12 +960,13 @@
         "x": 17,
         "y": 602,
         "w": 128,
-        "h": 111
+        "h": 113
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.counterfeit_meds",
@@ -937,7 +985,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.unregistered_tech",
@@ -956,7 +1005,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.gold_bar",
@@ -969,13 +1019,14 @@
       "source_rect": {
         "x": 361,
         "y": 613,
-        "w": 76,
+        "w": 79,
         "h": 99
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.silver_bar",
@@ -986,15 +1037,16 @@
       "package_path": "/Game/UI/Lootables/T_Loot_SilverBar",
       "source_file": "content/game/ui/lootables/T_Loot_SilverBar.png",
       "source_rect": {
-        "x": 436,
+        "x": 434,
         "y": 613,
-        "w": 76,
+        "w": 78,
         "h": 99
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.gold_round",
@@ -1013,7 +1065,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.silver_round",
@@ -1032,7 +1085,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.caviar",
@@ -1051,7 +1105,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.truffles",
@@ -1070,7 +1125,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.vintage_wine",
@@ -1082,14 +1138,15 @@
       "source_file": "content/game/ui/lootables/T_Loot_VintageWine.png",
       "source_rect": {
         "x": 877,
-        "y": 601,
+        "y": 597,
         "w": 49,
-        "h": 111
+        "h": 115
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.aged_whiskey",
@@ -1108,7 +1165,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.smart_watch",
@@ -1127,7 +1185,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.art_vase",
@@ -1146,7 +1205,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.signet_ring",
@@ -1165,7 +1225,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.ai_datasystem",
@@ -1184,7 +1245,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.quantum_module",
@@ -1203,7 +1265,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.plate_carrier",
@@ -1222,7 +1285,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.armor_plate",
@@ -1241,7 +1305,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.tactical_helmet",
@@ -1255,12 +1320,13 @@
         "x": 243,
         "y": 836,
         "w": 93,
-        "h": 106
+        "h": 108
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.headset_comms",
@@ -1279,7 +1345,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.ammo_556x45",
@@ -1298,7 +1365,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.ammo_762x51",
@@ -1317,7 +1385,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.ammo_9x19",
@@ -1336,7 +1405,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.ammo_12gauge",
@@ -1355,7 +1425,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.ammo_338lm",
@@ -1374,7 +1445,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.optic_magnified",
@@ -1387,13 +1459,14 @@
       "source_rect": {
         "x": 735,
         "y": 851,
-        "w": 93,
+        "w": 95,
         "h": 76
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.suppressor_multi",
@@ -1404,15 +1477,16 @@
       "package_path": "/Game/UI/Lootables/T_Loot_SuppressorMulti",
       "source_file": "content/game/ui/lootables/T_Loot_SuppressorMulti.png",
       "source_rect": {
-        "x": 824,
-        "y": 849,
-        "w": 79,
-        "h": 78
+        "x": 820,
+        "y": 846,
+        "w": 84,
+        "h": 83
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.handguard_ar",
@@ -1424,14 +1498,15 @@
       "source_file": "content/game/ui/lootables/T_Loot_HandguardAR.png",
       "source_rect": {
         "x": 895,
-        "y": 851,
-        "w": 90,
-        "h": 76
+        "y": 850,
+        "w": 92,
+        "h": 78
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.stock_folding",
@@ -1444,13 +1519,14 @@
       "source_rect": {
         "x": 984,
         "y": 849,
-        "w": 73,
+        "w": 74,
         "h": 78
       },
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.backpack_field",
@@ -1469,7 +1545,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.medkit_ifak",
@@ -1488,7 +1565,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.stim_injector",
@@ -1507,7 +1585,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.multi_tool",
@@ -1526,7 +1605,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.gps_tracker",
@@ -1545,7 +1625,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     },
     {
       "definition_id": "helios.loot.signal_jammer",
@@ -1564,7 +1645,8 @@
       "output_size": {
         "w": 256,
         "h": 256
-      }
+      },
+      "transparent_rgba": true
     }
   ]
 }

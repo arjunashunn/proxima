@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_id": "proxima.helios_arc.equipment_manifest",
-  "source_sheet": "content/ship-art/reference/helios_arc_equipment_sheet.png",
+  "source_sheet": "docs/art/helios_arc_player_equipment_asset_sheet.png",
   "sprite_count": 47,
   "gear_count": 43,
   "operator_count": 4,
@@ -15,18 +15,18 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Front.T_Gear_Operator_Front",
       "source_file": "content/game/ui/equipment/T_Gear_Operator_Front.png",
       "source_rect": {
-        "x": 18,
-        "y": 76,
+        "x": 19,
+        "y": 77,
         "w": 118,
-        "h": 288
+        "h": 289
       },
       "output_size": {
         "w": 256,
         "h": 512
       },
       "stats": {
-        "view": "front",
-        "role": "operator_turnaround"
+        "role": "operator_turnaround",
+        "view": "front"
       }
     },
     {
@@ -38,18 +38,18 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Side.T_Gear_Operator_Side",
       "source_file": "content/game/ui/equipment/T_Gear_Operator_Side.png",
       "source_rect": {
-        "x": 140,
-        "y": 76,
-        "w": 82,
-        "h": 288
+        "x": 137,
+        "y": 77,
+        "w": 89,
+        "h": 289
       },
       "output_size": {
         "w": 256,
         "h": 512
       },
       "stats": {
-        "view": "side",
-        "role": "operator_turnaround"
+        "role": "operator_turnaround",
+        "view": "side"
       }
     },
     {
@@ -61,18 +61,18 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Back.T_Gear_Operator_Back",
       "source_file": "content/game/ui/equipment/T_Gear_Operator_Back.png",
       "source_rect": {
-        "x": 230,
-        "y": 76,
-        "w": 114,
-        "h": 288
+        "x": 225,
+        "y": 77,
+        "w": 120,
+        "h": 289
       },
       "output_size": {
         "w": 256,
         "h": 512
       },
       "stats": {
-        "view": "back",
-        "role": "operator_turnaround"
+        "role": "operator_turnaround",
+        "view": "back"
       }
     },
     {
@@ -84,18 +84,18 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Operator_Portrait.T_Gear_Operator_Portrait",
       "source_file": "content/game/ui/equipment/T_Gear_Operator_Portrait.png",
       "source_rect": {
-        "x": 16,
-        "y": 76,
-        "w": 328,
-        "h": 288
+        "x": 19,
+        "y": 77,
+        "w": 326,
+        "h": 289
       },
       "output_size": {
         "w": 512,
         "h": 512
       },
       "stats": {
-        "view": "turnaround",
-        "role": "operator_portrait"
+        "role": "operator_portrait",
+        "view": "turnaround"
       }
     },
     {
@@ -107,24 +107,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_AR7C.T_Gear_Weapon_AR7C",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_AR7C.png",
       "source_rect": {
-        "x": 514,
-        "y": 76,
-        "w": 278,
-        "h": 69
+        "x": 512,
+        "y": 67,
+        "w": 273,
+        "h": 84
       },
       "output_size": {
         "w": 512,
         "h": 256
       },
       "stats": {
-        "base_damage": 42,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_AR7C.SM_Weapon_AR7C",
-        "magazine_capacity": 30,
-        "fire_rate_rpm": 750,
         "weapon_class": "caseless_carbine",
-        "armor_penetration": 38,
         "weight_kg": 3.4,
-        "caliber": "5.56x45mm"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_AR7C.SM_Weapon_AR7C",
+        "fire_rate_rpm": 750,
+        "base_damage": 42,
+        "armor_penetration": 38,
+        "caliber": "5.56x45mm",
+        "magazine_capacity": 30
       }
     },
     {
@@ -136,24 +136,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_KX9.T_Gear_Weapon_KX9",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_KX9.png",
       "source_rect": {
-        "x": 882,
-        "y": 76,
-        "w": 182,
-        "h": 69
+        "x": 881,
+        "y": 67,
+        "w": 174,
+        "h": 84
       },
       "output_size": {
         "w": 512,
         "h": 256
       },
       "stats": {
-        "base_damage": 28,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_KX9.SM_Weapon_KX9",
-        "magazine_capacity": 30,
-        "fire_rate_rpm": 920,
         "weapon_class": "coil_smg",
-        "armor_penetration": 24,
         "weight_kg": 2.4,
-        "caliber": "9x19mm"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_KX9.SM_Weapon_KX9",
+        "fire_rate_rpm": 920,
+        "base_damage": 28,
+        "armor_penetration": 24,
+        "caliber": "9x19mm",
+        "magazine_capacity": 30
       }
     },
     {
@@ -165,24 +165,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_BR47.T_Gear_Weapon_BR47",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_BR47.png",
       "source_rect": {
-        "x": 502,
-        "y": 149,
-        "w": 278,
-        "h": 72
+        "x": 501,
+        "y": 148,
+        "w": 284,
+        "h": 79
       },
       "output_size": {
         "w": 512,
         "h": 256
       },
       "stats": {
-        "base_damage": 54,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_BR47.SM_Weapon_BR47",
-        "magazine_capacity": 30,
-        "fire_rate_rpm": 620,
         "weapon_class": "caseless_carbine",
-        "armor_penetration": 46,
         "weight_kg": 3.9,
-        "caliber": "7.62x39mm"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_BR47.SM_Weapon_BR47",
+        "fire_rate_rpm": 620,
+        "base_damage": 54,
+        "armor_penetration": 46,
+        "caliber": "7.62x39mm",
+        "magazine_capacity": 30
       }
     },
     {
@@ -194,24 +194,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_DM1_762.T_Gear_Weapon_DM1_762",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_DM1_762.png",
       "source_rect": {
-        "x": 862,
-        "y": 149,
-        "w": 274,
-        "h": 69
+        "x": 860,
+        "y": 146,
+        "w": 279,
+        "h": 74
       },
       "output_size": {
         "w": 512,
         "h": 256
       },
       "stats": {
-        "base_damage": 74,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_DM1_762.SM_Weapon_DM1_762",
-        "magazine_capacity": 20,
-        "fire_rate_rpm": 240,
         "weapon_class": "gauss_marksman",
-        "armor_penetration": 62,
         "weight_kg": 4.6,
-        "caliber": "7.62x51mm"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_DM1_762.SM_Weapon_DM1_762",
+        "fire_rate_rpm": 240,
+        "base_damage": 74,
+        "armor_penetration": 62,
+        "caliber": "7.62x51mm",
+        "magazine_capacity": 20
       }
     },
     {
@@ -223,24 +223,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_MCS12.T_Gear_Weapon_MCS12",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_MCS12.png",
       "source_rect": {
-        "x": 502,
-        "y": 228,
-        "w": 266,
-        "h": 64
+        "x": 501,
+        "y": 224,
+        "w": 280,
+        "h": 71
       },
       "output_size": {
         "w": 512,
         "h": 256
       },
       "stats": {
-        "base_damage": 88,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_MCS12.SM_Weapon_MCS12",
-        "magazine_capacity": 8,
-        "fire_rate_rpm": 135,
         "weapon_class": "flechette_shotgun",
-        "armor_penetration": 32,
         "weight_kg": 3.6,
-        "caliber": "12 Gauge"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_MCS12.SM_Weapon_MCS12",
+        "fire_rate_rpm": 135,
+        "base_damage": 88,
+        "armor_penetration": 32,
+        "caliber": "12 Gauge",
+        "magazine_capacity": 8
       }
     },
     {
@@ -252,24 +252,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_LR9S.T_Gear_Weapon_LR9S",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_LR9S.png",
       "source_rect": {
-        "x": 862,
-        "y": 224,
-        "w": 276,
-        "h": 70
+        "x": 861,
+        "y": 221,
+        "w": 280,
+        "h": 76
       },
       "output_size": {
         "w": 512,
         "h": 256
       },
       "stats": {
-        "base_damage": 114,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_LR9S.SM_Weapon_LR9S",
-        "magazine_capacity": 5,
-        "fire_rate_rpm": 92,
         "weapon_class": "gauss_marksman",
-        "armor_penetration": 86,
         "weight_kg": 6.2,
-        "caliber": ".338 LM"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_LR9S.SM_Weapon_LR9S",
+        "fire_rate_rpm": 92,
+        "base_damage": 114,
+        "armor_penetration": 86,
+        "caliber": ".338 LM",
+        "magazine_capacity": 5
       }
     },
     {
@@ -281,24 +281,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_HMG556.T_Gear_Weapon_HMG556",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_HMG556.png",
       "source_rect": {
-        "x": 532,
-        "y": 299,
-        "w": 296,
-        "h": 74
+        "x": 530,
+        "y": 292,
+        "w": 303,
+        "h": 83
       },
       "output_size": {
         "w": 512,
         "h": 256
       },
       "stats": {
-        "base_damage": 44,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_HMG556.SM_Weapon_HMG556",
-        "magazine_capacity": 100,
-        "fire_rate_rpm": 720,
         "weapon_class": "bulkhead_lmg",
-        "armor_penetration": 42,
         "weight_kg": 7.4,
-        "caliber": "5.56x45mm"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_HMG556.SM_Weapon_HMG556",
+        "fire_rate_rpm": 720,
+        "base_damage": 44,
+        "armor_penetration": 42,
+        "caliber": "5.56x45mm",
+        "magazine_capacity": 100
       }
     },
     {
@@ -310,24 +310,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_CP9.T_Gear_Weapon_CP9",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_CP9.png",
       "source_rect": {
-        "x": 883,
-        "y": 307,
-        "w": 74,
-        "h": 59
+        "x": 882,
+        "y": 304,
+        "w": 79,
+        "h": 61
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "base_damage": 30,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_CP9.SM_Weapon_CP9",
-        "magazine_capacity": 17,
-        "fire_rate_rpm": 460,
         "weapon_class": "zero_g_sidearm",
-        "armor_penetration": 22,
         "weight_kg": 0.88,
-        "caliber": "9x19mm"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_CP9.SM_Weapon_CP9",
+        "fire_rate_rpm": 460,
+        "base_damage": 30,
+        "armor_penetration": 22,
+        "caliber": "9x19mm",
+        "magazine_capacity": 17
       }
     },
     {
@@ -339,24 +339,24 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Weapon_CP45.T_Gear_Weapon_CP45",
       "source_file": "content/game/ui/equipment/T_Gear_Weapon_CP45.png",
       "source_rect": {
-        "x": 1037,
-        "y": 303,
-        "w": 74,
-        "h": 61
+        "x": 1036,
+        "y": 301,
+        "w": 80,
+        "h": 64
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "base_damage": 38,
-        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_CP45.SM_Weapon_CP45",
-        "magazine_capacity": 10,
-        "fire_rate_rpm": 390,
         "weapon_class": "zero_g_sidearm",
-        "armor_penetration": 26,
         "weight_kg": 1.05,
-        "caliber": ".45 ACP"
+        "mesh_asset": "/Game/ShipArt/Weapons/SM_Weapon_CP45.SM_Weapon_CP45",
+        "fire_rate_rpm": 390,
+        "base_damage": 38,
+        "armor_penetration": 26,
+        "caliber": ".45 ACP",
+        "magazine_capacity": 10
       }
     },
     {
@@ -368,19 +368,19 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_RedDot.T_Gear_Attach_RedDot",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_RedDot.png",
       "source_rect": {
-        "x": 454,
-        "y": 394,
-        "w": 49,
-        "h": 38
+        "x": 453,
+        "y": 390,
+        "w": 51,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "zoom_level": 1.0,
         "accuracy_moa_delta": -0.15,
-        "ergonomics_delta": 3
+        "ergonomics_delta": 3,
+        "zoom_level": 1.0
       }
     },
     {
@@ -392,19 +392,19 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_Holographic.T_Gear_Attach_Holographic",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_Holographic.png",
       "source_rect": {
-        "x": 529,
-        "y": 393,
-        "w": 50,
-        "h": 39
+        "x": 528,
+        "y": 390,
+        "w": 53,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "zoom_level": 1.25,
         "accuracy_moa_delta": -0.22,
-        "ergonomics_delta": 2
+        "ergonomics_delta": 2,
+        "zoom_level": 1.25
       }
     },
     {
@@ -416,19 +416,19 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_MagnifiedOptic.T_Gear_Attach_MagnifiedOptic",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_MagnifiedOptic.png",
       "source_rect": {
-        "x": 603,
-        "y": 394,
-        "w": 73,
-        "h": 38
+        "x": 602,
+        "y": 390,
+        "w": 76,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "zoom_level": 6.0,
         "accuracy_moa_delta": -0.45,
-        "ergonomics_delta": -3
+        "ergonomics_delta": -3,
+        "zoom_level": 6.0
       }
     },
     {
@@ -440,19 +440,19 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_Suppressor.T_Gear_Attach_Suppressor",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_Suppressor.png",
       "source_rect": {
-        "x": 697,
-        "y": 396,
-        "w": 65,
-        "h": 36
+        "x": 696,
+        "y": 390,
+        "w": 68,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "recoil_horizontal_pct": -6.0,
         "recoil_vertical_pct": -8.5,
         "muzzle_velocity_pct": 3.5,
+        "recoil_horizontal_pct": -6.0,
         "ergonomics_delta": -4
       }
     },
@@ -466,18 +466,18 @@
       "source_file": "content/game/ui/equipment/T_Gear_Attach_MuzzleBrake.png",
       "source_rect": {
         "x": 782,
-        "y": 396,
-        "w": 47,
-        "h": 34
+        "y": 390,
+        "w": 49,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "recoil_horizontal_pct": -9.0,
         "recoil_vertical_pct": -11.5,
         "muzzle_velocity_pct": 1.5,
+        "recoil_horizontal_pct": -9.0,
         "ergonomics_delta": -1
       }
     },
@@ -490,18 +490,18 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_VerticalGrip.T_Gear_Attach_VerticalGrip",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_VerticalGrip.png",
       "source_rect": {
-        "x": 860,
-        "y": 391,
-        "w": 33,
-        "h": 41
+        "x": 859,
+        "y": 390,
+        "w": 35,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "recoil_horizontal_pct": -5.5,
         "recoil_vertical_pct": -7.5,
+        "recoil_horizontal_pct": -5.5,
         "ergonomics_delta": 5
       }
     },
@@ -514,18 +514,18 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_AngledGrip.T_Gear_Attach_AngledGrip",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_AngledGrip.png",
       "source_rect": {
-        "x": 922,
-        "y": 394,
-        "w": 55,
-        "h": 36
+        "x": 921,
+        "y": 390,
+        "w": 57,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "recoil_horizontal_pct": -4.0,
         "recoil_vertical_pct": -4.5,
+        "recoil_horizontal_pct": -4.0,
         "ergonomics_delta": 9
       }
     },
@@ -538,18 +538,18 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_WeaponLight.T_Gear_Attach_WeaponLight",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_WeaponLight.png",
       "source_rect": {
-        "x": 1001,
-        "y": 394,
-        "w": 59,
-        "h": 36
+        "x": 1000,
+        "y": 390,
+        "w": 62,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
-        "recoil_horizontal_pct": -1.5,
         "recoil_vertical_pct": -1.5,
+        "recoil_horizontal_pct": -1.5,
         "ergonomics_delta": 2
       }
     },
@@ -562,19 +562,19 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Attach_IRLaser.T_Gear_Attach_IRLaser",
       "source_file": "content/game/ui/equipment/T_Gear_Attach_IRLaser.png",
       "source_rect": {
-        "x": 1082,
-        "y": 395,
-        "w": 52,
-        "h": 35
+        "x": 1081,
+        "y": 390,
+        "w": 55,
+        "h": 43
       },
       "output_size": {
         "w": 256,
         "h": 256
       },
       "stats": {
+        "recoil_vertical_pct": -2.5,
         "accuracy_moa_delta": -0.25,
         "recoil_horizontal_pct": -2.5,
-        "recoil_vertical_pct": -2.5,
         "ergonomics_delta": 4
       }
     },
@@ -588,9 +588,9 @@
       "source_file": "content/game/ui/equipment/T_Gear_Mag_STANAG.png",
       "source_rect": {
         "x": 32,
-        "y": 481,
-        "w": 42,
-        "h": 67
+        "y": 478,
+        "w": 43,
+        "h": 72
       },
       "output_size": {
         "w": 256,
@@ -598,8 +598,8 @@
       },
       "stats": {
         "reload_speed_pct": 5.0,
-        "caliber": "5.56x45mm",
-        "capacity": 30
+        "capacity": 30,
+        "caliber": "5.56x45mm"
       }
     },
     {
@@ -611,10 +611,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_AK.T_Gear_Mag_AK",
       "source_file": "content/game/ui/equipment/T_Gear_Mag_AK.png",
       "source_rect": {
-        "x": 102,
-        "y": 481,
-        "w": 49,
-        "h": 67
+        "x": 100,
+        "y": 478,
+        "w": 53,
+        "h": 72
       },
       "output_size": {
         "w": 256,
@@ -622,8 +622,8 @@
       },
       "stats": {
         "reload_speed_pct": 3.5,
-        "caliber": "7.62x39mm",
-        "capacity": 30
+        "capacity": 30,
+        "caliber": "7.62x39mm"
       }
     },
     {
@@ -635,10 +635,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_SR25.T_Gear_Mag_SR25",
       "source_file": "content/game/ui/equipment/T_Gear_Mag_SR25.png",
       "source_rect": {
-        "x": 181,
-        "y": 481,
-        "w": 48,
-        "h": 67
+        "x": 180,
+        "y": 478,
+        "w": 50,
+        "h": 72
       },
       "output_size": {
         "w": 256,
@@ -646,8 +646,8 @@
       },
       "stats": {
         "reload_speed_pct": 4.0,
-        "caliber": "7.62x51mm",
-        "capacity": 20
+        "capacity": 20,
+        "caliber": "7.62x51mm"
       }
     },
     {
@@ -659,10 +659,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_SMG.T_Gear_Mag_SMG",
       "source_file": "content/game/ui/equipment/T_Gear_Mag_SMG.png",
       "source_rect": {
-        "x": 251,
-        "y": 481,
-        "w": 37,
-        "h": 67
+        "x": 250,
+        "y": 478,
+        "w": 39,
+        "h": 72
       },
       "output_size": {
         "w": 256,
@@ -670,8 +670,8 @@
       },
       "stats": {
         "reload_speed_pct": 6.5,
-        "caliber": "9x19mm",
-        "capacity": 30
+        "capacity": 30,
+        "caliber": "9x19mm"
       }
     },
     {
@@ -683,10 +683,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_Pistol9mm.T_Gear_Mag_Pistol9mm",
       "source_file": "content/game/ui/equipment/T_Gear_Mag_Pistol9mm.png",
       "source_rect": {
-        "x": 307,
-        "y": 488,
-        "w": 34,
-        "h": 59
+        "x": 305,
+        "y": 485,
+        "w": 37,
+        "h": 63
       },
       "output_size": {
         "w": 256,
@@ -694,8 +694,8 @@
       },
       "stats": {
         "reload_speed_pct": 8.0,
-        "caliber": "9x19mm",
-        "capacity": 17
+        "capacity": 17,
+        "caliber": "9x19mm"
       }
     },
     {
@@ -707,10 +707,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_Pistol45.T_Gear_Mag_Pistol45",
       "source_file": "content/game/ui/equipment/T_Gear_Mag_Pistol45.png",
       "source_rect": {
-        "x": 362,
-        "y": 488,
-        "w": 35,
-        "h": 60
+        "x": 361,
+        "y": 485,
+        "w": 38,
+        "h": 63
       },
       "output_size": {
         "w": 256,
@@ -718,8 +718,8 @@
       },
       "stats": {
         "reload_speed_pct": 7.0,
-        "caliber": ".45 ACP",
-        "capacity": 10
+        "capacity": 10,
+        "caliber": ".45 ACP"
       }
     },
     {
@@ -731,10 +731,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_Shotgun.T_Gear_Mag_Shotgun",
       "source_file": "content/game/ui/equipment/T_Gear_Mag_Shotgun.png",
       "source_rect": {
-        "x": 426,
-        "y": 483,
-        "w": 60,
-        "h": 63
+        "x": 425,
+        "y": 480,
+        "w": 63,
+        "h": 68
       },
       "output_size": {
         "w": 256,
@@ -742,8 +742,8 @@
       },
       "stats": {
         "reload_speed_pct": 4.5,
-        "caliber": "12 Gauge",
-        "capacity": 8
+        "capacity": 8,
+        "caliber": "12 Gauge"
       }
     },
     {
@@ -755,10 +755,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Mag_LMGBox.T_Gear_Mag_LMGBox",
       "source_file": "content/game/ui/equipment/T_Gear_Mag_LMGBox.png",
       "source_rect": {
-        "x": 507,
-        "y": 481,
-        "w": 77,
-        "h": 67
+        "x": 506,
+        "y": 478,
+        "w": 80,
+        "h": 72
       },
       "output_size": {
         "w": 256,
@@ -766,8 +766,8 @@
       },
       "stats": {
         "reload_speed_pct": -3.0,
-        "caliber": "5.56x45mm",
-        "capacity": 100
+        "capacity": 100,
+        "caliber": "5.56x45mm"
       }
     },
     {
@@ -779,10 +779,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_556x45.T_Gear_Ammo_556x45",
       "source_file": "content/game/ui/equipment/T_Gear_Ammo_556x45.png",
       "source_rect": {
-        "x": 626,
-        "y": 481,
-        "w": 54,
-        "h": 59
+        "x": 630,
+        "y": 478,
+        "w": 49,
+        "h": 62
       },
       "output_size": {
         "w": 256,
@@ -790,12 +790,12 @@
       },
       "stats": {
         "max_stack": 60,
-        "caliber": "5.56x45mm",
         "variants": [
           "FMJ",
           "AP",
           "HP"
-        ]
+        ],
+        "caliber": "5.56x45mm"
       }
     },
     {
@@ -807,10 +807,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_762x39.T_Gear_Ammo_762x39",
       "source_file": "content/game/ui/equipment/T_Gear_Ammo_762x39.png",
       "source_rect": {
-        "x": 709,
-        "y": 481,
-        "w": 48,
-        "h": 59
+        "x": 708,
+        "y": 478,
+        "w": 51,
+        "h": 62
       },
       "output_size": {
         "w": 256,
@@ -818,11 +818,11 @@
       },
       "stats": {
         "max_stack": 60,
-        "caliber": "7.62x39mm",
         "variants": [
           "FMJ",
           "HP"
-        ]
+        ],
+        "caliber": "7.62x39mm"
       }
     },
     {
@@ -834,10 +834,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_762x51.T_Gear_Ammo_762x51",
       "source_file": "content/game/ui/equipment/T_Gear_Ammo_762x51.png",
       "source_rect": {
-        "x": 790,
-        "y": 481,
-        "w": 48,
-        "h": 59
+        "x": 789,
+        "y": 477,
+        "w": 51,
+        "h": 63
       },
       "output_size": {
         "w": 256,
@@ -845,11 +845,11 @@
       },
       "stats": {
         "max_stack": 40,
-        "caliber": "7.62x51mm",
         "variants": [
           "FMJ",
           "AP"
-        ]
+        ],
+        "caliber": "7.62x51mm"
       }
     },
     {
@@ -861,10 +861,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_9x19.T_Gear_Ammo_9x19",
       "source_file": "content/game/ui/equipment/T_Gear_Ammo_9x19.png",
       "source_rect": {
-        "x": 865,
-        "y": 481,
-        "w": 44,
-        "h": 59
+        "x": 863,
+        "y": 485,
+        "w": 47,
+        "h": 55
       },
       "output_size": {
         "w": 256,
@@ -872,11 +872,11 @@
       },
       "stats": {
         "max_stack": 80,
-        "caliber": "9x19mm",
         "variants": [
           "FMJ",
           "HP"
-        ]
+        ],
+        "caliber": "9x19mm"
       }
     },
     {
@@ -888,10 +888,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_45ACP.T_Gear_Ammo_45ACP",
       "source_file": "content/game/ui/equipment/T_Gear_Ammo_45ACP.png",
       "source_rect": {
-        "x": 934,
-        "y": 481,
-        "w": 44,
-        "h": 59
+        "x": 932,
+        "y": 485,
+        "w": 48,
+        "h": 55
       },
       "output_size": {
         "w": 256,
@@ -899,11 +899,11 @@
       },
       "stats": {
         "max_stack": 60,
-        "caliber": ".45 ACP",
         "variants": [
           "FMJ",
           "HP"
-        ]
+        ],
+        "caliber": ".45 ACP"
       }
     },
     {
@@ -915,10 +915,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_338LM.T_Gear_Ammo_338LM",
       "source_file": "content/game/ui/equipment/T_Gear_Ammo_338LM.png",
       "source_rect": {
-        "x": 1007,
-        "y": 480,
-        "w": 35,
-        "h": 60
+        "x": 1006,
+        "y": 475,
+        "w": 37,
+        "h": 65
       },
       "output_size": {
         "w": 256,
@@ -926,10 +926,10 @@
       },
       "stats": {
         "max_stack": 20,
-        "caliber": ".338 LM",
         "variants": [
           "Match"
-        ]
+        ],
+        "caliber": ".338 LM"
       }
     },
     {
@@ -941,10 +941,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Ammo_12Ga.T_Gear_Ammo_12Ga",
       "source_file": "content/game/ui/equipment/T_Gear_Ammo_12Ga.png",
       "source_rect": {
-        "x": 1077,
-        "y": 481,
-        "w": 49,
-        "h": 59
+        "x": 1075,
+        "y": 480,
+        "w": 52,
+        "h": 60
       },
       "output_size": {
         "w": 256,
@@ -952,11 +952,11 @@
       },
       "stats": {
         "max_stack": 40,
-        "caliber": "12 Gauge",
         "variants": [
           "Buck",
           "Slug"
-        ]
+        ],
+        "caliber": "12 Gauge"
       }
     },
     {
@@ -968,10 +968,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Armor_LightRig.T_Gear_Armor_LightRig",
       "source_file": "content/game/ui/equipment/T_Gear_Armor_LightRig.png",
       "source_rect": {
-        "x": 29,
-        "y": 623,
-        "w": 102,
-        "h": 91
+        "x": 28,
+        "y": 616,
+        "w": 106,
+        "h": 98
       },
       "output_size": {
         "w": 256,
@@ -979,9 +979,9 @@
       },
       "stats": {
         "protection_class": 2,
+        "max_durability": 65,
         "mobility": "high",
-        "weight_kg": 3.2,
-        "max_durability": 65
+        "weight_kg": 3.2
       }
     },
     {
@@ -993,10 +993,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Armor_MediumCarrier.T_Gear_Armor_MediumCarrier",
       "source_file": "content/game/ui/equipment/T_Gear_Armor_MediumCarrier.png",
       "source_rect": {
-        "x": 150,
-        "y": 620,
-        "w": 112,
-        "h": 94
+        "x": 149,
+        "y": 616,
+        "w": 115,
+        "h": 98
       },
       "output_size": {
         "w": 256,
@@ -1004,9 +1004,9 @@
       },
       "stats": {
         "protection_class": 4,
+        "max_durability": 105,
         "mobility": "balanced",
-        "weight_kg": 6.4,
-        "max_durability": 105
+        "weight_kg": 6.4
       }
     },
     {
@@ -1018,10 +1018,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Armor_HeavyCarrier.T_Gear_Armor_HeavyCarrier",
       "source_file": "content/game/ui/equipment/T_Gear_Armor_HeavyCarrier.png",
       "source_rect": {
-        "x": 272,
-        "y": 616,
-        "w": 154,
-        "h": 98
+        "x": 271,
+        "y": 614,
+        "w": 158,
+        "h": 107
       },
       "output_size": {
         "w": 256,
@@ -1029,9 +1029,9 @@
       },
       "stats": {
         "protection_class": 6,
+        "max_durability": 155,
         "mobility": "low",
-        "weight_kg": 10.2,
-        "max_durability": 155
+        "weight_kg": 10.2
       }
     },
     {
@@ -1043,10 +1043,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Helmet_Base.T_Gear_Helmet_Base",
       "source_file": "content/game/ui/equipment/T_Gear_Helmet_Base.png",
       "source_rect": {
-        "x": 453,
-        "y": 623,
-        "w": 88,
-        "h": 83
+        "x": 452,
+        "y": 615,
+        "w": 91,
+        "h": 96
       },
       "output_size": {
         "w": 256,
@@ -1054,8 +1054,8 @@
       },
       "stats": {
         "protection_class": 2,
-        "weight_kg": 1.1,
-        "max_durability": 42
+        "max_durability": 42,
+        "weight_kg": 1.1
       }
     },
     {
@@ -1067,10 +1067,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Helmet_Tactical.T_Gear_Helmet_Tactical",
       "source_file": "content/game/ui/equipment/T_Gear_Helmet_Tactical.png",
       "source_rect": {
-        "x": 559,
-        "y": 617,
-        "w": 97,
-        "h": 90
+        "x": 557,
+        "y": 615,
+        "w": 101,
+        "h": 97
       },
       "output_size": {
         "w": 256,
@@ -1078,8 +1078,8 @@
       },
       "stats": {
         "protection_class": 4,
-        "weight_kg": 1.65,
-        "max_durability": 68
+        "max_durability": 68,
+        "weight_kg": 1.65
       }
     },
     {
@@ -1091,10 +1091,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Helmet_Heavy.T_Gear_Helmet_Heavy",
       "source_file": "content/game/ui/equipment/T_Gear_Helmet_Heavy.png",
       "source_rect": {
-        "x": 669,
-        "y": 616,
-        "w": 98,
-        "h": 91
+        "x": 668,
+        "y": 614,
+        "w": 101,
+        "h": 98
       },
       "output_size": {
         "w": 256,
@@ -1102,8 +1102,8 @@
       },
       "stats": {
         "protection_class": 6,
-        "weight_kg": 2.35,
-        "max_durability": 96
+        "max_durability": 96,
+        "weight_kg": 2.35
       }
     },
     {
@@ -1115,10 +1115,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_EarPlugs.T_Gear_Headset_EarPlugs",
       "source_file": "content/game/ui/equipment/T_Gear_Headset_EarPlugs.png",
       "source_rect": {
-        "x": 797,
-        "y": 638,
-        "w": 64,
-        "h": 55
+        "x": 796,
+        "y": 632,
+        "w": 66,
+        "h": 64
       },
       "output_size": {
         "w": 256,
@@ -1140,10 +1140,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_PassiveEarmuff.T_Gear_Headset_PassiveEarmuff",
       "source_file": "content/game/ui/equipment/T_Gear_Headset_PassiveEarmuff.png",
       "source_rect": {
-        "x": 880,
-        "y": 619,
-        "w": 67,
-        "h": 84
+        "x": 879,
+        "y": 616,
+        "w": 70,
+        "h": 88
       },
       "output_size": {
         "w": 256,
@@ -1165,10 +1165,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_ElectronicEarmuff.T_Gear_Headset_ElectronicEarmuff",
       "source_file": "content/game/ui/equipment/T_Gear_Headset_ElectronicEarmuff.png",
       "source_rect": {
-        "x": 966,
-        "y": 616,
-        "w": 75,
-        "h": 86
+        "x": 965,
+        "y": 614,
+        "w": 78,
+        "h": 92
       },
       "output_size": {
         "w": 256,
@@ -1190,10 +1190,10 @@
       "texture_asset": "/Game/UI/Equipment/T_Gear_Headset_CommsHeadset.T_Gear_Headset_CommsHeadset",
       "source_file": "content/game/ui/equipment/T_Gear_Headset_CommsHeadset.png",
       "source_rect": {
-        "x": 1058,
-        "y": 616,
-        "w": 74,
-        "h": 86
+        "x": 1057,
+        "y": 615,
+        "w": 77,
+        "h": 91
       },
       "output_size": {
         "w": 256,

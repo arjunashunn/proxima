@@ -150,6 +150,7 @@ void AProximaRaidHUD::RefreshPrimaryMenuInput()
 			Controller->PushInputComponent(PrimaryMenuInput);
 		}
 		PrimaryMenuInput->bBlockInput = !IsGraphicsSettingsOpen();
+		EnsureUiMouseInputModeActive();
 		return;
 	}
 
@@ -169,6 +170,8 @@ void AProximaRaidHUD::RefreshPrimaryMenuInput()
 	Bind(EKeys::Down, &AProximaRaidHUD::PrimaryMenuDown, false);
 	Bind(EKeys::Gamepad_DPad_Down, &AProximaRaidHUD::PrimaryMenuDown, false);
 	Bind(EKeys::Gamepad_LeftStick_Down, &AProximaRaidHUD::PrimaryMenuDown, false);
+	Bind(EKeys::MouseScrollUp, &AProximaRaidHUD::PrimaryMenuScrollUp, true);
+	Bind(EKeys::MouseScrollDown, &AProximaRaidHUD::PrimaryMenuScrollDown, true);
 	Bind(EKeys::Left, &AProximaRaidHUD::PrimaryMenuLeft, false);
 	Bind(EKeys::Gamepad_DPad_Left, &AProximaRaidHUD::PrimaryMenuLeft, false);
 	Bind(EKeys::Gamepad_LeftStick_Left, &AProximaRaidHUD::PrimaryMenuLeft, false);
@@ -206,7 +209,7 @@ void AProximaRaidHUD::RefreshPrimaryMenuInput()
 	Bind(EKeys::Gamepad_Special_Right, &AProximaRaidHUD::PrimaryMenuSettings, true);
 	PrimaryMenuInputOwner = Controller;
 	bFrontendPreviousMouseCursor = Controller->bShowMouseCursor;
-	Controller->bShowMouseCursor = true;
+	ApplyUiMouseInputMode(Controller, true);
 	PrimaryMenuInput->bBlockInput = !IsGraphicsSettingsOpen();
 	if (AProximaCharacter* Character = Cast<AProximaCharacter>(Controller->GetPawn()))
 	{
@@ -274,14 +277,10 @@ void AProximaRaidHUD::CloseMissionProviderOverlay()
 void AProximaRaidHUD::RemovePrimaryMenuInput()
 {
 	bDraggingCharacterPreview = false;
-	if (APlayerController* Controller = PrimaryMenuInputOwner.Get())
+	APlayerController* Controller = PrimaryMenuInputOwner.Get();
+	if (Controller)
 	{
 		Controller->PopInputComponent(PrimaryMenuInput);
-		Controller->bShowMouseCursor = bFrontendPreviousMouseCursor;
-		if (!bFrontendPreviousMouseCursor && Controller->IsLocalController() && GetWorld() && GetWorld()->GetGameViewport())
-		{
-			Controller->SetInputMode(FInputModeGameOnly());
-		}
 	}
 	if (IsValid(PrimaryMenuInput))
 	{
@@ -290,6 +289,11 @@ void AProximaRaidHUD::RemovePrimaryMenuInput()
 	PrimaryMenuInput = nullptr;
 	PrimaryMenuInputOwner.Reset();
 	FrontendLayout.Reset();
+	if (Controller && !IsAnyUiOverlayOpen())
+	{
+		Controller->bShowMouseCursor = bFrontendPreviousMouseCursor;
+		ApplyUiMouseInputMode(Controller, false);
+	}
 }
 
 void AProximaRaidHUD::MovePrimaryMenu(int32 Direction)
@@ -809,6 +813,97 @@ void AProximaRaidHUD::PrimaryMenuUp()
 
 void AProximaRaidHUD::PrimaryMenuDown()
 {
+	MovePrimaryMenu(1);
+}
+
+void AProximaRaidHUD::PrimaryMenuScrollUp()
+{
+	if (IsGraphicsSettingsOpen() || IsFrontendAdmissionPending() || Frontend.bFrontendRequestPending ||
+		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading ||
+		Frontend.bFrontendReturnTravelPending)
+	{
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout && Frontend.bFrontendDataAvailable)
+	{
+		Frontend.FrontendItemOffset = FMath::Max(0, Frontend.FrontendItemOffset - 3);
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting && Beta.HideoutSubTab == 1)
+	{
+		if (Beta.CraftSelected > 0)
+		{
+			--Beta.CraftSelected;
+		}
+		else if (Beta.CraftPage > 1 && !Beta.bBusy)
+		{
+			--Beta.CraftPage;
+			Beta.CraftSelected = 0;
+			RequestBetaCraftingRecipes();
+		}
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
+		!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 1)
+	{
+		if (Beta.QuestSelected > 0)
+		{
+			--Beta.QuestSelected;
+		}
+		else if (Beta.QuestPage > 1 && !Beta.bBusy)
+		{
+			--Beta.QuestPage;
+			Beta.QuestSelected = 0;
+			RequestBetaQuests();
+		}
+		return;
+	}
+	MovePrimaryMenu(-1);
+}
+
+void AProximaRaidHUD::PrimaryMenuScrollDown()
+{
+	if (IsGraphicsSettingsOpen() || IsFrontendAdmissionPending() || Frontend.bFrontendRequestPending ||
+		Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::Loading ||
+		Frontend.bFrontendReturnTravelPending)
+	{
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::CharacterLoadout && Frontend.bFrontendDataAvailable)
+	{
+		const int32 MaxOffset = FMath::Max(0, Frontend.FrontendProfile.Stash.Num() - FProximaFrontendLayout::StashPageSize);
+		Frontend.FrontendItemOffset = FMath::Min(MaxOffset, Frontend.FrontendItemOffset + 3);
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::HideoutCrafting && Beta.HideoutSubTab == 1)
+	{
+		if (Beta.CraftSelected + 1 < Beta.Crafting.Recipes.Num())
+		{
+			++Beta.CraftSelected;
+		}
+		else if (Beta.CraftPage < Beta.Crafting.TotalPages && !Beta.bBusy)
+		{
+			++Beta.CraftPage;
+			Beta.CraftSelected = 0;
+			RequestBetaCraftingRecipes();
+		}
+		return;
+	}
+	if (Frontend.PrimaryMenuState.Page == EProximaPrimaryMenuPage::MissionProviders &&
+		!bMissionProviderOverlayOpen && Beta.FactionsQuestsSubTab == 1)
+	{
+		if (Beta.QuestSelected + 1 < Beta.Quests.Quests.Num())
+		{
+			++Beta.QuestSelected;
+		}
+		else if (Beta.QuestPage < Beta.Quests.TotalPages && !Beta.bBusy)
+		{
+			++Beta.QuestPage;
+			Beta.QuestSelected = 0;
+			RequestBetaQuests();
+		}
+		return;
+	}
 	MovePrimaryMenu(1);
 }
 

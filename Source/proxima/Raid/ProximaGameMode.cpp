@@ -21,6 +21,8 @@
 #include "Inventory/ProximaInventoryComponent.h"
 #include "Interaction/ProximaDoor.h"
 #include "Loot/ProximaLootSource.h"
+#include "NavigationData.h"
+#include "NavigationSystem.h"
 #include "Player/ProximaCharacter.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaRaidMapCatalog.h"
@@ -161,13 +163,37 @@ void AProximaGameMode::BeginPlay()
 			GetWorld()->GetOutermost()->GetName(), CurrentMapId);
 	if (bApprovedRaidMap)
 	{
+		if (UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+		{
+			ANavigationData* NavData = NavSys->GetDefaultNavDataInstance(FNavigationSystem::DontCreate);
+			if (!IsValid(NavData))
+			{
+				NavData = NavSys->GetDefaultNavDataInstance(FNavigationSystem::Create);
+				if (IsValid(NavData))
+				{
+					NavSys->Build();
+					UE_LOG(LogProxima, Display,
+						TEXT("Initialized runtime navigation data '%s' for approved raid map '%s'."),
+						*NavData->GetName(), *CurrentMapId.ToString());
+				}
+				else
+				{
+					UE_LOG(LogProxima, Warning,
+						TEXT("NavigationSystemV1 could not create MainNavData for approved raid map '%s'."),
+						*CurrentMapId.ToString());
+				}
+			}
+		}
+
 		FString NativeBindingFailure;
 		if (!LoadRuntimeCatalog(NativeBindingFailure) ||
 			!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), CurrentMapId, NativeBindingFailure))
 		{
-			RaidGameState->SetAuthoritativeFrontendMode(
-				EProximaFrontendMode::Rejected,
-				NativeBindingFailure.IsEmpty() ? TEXT("Raid map runtime contract is unavailable.") : NativeBindingFailure);
+			const FString RejectReason = NativeBindingFailure.IsEmpty()
+				? TEXT("Raid map runtime contract is unavailable.") : NativeBindingFailure;
+			UE_LOG(LogProxima, Error,
+				TEXT("BeginPlay rejected approved raid map '%s': %s"), *CurrentMapId.ToString(), *RejectReason);
+			RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, RejectReason);
 			return;
 		}
 
@@ -177,18 +203,20 @@ void AProximaGameMode::BeginPlay()
 			++DoorCount;
 			if (!It->ValidateDoorRuntimeBindingsOnServer(NativeBindingFailure))
 			{
-				RaidGameState->SetAuthoritativeFrontendMode(
-					EProximaFrontendMode::Rejected,
-					FString::Printf(TEXT("Raid door '%s' is not runtime-ready: %s"),
-						*It->GetName(), *NativeBindingFailure));
+				const FString RejectReason = FString::Printf(TEXT("Raid door '%s' is not runtime-ready: %s"),
+					*It->GetName(), *NativeBindingFailure);
+				UE_LOG(LogProxima, Error,
+					TEXT("BeginPlay rejected approved raid map '%s': %s"), *CurrentMapId.ToString(), *RejectReason);
+				RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, RejectReason);
 				return;
 			}
 		}
 		if (DoorCount == 0)
 		{
-			RaidGameState->SetAuthoritativeFrontendMode(
-				EProximaFrontendMode::Rejected,
-				TEXT("Approved ship raid map has no native ProximaDoor bindings."));
+			const FString RejectReason = TEXT("Approved ship raid map has no native ProximaDoor bindings.");
+			UE_LOG(LogProxima, Error,
+				TEXT("BeginPlay rejected approved raid map '%s': %s"), *CurrentMapId.ToString(), *RejectReason);
+			RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, RejectReason);
 			return;
 		}
 		bNativeMapRuntimeBindingsValidated = true;
@@ -205,6 +233,8 @@ void AProximaGameMode::BeginPlay()
 		if (!LoadRuntimeCatalog(CatalogFailure) ||
 			!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), CurrentMapId, CatalogFailure))
 		{
+			UE_LOG(LogProxima, Error,
+				TEXT("BeginPlay local raid travel rejected for map '%s': %s"), *CurrentMapId.ToString(), *CatalogFailure);
 			RaidGameState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, CatalogFailure);
 			return;
 		}
@@ -254,8 +284,9 @@ void AProximaGameMode::Logout(AController* Exiting)
 			{
 				const FProximaParticipantId ParticipantId = *RegisteredParticipantId;
 				const AProximaGameState* State = GetProximaGameState();
-				const bool bPreserveUnactivatedAdmission = State && bLocalRaidStartupFlowStarted &&
-					State->RaidPhase == EProximaRaidPhase::WaitingPlayers && State->FrontendMode == EProximaFrontendMode::Rejected;
+				const bool bPreserveUnactivatedAdmission = State &&
+					State->RaidPhase == EProximaRaidPhase::WaitingPlayers &&
+					State->FrontendMode == EProximaFrontendMode::Rejected;
 				if (!bPreserveUnactivatedAdmission)
 					FinalizeParticipantOutcomeById(ParticipantId, EProximaRaidOutcome::Disconnected, TEXT("PlayerDisconnected"));
 				ParticipantIdsByController.Remove(ControllerKey);
@@ -504,13 +535,16 @@ bool AProximaGameMode::RequestReturnToLocalFrontend()
 		return false;
 	}
 
-	const bool bClearResolvedContext = RaidGameState->FrontendMode == EProximaFrontendMode::Results;
+	const bool bClearResolvedContext =
+		RaidGameState->FrontendMode == EProximaFrontendMode::Results ||
+		(RaidGameState->FrontendMode == EProximaFrontendMode::Rejected &&
+			RaidGameState->RaidPhase == EProximaRaidPhase::WaitingPlayers);
 	if (!World->ServerTravel(StartupMap.LongPackageName))
 	{
 		return false;
 	}
-	// A rejected startup may still have committed admission or custody in flight.
-	// Keep its original identity for authoritative discovery/replay.
+	// Clear travel context after terminal results or a rejected startup that never activated,
+	// so returning to the Ship Hub does not permanently lock out future raid launches.
 	if (bClearResolvedContext)
 		Api->ClearLocalRaidTravelContext();
 	return true;

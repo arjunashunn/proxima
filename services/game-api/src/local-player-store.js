@@ -9,7 +9,14 @@ const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 const ITEM_INSTANCE_ID = /^(?=.*[1-9a-f])[0-9a-f]{32}$/;
 const PENDING_EFFECT_PAGE_SIZE = 100;
 const MAP_PACKAGE = /^\/Game\/(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/;
-const NON_WEAPON_ITEM_CATEGORIES = new Set(['ammunition', 'utility', 'medical', 'salvage', 'mission_record']);
+const NON_WEAPON_ITEM_CATEGORIES = new Set([
+  'ammunition', 'utility', 'medical', 'salvage', 'mission_record',
+  'armor', 'helmet', 'headset', 'consumable', 'component', 'attachment',
+]);
+const LEGACY_STARTER_DEFINITION_IDS = new Set([
+  'shipboard.weapon.pressure_rivet_carbine',
+  'shipboard.ammo.captive_bolt_round',
+]);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -1343,9 +1350,164 @@ export class LocalPlayerStore {
     }
   }
 
-  getProfile(accountId) {
-    this.#assertOpen();
-    requireId(accountId, 'account id');
+  #effectiveStashCapacity(accountId) {
+    let stashCapacitySlots = this.#catalog?.stashCapacitySlots ?? null;
+    if (stashCapacitySlots !== null) {
+      const hasHideoutTable = this.#db.prepare(
+        `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'beta_hideout_stations'`,
+      ).get();
+      if (hasHideoutTable) {
+        const rack = this.#db.prepare(
+          `SELECT level FROM beta_hideout_stations WHERE account_id = ? AND station_id = 'stash_rack'`,
+        ).get(accountId);
+        if (rack && Number.isSafeInteger(rack.level) && rack.level > 0) {
+          stashCapacitySlots += rack.level * 10;
+        }
+      }
+    }
+    return stashCapacitySlots;
+  }
+
+  #hasActiveRaidCustody(accountId) {
+    return Boolean(
+      this.#db.prepare(`SELECT 1 FROM local_admissions WHERE account_id = ? AND state = 'ADMITTED' LIMIT 1`)
+        .get(accountId)
+      || this.#db.prepare(`SELECT 1 FROM local_inventory WHERE account_id = ? AND location_kind = 'raid' LIMIT 1`)
+        .get(accountId),
+    );
+  }
+
+  #hasPendingAmmoOrShotOperations() {
+    return Boolean(
+      this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE effect_status = 'PENDING'
+        AND NOT EXISTS (SELECT 1 FROM local_shot_effect_completions c
+          WHERE c.operation_id = local_ammo_operations.operation_id) LIMIT 1`).get()
+      || this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE projection_status = 'PENDING' LIMIT 1`).get(),
+    );
+  }
+
+  #hasWeaponInAccountOrSlots(accountId) {
+    if (!this.#catalog) return false;
+    const accountItems = this.#db.prepare(`SELECT instance_id, definition_id FROM local_inventory
+      WHERE account_id = ? AND location_kind = 'account'`).all(accountId);
+    for (const row of accountItems) {
+      if (this.#catalog.items.get(row.definition_id)?.category === 'weapon') return true;
+    }
+    const profile = this.#db.prepare('SELECT slots_json FROM local_profiles WHERE account_id = ?').get(accountId);
+    const slots = profile ? JSON.parse(profile.slots_json) : [];
+    for (const slot of slots) {
+      const row = this.#db.prepare(`SELECT definition_id FROM local_inventory
+        WHERE account_id = ? AND instance_id = ? AND location_kind = 'account'`).get(accountId, slot.instance_id);
+      if (row && this.#catalog.items.get(row.definition_id)?.category === 'weapon') return true;
+    }
+    return false;
+  }
+
+  #resolveValidatedStarterItems() {
+    if (!this.#catalog) return null;
+    const grant = this.#catalog.starterGrant;
+    const grantItems = grant.items.map((entry) => {
+      const definition = this.#catalog.items.get(entry.definition_id);
+      const slot = this.#catalog.equipmentSlots.find((candidate) => candidate.slot_id === entry.slot_id);
+      if (!definition || !slot || !slot.allowed_definition_ids.includes(entry.definition_id)
+        || !Number.isSafeInteger(entry.quantity) || entry.quantity < 1
+        || entry.quantity > definition.max_stack_quantity) {
+        return null;
+      }
+      return {
+        slot_id: entry.slot_id,
+        definition_id: entry.definition_id,
+        quantity: entry.quantity,
+      };
+    });
+    if (grantItems.length === 0 || grantItems.some((item) => item === null)
+      || new Set(grantItems.map((item) => item.slot_id)).size !== grantItems.length) {
+      return null;
+    }
+    return grantItems;
+  }
+
+  #commitStarterKitItems(accountId, grantItems, { originInstanceId, createdAt, replaceLegacySlots = false }) {
+    const profile = this.#db.prepare('SELECT revision, slots_json FROM local_profiles WHERE account_id = ?')
+      .get(accountId);
+    const originalSlots = profile ? JSON.parse(profile.slots_json) : [];
+    const slotMap = new Map();
+    for (const slot of originalSlots) {
+      const row = this.#db.prepare(`SELECT definition_id, location_kind FROM local_inventory
+        WHERE account_id = ? AND instance_id = ?`).get(accountId, slot.instance_id);
+      const supported = this.#catalog?.equipmentSlots.find((candidate) => candidate.slot_id === slot.slot_id);
+      if (row && row.location_kind === 'account'
+        && (!supported || supported.allowed_definition_ids.includes(row.definition_id))) {
+        slotMap.set(slot.slot_id, { slot_id: slot.slot_id, instance_id: slot.instance_id, definition_id: row.definition_id });
+      }
+    }
+    const committedItems = [];
+    for (const grantItem of grantItems) {
+      const instanceId = randomUUID().replaceAll('-', '').toLowerCase();
+      const provenance = {
+        raidInstanceId: originInstanceId,
+        source: 'StarterGrant',
+        transferHistory: [],
+      };
+      this.#db.prepare(`INSERT INTO local_inventory(
+        instance_id, account_id, definition_id, quantity, raid_instance_id,
+        location_kind, custody_raid_instance_id, provenance_json, acquired_at
+      ) VALUES (?, ?, ?, ?, ?, 'account', NULL, ?, ?)`).run(
+        instanceId, accountId, grantItem.definition_id, grantItem.quantity,
+        originInstanceId, JSON.stringify(provenance), createdAt,
+      );
+      const definition = this.#catalog.items.get(grantItem.definition_id);
+      if (definition.category === 'weapon') {
+        const weapon = definition.weapon;
+        const ammo = this.#catalog.items.get(weapon?.ammo_definition_id);
+        if (!weapon || ammo?.category !== 'ammunition'
+          || !Number.isSafeInteger(weapon.capacity) || weapon.capacity < 1
+          || !Number.isSafeInteger(weapon.initial_ammo) || weapon.initial_ammo < 0
+          || weapon.initial_ammo > weapon.capacity) {
+          throw new Error('starter weapon magazine definition is invalid');
+        }
+        this.#db.prepare(`INSERT INTO local_weapon_magazines
+          (weapon_instance_id, ammo_definition_id, capacity, loaded_rounds, revision)
+          VALUES (?, ?, ?, ?, 1)`).run(instanceId, weapon.ammo_definition_id, weapon.capacity, weapon.initial_ammo);
+      }
+      const existingSlot = slotMap.get(grantItem.slot_id);
+      const shouldReplaceLegacy = replaceLegacySlots
+        && existingSlot
+        && grantItem.definition_id.startsWith('helios.')
+        && LEGACY_STARTER_DEFINITION_IDS.has(existingSlot.definition_id);
+      if (!existingSlot || shouldReplaceLegacy) {
+        slotMap.set(grantItem.slot_id, {
+          slot_id: grantItem.slot_id,
+          instance_id: instanceId,
+          definition_id: grantItem.definition_id,
+        });
+      }
+      committedItems.push({
+        slot_id: grantItem.slot_id,
+        instance_id: instanceId,
+        definition_id: grantItem.definition_id,
+        quantity: grantItem.quantity,
+        raid_instance_id: originInstanceId,
+        provenance,
+      });
+    }
+    const nextSlots = [...slotMap.values()]
+      .map(({ slot_id, instance_id }) => ({ slot_id, instance_id }))
+      .sort((a, b) => a.slot_id.localeCompare(b.slot_id));
+    const slotsChanged = canonical(nextSlots) !== canonical(
+      [...originalSlots].sort((a, b) => a.slot_id.localeCompare(b.slot_id)),
+    );
+    const nextRevision = profile
+      ? profile.revision + (slotsChanged ? 1 : 0)
+      : 1;
+    this.#db.prepare(`INSERT INTO local_profiles(account_id, revision, slots_json)
+      VALUES (?, ?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, slots_json = excluded.slots_json`)
+      .run(accountId, nextRevision, JSON.stringify(nextSlots));
+    return committedItems;
+  }
+
+  #readProfile(accountId) {
     const profile = this.#db.prepare('SELECT revision, slots_json FROM local_profiles WHERE account_id = ?')
       .get(accountId);
     const stash = this.#db.prepare(`SELECT instance_id, definition_id, quantity, raid_instance_id, provenance_json
@@ -1372,31 +1534,179 @@ export class LocalPlayerStore {
         provenance: JSON.parse(item.provenance_json),
       } : null;
     }).filter(Boolean);
-    let stashCapacitySlots = this.#catalog?.stashCapacitySlots ?? null;
-    if (stashCapacitySlots !== null) {
-      const hasHideoutTable = this.#db.prepare(
-        `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'beta_hideout_stations'`,
-      ).get();
-      if (hasHideoutTable) {
-        const rack = this.#db.prepare(
-          `SELECT level FROM beta_hideout_stations WHERE account_id = ? AND station_id = 'stash_rack'`,
-        ).get(accountId);
-        if (rack && Number.isSafeInteger(rack.level) && rack.level > 0) {
-          stashCapacitySlots += rack.level * 10;
-        }
-      }
-    }
     return {
       account_id: accountId,
       revision: profile?.revision ?? 0,
       catalog_id: this.#catalog?.catalogId ?? null,
       catalog_version: this.#catalog?.catalogVersion ?? null,
-      stash_capacity_slots: stashCapacitySlots,
+      stash_capacity_slots: this.#effectiveStashCapacity(accountId),
       stash,
       slots,
       loadout_items: loadoutItems,
       supported_slots: this.#catalog?.equipmentSlots ?? [],
     };
+  }
+
+  recoverOrphanedLocalRaidCustody(accountId) {
+    this.#assertOpen();
+    requireId(accountId, 'account id');
+    return this.#transaction(() => {
+      const admissions = this.#db.prepare(`SELECT * FROM local_admissions
+        WHERE account_id = ? AND state = 'ADMITTED'
+        ORDER BY created_at ASC, raid_instance_id ASC`).all(accountId);
+      const recoveredRaidIds = [];
+      const recoveredItemIds = [];
+      const skippedRaidIds = [];
+      const now = new Date().toISOString();
+
+      for (const admission of admissions) {
+        const raidInstanceId = admission.raid_instance_id;
+        const participantId = admission.participant_id;
+        const hasActivity = Boolean(
+          this.#db.prepare(`SELECT 1 FROM local_extractions WHERE raid_instance_id = ? AND participant_id = ? LIMIT 1`)
+            .get(raidInstanceId, participantId)
+          || this.#db.prepare(`SELECT 1 FROM local_losses WHERE raid_instance_id = ? AND participant_id = ? LIMIT 1`)
+            .get(raidInstanceId, participantId)
+          || this.#db.prepare(`SELECT 1 FROM local_npc_deaths WHERE raid_instance_id = ? LIMIT 1`)
+            .get(raidInstanceId)
+          || this.#db.prepare(`SELECT 1 FROM local_corpse_claims WHERE raid_instance_id = ? LIMIT 1`)
+            .get(raidInstanceId)
+          || this.#db.prepare(`SELECT 1 FROM local_world_loot_claims WHERE raid_instance_id = ? LIMIT 1`)
+            .get(raidInstanceId)
+          || this.#db.prepare(`SELECT 1 FROM local_loot_operations WHERE raid_instance_id = ? LIMIT 1`)
+            .get(raidInstanceId)
+          || this.#db.prepare(`SELECT 1 FROM local_ammo_operations WHERE raid_instance_id = ? LIMIT 1`)
+            .get(raidInstanceId),
+        );
+        if (hasActivity) {
+          skippedRaidIds.push(raidInstanceId);
+          continue;
+        }
+        const loadoutItems = JSON.parse(admission.loadout_items_json);
+        const loadoutIds = new Set(loadoutItems.map((item) => item.instance_id));
+        const carriedRows = this.#db.prepare(`SELECT instance_id, definition_id FROM local_inventory
+          WHERE account_id = ? AND location_kind = 'raid' AND custody_raid_instance_id = ?
+          ORDER BY instance_id`).all(accountId, raidInstanceId);
+        if (carriedRows.some((row) => !loadoutIds.has(row.instance_id))) {
+          skippedRaidIds.push(raidInstanceId);
+          continue;
+        }
+
+        this.#db.prepare(`UPDATE local_inventory
+          SET location_kind = 'account', custody_raid_instance_id = NULL
+          WHERE account_id = ? AND location_kind = 'raid' AND custody_raid_instance_id = ?`)
+          .run(accountId, raidInstanceId);
+        this.#db.prepare(`UPDATE local_admissions SET state = 'LOST'
+          WHERE raid_instance_id = ? AND participant_id = ? AND state = 'ADMITTED'`)
+          .run(raidInstanceId, participantId);
+
+        const recoveredSet = new Set(carriedRows.map((row) => row.instance_id));
+        const profile = this.#db.prepare('SELECT revision, slots_json FROM local_profiles WHERE account_id = ?')
+          .get(accountId);
+        const existingSlots = profile ? JSON.parse(profile.slots_json) : [];
+        const usedSlotIds = new Set(existingSlots.map((slot) => slot.slot_id));
+        const usedInstanceIds = new Set(existingSlots.map((slot) => slot.instance_id));
+        const mergedSlots = [...existingSlots];
+        for (const item of loadoutItems) {
+          if (!recoveredSet.has(item.instance_id) || !item.slot_id) continue;
+          if (usedSlotIds.has(item.slot_id) || usedInstanceIds.has(item.instance_id)) continue;
+          const supportedSlot = this.#catalog?.equipmentSlots.find((entry) => entry.slot_id === item.slot_id);
+          if (this.#catalog && (!supportedSlot
+            || !supportedSlot.allowed_definition_ids.includes(item.definition_id))) {
+            continue;
+          }
+          mergedSlots.push({ slot_id: item.slot_id, instance_id: item.instance_id });
+          usedSlotIds.add(item.slot_id);
+          usedInstanceIds.add(item.instance_id);
+        }
+        mergedSlots.sort((a, b) => a.slot_id.localeCompare(b.slot_id));
+        const nextRevision = (profile?.revision ?? 0) + 1;
+        this.#db.prepare(`INSERT INTO local_profiles(account_id, revision, slots_json)
+          VALUES (?, ?, ?)
+          ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, slots_json = excluded.slots_json`)
+          .run(accountId, nextRevision, JSON.stringify(mergedSlots));
+        this.#db.prepare(`INSERT INTO local_audit(event, account_id, reference_id, created_at)
+          VALUES ('ORPHANED_RAID_CUSTODY_RECOVERED', ?, ?, ?)`)
+          .run(accountId, raidInstanceId, now);
+
+        recoveredRaidIds.push(raidInstanceId);
+        for (const row of carriedRows) recoveredItemIds.push(row.instance_id);
+      }
+
+      return {
+        ok: true,
+        recovered: recoveredRaidIds.length > 0,
+        recovered_raid_instance_ids: recoveredRaidIds,
+        recovered_item_ids: recoveredItemIds,
+        skipped_raid_instance_ids: skippedRaidIds,
+      };
+    }, { allowPendingShot: true, allowPendingProjection: true });
+  }
+
+  ensureEmergencyResupply(accountId) {
+    this.#assertOpen();
+    requireId(accountId, 'account id');
+    if (!this.#catalog) return { ok: true, issued: false, reason: 'NO_CATALOG', items: [] };
+    const grantItems = this.#resolveValidatedStarterItems();
+    if (!grantItems) return { ok: false, code: 'STARTER_GRANT_INVALID' };
+    return this.#transaction(() => {
+      if (this.#hasPendingAmmoOrShotOperations()) {
+        return { ok: true, issued: false, reason: 'PENDING_OPERATIONS', items: [] };
+      }
+      if (this.#hasActiveRaidCustody(accountId)) {
+        return { ok: true, issued: false, reason: 'ACTIVE_RAID_CUSTODY', items: [] };
+      }
+      if (this.#hasWeaponInAccountOrSlots(accountId)) {
+        return { ok: true, issued: false, reason: 'WEAPON_PRESENT', items: [] };
+      }
+      const occupiedSlots = this.#db.prepare(`SELECT COUNT(*) AS count FROM local_inventory
+        WHERE account_id = ? AND location_kind = 'account'`).get(accountId).count;
+      const capacity = this.#effectiveStashCapacity(accountId) ?? this.#catalog.stashCapacitySlots;
+      const availableSlots = capacity - occupiedSlots;
+      if (availableSlots <= 0) {
+        return { ok: true, issued: false, reason: 'STASH_FULL', items: [] };
+      }
+      let itemsToGrant = grantItems;
+      if (grantItems.length > availableSlots) {
+        const prioritized = [...grantItems].sort((a, b) => {
+          const catA = this.#catalog.items.get(a.definition_id)?.category;
+          const catB = this.#catalog.items.get(b.definition_id)?.category;
+          const rank = (cat) => (cat === 'weapon' ? 0 : cat === 'ammunition' ? 1 : 2);
+          return rank(catA) - rank(catB);
+        });
+        itemsToGrant = prioritized.slice(0, availableSlots);
+      }
+      const createdAt = new Date().toISOString();
+      const originInstanceId = randomUUID().replaceAll('-', '').toLowerCase();
+      const committedItems = this.#commitStarterKitItems(accountId, itemsToGrant, {
+        originInstanceId,
+        createdAt,
+        replaceLegacySlots: true,
+      });
+      this.#db.prepare(`INSERT INTO local_audit(event, account_id, reference_id, created_at)
+        VALUES ('EMERGENCY_RESUPPLY_COMMITTED', ?, ?, ?)`).run(accountId, originInstanceId, createdAt);
+      return {
+        ok: true,
+        issued: true,
+        origin_instance_id: originInstanceId,
+        items: committedItems,
+      };
+    }, { allowPendingShot: true, allowPendingProjection: true });
+  }
+
+  getProfile(accountId) {
+    this.#assertOpen();
+    requireId(accountId, 'account id');
+    if (this.#catalog && !this.#db.isTransaction) {
+      const initialized = Boolean(
+        this.#db.prepare('SELECT 1 FROM local_starter_grants WHERE account_id = ? LIMIT 1').get(accountId)
+        || this.#db.prepare(`SELECT 1 FROM local_inventory WHERE account_id = ? AND location_kind = 'lost' LIMIT 1`).get(accountId),
+      );
+      if (initialized && !this.#hasActiveRaidCustody(accountId) && !this.#hasWeaponInAccountOrSlots(accountId)) {
+        this.ensureEmergencyResupply(accountId);
+      }
+    }
+    return this.#readProfile(accountId);
   }
 
   runBetaRead(callback) {
@@ -1461,7 +1771,7 @@ export class LocalPlayerStore {
         .run(accountId, nextRevision, JSON.stringify(normalized));
       this.#db.prepare(`INSERT INTO local_audit(event, account_id, reference_id, created_at)
         VALUES ('LOADOUT_SAVED', ?, ?, ?)`).run(accountId, String(nextRevision), new Date().toISOString());
-      return { ok: true, ...this.getProfile(accountId) };
+      return { ok: true, ...this.#readProfile(accountId) };
     });
   }
 
@@ -2433,35 +2743,74 @@ export class LocalPlayerStore {
     requireId(accountId, 'account id');
     if (!this.#catalog) return { ok: false, code: 'GAMEPLAY_CATALOG_UNAVAILABLE' };
     const grant = this.#catalog.starterGrant;
-    const grantItems = grant.items.map((entry) => {
-      const definition = this.#catalog.items.get(entry.definition_id);
-      const slot = this.#catalog.equipmentSlots.find((candidate) => candidate.slot_id === entry.slot_id);
-      if (!definition || !slot || !slot.allowed_definition_ids.includes(entry.definition_id)
-        || !Number.isSafeInteger(entry.quantity) || entry.quantity < 1
-        || entry.quantity > definition.max_stack_quantity) {
-        return null;
-      }
-      return {
-        slot_id: entry.slot_id,
-        definition_id: entry.definition_id,
-        quantity: entry.quantity,
-      };
-    });
-    if (grantItems.length === 0 || grantItems.some((item) => item === null)
-      || new Set(grantItems.map((item) => item.slot_id)).size !== grantItems.length) {
+    const grantItems = this.#resolveValidatedStarterItems();
+    if (!grantItems) {
       return { ok: false, code: 'STARTER_GRANT_INVALID' };
     }
+    const grantsHeliosWeapon = grantItems.some((item) => item.definition_id.startsWith('helios.weapon.'));
     const payload = {
       grant_id: grant.grant_id,
       items: grantItems,
     };
     const payloadDigest = digest(payload);
-    return this.#transaction(() => {
+    const result = this.#transaction(() => {
       const prior = this.#db.prepare(`SELECT payload_digest, receipt_json
         FROM local_starter_grants WHERE account_id = ? AND grant_id = ?`)
         .get(accountId, grant.grant_id);
       if (prior) {
         if (prior.payload_digest !== payloadDigest) {
+          const priorReceipt = JSON.parse(prior.receipt_json);
+          const priorHadHeliosWeapon = Array.isArray(priorReceipt.items)
+            && priorReceipt.items.some((item) => item.definition_id?.startsWith('helios.weapon.'));
+          if (grantsHeliosWeapon && !priorHadHeliosWeapon) {
+            if (this.#hasPendingAmmoOrShotOperations()) {
+              return { ok: false, code: 'PENDING_SHOT_EFFECT' };
+            }
+            if (this.#hasActiveRaidCustody(accountId)) {
+              return { ...priorReceipt, replayed: true };
+            }
+            const hasHeliosInStash = Boolean(this.#db.prepare(`SELECT 1 FROM local_inventory
+              WHERE account_id = ? AND location_kind = 'account' AND definition_id LIKE 'helios.weapon.%' LIMIT 1`)
+              .get(accountId));
+            const createdAt = new Date().toISOString();
+            const originInstanceId = randomUUID().replaceAll('-', '').toLowerCase();
+            let committedItems = priorReceipt.items ?? [];
+            if (!hasHeliosInStash) {
+              const occupiedSlots = this.#db.prepare(`SELECT COUNT(*) AS count FROM local_inventory
+                WHERE account_id = ? AND location_kind = 'account'`).get(accountId).count;
+              const capacity = this.#effectiveStashCapacity(accountId) ?? this.#catalog.stashCapacitySlots;
+              const availableSlots = capacity - occupiedSlots;
+              const itemsToGrant = availableSlots >= grantItems.length
+                ? grantItems
+                : grantItems.filter((item) => {
+                  const cat = this.#catalog.items.get(item.definition_id)?.category;
+                  return cat === 'weapon' || cat === 'ammunition';
+                }).slice(0, Math.max(0, availableSlots));
+              if (itemsToGrant.length > 0) {
+                committedItems = this.#commitStarterKitItems(accountId, itemsToGrant, {
+                  originInstanceId,
+                  createdAt,
+                  replaceLegacySlots: true,
+                });
+              }
+            }
+            const receipt = {
+              ok: true,
+              grant_id: grant.grant_id,
+              catalog_version: this.#catalog.catalogVersion,
+              origin_instance_id: originInstanceId,
+              items: committedItems,
+            };
+            this.#db.prepare(`UPDATE local_starter_grants
+              SET catalog_version = ?, payload_digest = ?, origin_instance_id = ?, receipt_json = ?
+              WHERE account_id = ? AND grant_id = ?`).run(
+              this.#catalog.catalogVersion, payloadDigest, originInstanceId, JSON.stringify(receipt),
+              accountId, grant.grant_id,
+            );
+            this.#db.prepare(`INSERT INTO local_audit(event, account_id, reference_id, created_at)
+              VALUES ('STARTER_GRANT_MIGRATED_HELIOS', ?, ?, ?)`).run(accountId, grant.grant_id, createdAt);
+            return { ...receipt, replayed: false, migrated: true };
+          }
           return { ok: false, code: 'STARTER_GRANT_CONFLICT' };
         }
         return { ...JSON.parse(prior.receipt_json), replayed: true };
@@ -2476,66 +2825,18 @@ export class LocalPlayerStore {
       }
       const occupiedSlots = this.#db.prepare(`SELECT COUNT(*) AS count FROM local_inventory
         WHERE account_id = ? AND location_kind = 'account'`).get(accountId).count;
-      if (occupiedSlots + grantItems.length > this.#catalog.stashCapacitySlots) {
+      const capacity = this.#effectiveStashCapacity(accountId) ?? this.#catalog.stashCapacitySlots;
+      if (occupiedSlots + grantItems.length > capacity) {
         return { ok: false, code: 'STASH_CAPACITY_EXCEEDED' };
       }
 
       const createdAt = new Date().toISOString();
       const originInstanceId = randomUUID().replaceAll('-', '').toLowerCase();
-      const profile = this.#db.prepare('SELECT revision, slots_json FROM local_profiles WHERE account_id = ?')
-        .get(accountId);
-      const slots = profile ? JSON.parse(profile.slots_json) : [];
-      const existingSlotIds = new Set(slots.map((slot) => slot.slot_id));
-      const committedItems = [];
-      for (const grantItem of grantItems) {
-        const instanceId = randomUUID().replaceAll('-', '').toLowerCase();
-        const provenance = {
-          raidInstanceId: originInstanceId,
-          source: 'StarterGrant',
-          transferHistory: [],
-        };
-        this.#db.prepare(`INSERT INTO local_inventory(
-          instance_id, account_id, definition_id, quantity, raid_instance_id,
-          location_kind, custody_raid_instance_id, provenance_json, acquired_at
-        ) VALUES (?, ?, ?, ?, ?, 'account', NULL, ?, ?)`).run(
-          instanceId, accountId, grantItem.definition_id, grantItem.quantity,
-          originInstanceId, JSON.stringify(provenance), createdAt,
-        );
-        const definition = this.#catalog.items.get(grantItem.definition_id);
-        if (definition.category === 'weapon') {
-          const weapon = definition.weapon;
-          const ammo = this.#catalog.items.get(weapon?.ammo_definition_id);
-          if (!weapon || ammo?.category !== 'ammunition'
-            || !Number.isSafeInteger(weapon.capacity) || weapon.capacity < 1
-            || !Number.isSafeInteger(weapon.initial_ammo) || weapon.initial_ammo < 0
-            || weapon.initial_ammo > weapon.capacity) {
-            throw new Error('starter weapon magazine definition is invalid');
-          }
-          this.#db.prepare(`INSERT INTO local_weapon_magazines
-            (weapon_instance_id, ammo_definition_id, capacity, loaded_rounds, revision)
-            VALUES (?, ?, ?, ?, 1)`).run(instanceId, weapon.ammo_definition_id, weapon.capacity, weapon.initial_ammo);
-        }
-        if (!existingSlotIds.has(grantItem.slot_id)) {
-          slots.push({ slot_id: grantItem.slot_id, instance_id: instanceId });
-          existingSlotIds.add(grantItem.slot_id);
-        }
-        committedItems.push({
-          slot_id: grantItem.slot_id,
-          instance_id: instanceId,
-          definition_id: grantItem.definition_id,
-          quantity: grantItem.quantity,
-          raid_instance_id: originInstanceId,
-          provenance,
-        });
-      }
-      const originalSlots = profile ? JSON.parse(profile.slots_json) : [];
-      const nextRevision = profile
-        ? profile.revision + (slots.length > originalSlots.length ? 1 : 0)
-        : 1;
-      this.#db.prepare(`INSERT INTO local_profiles(account_id, revision, slots_json)
-        VALUES (?, ?, ?)
-        ON CONFLICT(account_id) DO UPDATE SET revision = excluded.revision, slots_json = excluded.slots_json`)
-        .run(accountId, nextRevision, JSON.stringify(slots.sort((a, b) => a.slot_id.localeCompare(b.slot_id))));
+      const committedItems = this.#commitStarterKitItems(accountId, grantItems, {
+        originInstanceId,
+        createdAt,
+        replaceLegacySlots: grantsHeliosWeapon,
+      });
       const receipt = {
         ok: true,
         grant_id: grant.grant_id,
@@ -2553,6 +2854,69 @@ export class LocalPlayerStore {
         VALUES ('STARTER_GRANT_COMMITTED', ?, ?, ?)`).run(accountId, grant.grant_id, createdAt);
       return { ...receipt, replayed: false };
     }, { allowPendingShot: true, allowPendingProjection: true });
+
+    if (result.ok === true && result.replayed === true
+      && !this.#hasPendingAmmoOrShotOperations()
+      && !this.#hasActiveRaidCustody(accountId)) {
+      if (!this.#hasWeaponInAccountOrSlots(accountId)) {
+        const resupply = this.ensureEmergencyResupply(accountId);
+        if (resupply.ok === true && resupply.issued) {
+          return { ...result, emergency_resupply: resupply };
+        }
+      } else if (grantsHeliosWeapon) {
+        const hasHeliosWeapon = Boolean(this.#db.prepare(`SELECT 1 FROM local_inventory
+          WHERE account_id = ? AND location_kind = 'account' AND definition_id LIKE 'helios.weapon.%' LIMIT 1`)
+          .get(accountId));
+        const hasLegacyOnly = Boolean(this.#db.prepare(`SELECT 1 FROM local_inventory
+          WHERE account_id = ? AND location_kind = 'account'
+            AND definition_id = 'shipboard.weapon.pressure_rivet_carbine' LIMIT 1`).get(accountId));
+        const migrationId = 'helios.starter.migration.v1';
+        const alreadyMigrated = Boolean(this.#db.prepare(
+          'SELECT 1 FROM local_starter_grants WHERE account_id = ? AND grant_id = ? LIMIT 1',
+        ).get(accountId, migrationId));
+        if (!hasHeliosWeapon && hasLegacyOnly && !alreadyMigrated) {
+          const migrated = this.#transaction(() => {
+            const occupiedSlots = this.#db.prepare(`SELECT COUNT(*) AS count FROM local_inventory
+              WHERE account_id = ? AND location_kind = 'account'`).get(accountId).count;
+            const capacity = this.#effectiveStashCapacity(accountId) ?? this.#catalog.stashCapacitySlots;
+            const availableSlots = capacity - occupiedSlots;
+            if (availableSlots <= 0) return null;
+            const itemsToGrant = availableSlots >= grantItems.length
+              ? grantItems
+              : grantItems.filter((item) => {
+                const cat = this.#catalog.items.get(item.definition_id)?.category;
+                return cat === 'weapon' || cat === 'ammunition';
+              }).slice(0, availableSlots);
+            if (itemsToGrant.length === 0) return null;
+            const createdAt = new Date().toISOString();
+            const originInstanceId = randomUUID().replaceAll('-', '').toLowerCase();
+            const committedItems = this.#commitStarterKitItems(accountId, itemsToGrant, {
+              originInstanceId,
+              createdAt,
+              replaceLegacySlots: true,
+            });
+            const migrationReceipt = {
+              ok: true,
+              grant_id: migrationId,
+              catalog_version: this.#catalog.catalogVersion,
+              origin_instance_id: originInstanceId,
+              items: committedItems,
+            };
+            this.#db.prepare(`INSERT INTO local_starter_grants(
+              account_id, grant_id, catalog_version, payload_digest, origin_instance_id, receipt_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+              accountId, migrationId, this.#catalog.catalogVersion, payloadDigest,
+              originInstanceId, JSON.stringify(migrationReceipt), createdAt,
+            );
+            this.#db.prepare(`INSERT INTO local_audit(event, account_id, reference_id, created_at)
+              VALUES ('STARTER_GRANT_MIGRATED_HELIOS', ?, ?, ?)`).run(accountId, migrationId, createdAt);
+            return migrationReceipt;
+          }, { allowPendingShot: true, allowPendingProjection: true });
+          if (migrated) return { ...result, helios_migration: migrated };
+        }
+      }
+    }
+    return result;
   }
 
   recordNpcDeath({ raidId, principal, event }) {
@@ -3616,7 +3980,7 @@ export class LocalPlayerStore {
     if (receipt.ok !== true) return receipt;
     return {
       ...receipt,
-      retained_inventory: this.getProfile(request.account_id),
+      retained_inventory: this.#readProfile(request.account_id),
     };
   }
 
@@ -3706,7 +4070,7 @@ export class LocalPlayerStore {
         participant_id: request.participant_id,
         lost_item_ids: lostItemIds,
         retained_item_ids: [],
-        retained_inventory: this.getProfile(request.account_id),
+        retained_inventory: this.#readProfile(request.account_id),
       };
       this.#db.prepare(`INSERT INTO local_losses(
         loss_id, idempotency_key, payload_digest, raid_id, raid_instance_id,

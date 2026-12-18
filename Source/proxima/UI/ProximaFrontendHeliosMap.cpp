@@ -1144,12 +1144,19 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 		const float Nx = SideX + NavPadX;
 		const float Nw = SideW - NavPadX * 2.0f;
 		const bool bAct = MainNav[NavIdx].bActive;
+		const bool bNavHovered = IsCanvasRectHovered(Nx, Ny, Nw, NavRowH);
 
 		if (bAct)
 		{
-			DrawRect(HeliosColor(16, 185, 129, 0.22f), Nx, Ny, Nw, NavRowH);
-			DrawHairlineBorder(*this, Nx, Ny, Nw, NavRowH, P.EarlyBorder, 1.0f);
+			DrawRect(HeliosColor(16, 185, 129, bNavHovered ? 0.30f : 0.22f), Nx, Ny, Nw, NavRowH);
+			DrawHairlineBorder(*this, Nx, Ny, Nw, NavRowH, bNavHovered ? P.EarlyPrimary : P.EarlyBorder, 1.0f);
 			DrawRect(P.EarlyPrimary, Nx, Ny, 3.0f, NavRowH);
+		}
+		else if (bNavHovered)
+		{
+			DrawRect(HeliosColor(18, 44, 64, 0.88f), Nx, Ny, Nw, NavRowH);
+			DrawHairlineBorder(*this, Nx, Ny, Nw, NavRowH, P.Cyan, 1.0f);
+			DrawRect(P.Cyan, Nx, Ny, 3.0f, NavRowH);
 		}
 		else
 		{
@@ -1159,12 +1166,12 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 		const float IconSz = FMath::Clamp(NavRowH * 0.64f, 12.0f, 20.0f);
 		const float IconY = Ny + (NavRowH - IconSz) * 0.5f;
 		DrawIconOrFallback(*this, GetTex(MainNav[NavIdx].IconAsset), MainNav[NavIdx].IconAsset,
-			Nx + 8.0f, IconY, IconSz, bAct ? P.EarlyPrimary : P.TextSecondary);
+			Nx + 8.0f, IconY, IconSz, bAct ? P.EarlyPrimary : (bNavHovered ? P.Cyan : P.TextSecondary));
 
 		const float TextScale = UiScale * 0.84f;
 		const float TextY = Ny + (NavRowH - Font.GetMaxCharHeight() * TextScale) * 0.44f;
 		DrawHeliosFitText(*this, Font, MainNav[NavIdx].Label,
-			bAct ? P.EarlyPrimary : P.TextPrimary,
+			bAct ? P.EarlyPrimary : (bNavHovered ? P.TextPrimary : HeliosColor(216, 228, 238, 1.0f)),
 			Nx + IconSz + 14.0f, TextY, Nw - IconSz - 20.0f, TextScale);
 
 		FrontendLayout.Add(FBox2D(FVector2D(Nx, Ny), FVector2D(Nx + Nw, Ny + NavRowH)),
@@ -1186,10 +1193,11 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 	for (int32 UIdx = 0; UIdx < UE_ARRAY_COUNT(UtilTabs); ++UIdx)
 	{
 		const float Ux = SideX + NavPadX + UIdx * (UtilW + UtilGap);
-		DrawRect(HeliosColor(10, 22, 34, 0.82f), Ux, UtilY, UtilW, UtilH);
-		DrawHairlineBorder(*this, Ux, UtilY, UtilW, UtilH, P.HairlineBorder, 1.0f);
+		const bool bUtilHovered = IsCanvasRectHovered(Ux, UtilY, UtilW, UtilH);
+		DrawRect(bUtilHovered ? HeliosColor(18, 44, 64, 0.94f) : HeliosColor(10, 22, 34, 0.82f), Ux, UtilY, UtilW, UtilH);
+		DrawHairlineBorder(*this, Ux, UtilY, UtilW, UtilH, bUtilHovered ? P.Cyan : P.HairlineBorder, 1.0f);
 		const float UTextScale = UiScale * 0.72f;
-		DrawHeliosFitText(*this, Font, UtilTabs[UIdx].Label, P.TextSecondary,
+		DrawHeliosFitText(*this, Font, UtilTabs[UIdx].Label, bUtilHovered ? P.TextPrimary : P.TextSecondary,
 			Ux + 2.0f, UtilY + (UtilH - Font.GetMaxCharHeight() * UTextScale) * 0.44f,
 			UtilW - 4.0f, UTextScale, true);
 		FrontendLayout.Add(FBox2D(FVector2D(Ux, UtilY), FVector2D(Ux + UtilW, UtilY + UtilH)),
@@ -1284,30 +1292,39 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 		const float CenterY = MapY + Node.NormY * MapH;
 		const float Px = FMath::Clamp(CenterX - PillW * 0.5f, MapX + 4.0f, MapX + MapW - PillW - 4.0f);
 		const float Py = FMath::Clamp(CenterY - PillH * 0.5f, MapY + 4.0f, MapY + MapH - PillH - 4.0f);
+		const bool bHovered = IsCanvasRectHovered(Px, Py, PillW, PillH);
 
-		// Outer glow
-		const float GlowPad = bSelected ? 4.0f : 2.0f;
-		const FLinearColor GlowColor(TierPrimary.R, TierPrimary.G, TierPrimary.B, bSelected ? 0.34f : 0.14f);
+		// Outer glow (enhanced on hover & selection)
+		const float GlowPad = bSelected ? (bHovered ? 5.0f : 4.0f) : (bHovered ? 4.0f : 2.0f);
+		const float GlowAlpha = bSelected ? (bHovered ? 0.44f : 0.34f) : (bHovered ? 0.32f : 0.14f);
+		const FLinearColor GlowColor(TierPrimary.R, TierPrimary.G, TierPrimary.B, GlowAlpha);
 		DrawRect(GlowColor, Px - GlowPad, Py - GlowPad, PillW + GlowPad * 2.0f, PillH + GlowPad * 2.0f);
 
 		// Translucent dark glass pill body
-		const FLinearColor PillBg = bSelected
+		const float BlendFactor = bSelected ? (bHovered ? 0.24f : 0.16f) : (bHovered ? 0.14f : 0.0f);
+		const FLinearColor PillBg = BlendFactor > 0.0f
 			? FLinearColor(
-				FMath::Lerp(P.GlassPillBg.R, TierPrimary.R, 0.16f),
-				FMath::Lerp(P.GlassPillBg.G, TierPrimary.G, 0.16f),
-				FMath::Lerp(P.GlassPillBg.B, TierPrimary.B, 0.16f),
-				0.94f)
+				FMath::Lerp(P.GlassPillBg.R, TierPrimary.R, BlendFactor),
+				FMath::Lerp(P.GlassPillBg.G, TierPrimary.G, BlendFactor),
+				FMath::Lerp(P.GlassPillBg.B, TierPrimary.B, BlendFactor),
+				0.96f)
 			: P.GlassPillBg;
 		DrawRect(PillBg, Px, Py, PillW, PillH);
+		if (bSelected || bHovered)
+		{
+			DrawRect(FLinearColor(TierPrimary.R, TierPrimary.G, TierPrimary.B, bHovered ? 0.14f : 0.08f),
+				Px + 1.0f, Py + 1.0f, PillW - 2.0f, PillH * 0.42f);
+		}
 
-		// Border + double-thickness bright glow & corner brackets when selected
+		// Border + double-thickness bright glow & corner brackets when selected or hovered
 		DrawHairlineBorder(*this, Px, Py, PillW, PillH,
-			bSelected ? TierPrimary : TierBorder, bSelected ? 2.0f : 1.0f);
-		DrawRect(TierPrimary, Px, Py, bSelected ? 3.5f : 2.5f, PillH);
-		if (bSelected)
+			(bSelected || bHovered) ? TierPrimary : TierBorder, (bSelected || bHovered) ? 2.0f : 1.0f);
+		DrawRect(TierPrimary, Px, Py, (bSelected || bHovered) ? 3.5f : 2.5f, PillH);
+		if (bSelected || bHovered)
 		{
 			DrawCornerBrackets(*this, Px - 3.0f, Py - 3.0f, PillW + 6.0f, PillH + 6.0f,
-				TierPrimary, FMath::Clamp(PillH * 0.24f, 6.0f, 12.0f), 2.0f);
+				bSelected ? TierPrimary : FLinearColor(TierPrimary.R, TierPrimary.G, TierPrimary.B, 0.85f),
+				FMath::Clamp(PillH * 0.24f, 6.0f, 12.0f), bSelected ? 2.0f : 1.5f);
 		}
 
 		// Sector Icon on the left
@@ -1315,7 +1332,7 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 		const float NodeIconX = Px + 7.0f;
 		const float NodeIconY = Py + (PillH - NodeIconSz) * 0.5f;
 		DrawIconOrFallback(*this, GetTex(Node.SectorIconAssetName), Node.SectorIconAssetName,
-			NodeIconX, NodeIconY, NodeIconSz, bSelected ? P.TextPrimary : TierPrimary);
+			NodeIconX, NodeIconY, NodeIconSz, (bSelected || bHovered) ? P.TextPrimary : TierPrimary);
 
 		// Sector Name (1-2 crisp lines)
 		const float NameX = NodeIconX + NodeIconSz + 6.0f;
@@ -1328,15 +1345,15 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 		{
 			const float LineH = Font.GetMaxCharHeight() * NameScale;
 			const float TopTextY = Py + (PillH - LineH * 2.0f - 2.0f) * 0.45f;
-			DrawHeliosFitText(*this, Font, Line1, bSelected ? P.TextPrimary : HeliosColor(226, 232, 240, 1.0f),
+			DrawHeliosFitText(*this, Font, Line1, (bSelected || bHovered) ? P.TextPrimary : HeliosColor(226, 232, 240, 1.0f),
 				NameX, TopTextY, NameW, NameScale);
-			DrawHeliosFitText(*this, Font, Line2, bSelected ? TierPrimary : P.TextSecondary,
+			DrawHeliosFitText(*this, Font, Line2, (bSelected || bHovered) ? TierPrimary : P.TextSecondary,
 				NameX, TopTextY + LineH + 1.0f, NameW, NameScale * 0.94f);
 		}
 		else
 		{
 			const float CenterTextY = Py + (PillH - Font.GetMaxCharHeight() * NameScale) * 0.45f;
-			DrawHeliosFitText(*this, Font, FullName, bSelected ? P.TextPrimary : HeliosColor(226, 232, 240, 1.0f),
+			DrawHeliosFitText(*this, Font, FullName, (bSelected || bHovered) ? P.TextPrimary : HeliosColor(226, 232, 240, 1.0f),
 				NameX, CenterTextY, NameW, NameScale);
 		}
 
@@ -1582,14 +1599,10 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 
 		// [I] INSURE LOADOUT
 		const bool bInsured = Beta.Insurance.bLoadoutInsured;
-		DrawRect(bInsured ? HeliosColor(16, 185, 129, 0.22f) : HeliosColor(10, 22, 34, 0.88f),
-			InnerX, ToggleY, ToggleW, ToggleH);
-		DrawHairlineBorder(*this, InnerX, ToggleY, ToggleW, ToggleH,
-			bInsured ? P.EarlyPrimary : P.HairlineBorder, 1.0f);
-		DrawHeliosFitText(*this, Font, bInsured ? TEXT("[I] INSURED") : TEXT("[I] INSURE LOADOUT"),
-			bInsured ? P.EarlyPrimary : P.TextPrimary,
-			InnerX + 6.0f, ToggleY + (ToggleH - Font.GetMaxCharHeight() * UiScale * 0.78f) * 0.44f,
-			ToggleW - 12.0f, UiScale * 0.78f, true);
+		const bool bInsureHovered = !Beta.bBusy && IsCanvasRectHovered(InnerX, ToggleY, ToggleW, ToggleH);
+		FProximaFrontendLayout::DrawHeliosButton(*this, Font, InnerX, ToggleY, ToggleW, ToggleH,
+			bInsured ? TEXT("[I] INSURED") : TEXT("[I] INSURE LOADOUT"), UiScale * 0.78f,
+			bInsured, bInsureHovered, false, !Beta.bBusy, true);
 		if (!Beta.bBusy)
 		{
 			FrontendLayout.Add(FBox2D(FVector2D(InnerX, ToggleY), FVector2D(InnerX + ToggleW, ToggleY + ToggleH)),
@@ -1599,16 +1612,12 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 		// [M] QUEUE
 		const float QueueX = InnerX + ToggleW + ToggleGap;
 		const bool bQueued = Beta.Matchmaking.bInQueue;
-		DrawRect(bQueued ? HeliosColor(56, 189, 248, 0.22f) : HeliosColor(10, 22, 34, 0.88f),
-			QueueX, ToggleY, ToggleW, ToggleH);
-		DrawHairlineBorder(*this, QueueX, ToggleY, ToggleW, ToggleH,
-			bQueued ? P.Cyan : P.HairlineBorder, 1.0f);
+		const bool bQueueHovered = !Beta.bBusy && IsCanvasRectHovered(QueueX, ToggleY, ToggleW, ToggleH);
 		const FString QueueLabel = bQueued
 			? FString::Printf(TEXT("[M] QUEUED (%d)"), Beta.Matchmaking.PlayersQueued)
 			: TEXT("[M] QUEUE");
-		DrawHeliosFitText(*this, Font, QueueLabel, bQueued ? P.Cyan : P.TextPrimary,
-			QueueX + 6.0f, ToggleY + (ToggleH - Font.GetMaxCharHeight() * UiScale * 0.78f) * 0.44f,
-			ToggleW - 12.0f, UiScale * 0.78f, true);
+		FProximaFrontendLayout::DrawHeliosButton(*this, Font, QueueX, ToggleY, ToggleW, ToggleH,
+			QueueLabel, UiScale * 0.78f, bQueued, bQueueHovered, false, !Beta.bBusy, true);
 		if (!Beta.bBusy)
 		{
 			FrontendLayout.Add(FBox2D(FVector2D(QueueX, ToggleY), FVector2D(QueueX + ToggleW, ToggleY + ToggleH)),
@@ -1621,23 +1630,30 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 		const bool bCanLaunch = bLocalModeRequested && !bUnresolvedTravel &&
 			Frontend.bFrontendRaidMapsAvailable && bHasNative && NativeOption.bAvailable;
 		const bool bCanRetryCatalog = !Frontend.bFrontendRaidMapsAvailable && !Frontend.bFrontendRequestPending;
+		const bool bCtaHovered = (bCanLaunch || bCanRetryCatalog) && IsCanvasRectHovered(InnerX, CtaY, InnerW, CtaH);
 
-		// Soft emerald outer glow
+		// Soft emerald outer glow (boosted on hover)
 		if (bCanLaunch)
 		{
-			DrawRect(HeliosColor(16, 185, 129, 0.28f), InnerX - 3.0f, CtaY - 3.0f, InnerW + 6.0f, CtaH + 6.0f);
+			const float GlowPad = bCtaHovered ? 4.5f : 3.0f;
+			DrawRect(HeliosColor(16, 185, 129, bCtaHovered ? 0.42f : 0.28f),
+				InnerX - GlowPad, CtaY - GlowPad, InnerW + GlowPad * 2.0f, CtaH + GlowPad * 2.0f);
 		}
-		DrawRect(bCanLaunch ? HeliosColor(14, 92, 66, 0.96f)
-			: (bCanRetryCatalog ? HeliosColor(14, 58, 86, 0.92f) : HeliosColor(16, 30, 42, 0.88f)),
+		else if (bCanRetryCatalog && bCtaHovered)
+		{
+			DrawRect(HeliosColor(56, 189, 248, 0.30f), InnerX - 3.0f, CtaY - 3.0f, InnerW + 6.0f, CtaH + 6.0f);
+		}
+		DrawRect(bCanLaunch ? (bCtaHovered ? HeliosColor(20, 122, 86, 0.98f) : HeliosColor(14, 92, 66, 0.96f))
+			: (bCanRetryCatalog ? (bCtaHovered ? HeliosColor(20, 78, 112, 0.96f) : HeliosColor(14, 58, 86, 0.92f)) : HeliosColor(16, 30, 42, 0.88f)),
 			InnerX, CtaY, InnerW, CtaH);
 		if (bCanLaunch)
 		{
 			// Top glossy specular highlight band
-			DrawRect(HeliosColor(52, 211, 153, 0.24f), InnerX + 1.0f, CtaY + 1.0f, InnerW - 2.0f, CtaH * 0.42f);
+			DrawRect(HeliosColor(52, 211, 153, bCtaHovered ? 0.32f : 0.24f), InnerX + 1.0f, CtaY + 1.0f, InnerW - 2.0f, CtaH * 0.42f);
 		}
 		DrawHairlineBorder(*this, InnerX, CtaY, InnerW, CtaH,
-			bCanLaunch ? P.EarlyPrimary : (bCanRetryCatalog ? P.Cyan : P.HairlineBorder),
-			bCanLaunch ? 2.0f : 1.0f);
+			bCanLaunch ? (bCtaHovered ? P.TextPrimary : P.EarlyPrimary) : (bCanRetryCatalog ? P.Cyan : P.HairlineBorder),
+			(bCanLaunch || bCtaHovered) ? 2.0f : 1.0f);
 
 		const FString CtaLabel = bUnresolvedTravel ? TEXT("TRAVEL REQUEST PENDING")
 			: !Frontend.bFrontendRaidMapsAvailable
@@ -1763,13 +1779,21 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 			const float Rx = Cx + 5.0f;
 			const float Ry = RowsStartY + RIdx * (RowH + RowGap);
 			const float Rw = ColW - 10.0f;
+			const bool bRowHovered = IsCanvasRectHovered(Rx, Ry, Rw, RowH);
 
 			if (bSelected)
 			{
-				DrawRect(FLinearColor(Col.AccentColor.R, Col.AccentColor.G, Col.AccentColor.B, 0.22f),
+				DrawRect(FLinearColor(Col.AccentColor.R, Col.AccentColor.G, Col.AccentColor.B, bRowHovered ? 0.30f : 0.22f),
 					Rx, Ry, Rw, RowH);
 				DrawHairlineBorder(*this, Rx, Ry, Rw, RowH, Col.AccentColor, 1.0f);
 				DrawRect(Col.AccentColor, Rx, Ry, 3.0f, RowH);
+			}
+			else if (bRowHovered)
+			{
+				DrawRect(FLinearColor(Col.AccentColor.R, Col.AccentColor.G, Col.AccentColor.B, 0.14f),
+					Rx, Ry, Rw, RowH);
+				DrawHairlineBorder(*this, Rx, Ry, Rw, RowH, Col.AccentColor, 1.0f);
+				DrawRect(Col.AccentColor, Rx, Ry, 2.5f, RowH);
 			}
 			else
 			{
@@ -1779,12 +1803,12 @@ void AProximaRaidHUD::DrawHeliosRaidSelectionScreen(UFont& Font, float Scale)
 			const float RIconSz = FMath::Clamp(RowH * 0.62f, 11.0f, 18.0f);
 			const float RIconY = Ry + (RowH - RIconSz) * 0.5f;
 			DrawIconOrFallback(*this, GetTex(RowNode->SectorIconAssetName), RowNode->SectorIconAssetName,
-				Rx + 7.0f, RIconY, RIconSz, bSelected ? P.TextPrimary : Col.AccentColor);
+				Rx + 7.0f, RIconY, RIconSz, (bSelected || bRowHovered) ? P.TextPrimary : Col.AccentColor);
 
 			const float RTextScale = UiScale * 0.80f;
 			const float RTextY = Ry + (RowH - Font.GetMaxCharHeight() * RTextScale) * 0.44f;
 			DrawHeliosFitText(*this, Font, RowNode->DisplayName,
-				bSelected ? P.TextPrimary : HeliosColor(203, 213, 225, 1.0f),
+				(bSelected || bRowHovered) ? P.TextPrimary : HeliosColor(203, 213, 225, 1.0f),
 				Rx + RIconSz + 13.0f, RTextY, Rw - RIconSz - 42.0f, RTextScale);
 
 			const float StatusSz = FMath::Clamp(RowH * 0.50f, 10.0f, 14.0f);

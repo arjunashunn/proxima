@@ -2,6 +2,7 @@
 
 #include "Animation/AnimInstance.h"
 #include "Core/ProximaGameApiSubsystem.h"
+#include "Core/ProximaLog.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/GameInstance.h"
@@ -217,6 +218,16 @@ namespace
             !Text(Patrol, TEXT("obstacle_trace_channel"), Obstacle) || Obstacle != TEXT("ECC_Visibility"))
             return false;
         Config.Behavior.MaxCandidates = static_cast<int32>(Candidates);
+        // Ensure shorter-range Helios weapons (e.g. shotguns/pistols/SMGs) do not fail guard validation when
+        // an encounter's nominal attack_range_cm exceeds the catalog weapon's effective range.
+        if (Config.Behavior.AttackRange > Config.HitscanRange)
+        {
+            Config.Behavior.AttackRange = Config.HitscanRange;
+        }
+        if (Config.Behavior.SightRange < Config.Behavior.AttackRange)
+        {
+            Config.Behavior.SightRange = Config.Behavior.AttackRange;
+        }
         Config.IncomingDamageChannel = ECC_Visibility;
         Config.Patrol.ObstacleTraceChannel = ECC_Visibility;
         return true;
@@ -341,6 +352,22 @@ FGuid ProximaNpcEncounter::DeriveDeterministicNpcGuid(const FGuid& RaidId, const
 bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMode* GameMode,
     const TSharedPtr<FJsonObject>& Catalog, FName MapId, const FGuid& RaidId, FString& OutFailureReason)
 {
+    auto FailEncounters = [&](const FString& Reason) -> bool
+    {
+        OutFailureReason = Reason;
+        if (GIsAutomationTesting)
+        {
+            UE_LOG(LogProxima, Display, TEXT("ConfigureEncountersFromCatalogOnServer failed (Map=%s): %s"),
+                *MapId.ToString(), *OutFailureReason);
+        }
+        else
+        {
+            UE_LOG(LogProxima, Error, TEXT("ConfigureEncountersFromCatalogOnServer failed (Map=%s): %s"),
+                *MapId.ToString(), *OutFailureReason);
+        }
+        return false;
+    };
+
     OutFailureReason = TEXT("NPC catalog composition requires an authoritative matching raid.");
     UWorld* World = IsValid(GameMode) ? GameMode->GetWorld() : nullptr;
     const AProximaGameState* Raid = World ? World->GetGameState<AProximaGameState>() : nullptr;
@@ -350,7 +377,7 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
         MapId.IsNone() || !RaidId.IsValid() || !Raid ||
         !Raid->RaidInstanceId.TryToGuid(CurrentRaidId) || CurrentRaidId != RaidId)
     {
-        return false;
+        return FailEncounters(OutFailureReason);
     }
 
     TSharedPtr<FJsonObject> EnabledGuard;
@@ -362,8 +389,7 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
         const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
         if (!Catalog->TryGetArrayField(Arrays[Index], Records) || !Records || Records->IsEmpty())
         {
-            OutFailureReason = FString::Printf(TEXT("NPC catalog has no valid %s array."), Arrays[Index]);
-            return false;
+            return FailEncounters(FString::Printf(TEXT("NPC catalog has no valid %s array."), Arrays[Index]));
         }
         for (const TSharedPtr<FJsonValue>& Value : *Records)
         {
@@ -375,17 +401,15 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
                 RecordMap.IsEmpty() || RecordMap != RecordMap.TrimStartAndEnd() ||
                 !Record->TryGetBoolField(TEXT("spawn_enabled"), bEnabled))
             {
-                OutFailureReason = FString::Printf(TEXT("NPC catalog contains an invalid %s record."), Arrays[Index]);
-                return false;
+                return FailEncounters(FString::Printf(TEXT("NPC catalog contains an invalid %s record."), Arrays[Index]));
             }
             if (FName(*RecordMap) == MapId && bEnabled)
             {
                 TSharedPtr<FJsonObject>& Selected = Index == 0 ? EnabledGuard : EnabledProvider;
                 if (Selected.IsValid())
                 {
-                    OutFailureReason = FString::Printf(TEXT("Multiple enabled %s records for one map are not supported."),
-                        Arrays[Index]);
-                    return false;
+                    return FailEncounters(FString::Printf(TEXT("Multiple enabled %s records for one map are not supported."),
+                        Arrays[Index]));
                 }
                 Selected = Record;
             }
@@ -405,8 +429,7 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
     if (EnabledProvider.IsValid() &&
         !ConfigureProvider(World, GameMode, Catalog, EnabledProvider, MapId, RaidId, DeadVictimIds, StagedProvider))
     {
-        OutFailureReason = TEXT("Enabled civilian provider has invalid assets, catalog settings, or map markers.");
-        return false;
+        return FailEncounters(TEXT("Enabled civilian provider has invalid assets, catalog settings, or map markers."));
     }
     if (!EnabledGuard.IsValid())
     {
@@ -420,8 +443,7 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
     TArray<FName> Waypoints;
     if (!ParseGuard(Catalog, EnabledGuard, GameMode, RaidId, Config, Post, Waypoints))
     {
-        OutFailureReason = TEXT("Enabled guard has invalid catalog settings, equipment, or presentation assets.");
-        return false;
+        return FailEncounters(TEXT("Enabled guard has invalid catalog settings, equipment, or presentation assets."));
     }
     FString EncounterId;
     if (!EnabledGuard->TryGetStringField(TEXT("encounter_id"), EncounterId) || EncounterId.IsEmpty())
@@ -448,8 +470,7 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
         if (!IsValid(*It) || !It->ActorHasTag(AreaTag) || !It->ActorHasTag(PostTag)) continue;
         if (Guard || !It->IsA<AProximaGuardActor>())
         {
-            OutFailureReason = TEXT("Guard post marker is ambiguous or has the wrong actor class.");
-            return false;
+            return FailEncounters(TEXT("Guard post marker is ambiguous or has the wrong actor class."));
         }
         Guard = CastChecked<AProximaGuardActor>(*It);
     }
@@ -467,14 +488,12 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
     if (!Guard || Guard->IsGuardConfigured() ||
         !ResolveGuardRouteOnServer(Guard, MapId, Post, Waypoints, Config.Patrol))
     {
-        OutFailureReason = TEXT("Enabled guard post or patrol route is unavailable.");
-        return false;
+        return FailEncounters(TEXT("Enabled guard post or patrol route is unavailable."));
     }
     Config.bEnablePatrol = true;
     if (!Config.IsValid())
     {
-        OutFailureReason = TEXT("Enabled guard configuration is invalid.");
-        return false;
+        return FailEncounters(TEXT("Enabled guard configuration is invalid."));
     }
     const TWeakObjectPtr<AProximaGameMode> WeakMode(GameMode);
     const TWeakObjectPtr<AProximaGuardActor> WeakGuard(Guard);
@@ -516,8 +535,7 @@ bool ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(AProximaGameMod
     Policies.NpcDeath = GameMode->MakeNpcDeathHandlerOnServer();
     if (!ConfigureGuardFromMarkersOnServer(Guard, MapId, Post, Waypoints, Config, MoveTemp(Policies)))
     {
-        OutFailureReason = TEXT("Enabled guard could not be configured on the authoritative server.");
-        return false;
+        return FailEncounters(TEXT("Enabled guard could not be configured on the authoritative server."));
     }
     StagedProvider.bCommitted = true;
     OutFailureReason.Reset();

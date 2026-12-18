@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_id": "helios_arc.ui.npcs",
-  "source_sheet": "content/ship-art/reference/helios_arc_npc_sheet.png",
+  "source_sheet": "docs/art/helios_arc_npc_asset_sheet.png",
   "source_width": 1152,
   "source_height": 768,
   "texture_count": 26,
@@ -14,13 +14,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Faction_Security.png",
       "kind": "faction_card",
       "faction": "security",
-      "width": 570,
-      "height": 238,
+      "width": 575,
+      "height": 240,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 6,
-        "y": 55,
-        "w": 570,
-        "h": 238
+        "x": 4,
+        "y": 54,
+        "w": 575,
+        "h": 240
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Faction_Security",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Faction_Security.T_NPC_Faction_Security"
@@ -31,13 +32,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Faction_Civilians.png",
       "kind": "faction_card",
       "faction": "civilians",
-      "width": 562,
-      "height": 238,
+      "width": 568,
+      "height": 240,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 583,
-        "y": 55,
-        "w": 562,
-        "h": 238
+        "x": 581,
+        "y": 54,
+        "w": 568,
+        "h": 240
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Faction_Civilians",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Faction_Civilians.T_NPC_Faction_Civilians"
@@ -48,13 +50,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Faction_Scavengers.png",
       "kind": "faction_card",
       "faction": "scavengers",
-      "width": 570,
-      "height": 224,
+      "width": 575,
+      "height": 225,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 6,
-        "y": 297,
-        "w": 570,
-        "h": 224
+        "x": 4,
+        "y": 296,
+        "w": 575,
+        "h": 225
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Faction_Scavengers",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Faction_Scavengers.T_NPC_Faction_Scavengers"
@@ -65,13 +68,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Faction_Rebels.png",
       "kind": "faction_card",
       "faction": "rebels",
-      "width": 562,
-      "height": 224,
+      "width": 568,
+      "height": 225,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 583,
-        "y": 297,
-        "w": 562,
-        "h": 224
+        "x": 581,
+        "y": 296,
+        "w": 568,
+        "h": 225
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Faction_Rebels",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Faction_Rebels.T_NPC_Faction_Rebels"
@@ -82,13 +86,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Faction_Drones.png",
       "kind": "faction_card",
       "faction": "quadruped_drones",
-      "width": 570,
-      "height": 231,
+      "width": 575,
+      "height": 232,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 6,
-        "y": 525,
-        "w": 570,
-        "h": 231
+        "x": 4,
+        "y": 524,
+        "w": 575,
+        "h": 232
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Faction_Drones",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Faction_Drones.T_NPC_Faction_Drones"
@@ -99,13 +104,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Faction_Elite.png",
       "kind": "faction_card",
       "faction": "elite_units",
-      "width": 562,
-      "height": 231,
+      "width": 568,
+      "height": 232,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 583,
-        "y": 525,
-        "w": 562,
-        "h": 231
+        "x": 581,
+        "y": 524,
+        "w": 568,
+        "h": 232
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Faction_Elite",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Faction_Elite.T_NPC_Faction_Elite"
@@ -116,13 +122,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Security_Patrol.png",
       "kind": "character_portrait",
       "faction": "security",
-      "width": 86,
-      "height": 174,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 20,
-        "y": 88,
-        "w": 86,
-        "h": 174
+        "x": 18,
+        "y": 89,
+        "w": 89,
+        "h": 173
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Security_Patrol",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Security_Patrol.T_NPC_Security_Patrol"
@@ -133,13 +140,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Security_Operator.png",
       "kind": "character_portrait",
       "faction": "security",
-      "width": 74,
-      "height": 174,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 106,
-        "y": 88,
+        "y": 89,
         "w": 74,
-        "h": 174
+        "h": 173
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Security_Operator",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Security_Operator.T_NPC_Security_Operator"
@@ -150,13 +158,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Security_Riot.png",
       "kind": "character_portrait",
       "faction": "security",
-      "width": 90,
-      "height": 174,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 178,
-        "y": 88,
-        "w": 90,
-        "h": 174
+        "y": 89,
+        "w": 91,
+        "h": 173
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Security_Riot",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Security_Riot.T_NPC_Security_Riot"
@@ -167,13 +176,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Security_Admin.png",
       "kind": "character_portrait",
       "faction": "security",
-      "width": 74,
-      "height": 174,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 413,
-        "y": 88,
+        "y": 89,
         "w": 74,
-        "h": 174
+        "h": 173
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Security_Admin",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Security_Admin.T_NPC_Security_Admin"
@@ -184,11 +194,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Civilian_Researcher.png",
       "kind": "character_portrait",
       "faction": "civilians",
-      "width": 72,
-      "height": 173,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 600,
-        "y": 88,
+        "y": 89,
         "w": 72,
         "h": 173
       },
@@ -201,12 +212,13 @@
       "source_path": "content/game/ui/npcs/T_NPC_Civilian_Maintenance.png",
       "kind": "character_portrait",
       "faction": "civilians",
-      "width": 82,
-      "height": 173,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
-        "x": 672,
-        "y": 88,
-        "w": 82,
+        "x": 673,
+        "y": 89,
+        "w": 80,
         "h": 173
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Civilian_Maintenance",
@@ -218,11 +230,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Civilian_Resident.png",
       "kind": "character_portrait",
       "faction": "civilians",
-      "width": 72,
-      "height": 173,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 753,
-        "y": 88,
+        "y": 89,
         "w": 72,
         "h": 173
       },
@@ -235,11 +248,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Civilian_Medical.png",
       "kind": "character_portrait",
       "faction": "civilians",
-      "width": 70,
-      "height": 173,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 908,
-        "y": 88,
+        "y": 89,
         "w": 70,
         "h": 173
       },
@@ -252,11 +266,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Scavenger_Raider.png",
       "kind": "character_portrait",
       "faction": "scavengers",
-      "width": 86,
-      "height": 161,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 17,
-        "y": 329,
+        "y": 330,
         "w": 86,
         "h": 161
       },
@@ -269,11 +284,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Scavenger_Bruiser.png",
       "kind": "character_portrait",
       "faction": "scavengers",
-      "width": 92,
-      "height": 161,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 183,
-        "y": 329,
+        "y": 330,
         "w": 92,
         "h": 161
       },
@@ -286,11 +302,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Scavenger_Trader.png",
       "kind": "character_portrait",
       "faction": "scavengers",
-      "width": 74,
-      "height": 161,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 414,
-        "y": 329,
+        "y": 330,
         "w": 74,
         "h": 161
       },
@@ -303,11 +320,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Rebel_Rifleman.png",
       "kind": "character_portrait",
       "faction": "rebels",
-      "width": 79,
-      "height": 161,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 592,
-        "y": 329,
+        "y": 330,
         "w": 79,
         "h": 161
       },
@@ -320,12 +338,13 @@
       "source_path": "content/game/ui/npcs/T_NPC_Rebel_Marksman.png",
       "kind": "character_portrait",
       "faction": "rebels",
-      "width": 78,
-      "height": 161,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 670,
-        "y": 329,
-        "w": 78,
+        "y": 330,
+        "w": 85,
         "h": 161
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Rebel_Marksman",
@@ -337,11 +356,12 @@
       "source_path": "content/game/ui/npcs/T_NPC_Rebel_Operative.png",
       "kind": "character_portrait",
       "faction": "rebels",
-      "width": 76,
-      "height": 161,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 835,
-        "y": 329,
+        "y": 330,
         "w": 76,
         "h": 161
       },
@@ -354,13 +374,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Drone_QD1_Watcher.png",
       "kind": "drone_portrait",
       "faction": "quadruped_drones",
-      "width": 173,
-      "height": 160,
+      "width": 512,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 14,
         "y": 559,
         "w": 173,
-        "h": 160
+        "h": 163
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Drone_QD1_Watcher",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Drone_QD1_Watcher.T_NPC_Drone_QD1_Watcher"
@@ -371,13 +392,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Drone_QD2_Warden.png",
       "kind": "drone_portrait",
       "faction": "quadruped_drones",
-      "width": 165,
-      "height": 160,
+      "width": 512,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 186,
         "y": 559,
         "w": 165,
-        "h": 160
+        "h": 163
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Drone_QD2_Warden",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Drone_QD2_Warden.T_NPC_Drone_QD2_Warden"
@@ -388,13 +410,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Drone_QD3_Carrier.png",
       "kind": "drone_portrait",
       "faction": "quadruped_drones",
-      "width": 146,
-      "height": 160,
+      "width": 512,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 351,
         "y": 559,
         "w": 146,
-        "h": 160
+        "h": 163
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Drone_QD3_Carrier",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Drone_QD3_Carrier.T_NPC_Drone_QD3_Carrier"
@@ -405,13 +428,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Elite_Vanguard.png",
       "kind": "character_portrait",
       "faction": "elite_units",
-      "width": 107,
-      "height": 162,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 773,
-        "y": 558,
+        "y": 559,
         "w": 107,
-        "h": 162
+        "h": 163
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Elite_Vanguard",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Elite_Vanguard.T_NPC_Elite_Vanguard"
@@ -422,13 +446,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Elite_Infiltrator.png",
       "kind": "character_portrait",
       "faction": "elite_units",
-      "width": 80,
-      "height": 162,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 881,
-        "y": 558,
+        "y": 559,
         "w": 80,
-        "h": 162
+        "h": 163
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Elite_Infiltrator",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Elite_Infiltrator.T_NPC_Elite_Infiltrator"
@@ -439,13 +464,14 @@
       "source_path": "content/game/ui/npcs/T_NPC_Elite_Commander.png",
       "kind": "character_portrait",
       "faction": "elite_units",
-      "width": 95,
-      "height": 162,
+      "width": 256,
+      "height": 512,
+      "transparent_rgba": true,
       "crop_rect": {
         "x": 965,
-        "y": 558,
+        "y": 559,
         "w": 95,
-        "h": 162
+        "h": 163
       },
       "unreal_package": "/Game/UI/NPCs/T_NPC_Elite_Commander",
       "unreal_object_path": "/Game/UI/NPCs/T_NPC_Elite_Commander.T_NPC_Elite_Commander"

@@ -1,6 +1,7 @@
 #include "Raid/ProximaRaidWorldLootComposition.h"
 
 #include "Core/ProximaGameApiSubsystem.h"
+#include "Core/ProximaLog.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
@@ -284,6 +285,11 @@ namespace
 				if (!Source || !ProximaRaidServices::ValidateWorldLootPlacement(
 					Witness, Source, PlacementFailure))
 				{
+					UE_LOG(LogProxima, Warning,
+						TEXT("World loot '%s' placement rejected at %s: %s"),
+						*Plan.LootId,
+						Source ? *Source->GetActorLocation().ToString() : TEXT("null"),
+						*(Source ? PlacementFailure : TEXT("marker disappeared or source could not spawn.")));
 					if (Source) Source->Destroy();
 					Rollback();
 					CompleteOnce(Context, false, FString::Printf(
@@ -491,6 +497,25 @@ bool ProximaRaidServices::HasWorldLootStandingInteractionAt(AProximaCharacter* W
 	return true;
 }
 
+static bool FindSolidDeckSurfaceBelow(UWorld* World, const FVector& TraceStart, const FVector& TraceEnd,
+	const FCollisionQueryParams& Params, FHitResult& OutHit)
+{
+	const ECollisionChannel Channels[] = { ECC_WorldStatic, ECC_Visibility };
+	for (const ECollisionChannel Channel : Channels)
+	{
+		FHitResult CandidateHit;
+		if (World->LineTraceSingleByChannel(CandidateHit, TraceStart, TraceEnd, Channel, Params) &&
+			CandidateHit.bBlockingHit && !CandidateHit.bStartPenetrating &&
+			!CandidateHit.ImpactPoint.ContainsNaN() && !CandidateHit.ImpactNormal.ContainsNaN() &&
+			CandidateHit.ImpactNormal.Z >= 0.5f)
+		{
+			OutHit = CandidateHit;
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool HasCertifiedMultiStoryDeckAccess(AProximaCharacter* Witness, AProximaLootSource* Source,
 	const float Range, FString& OutFailure)
 {
@@ -504,49 +529,66 @@ static bool HasCertifiedMultiStoryDeckAccess(AProximaCharacter* Witness, AProxim
 	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const float CapsuleRadius = Capsule->GetScaledCapsuleRadius();
 	const float SourceRadius = Sphere->GetScaledSphereRadius();
+	const float CapsuleScale = Capsule->GetShapeScale();
 	const FVector Target = Source->GetActorLocation();
 	FCollisionQueryParams FloorParams(SCENE_QUERY_STAT(ProximaWorldLootDeckFloor), false, Source);
 	FloorParams.AddIgnoredActor(Witness);
 	FHitResult SourceFloorHit;
-	if (!World->LineTraceSingleByChannel(SourceFloorHit,
-		FVector(Target.X, Target.Y, Target.Z + 80.0f),
+	if (!FindSolidDeckSurfaceBelow(World,
+		FVector(Target.X, Target.Y, Target.Z + 20.0f),
 		FVector(Target.X, Target.Y, Target.Z - 260.0f),
-		ECC_WorldStatic, FloorParams) || !SourceFloorHit.bBlockingHit)
+		FloorParams, SourceFloorHit))
 	{
 		OutFailure = TEXT("world loot source has no solid ship deck underneath it.");
 		return false;
 	}
 	const float DeckZ = SourceFloorHit.ImpactPoint.Z;
-	const float ApproachRadius = FMath::Min(Range * 0.8f, 200.0f);
-	if (ApproachRadius <= CapsuleRadius + SourceRadius + 1.0f)
+	const float MinApproachRadius = CapsuleRadius + SourceRadius + 1.0f;
+	const float EyeOffsetZ = FMath::Clamp(160.0f * CapsuleScale - HalfHeight, -HalfHeight + 5.0f, HalfHeight - 5.0f);
+	FCollisionQueryParams LosParams(SCENE_QUERY_STAT(ProximaWorldLootDeckLOS), true, Witness);
+	LosParams.AddIgnoredActor(Source);
+
+	constexpr float CandidateRadii[] = { 95.0f, 125.0f, 160.0f, 200.0f };
+	for (const float CandidateRadius : CandidateRadii)
 	{
-		return false;
-	}
-	const FCollisionShape StandingCapsule = FCollisionShape::MakeCapsule(CapsuleRadius, HalfHeight);
-	for (int32 Index = 0; Index < 16; ++Index)
-	{
-		const float Angle = 2.0f * PI * Index / 16.0f;
-		const float CandX = Target.X + ApproachRadius * FMath::Cos(Angle);
-		const float CandY = Target.Y + ApproachRadius * FMath::Sin(Angle);
-		FHitResult ApproachFloorHit;
-		if (!World->LineTraceSingleByChannel(ApproachFloorHit,
-			FVector(CandX, CandY, DeckZ + 120.0f),
-			FVector(CandX, CandY, DeckZ - 40.0f),
-			ECC_WorldStatic, FloorParams) || !ApproachFloorHit.bBlockingHit ||
-			FMath::Abs(ApproachFloorHit.ImpactPoint.Z - DeckZ) > 25.0f)
+		if (CandidateRadius <= MinApproachRadius || CandidateRadius > Range - 5.0f)
 		{
 			continue;
 		}
-		const FVector Destination(CandX, CandY, ApproachFloorHit.ImpactPoint.Z + HalfHeight + 2.0f);
-		if (World->OverlapBlockingTestByChannel(Destination, FQuat::Identity, ECC_Pawn, StandingCapsule, FloorParams))
+		for (int32 Index = 0; Index < 16; ++Index)
 		{
-			continue;
-		}
-		FString Failure;
-		if (ProximaRaidServices::HasWorldLootStandingInteractionAt(Witness, Source, Destination, Failure))
-		{
-			OutFailure.Reset();
-			return true;
+			const float Angle = 2.0f * PI * Index / 16.0f;
+			const float CandX = Target.X + CandidateRadius * FMath::Cos(Angle);
+			const float CandY = Target.Y + CandidateRadius * FMath::Sin(Angle);
+			FHitResult ApproachFloorHit;
+			if (!FindSolidDeckSurfaceBelow(World,
+				FVector(CandX, CandY, DeckZ + 120.0f),
+				FVector(CandX, CandY, DeckZ - 120.0f),
+				FloorParams, ApproachFloorHit))
+			{
+				continue;
+			}
+			const float FloorDeltaZ = ApproachFloorHit.ImpactPoint.Z - DeckZ;
+			if (FloorDeltaZ > 40.0f || FloorDeltaZ < -110.0f)
+			{
+				continue;
+			}
+			const FVector Destination(CandX, CandY, ApproachFloorHit.ImpactPoint.Z + HalfHeight + 2.0f);
+			if (FVector::Dist(Destination, Target) > Range)
+			{
+				continue;
+			}
+			if (!Witness->HasSafeAuthoritativePlacementAt(Destination, Capsule->GetComponentQuat()))
+			{
+				continue;
+			}
+			const FVector EyeOrigin = Destination + FVector(0.0f, 0.0f, EyeOffsetZ);
+			FHitResult LosHit;
+			if (!World->LineTraceSingleByChannel(LosHit, EyeOrigin, Target, ECC_Visibility, LosParams))
+			{
+				OutFailure.Reset();
+				return true;
+			}
 		}
 	}
 	OutFailure = TEXT("no clear standing approach with line of sight found on the loot deck.");
@@ -689,9 +731,52 @@ bool ProximaRaidServices::ValidateWorldLootPlacement(AProximaCharacter* Witness,
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(ProximaWorldLootPlacement), false, Source);
 	Params.AddIgnoredActor(Witness);
 	const FCollisionShape Shape = FCollisionShape::MakeSphere(Radius);
-	if (World->OverlapBlockingTestByChannel(Source->GetActorLocation(), FQuat::Identity, ECC_Pawn, Shape, Params) ||
-		World->OverlapBlockingTestByChannel(Source->GetActorLocation(), FQuat::Identity, ECC_Visibility, Shape, Params))
-		return false;
+	auto IsSourceSphereClear = [&](const FVector& Pos) -> bool
+	{
+		return !World->OverlapBlockingTestByChannel(Pos, FQuat::Identity, ECC_Pawn, Shape, Params) &&
+			!World->OverlapBlockingTestByChannel(Pos, FQuat::Identity, ECC_Visibility, Shape, Params);
+	};
+	if (!IsSourceSphereClear(Source->GetActorLocation()))
+	{
+		// If the marker sits slightly into a static deck/gantry trim, snap upward up to 20cm onto clear space above the floor.
+		const FVector OriginalLocation = Source->GetActorLocation();
+		bool bSnappedClear = false;
+		FHitResult FloorHit;
+		if (FindSolidDeckSurfaceBelow(World,
+			FVector(OriginalLocation.X, OriginalLocation.Y, OriginalLocation.Z + 20.0f),
+			FVector(OriginalLocation.X, OriginalLocation.Y, OriginalLocation.Z - 260.0f),
+			Params, FloorHit))
+		{
+			const float FloorAlignedZ = FloorHit.ImpactPoint.Z + Radius + 2.0f;
+			if (FloorAlignedZ > OriginalLocation.Z && FloorAlignedZ <= OriginalLocation.Z + 20.0f)
+			{
+				const FVector Candidate(OriginalLocation.X, OriginalLocation.Y, FloorAlignedZ);
+				if (IsSourceSphereClear(Candidate))
+				{
+					Source->SetActorLocation(Candidate, false, nullptr, ETeleportType::TeleportPhysics);
+					bSnappedClear = true;
+				}
+			}
+			if (!bSnappedClear)
+			{
+				constexpr float SnapOffsets[] = { 4.0f, 8.0f, 12.0f, 16.0f, 20.0f };
+				for (const float LiftZ : SnapOffsets)
+				{
+					const FVector Candidate(OriginalLocation.X, OriginalLocation.Y, OriginalLocation.Z + LiftZ);
+					if (IsSourceSphereClear(Candidate))
+					{
+						Source->SetActorLocation(Candidate, false, nullptr, ETeleportType::TeleportPhysics);
+						bSnappedClear = true;
+						break;
+					}
+				}
+			}
+		}
+		if (!bSnappedClear)
+		{
+			return false;
+		}
+	}
 
 	OutFailure = TEXT("the admitted player must already be standing at a safe position.");
 	if (Witness->GetMovementStance() != EProximaPlayerStance::Standing) return false;

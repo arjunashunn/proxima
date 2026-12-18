@@ -23,7 +23,7 @@ import copy, json, os, sys
 sys.path.insert(0, os.environ["ICON_EDITOR_DIR"])
 import icon_import_contract as c
 entries = c.load_manifest()
-assert len(entries) == 11
+assert len(entries) == 27
 document = json.loads(c.MANIFEST.read_text(encoding="utf-8"))
 mutations = []
 x = copy.deepcopy(document); x["manifest_version"] = "1.3.0"; mutations.append(x)

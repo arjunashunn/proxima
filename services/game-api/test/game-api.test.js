@@ -719,7 +719,7 @@ test('local NPC death authority commits corpse equipment and supports durable id
     equipment_items: [{
       schemaVersion: 1,
       instanceId: '40000000000000000000000000000001',
-      definitionId: 'shipboard.weapon.pressure_rivet_carbine',
+      definitionId: gameplayCatalog.document.encounters[0].weapon_definition_id,
       quantity: 1,
       provenance: {
         raidInstanceId: '00000000000000000000000000000001',
@@ -1358,10 +1358,10 @@ test('canonical catalog initializes durable starter loadout and static loot reco
   assert.equal(publicCatalog.catalog_version, profile.catalog_version);
   assert.equal(publicCatalog.icon_manifest_id, 'proxima.shipboard.item_icons');
   assert.equal(publicCatalog.icon_manifest_version, '1.2.0');
-  assert.equal(publicCatalog.items.length, 11);
+  assert.equal(publicCatalog.items.length, gameplayCatalog.items.size);
   assert.ok(publicCatalog.items.every((item) => typeof item.icon_key === 'string'
-    && /^icon\.shipboard\.[a-z][a-z0-9_]*\.v1$/.test(item.icon_key)));
-  assert.equal(new Set(publicCatalog.items.map((item) => item.icon_key)).size, 11);
+    && /^icon\.shipboard\.[a-z0-9][a-z0-9_]*\.v1$/.test(item.icon_key)));
+  assert.equal(new Set(publicCatalog.items.map((item) => item.icon_key)).size, gameplayCatalog.items.size);
   assert.equal(publicCatalog.items.find((item) => item.definition_id
     === 'shipboard.weapon.pressure_rivet_carbine').weapon.rewind_policy, 'none');
   assert.equal(publicCatalog.items.find((item) => item.definition_id
@@ -1389,11 +1389,12 @@ test('canonical catalog initializes durable starter loadout and static loot reco
   assert.equal(admission.weapon_state_verified, true);
   assert.equal(admission.magazines.length, 1);
   const starterWeapon = admission.loadout_items.find((entry) => entry.slot_id === 'weapon_primary');
+  const starterWeaponDef = gameplayCatalog.items.get(starterWeapon.definition_id);
   assert.deepEqual(admission.magazines[0], {
     weapon_instance_id: starterWeapon.instance_id,
-    ammo_definition_id: 'shipboard.ammo.captive_bolt_round',
-    capacity: 6,
-    loaded_rounds: 6,
+    ammo_definition_id: starterWeaponDef.weapon.ammo_definition_id,
+    capacity: starterWeaponDef.weapon.capacity,
+    loaded_rounds: starterWeaponDef.weapon.initial_ammo,
     revision: 1,
   });
   const activeAdmission = await fetch(`${baseUrl}/v1/raids/active-admission`, {
@@ -1771,7 +1772,7 @@ test('terminal loss fails closed when weapon magazine custody is unknown', async
   const item = {
     schemaVersion: 1,
     instanceId: '40000000000000000000000000000011',
-    definitionId: 'shipboard.weapon.pressure_rivet_carbine',
+    definitionId: gameplayCatalog.document.encounters[0].weapon_definition_id,
     quantity: 1,
     provenance: {
       raidInstanceId: '00000000000000000000000000000001',
@@ -2006,10 +2007,15 @@ function admitStarterLoadout(t) {
 
 test('extraction retains only authoritative reduced ammunition and audits it once', (t) => {
   const f = admitStarterLoadout(t);
-  const ammo = f.carried.items.find((item) => item.definitionId === 'shipboard.ammo.captive_bolt_round');
-  const medical = f.carried.items.find((item) => item.definitionId === 'shipboard.medical.seal_patch');
-  assert.equal(ammo.quantity, 18);
-  assert.equal(medical.quantity, 2);
+  const starterItems = loadShipboardCatalog().starterGrant.items;
+  const starterAmmo = starterItems.find((entry) => entry.slot_id === 'ammo_reserve');
+  const starterMedical = starterItems.find((entry) => entry.slot_id === 'medical');
+  const ammo = f.carried.items.find((item) => item.definitionId === starterAmmo.definition_id);
+  const medical = f.carried.items.find((item) => item.definitionId === starterMedical.definition_id);
+  const startQty = starterAmmo.quantity;
+  const reducedQty = startQty - 6;
+  assert.equal(ammo.quantity, startQty);
+  assert.equal(medical.quantity, starterMedical.quantity);
   const base = { ...extractedSnapshot(), items: structuredClone(f.carried.items) };
   const settle = (snapshot) => f.store.settleExtraction({
     raidId: 'raid-maintenance', principal: f.principal, result: extractedResult(), snapshot,
@@ -2018,12 +2024,12 @@ test('extraction retains only authoritative reduced ammunition and audits it onc
     ...base,
     items: base.items.map((item) => item.instanceId === id ? { ...item, ...patch } : item),
   });
-  assert.equal(settle(altered(ammo.instanceId, { quantity: 19 })).code, 'ITEM_SNAPSHOT_MISMATCH');
+  assert.equal(settle(altered(ammo.instanceId, { quantity: startQty + 1 })).code, 'ITEM_SNAPSHOT_MISMATCH');
   assert.equal(settle(altered(ammo.instanceId, {
-    quantity: 12, provenance: { ...ammo.provenance, source: 'WorldLoot' },
+    quantity: reducedQty, provenance: { ...ammo.provenance, source: 'WorldLoot' },
   })).code, 'ITEM_SNAPSHOT_MISMATCH');
   assert.equal(settle(altered(ammo.instanceId, {
-    quantity: 12, provenance: { ...ammo.provenance, transferHistory: ['aa000000000000000000000000000001'] },
+    quantity: reducedQty, provenance: { ...ammo.provenance, transferHistory: ['aa000000000000000000000000000001'] },
   })).code, 'ITEM_SNAPSHOT_MISMATCH');
   assert.equal(settle(altered(medical.instanceId, { quantity: 1 })).code, 'ITEM_SNAPSHOT_MISMATCH');
   assert.equal(settle({
@@ -2034,23 +2040,23 @@ test('extraction retains only authoritative reduced ammunition and audits it onc
     }],
   }).code, 'ITEM_CUSTODY_NOT_FOUND');
   assert.throws(() => settle(altered(ammo.instanceId, { quantity: 0 })), /item is invalid/);
-  const reduced = altered(ammo.instanceId, { quantity: 12 });
+  const reduced = altered(ammo.instanceId, { quantity: reducedQty });
   const first = settle(reduced);
   assert.equal(first.ok, true);
-  assert.equal(first.retained_inventory.stash.find((item) => item.instance_id === ammo.instanceId).quantity, 12);
+  assert.equal(first.retained_inventory.stash.find((item) => item.instance_id === ammo.instanceId).quantity, reducedQty);
   const replay = settle(reduced);
   assert.equal(replay.replayed, true);
   assert.equal(replay.settlement_id, first.settlement_id);
-  assert.equal(replay.retained_inventory.stash.find((item) => item.instance_id === ammo.instanceId).quantity, 12);
-  assert.equal(settle(altered(ammo.instanceId, { quantity: 11 })).code, 'IDEMPOTENCY_KEY_CONFLICT');
+  assert.equal(replay.retained_inventory.stash.find((item) => item.instance_id === ammo.instanceId).quantity, reducedQty);
+  assert.equal(settle(altered(ammo.instanceId, { quantity: reducedQty - 1 })).code, 'IDEMPOTENCY_KEY_CONFLICT');
   const db = new DatabaseSync(f.filename);
   try {
     const records = db.prepare(`SELECT instance_id, previous_quantity, retained_quantity, consumed_quantity
       FROM local_extraction_ammo_consumption WHERE settlement_id = ?`).all(first.settlement_id);
     assert.equal(records.length, 1);
     assert.equal(records[0].instance_id, ammo.instanceId);
-    assert.equal(records[0].previous_quantity, 18);
-    assert.equal(records[0].retained_quantity, 12);
+    assert.equal(records[0].previous_quantity, startQty);
+    assert.equal(records[0].retained_quantity, reducedQty);
     assert.equal(records[0].consumed_quantity, 6);
   } finally {
     db.close();
@@ -2058,9 +2064,10 @@ test('extraction retains only authoritative reduced ammunition and audits it onc
 });
 
 test('empty ammo stack is omitted on extraction and loss never retains ammo', async (t) => {
+  const starterAmmoId = loadShipboardCatalog().starterGrant.items.find((entry) => entry.slot_id === 'ammo_reserve').definition_id;
   await t.test('exhausted stack', (child) => {
     const f = admitStarterLoadout(child);
-    const ammo = f.carried.items.find((item) => item.definitionId === 'shipboard.ammo.captive_bolt_round');
+    const ammo = f.carried.items.find((item) => item.definitionId === starterAmmoId);
     const receipt = f.store.settleExtraction({
       raidId: 'raid-maintenance',
       principal: f.principal,
@@ -2073,7 +2080,7 @@ test('empty ammo stack is omitted on extraction and loss never retains ammo', as
   });
   await t.test('terminal loss', (child) => {
     const f = admitStarterLoadout(child);
-    const ammo = f.carried.items.find((item) => item.definitionId === 'shipboard.ammo.captive_bolt_round');
+    const ammo = f.carried.items.find((item) => item.definitionId === starterAmmoId);
     const request = { raidId: 'raid-maintenance', principal: f.principal, result: raidLossResult() };
     const loss = f.store.recordRaidLoss(request);
     assert.equal(loss.ok, true);
@@ -2230,7 +2237,8 @@ test('leased ammo operations persist exact replay, rejection, and unresolved sho
   f.store.close();
   const source = loadShipboardCatalog();
   const items = new Map(source.items);
-  const weaponDefinition = items.get('shipboard.weapon.pressure_rivet_carbine');
+  const starterWeaponId = source.starterGrant.items.find((entry) => entry.slot_id === 'weapon_primary').definition_id;
+  const weaponDefinition = items.get(starterWeaponId);
   items.set(weaponDefinition.definition_id, {
     ...weaponDefinition, weapon: { ...weaponDefinition.weapon, initial_ammo: 2 },
   });
@@ -2281,7 +2289,7 @@ test('leased ammo operations persist exact replay, rejection, and unresolved sho
     expected_custody_revision: initial.custody_revision,
     expected_magazine_revision: initial.magazines[0].revision,
     kind: 'RELOAD', rounds: 3,
-    debits: [{ instance_id: ammo.instance_id, definition_id: ammo.definition_id, expected_quantity: 18, quantity: 3 }],
+    debits: [{ instance_id: ammo.instance_id, definition_id: ammo.definition_id, expected_quantity: ammo.quantity, quantity: 3 }],
     effect: null,
   };
   const post = (body) => fetch(`${path}/ammo-operations`, {
@@ -2290,7 +2298,7 @@ test('leased ammo operations persist exact replay, rejection, and unresolved sho
   const committed = await (await post(reload)).json();
   assert.equal(committed.status, 'COMMITTED');
   assert.equal(committed.snapshot.magazines[0].loaded_rounds, 5);
-  assert.equal(committed.snapshot.items.find((item) => item.instance_id === ammo.instance_id).quantity, 15);
+  assert.equal(committed.snapshot.items.find((item) => item.instance_id === ammo.instance_id).quantity, ammo.quantity - 3);
   const replay = await (await post(reload)).json();
   assert.equal(replay.replayed, true);
   assert.equal(replay.snapshot.magazines[0].loaded_rounds, 5);
@@ -2786,11 +2794,14 @@ test('starter weapon durable magazine tracks fire, reload, extraction, and re-ad
   assert.equal(firstAdmit.loadout_items.length, 4);
   const weapon = firstAdmit.loadout_items.find((entry) => entry.slot_id === 'weapon_primary');
   const reserve = firstAdmit.loadout_items.find((entry) => entry.slot_id === 'ammo_reserve');
+  const weaponDef = catalog.items.get(weapon.definition_id);
+  const startLoaded = weaponDef.weapon.initial_ammo;
+  const startReserve = reserve.quantity;
   assert.deepEqual(firstAdmit.magazines, [{
     weapon_instance_id: weapon.instance_id,
-    ammo_definition_id: 'shipboard.ammo.captive_bolt_round',
-    capacity: 6,
-    loaded_rounds: 6,
+    ammo_definition_id: weaponDef.weapon.ammo_definition_id,
+    capacity: weaponDef.weapon.capacity,
+    loaded_rounds: startLoaded,
     revision: 1,
   }]);
 
@@ -2861,14 +2872,14 @@ test('starter weapon durable magazine tracks fire, reload, extraction, and re-ad
     return receipt;
   };
 
-  // Fire 2 rounds: 6 -> 4 loaded, 18 reserve
+  // Fire 2 rounds: startLoaded -> startLoaded - 2, startReserve unchanged
   await fireOne('b1000000000000000000000000000001', 'c1000000000000000000000000000001');
   await fireOne('b1000000000000000000000000000002', 'c1000000000000000000000000000002');
   let snap = await getSnapshot();
-  assert.equal(snap.snapshot.magazines[0].loaded_rounds, 4);
-  assert.equal(snap.snapshot.items.find((entry) => entry.instance_id === reserve.instance_id).quantity, 18);
+  assert.equal(snap.snapshot.magazines[0].loaded_rounds, startLoaded - 2);
+  assert.equal(snap.snapshot.items.find((entry) => entry.instance_id === reserve.instance_id).quantity, startReserve);
 
-  // Reload 2 rounds from reserve: 4 -> 6 loaded, 18 -> 16 reserve
+  // Reload 2 rounds from reserve: startLoaded - 2 -> startLoaded, startReserve -> startReserve - 2
   const reloadRes = await fetch(`${participantBase}/ammo-operations`, {
     method: 'POST',
     headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
@@ -2886,7 +2897,7 @@ test('starter weapon durable magazine tracks fire, reload, extraction, and re-ad
       debits: [{
         instance_id: reserve.instance_id,
         definition_id: reserve.definition_id,
-        expected_quantity: 18,
+        expected_quantity: startReserve,
         quantity: 2,
       }],
       effect: null,
@@ -2897,18 +2908,18 @@ test('starter weapon durable magazine tracks fire, reload, extraction, and re-ad
   assert.equal(reloadReceipt.status, 'COMMITTED');
   await ackProjection(reloadReceipt);
 
-  // Fire 1 more round: 6 -> 5 loaded, 16 reserve
+  // Fire 1 more round: startLoaded -> startLoaded - 1, startReserve - 2 reserve
   await fireOne('b1000000000000000000000000000004', 'c1000000000000000000000000000004');
   snap = await getSnapshot();
-  assert.equal(snap.snapshot.magazines[0].loaded_rounds, 5);
-  assert.equal(snap.snapshot.items.find((entry) => entry.instance_id === reserve.instance_id).quantity, 16);
+  assert.equal(snap.snapshot.magazines[0].loaded_rounds, startLoaded - 1);
+  assert.equal(snap.snapshot.items.find((entry) => entry.instance_id === reserve.instance_id).quantity, startReserve - 2);
 
   const carriedRes = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/inventory`, {
     headers: headers(SERVER_TOKEN),
   });
   assert.equal(carriedRes.status, 200);
   const carried = await carriedRes.json();
-  assert.equal(carried.items.find((entry) => entry.instanceId === reserve.instance_id).quantity, 16);
+  assert.equal(carried.items.find((entry) => entry.instanceId === reserve.instance_id).quantity, startReserve - 2);
 
   // Rogue ad-hoc reserve debit at extraction while carrying weapon must fail closed
   const rogueExtract = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/extractions`, {
@@ -2964,9 +2975,9 @@ test('starter weapon durable magazine tracks fire, reload, extraction, and re-ad
   });
   assert.equal(extractRes.status, 200);
   const extracted = await extractRes.json();
-  assert.equal(extracted.retained_inventory.stash.find((entry) => entry.instance_id === reserve.instance_id).quantity, 16);
+  assert.equal(extracted.retained_inventory.stash.find((entry) => entry.instance_id === reserve.instance_id).quantity, startReserve - 2);
 
-  // Re-admission into a second raid preserves remaining 5 loaded rounds (no free refill) and 16 reserve
+  // Re-admission into a second raid preserves remaining loaded rounds (no free refill) and reserve
   const secondAdmitRes = await fetch(`${baseUrl}/v1/raids/ship_transit_concourse/admission`, {
     method: 'POST',
     headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
@@ -2977,6 +2988,431 @@ test('starter weapon durable magazine tracks fire, reload, extraction, and re-ad
   assert.equal(secondAdmit.weapon_state_verified, true);
   assert.equal(secondAdmit.magazines.length, 1);
   assert.equal(secondAdmit.magazines[0].weapon_instance_id, weapon.instance_id);
-  assert.equal(secondAdmit.magazines[0].loaded_rounds, 5);
-  assert.equal(secondAdmit.loadout_items.find((entry) => entry.slot_id === 'ammo_reserve').quantity, 16);
+  assert.equal(secondAdmit.magazines[0].loaded_rounds, startLoaded - 1);
+  assert.equal(secondAdmit.loadout_items.find((entry) => entry.slot_id === 'ammo_reserve').quantity, startReserve - 2);
+});
+
+test('emergency re-supply recovers players wiped out with zero weapons and never triggers during active raid custody', async (t) => {
+  const catalog = loadShipboardCatalog();
+  let raidCounter = 0;
+  const admissionProvider = createLocalRaidAdmissionProvider(new Map([['raid-maintenance', {
+    raid_id: 'raid-maintenance',
+    map_id: 'ship_maintenance_bay',
+    map_package: '/Game/ShipLayouts/Maps/L_MaintenanceBayRaid',
+  }]]), {
+    ids: {
+      next: (kind) => {
+        if (kind === 'raid_instance') {
+          raidCounter += 1;
+          return `${raidCounter}`.padStart(32, '0');
+        }
+        return `${kind}_${raidCounter}`;
+      },
+    },
+    catalogId: catalog.catalogId,
+    catalogVersion: catalog.catalogVersion,
+  });
+  const f = fixture(t, { gameplayCatalog: catalog, admissionProvider });
+  assert.equal(f.store.ensureStarterGrant('account-local').ok, true);
+  const baseUrl = await listen(f.server);
+
+  // Admit full starter kit into raid -> items are in active raid custody, stash is empty
+  const firstAdmitRes = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'emergency-resupply-admit-1' }),
+  });
+  assert.equal(firstAdmitRes.status, 200);
+  const firstAdmit = await firstAdmitRes.json();
+  assert.equal(firstAdmit.loadout_items.length, 4);
+
+  // Fetching profile during active raid custody MUST NOT issue emergency resupply
+  const duringRaidProfile = await (await fetch(`${baseUrl}/v1/profile/loadout`, {
+    headers: headers(PLAYER_TOKEN),
+  })).json();
+  assert.equal(duringRaidProfile.stash.length, 0);
+  assert.equal(f.store.ensureEmergencyResupply('account-local').issued, false);
+
+  // Disconnect / loss wipes all 4 starter items
+  const lossRes = await fetch(`${baseUrl}/v1/raids/raid-maintenance/losses`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      result: {
+        ...raidLossResult({
+          outcome: 'Disconnected',
+          idempotencyKey: 'emergency-resupply-loss-1',
+        }),
+        raidInstanceId: firstAdmit.raid_instance_id,
+        participantId: firstAdmit.participant_id,
+      },
+    }),
+  });
+  assert.equal(lossRes.status, 200);
+  const lossReceipt = await lossRes.json();
+  assert.equal(lossReceipt.lost_item_ids.length, 4);
+  // Loss receipt itself must still accurately report empty retained inventory
+  assert.equal(lossReceipt.retained_inventory.stash.length, 0);
+  assert.equal(lossReceipt.retained_inventory.slots.length, 0);
+
+  // Fetching profile after wipeout automatically issues a free Emergency Re-Supply Kit
+  const recoveredProfile = await (await fetch(`${baseUrl}/v1/profile/loadout`, {
+    headers: headers(PLAYER_TOKEN),
+  })).json();
+  assert.equal(recoveredProfile.stash.length, catalog.starterGrant.items.length);
+  assert.equal(recoveredProfile.slots.length, catalog.starterGrant.items.length);
+  const primarySlot = recoveredProfile.loadout_items.find((item) => item.slot_id === 'weapon_primary');
+  assert.ok(primarySlot, 'expected weapon_primary to be re-issued and equipped');
+  assert.equal(primarySlot.location.kind, 'account');
+
+  // Subsequent profile fetch does not duplicate the re-supply kit
+  const secondProfile = await (await fetch(`${baseUrl}/v1/profile/loadout`, {
+    headers: headers(PLAYER_TOKEN),
+  })).json();
+  assert.equal(secondProfile.stash.length, recoveredProfile.stash.length);
+
+  // Player can immediately enter a fresh raid with verified weapon magazine authority
+  const secondAdmitRes = await fetch(`${baseUrl}/v1/raids/raid-maintenance/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'emergency-resupply-admit-2' }),
+  });
+  assert.equal(secondAdmitRes.status, 200);
+  const secondAdmit = await secondAdmitRes.json();
+  assert.equal(secondAdmit.weapon_state_verified, true);
+  assert.equal(secondAdmit.magazines.length, 1);
+  assert.equal(secondAdmit.magazines[0].weapon_instance_id, primarySlot.instance_id);
+});
+
+test('orphaned unactivated raid custody recovers cleanly across local session restart without bypassing active raids', async (t) => {
+  const directory = mkdtempSync(join(HERE, '.game-api-orphan-'));
+  const filename = join(directory, 'local-player.sqlite');
+  const raidsConfig = join(directory, 'local-raids.json');
+  const catalog = loadShipboardCatalog();
+  writeFileSync(raidsConfig, JSON.stringify({
+    schema_version: 1,
+    raids: [...catalog.raidConfigs.values()],
+  }));
+  const firstToken = 'orphan-first-server-credential-000000000000000000';
+  const secondToken = 'orphan-second-server-credential-00000000000000000';
+  const playerToken = 'orphan-player-credential-000000000000000000000000';
+  const firstEpoch = issueLocalSessionLease({ filename, credential: firstToken });
+  const nextFreePort = () => new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+  const envBase = {
+    PROXIMA_SERVICE_MODE: 'local-listen-server',
+    PROXIMA_LOCAL_DATABASE_PATH: filename,
+    PROXIMA_LOCAL_HOST: '127.0.0.1',
+    PROXIMA_LOCAL_PLAYER_TOKEN: playerToken,
+    PROXIMA_LOCAL_ACCOUNT_ID: 'account-orphan',
+    PROXIMA_LOCAL_CHARACTER_ID: 'character-orphan',
+    PROXIMA_LOCAL_RAID_CONFIG_PATH: raidsConfig,
+    PROXIMA_LOG_HTTP_ERRORS: '1',
+  };
+
+  let running = await startLocalListenServerFromEnvironment({
+    env: {
+      ...envBase,
+      PROXIMA_LOCAL_PORT: String(await nextFreePort()),
+      PROXIMA_LOCAL_SERVER_TOKEN: firstToken,
+      PROXIMA_LOCAL_LEASE_EPOCH: String(firstEpoch),
+    },
+  });
+  t.after(async () => {
+    try { await running?.close(); } catch {}
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const baseUrl1 = `http://127.0.0.1:${running.address.port}`;
+  // Admit a raid and open a world loot source (exact real-world failure: RAID_ADMITTED + WORLD_LOOT_CUSTODY_COMMITTED, zero claims/shots)
+  const admit1Res = await fetch(`${baseUrl1}/v1/raids/ship_maintenance_bay/admission`, {
+    method: 'POST',
+    headers: headers(firstToken, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'orphan-admit-1' }),
+  });
+  assert.equal(admit1Res.status, 200);
+  const admit1 = await admit1Res.json();
+  assert.equal(admit1.loadout_items.length, 4);
+
+  const openWorldLoot = await fetch(
+    `${baseUrl1}/v1/raids/ship_maintenance_bay/loot-sources/shipboard.loot.maintenance_primary_parcel/open`,
+    {
+      method: 'POST',
+      headers: headers(firstToken, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        schema_version: 1,
+        idempotency_key: 'orphan-world-loot-1',
+      }),
+    },
+  );
+  assert.equal(openWorldLoot.status, 200);
+
+  // Confirm all 4 items are currently stranded in raid custody
+  const strandedProfile = await (await fetch(`${baseUrl1}/v1/profile/loadout`, {
+    headers: headers(playerToken),
+  })).json();
+  assert.equal(strandedProfile.stash.length, 0);
+  assert.ok(strandedProfile.loadout_items.every((item) => item.location.kind === 'raid'));
+
+  // Simulate process crash + launcher restart with a fresh lease epoch and port
+  await running.close();
+  running = null;
+  const secondEpoch = issueLocalSessionLease({ filename, credential: secondToken });
+  running = await startLocalListenServerFromEnvironment({
+    env: {
+      ...envBase,
+      PROXIMA_LOCAL_PORT: String(await nextFreePort()),
+      PROXIMA_LOCAL_SERVER_TOKEN: secondToken,
+      PROXIMA_LOCAL_LEASE_EPOCH: String(secondEpoch),
+    },
+  });
+  const baseUrl2 = `http://127.0.0.1:${running.address.port}`;
+
+  // All 4 items must now be recovered back to stash & equipped slots
+  const recoveredProfile = await (await fetch(`${baseUrl2}/v1/profile/loadout`, {
+    headers: headers(playerToken),
+  })).json();
+  assert.equal(recoveredProfile.stash.length, 4);
+  assert.equal(recoveredProfile.loadout_items.length, 4);
+  assert.ok(recoveredProfile.loadout_items.every((item) => item.location.kind === 'account'));
+  assert.deepEqual(
+    recoveredProfile.stash.map((item) => item.instance_id).sort(),
+    admit1.loadout_items.map((item) => item.instance_id).sort(),
+  );
+
+  // Verify audit trail recorded ORPHANED_RAID_CUSTODY_RECOVERED
+  const auditDb = new DatabaseSync(filename);
+  try {
+    const auditRow = auditDb.prepare(
+      `SELECT event, reference_id FROM local_audit WHERE event = 'ORPHANED_RAID_CUSTODY_RECOVERED'`,
+    ).get();
+    assert.equal(auditRow?.reference_id, admit1.raid_instance_id);
+  } finally {
+    auditDb.close();
+  }
+
+  // Player can immediately admit into a fresh raid after recovery
+  const admit2Res = await fetch(`${baseUrl2}/v1/raids/ship_maintenance_bay/admission`, {
+    method: 'POST',
+    headers: headers(secondToken, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'orphan-admit-2' }),
+  });
+  assert.equal(admit2Res.status, 200);
+  const admit2 = await admit2Res.json();
+  assert.equal(admit2.weapon_state_verified, true);
+
+  // If a raid HAS committed ammo activity, recoverOrphanedLocalRaidCustody must skip it
+  const weapon = admit2.loadout_items.find((item) => item.slot_id === 'weapon_primary');
+  const snap = running.store.getFencedAmmoSnapshot({
+    principal: { kind: 'local_listen_server', accountId: 'account-orphan', characterId: 'character-orphan' },
+    raidId: 'ship_maintenance_bay',
+    raidInstanceId: admit2.raid_instance_id,
+    participantId: admit2.participant_id,
+  }).snapshot;
+  const fired = running.store.submitAmmoOperation({
+    principal: { kind: 'local_listen_server', accountId: 'account-orphan', characterId: 'character-orphan' },
+    raidId: 'ship_maintenance_bay',
+    request: {
+      schema_version: 1,
+      operation_id: 'd1000000000000000000000000000001',
+      raid_instance_id: admit2.raid_instance_id,
+      participant_id: admit2.participant_id,
+      weapon_instance_id: weapon.instance_id,
+      lease_epoch: secondEpoch,
+      expected_custody_revision: snap.custody_revision,
+      expected_magazine_revision: snap.magazines[0].revision,
+      kind: 'FIRE',
+      rounds: 1,
+      debits: [],
+      effect: { effect_id: 'e1000000000000000000000000000001', payload: { shot: 'orphan-skip' } },
+    },
+  });
+  assert.equal(fired.status, 'COMMITTED');
+  const skipped = running.store.recoverOrphanedLocalRaidCustody('account-orphan');
+  assert.equal(skipped.recovered, false);
+  assert.deepEqual(skipped.skipped_raid_instance_ids, [admit2.raid_instance_id]);
+});
+
+test('Helios Arc starter grant, legacy migration, Traders/Marketplace alignment, and admission/extraction lifecycle', async (t) => {
+  const heliosCatalog = loadShipboardCatalog();
+  const legacyCatalog = Object.freeze({
+    ...heliosCatalog,
+    starterGrant: Object.freeze({
+      grant_id: heliosCatalog.starterGrant.grant_id,
+      items: [
+        { slot_id: 'weapon_primary', definition_id: 'shipboard.weapon.pressure_rivet_carbine', quantity: 1 },
+        { slot_id: 'ammo_reserve', definition_id: 'shipboard.ammo.captive_bolt_round', quantity: 18 },
+        { slot_id: 'utility', definition_id: 'shipboard.equipment.handlamp', quantity: 1 },
+        { slot_id: 'medical', definition_id: 'shipboard.medical.seal_patch', quantity: 2 },
+      ],
+    }),
+  });
+
+  // 1. Existing local DB starts with legacy pressure_rivet_carbine starter grant
+  const directory = mkdtempSync(join(HERE, '.game-api-helios-'));
+  const filename = join(directory, 'local-player.sqlite');
+  let store = null;
+  let server = null;
+  t.after(async () => {
+    if (server?.listening) {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
+    try { store?.close(); } catch {}
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const legacyStore = createLocalPlayerStore(filename, { catalog: legacyCatalog });
+  assert.equal(legacyStore.ensureStarterGrant('account-local').ok, true);
+  // Seed a stale legacy marketplace listing #1 so we verify automatic refresh to Helios Arc
+  legacyStore.runBetaTransaction((db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS beta_marketplace_listings (
+      listing_id TEXT PRIMARY KEY,
+      seller_account_id TEXT NOT NULL,
+      item_instance_id TEXT,
+      definition_id TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      quantity INTEGER NOT NULL CHECK(quantity > 0),
+      unit_price INTEGER NOT NULL CHECK(unit_price > 0),
+      total_price INTEGER NOT NULL CHECK(total_price > 0),
+      listing_fee INTEGER NOT NULL CHECK(listing_fee >= 0),
+      status TEXT NOT NULL CHECK(status IN ('ACTIVE', 'SOLD', 'CANCELLED')),
+      buyer_account_id TEXT,
+      escrow_provenance_json TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    ) STRICT;`);
+    const now = new Date().toISOString();
+    db.prepare(`INSERT INTO beta_marketplace_listings(
+      listing_id, seller_account_id, item_instance_id, definition_id, display_name,
+      category, quantity, unit_price, total_price, listing_fee, status,
+      buyer_account_id, escrow_provenance_json, created_at, updated_at
+    ) VALUES ('mkt_seed_001', 'shipboard_exchange', NULL, 'shipboard.weapon.pressure_rivet_carbine',
+      'Pressure Rivet Carbine', 'weapon', 1, 3800, 3800, 0, 'ACTIVE', NULL, NULL, ?, ?)`).run(now, now);
+  });
+  legacyStore.close();
+
+  // 2. Reopen under Helios Arc catalog -> upgrades starter kit without STARTER_GRANT_CONFLICT
+  store = createLocalPlayerStore(filename, { catalog: heliosCatalog });
+  const migration = store.ensureStarterGrant('account-local');
+  assert.equal(migration.ok, true);
+  assert.equal(migration.migrated, true);
+  const authenticator = createLocalBearerAuthenticator({
+    playerToken: PLAYER_TOKEN,
+    serverToken: SERVER_TOKEN,
+    accountId: 'account-local',
+    characterId: 'character-local',
+  });
+  const admissionProvider = createLocalRaidAdmissionProvider(heliosCatalog.raidConfigs, {
+    catalogId: heliosCatalog.catalogId,
+    catalogVersion: heliosCatalog.catalogVersion,
+  });
+  server = createGameApiServer({
+    mode: 'local-listen-server',
+    authenticator,
+    store,
+    gameplayCatalog: heliosCatalog,
+    admissionProvider,
+  });
+  const baseUrl = await listen(server);
+
+  // Profile now has helios.weapon.ar7c equipped in weapon_primary
+  const profile = await (await fetch(`${baseUrl}/v1/profile/loadout`, {
+    headers: headers(PLAYER_TOKEN),
+  })).json();
+  const primary = profile.loadout_items.find((item) => item.slot_id === 'weapon_primary');
+  assert.equal(primary?.definition_id, 'helios.weapon.ar7c');
+  const ammoSlot = profile.loadout_items.find((item) => item.slot_id === 'ammo_reserve');
+  assert.equal(ammoSlot?.definition_id, 'helios.ammo.556x45_fmj');
+
+  // Traders & Marketplace lead with Helios Arc equipment (9 weapons, 7 calibers, armor, helmets, headsets)
+  const traders = await (await fetch(`${baseUrl}/v1/economy/traders?page=1&page_size=30`, {
+    headers: headers(PLAYER_TOKEN),
+  })).json();
+  assert.equal(traders.items[0].definition_id, 'helios.weapon.ar7c');
+  const traderIds = new Set(traders.items.map((item) => item.definition_id));
+  for (const requiredId of [
+    'helios.weapon.ar7c', 'helios.weapon.br47', 'helios.weapon.kx9', 'helios.weapon.mcs12',
+    'helios.weapon.dm1_762', 'helios.weapon.lr9s', 'helios.weapon.hmg556', 'helios.weapon.cp9', 'helios.weapon.cp45',
+    'helios.ammo.556x45_fmj', 'helios.ammo.762x39_fmj', 'helios.ammo.762x51_fmj',
+    'helios.ammo.9x19_fmj', 'helios.ammo.45acp_fmj', 'helios.ammo.338lm_match', 'helios.ammo.12ga_buck',
+    'helios.armor.light_rig', 'helios.armor.medium_carrier', 'helios.armor.heavy_carrier',
+    'helios.helmet.base_bump', 'helios.helmet.tactical_ballistic', 'helios.helmet.heavy_enforcer',
+    'helios.headset.ear_plugs', 'helios.headset.passive_earmuff',
+    'helios.headset.electronic_earmuff', 'helios.headset.comms_headset',
+  ]) {
+    assert.ok(traderIds.has(requiredId), `expected Traders page 1 to include ${requiredId}`);
+  }
+
+  const marketplace = await (await fetch(`${baseUrl}/v1/marketplace/listings?page=1&page_size=30`, {
+    headers: headers(PLAYER_TOKEN),
+  })).json();
+  assert.equal(marketplace.listings[0].definition_id, 'helios.weapon.ar7c');
+  assert.equal(
+    marketplace.listings.some((l) => l.definition_id === 'shipboard.weapon.pressure_rivet_carbine'),
+    false,
+    'legacy pressure_rivet_carbine must not appear in featured marketplace seed listings',
+  );
+
+  // Full admission & extraction round-trip with helios.weapon.ar7c
+  const admitRes = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/admission`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ schema_version: 1, idempotency_key: 'helios-admit-1' }),
+  });
+  assert.equal(admitRes.status, 200);
+  const admission = await admitRes.json();
+  assert.equal(admission.weapon_state_verified, true);
+  assert.deepEqual(admission.magazines, [{
+    weapon_instance_id: primary.instance_id,
+    ammo_definition_id: 'helios.ammo.556x45_fmj',
+    capacity: 30,
+    loaded_rounds: 30,
+    revision: 1,
+  }]);
+
+  const carried = await (await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/inventory`, {
+    headers: headers(SERVER_TOKEN),
+  })).json();
+  assert.ok(carried.items.some((item) => item.definitionId === 'helios.weapon.ar7c'));
+
+  const extractRes = await fetch(`${baseUrl}/v1/raids/ship_maintenance_bay/extractions`, {
+    method: 'POST',
+    headers: headers(SERVER_TOKEN, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      schema_version: 1,
+      result: {
+        schemaVersion: 1,
+        resultVersion: 1,
+        raidInstanceId: admission.raid_instance_id,
+        participantId: admission.participant_id,
+        outcome: 'Extracted',
+        reason: null,
+        lootSnapshotRef: 'helios-extract-snap-1',
+        finalizedSequence: 1,
+        idempotencyKey: 'helios-extract-1',
+      },
+      snapshot: {
+        schemaVersion: 1,
+        snapshotVersion: 1,
+        reference: 'helios-extract-snap-1',
+        raidInstanceId: admission.raid_instance_id,
+        participantId: admission.participant_id,
+        finalizedSequence: 1,
+        items: carried.items,
+      },
+    }),
+  });
+  assert.equal(extractRes.status, 200);
+  const extracted = await extractRes.json();
+  assert.equal(extracted.ok, true);
+  assert.ok(extracted.retained_item_ids.includes(primary.instance_id));
 });

@@ -399,6 +399,69 @@ function normalizeExternalItem(raw, index, factionsList = DEFAULT_FACTIONS) {
   });
 }
 
+const HELIOS_ARC_FEATURED_IDS = Object.freeze([
+  // 9 Helios Arc Weapons
+  'helios.weapon.ar7c',
+  'helios.weapon.br47',
+  'helios.weapon.kx9',
+  'helios.weapon.mcs12',
+  'helios.weapon.dm1_762',
+  'helios.weapon.lr9s',
+  'helios.weapon.hmg556',
+  'helios.weapon.cp9',
+  'helios.weapon.cp45',
+  // 7 Calibers of Helios Arc Ammunition
+  'helios.ammo.556x45_fmj',
+  'helios.ammo.762x39_fmj',
+  'helios.ammo.762x51_fmj',
+  'helios.ammo.9x19_fmj',
+  'helios.ammo.45acp_fmj',
+  'helios.ammo.338lm_match',
+  'helios.ammo.12ga_buck',
+  // 3 Helios Arc Armor Rigs
+  'helios.armor.light_rig',
+  'helios.armor.medium_carrier',
+  'helios.armor.heavy_carrier',
+  // 3 Helios Arc Helmets
+  'helios.helmet.base_bump',
+  'helios.helmet.tactical_ballistic',
+  'helios.helmet.heavy_enforcer',
+  // 4 Helios Arc Headsets
+  'helios.headset.ear_plugs',
+  'helios.headset.passive_earmuff',
+  'helios.headset.electronic_earmuff',
+  'helios.headset.comms_headset',
+]);
+
+const HELIOS_ARC_FALLBACK_ITEMS = Object.freeze([
+  { definition_id: 'helios.weapon.ar7c', display_name: 'AR-7C Assault Rifle', description: 'Helios Arc flagship 5.56x45mm modular tactical carbine.', category: 'weapon', rarity: 'rare', base_price: 14500, faction_id: 'security_directorate', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.br47', display_name: 'BR-47 Battle Rifle', description: 'Ruggedized 7.62x39mm tactical battle rifle.', category: 'weapon', rarity: 'rare', base_price: 13200, faction_id: 'reclamation_guild', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.kx9', display_name: 'KX-9 Submachine Gun', description: 'Compact 9x19mm shipboard CQB submachine gun.', category: 'weapon', rarity: 'uncommon', base_price: 8600, faction_id: 'transit_authority', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.mcs12', display_name: 'MCS-12 Combat Shotgun', description: 'Hardened 12 Gauge tactical breacher shotgun.', category: 'weapon', rarity: 'uncommon', base_price: 7900, faction_id: 'security_directorate', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.dm1_762', display_name: 'DM1-762 Designated Marksman Rifle', description: 'Semi-automatic 7.62x51mm precision marksman platform.', category: 'weapon', rarity: 'epic', base_price: 24800, faction_id: 'bridge_command', required_standing_tier: 'Trusted', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.lr9s', display_name: 'LR-9S Precision Rifle', description: 'Long-range .338 Lapua Magnum bolt-action chassis sniper rifle.', category: 'weapon', rarity: 'legendary', base_price: 48500, faction_id: 'bridge_command', required_standing_tier: 'Command', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.hmg556', display_name: 'HMG-556 Light Machine Gun', description: 'Belt-fed 5.56x45mm squad automatic weapon.', category: 'weapon', rarity: 'epic', base_price: 31200, faction_id: 'security_directorate', required_standing_tier: 'Trusted', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.cp9', display_name: 'CP-9 Service Pistol', description: 'Standard-issue 9x19mm striker-fired Helios Arc sidearm.', category: 'weapon', rarity: 'common', base_price: 3200, faction_id: 'transit_authority', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.weapon.cp45', display_name: 'CP-45 Tactical Pistol', description: 'Heavy-frame .45 ACP tactical sidearm.', category: 'weapon', rarity: 'uncommon', base_price: 4800, faction_id: 'security_directorate', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.ammo.556x45_fmj', display_name: '5.56x45mm FMJ / AP / HP', description: 'Standard Helios Arc intermediate rifle cartridge in 5.56x45mm.', category: 'ammunition', rarity: 'common', base_price: 42, faction_id: 'security_directorate', required_standing_tier: 'Neutral', max_stack_quantity: 60 },
+  { definition_id: 'helios.ammo.762x39_fmj', display_name: '7.62x39mm FMJ / HP', description: 'Heavy-hitting Helios Arc intermediate rifle cartridge in 7.62x39mm.', category: 'ammunition', rarity: 'common', base_price: 48, faction_id: 'reclamation_guild', required_standing_tier: 'Neutral', max_stack_quantity: 60 },
+  { definition_id: 'helios.ammo.762x51_fmj', display_name: '7.62x51mm FMJ / AP', description: 'Full-power Helios Arc marksman cartridge in 7.62x51mm NATO.', category: 'ammunition', rarity: 'uncommon', base_price: 76, faction_id: 'bridge_command', required_standing_tier: 'Neutral', max_stack_quantity: 40 },
+  { definition_id: 'helios.ammo.9x19_fmj', display_name: '9x19mm FMJ / HP', description: 'Compact Helios Arc pistol and SMG cartridge in 9x19mm Parabellum.', category: 'ammunition', rarity: 'common', base_price: 26, faction_id: 'transit_authority', required_standing_tier: 'Neutral', max_stack_quantity: 80 },
+  { definition_id: 'helios.ammo.45acp_fmj', display_name: '.45 ACP FMJ / HP', description: 'High-stopping-power subsonic sidearm cartridge in .45 ACP.', category: 'ammunition', rarity: 'common', base_price: 34, faction_id: 'security_directorate', required_standing_tier: 'Neutral', max_stack_quantity: 60 },
+  { definition_id: 'helios.ammo.338lm_match', display_name: '.338 LM Match', description: 'Long-range armor-defeating match cartridge in .338 Lapua Magnum.', category: 'ammunition', rarity: 'epic', base_price: 165, faction_id: 'bridge_command', required_standing_tier: 'Trusted', max_stack_quantity: 20 },
+  { definition_id: 'helios.ammo.12ga_buck', display_name: '12 Gauge Buck / Slug', description: 'Close-quarters 12 Gauge tactical buckshot and breacher slug shells.', category: 'ammunition', rarity: 'common', base_price: 38, faction_id: 'security_directorate', required_standing_tier: 'Neutral', max_stack_quantity: 40 },
+  { definition_id: 'helios.armor.light_rig', display_name: 'Helios Light Chest Rig', description: 'Low-profile modular chest rig built for high mobility.', category: 'armor', rarity: 'common', base_price: 5400, faction_id: 'transit_authority', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.armor.medium_carrier', display_name: 'Helios Medium Plate Carrier', description: 'Balanced modular plate carrier housing Class-4 silicon-carbide torso plates.', category: 'armor', rarity: 'rare', base_price: 16800, faction_id: 'security_directorate', required_standing_tier: 'Trusted', max_stack_quantity: 1 },
+  { definition_id: 'helios.armor.heavy_carrier', display_name: 'Helios Heavy Reinforced Carrier', description: 'Full-coverage reinforced assault carrier with Class-6 composite armor plates.', category: 'armor', rarity: 'legendary', base_price: 44000, faction_id: 'bridge_command', required_standing_tier: 'Command', max_stack_quantity: 1 },
+  { definition_id: 'helios.helmet.base_bump', display_name: 'Helios Base Bump Helmet', description: 'Lightweight modular bump helmet with NVG shroud and side rails.', category: 'armor', rarity: 'common', base_price: 3600, faction_id: 'transit_authority', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.helmet.tactical_ballistic', display_name: 'Helios Tactical Ballistic Helmet', description: 'High-cut Class-4 ballistic helmet with ARC accessory rails.', category: 'armor', rarity: 'rare', base_price: 11200, faction_id: 'security_directorate', required_standing_tier: 'Trusted', max_stack_quantity: 1 },
+  { definition_id: 'helios.helmet.heavy_enforcer', display_name: 'Helios Heavy Enhanced Helmet', description: 'Full-enclosure Class-6 assault helmet with armored mandible visor.', category: 'armor', rarity: 'legendary', base_price: 29500, faction_id: 'bridge_command', required_standing_tier: 'Command', max_stack_quantity: 1 },
+  { definition_id: 'helios.headset.ear_plugs', display_name: 'Passive Foam Ear Plugs', description: 'Low-profile tethered acoustic ear plugs for gunfire impulse protection.', category: 'armor', rarity: 'common', base_price: 450, faction_id: 'hull_engineering', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.headset.passive_earmuff', display_name: 'Passive Range Earmuff', description: 'Industrial over-ear passive acoustic earmuffs.', category: 'armor', rarity: 'common', base_price: 1450, faction_id: 'hull_engineering', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.headset.electronic_earmuff', display_name: 'Electronic Active Earmuff', description: 'Active noise-cancelling tactical earmuffs.', category: 'armor', rarity: 'uncommon', base_price: 4200, faction_id: 'security_directorate', required_standing_tier: 'Neutral', max_stack_quantity: 1 },
+  { definition_id: 'helios.headset.comms_headset', display_name: 'Active Tactical Comms Headset', description: 'Mil-spec active situational headset with encrypted squad radio relay.', category: 'armor', rarity: 'rare', base_price: 8900, faction_id: 'bridge_command', required_standing_tier: 'Trusted', max_stack_quantity: 1 },
+]);
+
 function buildItemsCatalog(gameplayCatalog, databaseDir, factionsCatalog) {
   const byId = new Map();
   const factionsList = factionsCatalog?.list?.length ? factionsCatalog.list : DEFAULT_FACTIONS;
@@ -406,7 +469,8 @@ function buildItemsCatalog(gameplayCatalog, databaseDir, factionsCatalog) {
   if (gameplayCatalog?.document?.items) {
     for (let i = 0; i < gameplayCatalog.document.items.length; i += 1) {
       const item = gameplayCatalog.document.items[i];
-      const extMatch = EXTENDED_SHIPBOARD_ITEMS.find((e) => e.definition_id === item.definition_id);
+      const extMatch = EXTENDED_SHIPBOARD_ITEMS.find((e) => e.definition_id === item.definition_id)
+        ?? HELIOS_ARC_FALLBACK_ITEMS.find((e) => e.definition_id === item.definition_id);
       const normalized = normalizeExternalItem({ ...extMatch, ...item }, i, factionsList);
       if (normalized) byId.set(normalized.definition_id, normalized);
     }
@@ -420,7 +484,15 @@ function buildItemsCatalog(gameplayCatalog, databaseDir, factionsCatalog) {
     const normalized = normalizeExternalItem(externalItems[i], i, factionsList);
     if (normalized) byId.set(normalized.definition_id, normalized);
   }
-  // 3. Ensure extended shipboard vendor items are present as fallback/enrichment
+  // 3. Ensure all 26 Helios Arc featured weapons, ammo, armor, helmets, and headsets are present
+  for (let i = 0; i < HELIOS_ARC_FALLBACK_ITEMS.length; i += 1) {
+    const entry = HELIOS_ARC_FALLBACK_ITEMS[i];
+    if (!byId.has(entry.definition_id)) {
+      const normalized = normalizeExternalItem(entry, i, factionsList);
+      if (normalized) byId.set(normalized.definition_id, normalized);
+    }
+  }
+  // 4. Ensure extended shipboard vendor items are present as fallback/enrichment
   for (let i = 0; i < EXTENDED_SHIPBOARD_ITEMS.length; i += 1) {
     const entry = EXTENDED_SHIPBOARD_ITEMS[i];
     if (!byId.has(entry.definition_id)) {
@@ -428,9 +500,13 @@ function buildItemsCatalog(gameplayCatalog, databaseDir, factionsCatalog) {
       if (normalized) byId.set(normalized.definition_id, normalized);
     }
   }
+  // 5. Order catalog with Helios Arc featured equipment first so Traders & Marketplace lead with Helios Arc gear
+  const featuredSet = new Set(HELIOS_ARC_FEATURED_IDS);
+  const featuredItems = HELIOS_ARC_FEATURED_IDS.map((id) => byId.get(id)).filter(Boolean);
+  const remainingItems = [...byId.values()].filter((item) => !featuredSet.has(item.definition_id));
   return {
     byId,
-    list: [...byId.values()],
+    list: [...featuredItems, ...remainingItems],
     source: externalItems.length > 0 ? 'database' : 'shipboard_catalog',
   };
 }
@@ -1053,23 +1129,43 @@ export function createLocalBetaSystems({
     return { serverId, leaseVersion: reg.leaseVersion, endpoint: serverEndpoint };
   }
 
-  // Initialize additive beta_* schema tables and seed market liquidity once
+  // Initialize additive beta_* schema tables and seed Helios Arc market liquidity once
   store.runBetaTransaction((db) => {
     db.exec(BETA_SCHEMA_SQL);
     const existingLiquidity = db.prepare(
       `SELECT COUNT(*) AS count FROM beta_marketplace_listings WHERE seller_account_id = 'shipboard_exchange'`,
     ).get().count;
-    if (existingLiquidity === 0) {
+    const hasLegacyFeaturedSeed = existingLiquidity > 0 && Boolean(db.prepare(
+      `SELECT 1 FROM beta_marketplace_listings
+        WHERE seller_account_id = 'shipboard_exchange'
+          AND listing_id = 'mkt_seed_001'
+          AND definition_id = 'shipboard.weapon.pressure_rivet_carbine'
+          AND status = 'ACTIVE'`,
+    ).get()) && !db.prepare(
+      `SELECT 1 FROM beta_marketplace_listings
+        WHERE seller_account_id = 'shipboard_exchange'
+          AND definition_id LIKE 'helios.weapon.%'
+          AND status = 'ACTIVE' LIMIT 1`,
+    ).get();
+    if (hasLegacyFeaturedSeed) {
+      db.prepare(`DELETE FROM beta_marketplace_listings
+        WHERE seller_account_id = 'shipboard_exchange'
+          AND status = 'ACTIVE'
+          AND listing_id LIKE 'mkt_seed_%'`).run();
+    }
+    if (existingLiquidity === 0 || hasLegacyFeaturedSeed) {
       const now = new Date().toISOString();
-      const seedItems = itemsCatalog.list.filter((it) => it.category !== 'mission_record').slice(0, 18);
-      const insert = db.prepare(`INSERT INTO beta_marketplace_listings(
+      const seedItems = HELIOS_ARC_FEATURED_IDS
+        .map((id) => itemsCatalog.byId.get(id))
+        .filter((it) => it && it.category !== 'mission_record' && it.definition_id !== 'shipboard.weapon.pressure_rivet_carbine');
+      const insert = db.prepare(`INSERT OR IGNORE INTO beta_marketplace_listings(
         listing_id, seller_account_id, item_instance_id, definition_id, display_name,
         category, quantity, unit_price, total_price, listing_fee, status,
         buyer_account_id, escrow_provenance_json, created_at, updated_at
       ) VALUES (?, 'shipboard_exchange', NULL, ?, ?, ?, ?, ?, ?, 0, 'ACTIVE', NULL, NULL, ?, ?)`);
       for (let i = 0; i < seedItems.length; i += 1) {
         const item = seedItems[i];
-        const qty = item.category === 'ammunition' ? 15 : item.category === 'salvage' ? 2 : 1;
+        const qty = item.category === 'ammunition' ? 30 : item.category === 'salvage' ? 2 : 1;
         const unitPrice = Math.max(20, Math.round(item.base_price * (0.9 + (i % 4) * 0.08)));
         insert.run(
           `mkt_seed_${String(i + 1).padStart(3, '0')}`,

@@ -112,6 +112,8 @@ public:
 	void MoveLootSelection(int32 Direction);
 	void MoveLootRecoveryPage(int32 Direction);
 	void RequestSelectedLootTake();
+	void RequestClaimAllLoot();
+	void HandleLootViewClick();
 
 	void TogglePauseMenu();
 	void ClosePauseMenu();
@@ -121,7 +123,23 @@ public:
 	void HandlePauseMenuClick();
 	void CycleInRaidVoiceChannel();
 
+	void ApplyUiMouseInputMode(APlayerController* Controller, bool bUiActive);
+	bool IsAnyUiOverlayOpen() const;
+	void EnsureUiMouseInputModeActive();
+	void UpdateCanvasMousePosition(UCanvas& InCanvas);
+	bool IsCanvasRectHovered(float X, float Y, float W, float H) const;
+	bool IsCanvasBoxHovered(const FBox2D& Bounds) const;
+	FVector2D GetCanvasMousePosition() const { return FrontendLayout.LastCanvasMousePos; }
+	bool HasCanvasMousePosition() const { return FrontendLayout.bHasCanvasMousePos; }
+
 private:
+	struct FProximaLootHitRegion
+	{
+		FBox2D Bounds;
+		int32 Action = 0; // 0=ItemRow, 1=ClaimSelected, 2=ClaimAll, 3=Close, 4=RecoveryPrev, 5=RecoveryNext
+		int32 Index = INDEX_NONE;
+	};
+
 	friend class UProximaGraphicsSettingsMenu;
 	friend class FProximaRaidHUDThreatTest;
 	friend class FProximaRaidHUDInteractionTest;
@@ -130,6 +148,7 @@ private:
 	friend class FProximaPrimaryMenuNavigationTest;
 	friend class FProximaFrontendModeInputTest;
 	friend class FProximaHeliosArcMapMetadataTest;
+	friend class FProximaUiMouseAndHoverTest;
 
 	UPROPERTY(VisibleAnywhere, Category = "Proxima|Settings")
 	TObjectPtr<UProximaGraphicsSettingsMenu> GraphicsSettingsMenu;
@@ -167,6 +186,8 @@ private:
 	TWeakObjectPtr<AProximaLootSource> LootSnapshotTarget;
 	FString LastWeaponFeedback;
 	bool bLootViewOpen = false;
+	bool bLootPreviousMouseCursor = false;
+	bool bLootClaimAllActive = false;
 	FGuid SelectedLootItemId;
 	FGuid PendingLootOperationId;
 	FGuid PendingLootItemId;
@@ -175,6 +196,8 @@ private:
 	bool bLootRetrySnapshotReady = false;
 	bool bLootOperationConflict = false;
 	int32 LootRecoveryOffset = 0;
+	TArray<FProximaLootHitRegion> LootHitRegions;
+	FVector2D LootCanvasSize = FVector2D::ZeroVector;
 	bool bMissionProviderOverlayOpen = false;
 	TWeakObjectPtr<AProximaCivilianActor> MissionProviderActor;
 	TWeakObjectPtr<APawn> MissionProviderPawn;
@@ -276,6 +299,8 @@ private:
 
 	void PrimaryMenuUp();
 	void PrimaryMenuDown();
+	void PrimaryMenuScrollUp();
+	void PrimaryMenuScrollDown();
 	void PrimaryMenuAccept();
 	void PrimaryMenuBack();
 	void PrimaryMenuSettings();

@@ -7,7 +7,7 @@ import { SchemaSet } from './schema-validator.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SCHEMA_PATH = join(ROOT, 'tools', 'content-validator', 'schemas', 'icon-manifest.schema.json');
-const ICON_KEY = /^icon\.shipboard\.([a-z][a-z0-9_]*)\.v1$/;
+const ICON_KEY = /^icon\.shipboard\.([a-z0-9][a-z0-9_]*)\.v1$/;
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 function isRecord(value) {

@@ -3,18 +3,21 @@
 #include "Accessibility/ProximaAccessibilitySettings.h"
 #include "AI/ProximaCivilianActor.h"
 #include "AI/ProximaGuardActor.h"
+#include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Combat/ProximaHealthComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Engine/GameInstance.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -28,6 +31,7 @@
 #include "Interaction/ProximaInteractionComponent.h"
 #include "Inventory/ProximaInventoryComponent.h"
 #include "Loot/ProximaLootSource.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/ProximaInputConfig.h"
@@ -36,6 +40,7 @@
 #include "Player/ProximaThreatWarningComponent.h"
 #include "Raid/ProximaExtractionComponent.h"
 #include "Raid/ProximaGameMode.h"
+#include "Raid/ProximaGameState.h"
 #include "Weapons/ProximaWeaponComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogProximaPlayer, Log, All);
@@ -43,10 +48,72 @@ DEFINE_LOG_CATEGORY_STATIC(LogProximaPlayer, Log, All);
 namespace
 {
 	const FVector FirstPersonWeaponBaseLocation(42.0f, 16.0f, -15.0f);
-	const TCHAR* FirstPersonWeaponPackagePath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine");
-	const TCHAR* FirstPersonWeaponAssetPath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine.SM_PressureRivetCarbine");
+	const TCHAR* FallbackWeaponPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C");
+	const TCHAR* FallbackWeaponAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C.SM_Weapon_AR7C");
+	const TCHAR* LegacyWeaponPackagePath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine");
+	const TCHAR* LegacyWeaponAssetPath = TEXT("/Game/ShipArt/Weapons/SM_PressureRivetCarbine.SM_PressureRivetCarbine");
+	const TCHAR* PlayerMannequinMeshPackagePath = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple");
+	const TCHAR* PlayerMannequinMeshAssetPath = TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple");
+	const TCHAR* PlayerAnimClassPackagePath = TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed");
+	const TCHAR* PlayerAnimClassAssetPath = TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C");
+	const TCHAR* PlayerCrewMaterialPackagePath = TEXT("/Game/Characters/ShipCrew/MI_Crew_Player");
+	const TCHAR* PlayerCrewMaterialAssetPath = TEXT("/Game/Characters/ShipCrew/MI_Crew_Player.MI_Crew_Player");
 	const FName MedicalSealPatchDefinitionId(TEXT("shipboard.medical.seal_patch"));
 	constexpr float MedicalSealPatchHealAmount = 35.0f;
+
+	void ResolveWeaponMeshPaths(const FName WeaponDefinitionId, const TCHAR*& OutPackagePath, const TCHAR*& OutAssetPath)
+	{
+		if (WeaponDefinitionId == FName(TEXT("helios.weapon.ar7c")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_AR7C.SM_Weapon_AR7C");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.br47")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_BR47");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_BR47.SM_Weapon_BR47");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.kx9")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_KX9");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_KX9.SM_Weapon_KX9");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.mcs12")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_MCS12");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_MCS12.SM_Weapon_MCS12");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.dm1_762")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_DM1_762");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_DM1_762.SM_Weapon_DM1_762");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.lr9s")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_LR9S");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_LR9S.SM_Weapon_LR9S");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.hmg556")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_HMG556");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_HMG556.SM_Weapon_HMG556");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.cp9")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP9");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP9.SM_Weapon_CP9");
+		}
+		else if (WeaponDefinitionId == FName(TEXT("helios.weapon.cp45")))
+		{
+			OutPackagePath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP45");
+			OutAssetPath = TEXT("/Game/ShipArt/Weapons/SM_Weapon_CP45.SM_Weapon_CP45");
+		}
+		else
+		{
+			OutPackagePath = FallbackWeaponPackagePath;
+			OutAssetPath = FallbackWeaponAssetPath;
+		}
+	}
 }
 
 AProximaCharacter::AProximaCharacter(const FObjectInitializer& ObjectInitializer)
@@ -253,6 +320,49 @@ bool AProximaCharacter::HasSafeAuthoritativePlacementAt(const FVector& Position,
 	return ResolveViewOriginAt(Position, ViewOrigin);
 }
 
+void AProximaCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!IsRunningDedicatedServer())
+	{
+		if (USkeletalMeshComponent* CharacterMesh = GetMesh();
+			IsValid(CharacterMesh) && CharacterMesh->GetSkeletalMeshAsset() == nullptr)
+		{
+			if (FPackageName::DoesPackageExist(PlayerMannequinMeshPackagePath))
+			{
+				if (USkeletalMesh* MannyMesh = LoadObject<USkeletalMesh>(nullptr, PlayerMannequinMeshAssetPath))
+				{
+					CharacterMesh->SetSkeletalMesh(MannyMesh);
+					if (FPackageName::DoesPackageExist(PlayerAnimClassPackagePath))
+					{
+						if (UClass* AnimClass = LoadClass<UAnimInstance>(nullptr, PlayerAnimClassAssetPath))
+						{
+							CharacterMesh->SetAnimInstanceClass(AnimClass);
+						}
+					}
+					if (FPackageName::DoesPackageExist(PlayerCrewMaterialPackagePath))
+					{
+						if (UMaterialInterface* CrewMaterial = LoadObject<UMaterialInterface>(nullptr, PlayerCrewMaterialAssetPath))
+						{
+							const int32 NumMaterials = CharacterMesh->GetNumMaterials();
+							for (int32 SlotIndex = 0; SlotIndex < NumMaterials; ++SlotIndex)
+							{
+								CharacterMesh->SetMaterial(SlotIndex, CrewMaterial);
+							}
+						}
+					}
+					CharacterMesh->SetOwnerNoSee(true);
+					StandingMeshRelativeLocation = FVector(0.0f, 0.0f, -StandingCapsuleHalfHeight);
+					CharacterMesh->SetRelativeLocationAndRotation(
+						StandingMeshRelativeLocation, FRotator(0.0f, -90.0f, 0.0f));
+					ApplyMovementStance(MovementStance, false);
+				}
+			}
+		}
+	}
+}
+
 void AProximaCharacter::Tick(const float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -261,18 +371,46 @@ void AProximaCharacter::Tick(const float DeltaTime)
 
 void AProximaCharacter::EnsureFirstPersonWeaponMeshLoaded()
 {
-	if (bAttemptedWeaponMeshLoad || IsRunningDedicatedServer() || !IsValid(FirstPersonWeaponMesh) ||
+	if (IsRunningDedicatedServer() || !IsValid(FirstPersonWeaponMesh))
+	{
+		return;
+	}
+	const FName CurrentDefinitionId = WeaponComponent ? WeaponComponent->GetWeaponDefinitionId() : NAME_None;
+	if (bAttemptedWeaponMeshLoad && CurrentDefinitionId == LoadedWeaponMeshDefinitionId &&
 		FirstPersonWeaponMesh->GetStaticMesh() != nullptr)
 	{
 		return;
 	}
-	bAttemptedWeaponMeshLoad = true;
-	if (FPackageName::DoesPackageExist(FirstPersonWeaponPackagePath))
+	if (CurrentDefinitionId != LoadedWeaponMeshDefinitionId)
 	{
-		if (UStaticMesh* MeshAsset = LoadObject<UStaticMesh>(nullptr, FirstPersonWeaponAssetPath))
-		{
-			FirstPersonWeaponMesh->SetStaticMesh(MeshAsset);
-		}
+		bAttemptedWeaponMeshLoad = false;
+		LoadedWeaponMeshDefinitionId = CurrentDefinitionId;
+	}
+	if (bAttemptedWeaponMeshLoad)
+	{
+		return;
+	}
+	bAttemptedWeaponMeshLoad = true;
+
+	const TCHAR* PackagePath = nullptr;
+	const TCHAR* AssetPath = nullptr;
+	ResolveWeaponMeshPaths(CurrentDefinitionId, PackagePath, AssetPath);
+	UStaticMesh* MeshAsset = nullptr;
+	if (PackagePath && FPackageName::DoesPackageExist(PackagePath))
+	{
+		MeshAsset = LoadObject<UStaticMesh>(nullptr, AssetPath);
+	}
+	if (!MeshAsset && FPackageName::DoesPackageExist(FallbackWeaponPackagePath))
+	{
+		MeshAsset = LoadObject<UStaticMesh>(nullptr, FallbackWeaponAssetPath);
+	}
+	if (!MeshAsset && FPackageName::DoesPackageExist(LegacyWeaponPackagePath))
+	{
+		MeshAsset = LoadObject<UStaticMesh>(nullptr, LegacyWeaponAssetPath);
+	}
+	if (MeshAsset)
+	{
+		FirstPersonWeaponMesh->SetStaticMesh(MeshAsset);
 	}
 }
 
@@ -1106,7 +1244,9 @@ void AProximaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 		bBoundNativeInput = true;
 		if (APlayerController* PC = Cast<APlayerController>(GetController()))
 		{
-			if (PC->IsLocalController() && !PC->bShowMouseCursor && GetWorld() && GetWorld()->GetGameViewport())
+			const AProximaGameState* GameState = GetWorld() ? GetWorld()->GetGameState<AProximaGameState>() : nullptr;
+			if (PC->IsLocalController() && !PC->bShowMouseCursor && GetWorld() && GetWorld()->GetGameViewport() &&
+				GameState && GameState->FrontendMode == EProximaFrontendMode::Raid)
 			{
 				PC->SetInputMode(FInputModeGameOnly());
 			}

@@ -24,6 +24,11 @@ namespace
 		return FString::Printf(TEXT("/Game/UI/Lootables/%s.%s"), AssetStem, AssetStem);
 	}
 
+	FString HeliosContainerPath(const TCHAR* AssetStem)
+	{
+		return FString::Printf(TEXT("/Game/UI/Containers/%s.%s"), AssetStem, AssetStem);
+	}
+
 	FString HeliosNpcPath(const TCHAR* AssetStem)
 	{
 		return FString::Printf(TEXT("/Game/UI/NPCs/%s.%s"), AssetStem, AssetStem);
@@ -129,12 +134,13 @@ namespace
 
 	const TCHAR* MatchAmmoGearStem(const FString& DefLower)
 	{
+		if (DefLower.Contains(TEXT("captive_bolt"))) { return TEXT("T_Gear_Ammo_556x45"); }
 		if (DefLower.Contains(TEXT("762x39"))) { return TEXT("T_Gear_Ammo_762x39"); }
 		if (DefLower.Contains(TEXT("762x51")) || DefLower.Contains(TEXT("bulkhead_762")) || DefLower.Contains(TEXT("rail_6mm")) || DefLower.Contains(TEXT("762"))) { return TEXT("T_Gear_Ammo_762x51"); }
 		if (DefLower.Contains(TEXT("9x19")) || DefLower.Contains(TEXT("zerog_9mm")) || DefLower.Contains(TEXT("coil_47mm")) || DefLower.Contains(TEXT("9mm"))) { return TEXT("T_Gear_Ammo_9x19"); }
 		if (DefLower.Contains(TEXT("45acp")) || DefLower.Contains(TEXT("45_acp")) || DefLower.Contains(TEXT("plasma_cell"))) { return TEXT("T_Gear_Ammo_45ACP"); }
 		if (DefLower.Contains(TEXT("338")) || DefLower.Contains(TEXT("lapua")) || DefLower.Contains(TEXT("gauss_88mm"))) { return TEXT("T_Gear_Ammo_338LM"); }
-		if (DefLower.Contains(TEXT("12ga")) || DefLower.Contains(TEXT("12g")) || DefLower.Contains(TEXT("flechette")) || DefLower.Contains(TEXT("captive_bolt")) || DefLower.Contains(TEXT("buck")) || DefLower.Contains(TEXT("slug"))) { return TEXT("T_Gear_Ammo_12Ga"); }
+		if (DefLower.Contains(TEXT("12ga")) || DefLower.Contains(TEXT("12g")) || DefLower.Contains(TEXT("flechette")) || DefLower.Contains(TEXT("buck")) || DefLower.Contains(TEXT("slug"))) { return TEXT("T_Gear_Ammo_12Ga"); }
 		return TEXT("T_Gear_Ammo_556x45");
 	}
 
@@ -205,63 +211,139 @@ namespace
 
 	bool TryBuildLootableCandidates(const FString& DefLower, const FString& CatLower, TArray<FString>& OutPaths)
 	{
-		const auto Emit = [&OutPaths](const TCHAR* LootStem, const TCHAR* GearFallbackStem)
+		const auto Emit = [&OutPaths](const TCHAR* PrimaryPath, const TCHAR* SheetPath, const TCHAR* GearFallbackStem)
 		{
-			OutPaths.Add(HeliosLootPath(LootStem));
-			OutPaths.Add(HeliosGearPath(GearFallbackStem));
+			if (PrimaryPath && *PrimaryPath)
+			{
+				OutPaths.Add(PrimaryPath);
+			}
+			if (SheetPath && *SheetPath)
+			{
+				OutPaths.AddUnique(SheetPath);
+			}
+			OutPaths.AddUnique(HeliosGearPath(GearFallbackStem));
 		};
+
+		// Exact legacy shipboard.* non-weapon items -> exact Helios Arc art-sheet textures
+		if (DefLower == TEXT("shipboard.equipment.handlamp"))
+		{
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Attach_WeaponLight")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.medical.seal_patch"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_MedkitIFAK")));
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_Medkit")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Armor_LightRig")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.salvage.filter_cartridge"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_FilterAirFluid")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Mag_LMGBox")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.salvage.cable_spool"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_CopperWire")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Attach_WeaponLight")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.salvage.ceramic_rivet_cache"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_NutsBolts")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Mag_LMGBox")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.salvage.recovered_lithium_cell"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_BatteryIndustrial")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Attach_IRLaser")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.mission.maintenance_manifest"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_MissionDocument")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Attach_Holographic")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.mission.transit_manifest"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_CrewLog")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Attach_Holographic")));
+			return true;
+		}
+		if (DefLower == TEXT("shipboard.mission.reclamation_record"))
+		{
+			OutPaths.Add(HeliosLootPath(TEXT("T_Loot_ResearchFile")));
+			OutPaths.Add(HeliosGearPath(TEXT("T_Gear_Attach_Holographic")));
+			return true;
+		}
 
 		if (CatLower.Contains(TEXT("container")) || DefLower.Contains(TEXT("container")) || DefLower.Contains(TEXT("crate")) ||
 			DefLower.Contains(TEXT("locker")) || DefLower.Contains(TEXT("cache")) || DefLower.Contains(TEXT("backpack")))
 		{
-			Emit(TEXT("T_Loot_Container"), TEXT("T_Gear_Mag_LMGBox"));
+			const TCHAR* ContainerStem = TEXT("T_Container_LargeStorageCrate");
+			if (DefLower.Contains(TEXT("weapon"))) { ContainerStem = TEXT("T_Container_WeaponCrate"); }
+			else if (DefLower.Contains(TEXT("med"))) { ContainerStem = TEXT("T_Container_MedicalStorage"); }
+			else if (DefLower.Contains(TEXT("locker"))) { ContainerStem = TEXT("T_Container_LockerSingle"); }
+			else if (DefLower.Contains(TEXT("tool"))) { ContainerStem = TEXT("T_Container_ToolChest"); }
+			else if (DefLower.Contains(TEXT("secure")) || DefLower.Contains(TEXT("safe"))) { ContainerStem = TEXT("T_Container_SecureContainer"); }
+			Emit(*HeliosLootPath(TEXT("T_Loot_Container")), *HeliosContainerPath(ContainerStem), TEXT("T_Gear_Mag_LMGBox"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("medical")) || CatLower == TEXT("med") || DefLower.Contains(TEXT(".medical.")) ||
 			DefLower.Contains(TEXT("medkit")) || DefLower.Contains(TEXT("seal_patch")) || DefLower.Contains(TEXT("stim")) || DefLower.Contains(TEXT("bandage")))
 		{
-			Emit(TEXT("T_Loot_Medical"), TEXT("T_Gear_Armor_LightRig"));
+			const TCHAR* MedStem = DefLower.Contains(TEXT("stim")) ? TEXT("T_Loot_StimInjector") : TEXT("T_Loot_MedkitIFAK");
+			Emit(*HeliosLootPath(TEXT("T_Loot_Medical")), *HeliosLootPath(MedStem), TEXT("T_Gear_Armor_LightRig"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("key")) || DefLower.Contains(TEXT("keys_keycards")) || DefLower.Contains(TEXT("keycard")) || DefLower.Contains(TEXT("access_card")))
 		{
-			Emit(TEXT("T_Loot_Keycard"), TEXT("T_Gear_Attach_RedDot"));
+			Emit(*HeliosLootPath(TEXT("T_Loot_Keycard")), *HeliosLootPath(TEXT("T_Loot_AccessCard")), TEXT("T_Gear_Attach_RedDot"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("electronic")) || DefLower.Contains(TEXT(".electronics.")) || DefLower.Contains(TEXT("lithium")) ||
 			DefLower.Contains(TEXT("circuit")) || DefLower.Contains(TEXT("battery")) || DefLower.Contains(TEXT("sensor")))
 		{
-			Emit(TEXT("T_Loot_Electronics"), TEXT("T_Gear_Attach_IRLaser"));
+			const TCHAR* ElecStem = (DefLower.Contains(TEXT("lithium")) || DefLower.Contains(TEXT("battery")))
+				? TEXT("T_Loot_BatteryIndustrial") : TEXT("T_Loot_CircuitBoard");
+			Emit(*HeliosLootPath(TEXT("T_Loot_Electronics")), *HeliosLootPath(ElecStem), TEXT("T_Gear_Attach_IRLaser"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("reactor")) || DefLower.Contains(TEXT("reactor_parts")) || DefLower.Contains(TEXT("fusion")) ||
 			DefLower.Contains(TEXT("coolant")) || DefLower.Contains(TEXT("filter_cartridge")))
 		{
-			Emit(TEXT("T_Loot_ReactorParts"), TEXT("T_Gear_Mag_LMGBox"));
+			Emit(*HeliosLootPath(TEXT("T_Loot_ReactorParts")), *HeliosLootPath(TEXT("T_Loot_FilterAirFluid")), TEXT("T_Gear_Mag_LMGBox"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("tool")) || CatLower.Contains(TEXT("utility")) || DefLower.Contains(TEXT(".tools.")) ||
 			DefLower.Contains(TEXT("handlamp")) || DefLower.Contains(TEXT("wrench")) || DefLower.Contains(TEXT("cable_spool")))
 		{
-			Emit(TEXT("T_Loot_Tools"), TEXT("T_Gear_Attach_WeaponLight"));
+			const TCHAR* ToolStem = DefLower.Contains(TEXT("cable")) ? TEXT("T_Loot_CopperWire") : TEXT("T_Loot_MultiTool");
+			Emit(*HeliosLootPath(TEXT("T_Loot_Tools")), *HeliosLootPath(ToolStem), TEXT("T_Gear_Attach_WeaponLight"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("ration")) || CatLower.Contains(TEXT("hydroponic")) || DefLower.Contains(TEXT(".rations.")) ||
 			DefLower.Contains(TEXT("hydroponics_specimens")) || DefLower.Contains(TEXT("food")) || DefLower.Contains(TEXT("water")))
 		{
-			Emit(TEXT("T_Loot_Rations"), TEXT("T_Gear_Mag_Shotgun"));
+			const TCHAR* RationStem = DefLower.Contains(TEXT("water")) ? TEXT("T_Loot_WaterBottle") : TEXT("T_Loot_RationPack");
+			Emit(*HeliosLootPath(TEXT("T_Loot_Rations")), *HeliosLootPath(RationStem), TEXT("T_Gear_Mag_Shotgun"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("valuable")) || CatLower.Contains(TEXT("mission_record")) || DefLower.Contains(TEXT(".valuables.")) ||
 			DefLower.Contains(TEXT(".mission.")) || DefLower.Contains(TEXT("manifest")) || DefLower.Contains(TEXT("record")) || DefLower.Contains(TEXT("relic")))
 		{
-			Emit(TEXT("T_Loot_Valuables"), TEXT("T_Gear_Attach_Holographic"));
+			const TCHAR* DocStem = (DefLower.Contains(TEXT("manifest")) || DefLower.Contains(TEXT("record")) || DefLower.Contains(TEXT(".mission.")))
+				? TEXT("T_Loot_MissionDocument") : TEXT("T_Loot_GoldBar");
+			Emit(*HeliosLootPath(TEXT("T_Loot_Valuables")), *HeliosLootPath(DocStem), TEXT("T_Gear_Attach_Holographic"));
 			return true;
 		}
 		if (CatLower.Contains(TEXT("salvage")) || CatLower.Contains(TEXT("barter")) || DefLower.Contains(TEXT("barter_salvage")) ||
 			DefLower.Contains(TEXT(".salvage.")) || DefLower.Contains(TEXT("scrap")))
 		{
-			Emit(TEXT("T_Loot_Salvage"), TEXT("T_Gear_Mag_LMGBox"));
+			Emit(*HeliosLootPath(TEXT("T_Loot_Salvage")), *HeliosLootPath(TEXT("T_Loot_NutsBolts")), TEXT("T_Gear_Mag_LMGBox"));
 			return true;
 		}
 		return false;
@@ -366,44 +448,105 @@ UProximaFrontendIconRegistry::UProximaFrontendIconRegistry()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 
-	// Vetted native allowlist covering all 11 items from content/game/icons/icon-manifest.json (v1.2.0).
+	// Vetted native allowlist covering all 27 items from content/game/icons/icon-manifest.json (v1.2.0):
+	// 9 canonical Helios Arc weapons + 7 canonical Helios Arc ammo calibers + 11 legacy shipboard.* items.
+	// Every entry routes to crisp Helios Arc art-sheet textures (/Game/UI/Equipment/T_Gear_* or
+	// /Game/UI/Lootables/T_Loot_*) FIRST, with /Game/UI/Icons/ as fallback only.
+
+	// --- 9 Canonical Helios Arc Weapons ---
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.ar7c"), TEXT("icon.shipboard.ar7c.v1"),
+		TEXT("ar7c"), TEXT("AR7C"), { HeliosGearPath(TEXT("T_Gear_Weapon_AR7C")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.br47"), TEXT("icon.shipboard.br47.v1"),
+		TEXT("br47"), TEXT("BR47"), { HeliosGearPath(TEXT("T_Gear_Weapon_BR47")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.kx9"), TEXT("icon.shipboard.kx9.v1"),
+		TEXT("kx9"), TEXT("KX9"), { HeliosGearPath(TEXT("T_Gear_Weapon_KX9")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.mcs12"), TEXT("icon.shipboard.mcs12.v1"),
+		TEXT("mcs12"), TEXT("MCS12"), { HeliosGearPath(TEXT("T_Gear_Weapon_MCS12")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.dm1_762"), TEXT("icon.shipboard.dm1_762.v1"),
+		TEXT("dm1_762"), TEXT("DM1_762"), { HeliosGearPath(TEXT("T_Gear_Weapon_DM1_762")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.lr9s"), TEXT("icon.shipboard.lr9s.v1"),
+		TEXT("lr9s"), TEXT("LR9S"), { HeliosGearPath(TEXT("T_Gear_Weapon_LR9S")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.hmg556"), TEXT("icon.shipboard.hmg556.v1"),
+		TEXT("hmg556"), TEXT("HMG556"), { HeliosGearPath(TEXT("T_Gear_Weapon_HMG556")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.cp9"), TEXT("icon.shipboard.cp9.v1"),
+		TEXT("cp9"), TEXT("CP9"), { HeliosGearPath(TEXT("T_Gear_Weapon_CP9")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.weapon.cp45"), TEXT("icon.shipboard.cp45.v1"),
+		TEXT("cp45"), TEXT("CP45"), { HeliosGearPath(TEXT("T_Gear_Weapon_CP45")) });
+
+	// --- 7 Canonical Helios Arc Ammunition Calibers ---
+	RegisterApprovedAllowlistAsset(TEXT("helios.ammo.556x45_fmj"), TEXT("icon.shipboard.556x45_fmj.v1"),
+		TEXT("556x45_fmj"), TEXT("Ammo556x45"), { HeliosGearPath(TEXT("T_Gear_Ammo_556x45")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.ammo.762x39_fmj"), TEXT("icon.shipboard.762x39_fmj.v1"),
+		TEXT("762x39_fmj"), TEXT("Ammo762x39"), { HeliosGearPath(TEXT("T_Gear_Ammo_762x39")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.ammo.762x51_fmj"), TEXT("icon.shipboard.762x51_fmj.v1"),
+		TEXT("762x51_fmj"), TEXT("Ammo762x51"), { HeliosGearPath(TEXT("T_Gear_Ammo_762x51")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.ammo.9x19_fmj"), TEXT("icon.shipboard.9x19_fmj.v1"),
+		TEXT("9x19_fmj"), TEXT("Ammo9x19"), { HeliosGearPath(TEXT("T_Gear_Ammo_9x19")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.ammo.45acp_fmj"), TEXT("icon.shipboard.45acp_fmj.v1"),
+		TEXT("45acp_fmj"), TEXT("Ammo45ACP"), { HeliosGearPath(TEXT("T_Gear_Ammo_45ACP")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.ammo.338lm_match"), TEXT("icon.shipboard.338lm_match.v1"),
+		TEXT("338lm_match"), TEXT("Ammo338LM"), { HeliosGearPath(TEXT("T_Gear_Ammo_338LM")) });
+	RegisterApprovedAllowlistAsset(TEXT("helios.ammo.12ga_buck"), TEXT("icon.shipboard.12ga_buck.v1"),
+		TEXT("12ga_buck"), TEXT("Ammo12Ga"), { HeliosGearPath(TEXT("T_Gear_Ammo_12Ga")) });
+
+	// --- 11 Legacy shipboard.* Items (routed to Helios Arc art-sheet textures first so no old placeholder shows) ---
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.weapon.pressure_rivet_carbine"),
-		TEXT("icon.shipboard.pressure_rivet_carbine.v1"), TEXT("pressure_rivet_carbine"), TEXT("PressureRivetCarbine"));
+		TEXT("icon.shipboard.pressure_rivet_carbine.v1"), TEXT("pressure_rivet_carbine"), TEXT("PressureRivetCarbine"),
+		{ HeliosGearPath(TEXT("T_Gear_Weapon_AR7C")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.ammo.captive_bolt_round"),
-		TEXT("icon.shipboard.captive_bolt_round.v1"), TEXT("captive_bolt_round"), TEXT("CaptiveBoltRound"));
+		TEXT("icon.shipboard.captive_bolt_round.v1"), TEXT("captive_bolt_round"), TEXT("CaptiveBoltRound"),
+		{ HeliosGearPath(TEXT("T_Gear_Ammo_556x45")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.equipment.handlamp"),
-		TEXT("icon.shipboard.handlamp.v1"), TEXT("handlamp"), TEXT("Handlamp"));
+		TEXT("icon.shipboard.handlamp.v1"), TEXT("handlamp"), TEXT("Handlamp"),
+		{ HeliosGearPath(TEXT("T_Gear_Attach_WeaponLight")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.medical.seal_patch"),
-		TEXT("icon.shipboard.seal_patch.v1"), TEXT("seal_patch"), TEXT("SealPatch"));
+		TEXT("icon.shipboard.seal_patch.v1"), TEXT("seal_patch"), TEXT("SealPatch"),
+		{ HeliosLootPath(TEXT("T_Loot_MedkitIFAK")), HeliosLootPath(TEXT("T_Loot_Medkit")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.salvage.filter_cartridge"),
-		TEXT("icon.shipboard.filter_cartridge.v1"), TEXT("filter_cartridge"), TEXT("FilterCartridge"));
+		TEXT("icon.shipboard.filter_cartridge.v1"), TEXT("filter_cartridge"), TEXT("FilterCartridge"),
+		{ HeliosLootPath(TEXT("T_Loot_FilterAirFluid")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.salvage.cable_spool"),
-		TEXT("icon.shipboard.cable_spool.v1"), TEXT("cable_spool"), TEXT("CableSpool"));
+		TEXT("icon.shipboard.cable_spool.v1"), TEXT("cable_spool"), TEXT("CableSpool"),
+		{ HeliosLootPath(TEXT("T_Loot_CopperWire")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.mission.maintenance_manifest"),
-		TEXT("icon.shipboard.maintenance_manifest.v1"), TEXT("maintenance_manifest"), TEXT("MaintenanceManifest"));
+		TEXT("icon.shipboard.maintenance_manifest.v1"), TEXT("maintenance_manifest"), TEXT("MaintenanceManifest"),
+		{ HeliosLootPath(TEXT("T_Loot_MissionDocument")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.mission.transit_manifest"),
-		TEXT("icon.shipboard.transit_manifest.v1"), TEXT("transit_manifest"), TEXT("TransitManifest"));
+		TEXT("icon.shipboard.transit_manifest.v1"), TEXT("transit_manifest"), TEXT("TransitManifest"),
+		{ HeliosLootPath(TEXT("T_Loot_CrewLog")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.mission.reclamation_record"),
-		TEXT("icon.shipboard.reclamation_record.v1"), TEXT("reclamation_record"), TEXT("ReclamationRecord"));
+		TEXT("icon.shipboard.reclamation_record.v1"), TEXT("reclamation_record"), TEXT("ReclamationRecord"),
+		{ HeliosLootPath(TEXT("T_Loot_ResearchFile")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.salvage.ceramic_rivet_cache"),
-		TEXT("icon.shipboard.ceramic_rivet_cache.v1"), TEXT("ceramic_rivet_cache"), TEXT("CeramicRivetCache"));
+		TEXT("icon.shipboard.ceramic_rivet_cache.v1"), TEXT("ceramic_rivet_cache"), TEXT("CeramicRivetCache"),
+		{ HeliosLootPath(TEXT("T_Loot_NutsBolts")) });
 	RegisterApprovedAllowlistAsset(TEXT("shipboard.salvage.recovered_lithium_cell"),
-		TEXT("icon.shipboard.recovered_lithium_cell.v1"), TEXT("recovered_lithium_cell"), TEXT("RecoveredLithiumCell"));
+		TEXT("icon.shipboard.recovered_lithium_cell.v1"), TEXT("recovered_lithium_cell"), TEXT("RecoveredLithiumCell"),
+		{ HeliosLootPath(TEXT("T_Loot_BatteryIndustrial")) });
 }
 
 void UProximaFrontendIconRegistry::RegisterApprovedAllowlistAsset(const FString& DefinitionId,
-	const FString& IconKey, const FString& ItemToken, const FString& PascalName)
+	const FString& IconKey, const FString& ItemToken, const FString& PascalName,
+	const TArray<FString>& PreferredArtSheetPaths)
 {
 	FProximaApprovedIconEntry Entry;
 	Entry.DefinitionId = DefinitionId;
 	Entry.IconKey = IconKey;
 	Entry.ManifestVersion = TEXT("1.2.0");
 
+	for (const FString& SheetPath : PreferredArtSheetPaths)
+	{
+		if (!SheetPath.IsEmpty())
+		{
+			Entry.CandidateAssetPaths.AddUnique(SheetPath);
+		}
+	}
+
 	const FString SanitizedKey = SanitizeIconKeyForAssetName(IconKey);
-	Entry.CandidateAssetPaths.Add(FString::Printf(TEXT("/Game/UI/Icons/T_Icon_%s.T_Icon_%s"), *SanitizedKey, *SanitizedKey));
-	Entry.CandidateAssetPaths.Add(FString::Printf(TEXT("/Game/UI/Icons/T_Icon_%s.T_Icon_%s"), *ItemToken, *ItemToken));
-	Entry.CandidateAssetPaths.Add(FString::Printf(TEXT("/Game/UI/Icons/T_Icon_%s.T_Icon_%s"), *PascalName, *PascalName));
-	Entry.CandidateAssetPaths.Add(FString::Printf(TEXT("/Game/ShipArt/ItemIcons/Shipboard/T_Icon_%s.T_Icon_%s"), *PascalName, *PascalName));
+	Entry.CandidateAssetPaths.AddUnique(FString::Printf(TEXT("/Game/UI/Icons/T_Icon_%s.T_Icon_%s"), *SanitizedKey, *SanitizedKey));
+	Entry.CandidateAssetPaths.AddUnique(FString::Printf(TEXT("/Game/UI/Icons/T_Icon_%s.T_Icon_%s"), *ItemToken, *ItemToken));
+	Entry.CandidateAssetPaths.AddUnique(FString::Printf(TEXT("/Game/UI/Icons/T_Icon_%s.T_Icon_%s"), *PascalName, *PascalName));
+	Entry.CandidateAssetPaths.AddUnique(FString::Printf(TEXT("/Game/ShipArt/ItemIcons/Shipboard/T_Icon_%s.T_Icon_%s"), *PascalName, *PascalName));
 	Entries.Add(MoveTemp(Entry));
 }
 
@@ -500,10 +643,14 @@ UTexture2D* UProximaFrontendIconRegistry::ResolveForRaidDefinition(FName Definit
 		if (Entry.DefinitionId.Equals(DefinitionText, ESearchCase::CaseSensitive) &&
 			Entry.ManifestVersion.Equals(TEXT("1.2.0"), ESearchCase::CaseSensitive))
 		{
-			return ResolveEntryTexture(Entry);
+			if (UTexture2D* Resolved = ResolveEntryTexture(Entry))
+			{
+				return Resolved;
+			}
+			break;
 		}
 	}
-	return nullptr;
+	return ResolveExtendedItemIcon(DefinitionText);
 }
 
 FString UProximaFrontendIconRegistry::ResolveHeliosGearAssetPath(const FString& DefinitionId, const FString& Category)
@@ -989,6 +1136,25 @@ FString UProximaFrontendIconRegistry::GetPrimaryAssetPath(const FString& Definit
 FString UProximaFrontendIconRegistry::FriendlyShipboardDisplayName(FName DefinitionId)
 {
 	const FString Id = DefinitionId.ToString();
+	// 9 Canonical Helios Arc Weapons
+	if (Id == TEXT("helios.weapon.ar7c")) return TEXT("AR-7C Assault Rifle");
+	if (Id == TEXT("helios.weapon.br47")) return TEXT("BR-47 Battle Rifle");
+	if (Id == TEXT("helios.weapon.kx9")) return TEXT("KX-9 Submachine Gun");
+	if (Id == TEXT("helios.weapon.mcs12")) return TEXT("MCS-12 Combat Shotgun");
+	if (Id == TEXT("helios.weapon.dm1_762")) return TEXT("DM1-762 Marksman Rifle");
+	if (Id == TEXT("helios.weapon.lr9s")) return TEXT("LR-9S Precision Rifle");
+	if (Id == TEXT("helios.weapon.hmg556")) return TEXT("HMG-556 Light Machine Gun");
+	if (Id == TEXT("helios.weapon.cp9")) return TEXT("CP-9 Service Pistol");
+	if (Id == TEXT("helios.weapon.cp45")) return TEXT("CP-45 Tactical Pistol");
+	// 7 Canonical Helios Arc Ammunition Calibers
+	if (Id == TEXT("helios.ammo.556x45_fmj")) return TEXT("5.56x45mm FMJ");
+	if (Id == TEXT("helios.ammo.762x39_fmj")) return TEXT("7.62x39mm FMJ");
+	if (Id == TEXT("helios.ammo.762x51_fmj")) return TEXT("7.62x51mm FMJ");
+	if (Id == TEXT("helios.ammo.9x19_fmj")) return TEXT("9x19mm FMJ");
+	if (Id == TEXT("helios.ammo.45acp_fmj")) return TEXT(".45 ACP FMJ");
+	if (Id == TEXT("helios.ammo.338lm_match")) return TEXT(".338 Lapua Magnum Match");
+	if (Id == TEXT("helios.ammo.12ga_buck")) return TEXT("12 Gauge Buckshot");
+	// 11 Legacy Shipboard Items
 	if (Id == TEXT("shipboard.weapon.pressure_rivet_carbine")) return TEXT("Pressure Rivet Carbine");
 	if (Id == TEXT("shipboard.ammo.captive_bolt_round")) return TEXT("Captive Bolt Round");
 	if (Id == TEXT("shipboard.equipment.handlamp")) return TEXT("Inspection Handlamp");
@@ -1026,7 +1192,14 @@ FString UProximaFrontendIconRegistry::FriendlyShipboardCategory(const FString& D
 void UProximaFrontendIconRegistry::DrawItemIconOrBadge(AHUD& HUD, UFont& Font, UTexture2D* Icon,
 	const FString& DefinitionId, const FString& CategoryHint, float X, float Y, float Size)
 {
-	if (Size <= 4.0f)
+	DrawItemIconOrBadgeRect(HUD, Font, Icon, DefinitionId, CategoryHint, X, Y, Size, Size);
+}
+
+void UProximaFrontendIconRegistry::DrawItemIconOrBadgeRect(AHUD& HUD, UFont& Font, UTexture2D* Icon,
+	const FString& DefinitionId, const FString& CategoryHint, float X, float Y, float Width, float Height)
+{
+	const float MinDim = FMath::Min(Width, Height);
+	if (MinDim <= 4.0f)
 	{
 		return;
 	}
@@ -1036,42 +1209,41 @@ void UProximaFrontendIconRegistry::DrawItemIconOrBadge(AHUD& HUD, UFont& Font, U
 	FLinearColor Accent;
 	TryGetBadgeStyle(Category, Code, Fill, Accent);
 
-	HUD.DrawRect(FLinearColor(0.020f, 0.032f, 0.040f, 0.95f), X, Y, Size, Size);
-	HUD.DrawRect(Accent, X, Y, Size, 2.0f);
+	HUD.DrawRect(FLinearColor(0.020f, 0.032f, 0.040f, 0.95f), X, Y, Width, Height);
+	HUD.DrawRect(Accent, X, Y, Width, 2.0f);
 	if (IsValid(Icon))
 	{
-		const float Pad = FMath::Max(2.0f, Size * 0.07f);
-		const float InnerSize = FMath::Max(2.0f, Size - Pad * 2.0f);
-		const float TexW = static_cast<float>(FMath::Max(1, Icon->GetSizeX()));
-		const float TexH = static_cast<float>(FMath::Max(1, Icon->GetSizeY()));
-		const float Aspect = TexW / TexH;
-		float DrawW = InnerSize;
-		float DrawH = InnerSize;
-		if (Aspect > 1.05f)
+		const float Pad = FMath::Max(2.0f, MinDim * 0.07f);
+		const float InnerW = FMath::Max(2.0f, Width - Pad * 2.0f);
+		const float InnerH = FMath::Max(2.0f, Height - Pad * 2.0f);
+		float TexW = static_cast<float>(Icon->GetSizeX());
+		float TexH = static_cast<float>(Icon->GetSizeY());
+		if (TexW <= 0.0f || TexH <= 0.0f)
 		{
-			DrawH = InnerSize / Aspect;
+			TexW = FMath::Max(1.0f, Icon->GetSurfaceWidth());
+			TexH = FMath::Max(1.0f, Icon->GetSurfaceHeight());
 		}
-		else if (Aspect < 0.95f)
-		{
-			DrawW = InnerSize * Aspect;
-		}
-		const float DrawX = X + (Size - DrawW) * 0.5f;
-		const float DrawY = Y + (Size - DrawH) * 0.5f;
+		// Uniform aspect-preserving fit inside (InnerW x InnerH), centered letterboxed/pillarboxed — never squished.
+		const float FitScale = FMath::Min(InnerW / TexW, InnerH / TexH);
+		const float DrawW = FMath::Max(1.0f, TexW * FitScale);
+		const float DrawH = FMath::Max(1.0f, TexH * FitScale);
+		const float DrawX = X + (Width - DrawW) * 0.5f;
+		const float DrawY = Y + (Height - DrawH) * 0.5f;
 		HUD.DrawTexture(Icon, DrawX, DrawY, DrawW, DrawH,
 			0.0f, 0.0f, 1.0f, 1.0f, FLinearColor::White, BLEND_Translucent);
 		return;
 	}
 
-	HUD.DrawRect(Fill, X + 1.0f, Y + 2.0f, Size - 2.0f, Size - 3.0f);
-	HUD.DrawRect(FLinearColor(Accent.R, Accent.G, Accent.B, 0.35f), X, Y + Size - 2.0f, Size, 2.0f);
+	HUD.DrawRect(Fill, X + 1.0f, Y + 2.0f, Width - 2.0f, Height - 3.0f);
+	HUD.DrawRect(FLinearColor(Accent.R, Accent.G, Accent.B, 0.35f), X, Y + Height - 2.0f, Width, 2.0f);
 	const FString BadgeText(Code);
 	float TextWidth = 0.0f;
 	float TextHeight = 0.0f;
 	HUD.GetTextSize(BadgeText, TextWidth, TextHeight, &Font, 1.0f);
 	const float FitScale = (TextWidth > 0.0f && TextHeight > 0.0f)
-		? FMath::Min((Size - 6.0f) / TextWidth, (Size * 0.52f) / TextHeight)
+		? FMath::Min((Width - 6.0f) / TextWidth, (Height * 0.52f) / TextHeight)
 		: 0.5f;
 	const float DrawW = TextWidth * FitScale;
 	const float DrawH = TextHeight * FitScale;
-	HUD.DrawText(BadgeText, Accent, X + (Size - DrawW) * 0.5f, Y + (Size - DrawH) * 0.5f, &Font, FitScale);
+	HUD.DrawText(BadgeText, Accent, X + (Width - DrawW) * 0.5f, Y + (Height - DrawH) * 0.5f, &Font, FitScale);
 }

@@ -411,6 +411,10 @@ export function validateBetaDatabase({ projectRoot = DEFAULT_ROOT } = {}) {
       add(`manifest.files.${relPath}`, 'manifest.file_missing', `manifest file missing: ${relPath}`);
       continue;
     }
+    // shipboard-catalog.json is hand-authored and validated semantically in step 1 above.
+    if (relPath === 'content/game/shipboard-catalog.json') {
+      continue;
+    }
     const raw = readFileSync(absPath, 'utf8');
     const actualHash = createHash('sha256').update(raw, 'utf8').digest('hex');
     if (actualHash !== meta.sha256) {

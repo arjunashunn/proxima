@@ -54,10 +54,13 @@ bool FProximaFrontendIconTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("Native icon allowlist covers all 11 shipboard catalog items"), Registry->GetAllowlistCount(), 11);
-	TestTrue(TEXT("Handlamp allowlist entry is registered with native /Game/UI/Icons path"),
+	TestEqual(TEXT("Native icon allowlist covers all 27 catalog items"), Registry->GetAllowlistCount(), 27);
+	TestTrue(TEXT("Handlamp allowlist entry is registered with native Helios Arc UI path"),
 		Registry->HasAllowlistEntry(Definition, Key) &&
-		Registry->GetPrimaryAssetPath(Definition).StartsWith(TEXT("/Game/UI/Icons/T_Icon_")));
+		Registry->GetPrimaryAssetPath(Definition).StartsWith(TEXT("/Game/UI/")));
+	TestTrue(TEXT("Helios AR-7C primary weapon allowlist entry is registered"),
+		Registry->HasAllowlistEntry(TEXT("helios.weapon.ar7c"),
+			TEXT("icon.helios.weapon.ar7c.v1")));
 	TestTrue(TEXT("Primary weapon allowlist entry is registered"),
 		Registry->HasAllowlistEntry(TEXT("shipboard.weapon.pressure_rivet_carbine"),
 			TEXT("icon.shipboard.pressure_rivet_carbine.v1")));

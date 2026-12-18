@@ -125,7 +125,10 @@ bool AProximaFrontendCharacterPreview::SetAppearance(USkeletalMesh* Mesh,
 
 	UpdateStudioTransform();
 	Capture->bCaptureEveryFrame = AnimationClass != nullptr;
-	Capture->CaptureScene();
+	if (!Capture->bCaptureEveryFrame)
+	{
+		Capture->CaptureScene();
+	}
 	return true;
 }
 

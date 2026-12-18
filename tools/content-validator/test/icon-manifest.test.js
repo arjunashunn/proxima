@@ -15,9 +15,11 @@ const validate = (manifest = load(manifestPath), catalog = load(catalogPath)) =>
 
 test('source icon manifest maps real catalog items to valid transparent RGBA PNGs', () => {
   const manifest = load(manifestPath);
+  const catalog = load(catalogPath);
   const result = validate();
   assert.deepEqual(result.errors, []);
-  assert.equal(manifest.assets.length, 11);
+  assert.equal(manifest.assets.length, catalog.items.length);
+  assert.equal(manifest.assets.length, 27);
   assert.equal(manifest.contract.width_px, 256);
   assert.equal(manifest.contract.height_px, 256);
   assert.equal(manifest.artifact_status, 'source_only_not_imported');

@@ -31,12 +31,12 @@
         "type": "object",
         "required": ["definition_id", "icon_key", "source_path", "sha256", "source_image_id", "proposed_unreal_package", "import_status"],
         "properties": {
-          "definition_id": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"},
-          "icon_key": {"type": "string", "pattern": "^icon\\.shipboard\\.[a-z][a-z0-9_]*\\.v1$"},
+          "definition_id": {"type": "string", "pattern": "^(?:shipboard|helios)\\.[a-z][a-z0-9_]*(\\.[a-z0-9][a-z0-9_]*)+$"},
+          "icon_key": {"type": "string", "pattern": "^icon\\.shipboard\\.[a-z0-9][a-z0-9_]*\\.v1$"},
           "source_path": {"type": "string", "pattern": "^content/game/icons/shipboard/[A-Za-z0-9_.-]+\\.png$"},
           "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "source_image_id": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
-          "proposed_unreal_package": {"type": "string", "pattern": "^/Game/ShipArt/ItemIcons/Shipboard/T_Icon_[A-Za-z0-9]+$"},
+          "proposed_unreal_package": {"type": "string", "pattern": "^/Game/(?:ShipArt/ItemIcons/Shipboard/T_Icon_|UI/Equipment/T_Gear_|UI/Lootables/T_Loot_)[A-Za-z0-9_]+$"},
           "import_status": {"const": "not_imported"}
         },
         "additionalProperties": false
@@ -44,7 +44,7 @@
     },
     "iconless_definition_ids": {
       "type": "array",
-      "items": {"type": "string", "pattern": "^shipboard\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"}
+      "items": {"type": "string", "pattern": "^(?:shipboard|helios)\\.[a-z][a-z0-9_]*(\\.[a-z0-9][a-z0-9_]*)+$"}
     }
   },
   "additionalProperties": false

@@ -127,9 +127,13 @@ bool FProximaRaidRuntimeCatalog::Parse(const FString& Json, FProximaRaidRuntimeC
 			Parsed.ItemLimits.Contains(FName(*Id))) return false;
 		Parsed.ItemLimits.Add(FName(*Id), static_cast<int32>(MaxStack));
 		Parsed.CanonicalItemIds.Add(FName(*Id), Id);
-		if (Item->HasTypedField<EJson::Null>(TEXT("weapon"))) continue;
+		if (!Item->HasField(TEXT("weapon")) || Item->HasTypedField<EJson::Null>(TEXT("weapon"))) continue;
 		const TSharedPtr<FJsonObject>* WeaponObject = nullptr;
-		if (!Item->TryGetObjectField(TEXT("weapon"), WeaponObject) || !WeaponObject || !WeaponObject->IsValid()) return false;
+		if (!Item->TryGetObjectField(TEXT("weapon"), WeaponObject) || !WeaponObject || !WeaponObject->IsValid())
+		{
+			OutFailure = FString::Printf(TEXT("Catalog item '%s' has a malformed weapon object."), *Id);
+			return false;
+		}
 		const TSharedPtr<FJsonObject>& Weapon = *WeaponObject;
 		FProximaCatalogWeapon Configuration;
 		Configuration.DefinitionId = FName(*Id);
@@ -147,7 +151,11 @@ bool FProximaRaidRuntimeCatalog::Parse(const FString& Json, FProximaRaidRuntimeC
 			!Text(Weapon, TEXT("channel"), Channel) || Channel != TEXT("ECC_Visibility") ||
 			!Text(Weapon, TEXT("rewind_policy"), Rewind) || Rewind != TEXT("none") ||
 			!Weapon->TryGetBoolField(TEXT("approved_trace_policy"), bTrace) || !bTrace ||
-			!Weapon->TryGetBoolField(TEXT("no_mitigation"), bNoMitigation) || !bNoMitigation) return false;
+			!Weapon->TryGetBoolField(TEXT("no_mitigation"), bNoMitigation) || !bNoMitigation)
+		{
+			OutFailure = FString::Printf(TEXT("Catalog weapon '%s' failed parameter validation."), *Id);
+			return false;
+		}
 		Configuration.AmmoDefinitionId = FName(*AmmoId);
 		Configuration.Capacity = static_cast<int32>(Capacity);
 		Configuration.InitialAmmo = static_cast<int32>(Initial);
@@ -158,10 +166,19 @@ bool FProximaRaidRuntimeCatalog::Parse(const FString& Json, FProximaRaidRuntimeC
 		Configuration.Damage = Damage;
 		Parsed.Weapons.Add(Configuration.DefinitionId, Configuration);
 	}
-	if (Parsed.Weapons.IsEmpty()) return false;
+	if (Parsed.Weapons.IsEmpty())
+	{
+		OutFailure = TEXT("Canonical shipboard catalog defines no approved weapons.");
+		return false;
+	}
 	for (const auto& Weapon : Parsed.Weapons)
 	{
-		if (!Parsed.ItemLimits.Contains(Weapon.Value.AmmoDefinitionId)) return false;
+		if (!Parsed.ItemLimits.Contains(Weapon.Value.AmmoDefinitionId))
+		{
+			OutFailure = FString::Printf(TEXT("Catalog weapon '%s' references unknown ammo definition '%s'."),
+				*Weapon.Key.ToString(), *Weapon.Value.AmmoDefinitionId.ToString());
+			return false;
+		}
 	}
 	FString SelectedSlot;
 	const TArray<TSharedPtr<FJsonValue>>* SlotsArray = nullptr;

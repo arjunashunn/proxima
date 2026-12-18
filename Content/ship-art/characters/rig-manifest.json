@@ -1,0 +1,840 @@
+{
+  "schema_version": 1,
+  "manifest_id": "helios_arc.character_rig_manifest",
+  "manifest_version": "1.0.0",
+  "engine_target": "UE 5.8",
+  "reference_sheets": [
+    "docs/art/helios_arc_npc_asset_sheet.png",
+    "docs/art/helios_arc_player_equipment_asset_sheet.png"
+  ],
+  "coordinate_system": {
+    "units": "centimetres",
+    "forward_axis": "+X",
+    "right_axis": "+Y",
+    "up_axis": "+Z",
+    "floor_plane_z_cm": 0.0,
+    "standing_capsule_radius_cm": 34.0,
+    "standing_capsule_half_height_cm": 88.0,
+    "weapon_mesh_contract": {
+      "grip_origin_cm": [0.0, 0.0, 0.0],
+      "barrel_forward_axis": "+X",
+      "optic_up_axis": "+Z",
+      "ejection_right_axis": "+Y"
+    }
+  },
+  "canonical_rig": {
+    "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin",
+    "physics_asset": "/Game/Characters/Mannequins/Rigs/PA_Mannequin",
+    "material_parent": "/Game/Characters/Mannequins/Materials/M_Mannequin",
+    "control_rigs": {
+      "body": "/Game/Characters/Mannequins/Rigs/CR_Mannequin_Body",
+      "foot_ik": "/Game/Characters/Mannequins/Rigs/CR_Mannequin_FootIK",
+      "procedural": "/Game/Characters/Mannequins/Rigs/CR_Mannequin_Procedural"
+    },
+    "skeletal_meshes": {
+      "manny": {
+        "package": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "silhouette": "masculine_tactical",
+        "default_materials": [
+          "/Game/Characters/Mannequins/Materials/Manny/MI_Manny_01_New",
+          "/Game/Characters/Mannequins/Materials/Manny/MI_Manny_02_New"
+        ],
+        "lod_policy": {
+          "min_lod_count": 1,
+          "target_lod_count": 4,
+          "screen_sizes": [1.0, 0.5, 0.25, 0.1]
+        }
+      },
+      "quinn": {
+        "package": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple",
+        "silhouette": "feminine_agile",
+        "default_materials": [
+          "/Game/Characters/Mannequins/Materials/Quinn/MI_Quinn_01",
+          "/Game/Characters/Mannequins/Materials/Quinn/MI_Quinn_02"
+        ],
+        "lod_policy": {
+          "min_lod_count": 1,
+          "target_lod_count": 4,
+          "screen_sizes": [1.0, 0.5, 0.25, 0.1]
+        }
+      }
+    },
+    "bone_hierarchy_contract": {
+      "root": null,
+      "pelvis": "root",
+      "spine_01": "pelvis",
+      "spine_02": "spine_01",
+      "spine_03": "spine_02",
+      "spine_04": "spine_03",
+      "spine_05": "spine_04",
+      "neck_01": "spine_05",
+      "neck_02": "neck_01",
+      "head": "neck_02",
+      "clavicle_l": "spine_05",
+      "upperarm_l": "clavicle_l",
+      "lowerarm_l": "upperarm_l",
+      "hand_l": "lowerarm_l",
+      "clavicle_r": "spine_05",
+      "upperarm_r": "clavicle_r",
+      "lowerarm_r": "upperarm_r",
+      "hand_r": "lowerarm_r",
+      "thigh_l": "pelvis",
+      "calf_l": "thigh_l",
+      "foot_l": "calf_l",
+      "ball_l": "foot_l",
+      "thigh_r": "pelvis",
+      "calf_r": "thigh_r",
+      "foot_r": "calf_r",
+      "ball_r": "foot_r",
+      "ik_foot_root": "root",
+      "ik_hand_root": "root",
+      "ik_hand_gun": "ik_hand_root",
+      "ik_hand_l": "ik_hand_gun",
+      "ik_hand_r": "ik_hand_gun",
+      "weapon_r": "hand_r",
+      "weapon_l": "hand_l"
+    }
+  },
+  "sockets": [
+    {
+      "name": "hand_r_weapon",
+      "bone_name": "hand_r",
+      "category": "primary_weapon",
+      "relative_location": [-10.5, 3.8, -2.4],
+      "relative_rotation": [0.0, 180.0, -90.0],
+      "relative_scale": [1.0, 1.0, 1.0],
+      "force_always_animated": true,
+      "preview_mesh": "/Game/ShipArt/Weapons/SM_Weapon_AR7C",
+      "compatible_assets": [
+        "/Game/ShipArt/Weapons/SM_Weapon_AR7C",
+        "/Game/ShipArt/Weapons/SM_Weapon_KX9",
+        "/Game/ShipArt/Weapons/SM_Weapon_BR47",
+        "/Game/ShipArt/Weapons/SM_Weapon_DM1_762",
+        "/Game/ShipArt/Weapons/SM_Weapon_MCS12",
+        "/Game/ShipArt/Weapons/SM_Weapon_LR9S",
+        "/Game/ShipArt/Weapons/SM_Weapon_HMG556",
+        "/Game/ShipArt/Weapons/SM_PressureRivetCarbine"
+      ],
+      "notes": "Aligns +X weapon barrel axis along UE5 Mannequin hand_r aiming forward axis with pistol grip seated in palm and +Z top rail upright."
+    },
+    {
+      "name": "hand_r_pistol",
+      "bone_name": "hand_r",
+      "category": "sidearm_weapon",
+      "relative_location": [-9.2, 3.2, -1.8],
+      "relative_rotation": [0.0, 180.0, -90.0],
+      "relative_scale": [1.0, 1.0, 1.0],
+      "force_always_animated": true,
+      "preview_mesh": "/Game/ShipArt/Weapons/SM_Weapon_CP9",
+      "compatible_assets": [
+        "/Game/ShipArt/Weapons/SM_Weapon_CP9",
+        "/Game/ShipArt/Weapons/SM_Weapon_CP45"
+      ],
+      "notes": "Compact sidearm grip socket on hand_r calibrated for CP-9 and CP-45 grip depth and slide axis."
+    },
+    {
+      "name": "spine_03_holster",
+      "bone_name": "spine_03",
+      "category": "slung_weapon",
+      "relative_location": [-14.5, -16.5, 6.0],
+      "relative_rotation": [12.0, -165.0, -48.0],
+      "relative_scale": [1.0, 1.0, 1.0],
+      "force_always_animated": true,
+      "preview_mesh": "/Game/ShipArt/Weapons/SM_Weapon_AR7C",
+      "compatible_assets": [
+        "/Game/ShipArt/Weapons/SM_Weapon_AR7C",
+        "/Game/ShipArt/Weapons/SM_Weapon_KX9",
+        "/Game/ShipArt/Weapons/SM_Weapon_BR47",
+        "/Game/ShipArt/Weapons/SM_Weapon_DM1_762",
+        "/Game/ShipArt/Weapons/SM_Weapon_MCS12",
+        "/Game/ShipArt/Weapons/SM_Weapon_LR9S",
+        "/Game/ShipArt/Weapons/SM_Weapon_HMG556"
+      ],
+      "notes": "Diagonal back sling mount for stowed primary weapon with stock clear of right clavicle and muzzle angled down-left."
+    },
+    {
+      "name": "head_helmet",
+      "bone_name": "head",
+      "category": "headgear",
+      "relative_location": [10.5, 0.0, 0.0],
+      "relative_rotation": [0.0, 0.0, 0.0],
+      "relative_scale": [1.0, 1.0, 1.0],
+      "force_always_animated": true,
+      "preview_mesh": null,
+      "compatible_assets": [
+        "helios.helmet.base",
+        "helios.helmet.tactical",
+        "helios.helmet.heavy"
+      ],
+      "notes": "Crown attachment point on head bone for Base Bump, Tactical Ballistic, and Heavy Enhanced helmets."
+    },
+    {
+      "name": "spine_03_armor",
+      "bone_name": "spine_03",
+      "category": "body_armor",
+      "relative_location": [2.0, 0.0, 0.0],
+      "relative_rotation": [0.0, 0.0, 0.0],
+      "relative_scale": [1.0, 1.0, 1.0],
+      "force_always_animated": true,
+      "preview_mesh": null,
+      "compatible_assets": [
+        "helios.armor.light_rig",
+        "helios.armor.medium_carrier",
+        "helios.armor.heavy_carrier"
+      ],
+      "notes": "Upper thorax center attachment on spine_03 for Light Chestrig, Medium Plate Carrier, and Heavy Reinforced Carrier."
+    },
+    {
+      "name": "head_headset",
+      "bone_name": "head",
+      "category": "hearing_protection",
+      "relative_location": [6.2, 0.0, -1.2],
+      "relative_rotation": [0.0, 0.0, 0.0],
+      "relative_scale": [1.0, 1.0, 1.0],
+      "force_always_animated": true,
+      "preview_mesh": null,
+      "compatible_assets": [
+        "helios.hearing.earmuff",
+        "helios.hearing.electronic",
+        "helios.hearing.comms_headset"
+      ],
+      "notes": "Ear-cup band centerline on head bone sized to sit cleanly beneath high-cut Tactical/Base helmets."
+    }
+  ],
+  "factions": [
+    {
+      "faction_id": "player_operator",
+      "display_name": "Player Operator",
+      "role_profile": "third_person_operator",
+      "hostility": "player",
+      "skeletal_meshes": [
+        "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple"
+      ],
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Player",
+      "variant_materials": [],
+      "physics_asset": "/Game/Characters/Mannequins/Rigs/PA_Mannequin",
+      "lod_group": "hero_operator",
+      "max_lods": 4,
+      "default_anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+      "armed_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+      "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+      "default_weapon_mesh": "/Game/ShipArt/Weapons/SM_Weapon_AR7C",
+      "active_sockets": [
+        "hand_r_weapon",
+        "hand_r_pistol",
+        "spine_03_holster",
+        "head_helmet",
+        "spine_03_armor",
+        "head_headset"
+      ],
+      "palette_rgba": {
+        "primary": [0.12, 0.14, 0.16, 1.0],
+        "accent": [0.85, 0.54, 0.16, 1.0]
+      },
+      "archetypes": [
+        "helios.player.operator"
+      ]
+    },
+    {
+      "faction_id": "security",
+      "display_name": "Security",
+      "role_profile": "guard",
+      "hostility": "hostile",
+      "skeletal_meshes": [
+        "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple"
+      ],
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_SecurityGuard",
+      "variant_materials": [],
+      "physics_asset": "/Game/Characters/Mannequins/Rigs/PA_Mannequin",
+      "lod_group": "combat_npc",
+      "max_lods": 4,
+      "default_anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+      "armed_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+      "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+      "default_weapon_mesh": "/Game/ShipArt/Weapons/SM_Weapon_AR7C",
+      "active_sockets": [
+        "hand_r_weapon",
+        "hand_r_pistol",
+        "spine_03_holster",
+        "head_helmet",
+        "spine_03_armor",
+        "head_headset"
+      ],
+      "palette_rgba": {
+        "primary": [0.11, 0.13, 0.15, 1.0],
+        "accent": [0.82, 0.86, 0.90, 1.0]
+      },
+      "archetypes": [
+        "helios.npc.security.patrol",
+        "helios.npc.security.operator",
+        "helios.npc.security.riot",
+        "helios.npc.security.officer",
+        "helios.npc.security.access_control",
+        "helios.npc.security.admin"
+      ]
+    },
+    {
+      "faction_id": "civilians",
+      "display_name": "Civilians",
+      "role_profile": "civilian",
+      "hostility": "neutral_civilian",
+      "skeletal_meshes": [
+        "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple",
+        "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"
+      ],
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Civilian",
+      "variant_materials": [
+        "/Game/Characters/ShipCrew/MI_Crew_Civilian_MedSci"
+      ],
+      "physics_asset": "/Game/Characters/Mannequins/Rigs/PA_Mannequin",
+      "lod_group": "civilian_npc",
+      "max_lods": 4,
+      "default_anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+      "armed_blendspace": "/Game/Characters/Mannequins/Anims/Unarmed/BS_Idle_Walk_Run",
+      "sidearm_blendspace": null,
+      "default_weapon_mesh": null,
+      "active_sockets": [
+        "head_headset"
+      ],
+      "palette_rgba": {
+        "primary": [0.22, 0.28, 0.34, 1.0],
+        "accent": [0.76, 0.42, 0.18, 1.0]
+      },
+      "archetypes": [
+        "helios.npc.civilian.researcher",
+        "helios.npc.civilian.maintenance",
+        "helios.npc.civilian.resident",
+        "helios.npc.civilian.elder",
+        "helios.npc.civilian.medical",
+        "helios.npc.civilian.service"
+      ]
+    },
+    {
+      "faction_id": "scavengers",
+      "display_name": "Scavengers",
+      "role_profile": "guard",
+      "hostility": "hostile",
+      "skeletal_meshes": [
+        "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple"
+      ],
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Scavenger",
+      "variant_materials": [],
+      "physics_asset": "/Game/Characters/Mannequins/Rigs/PA_Mannequin",
+      "lod_group": "combat_npc",
+      "max_lods": 4,
+      "default_anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+      "armed_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+      "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+      "default_weapon_mesh": "/Game/ShipArt/Weapons/SM_Weapon_BR47",
+      "active_sockets": [
+        "hand_r_weapon",
+        "hand_r_pistol",
+        "spine_03_holster",
+        "spine_03_armor"
+      ],
+      "palette_rgba": {
+        "primary": [0.28, 0.25, 0.19, 1.0],
+        "accent": [0.86, 0.68, 0.16, 1.0]
+      },
+      "archetypes": [
+        "helios.npc.scavenger.raider",
+        "helios.npc.scavenger.hunter",
+        "helios.npc.scavenger.bruiser",
+        "helios.npc.scavenger.looter",
+        "helios.npc.scavenger.forager",
+        "helios.npc.scavenger.trader"
+      ]
+    },
+    {
+      "faction_id": "rebels",
+      "display_name": "Rebels",
+      "role_profile": "guard",
+      "hostility": "hostile",
+      "skeletal_meshes": [
+        "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple"
+      ],
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Rebel",
+      "variant_materials": [],
+      "physics_asset": "/Game/Characters/Mannequins/Rigs/PA_Mannequin",
+      "lod_group": "combat_npc",
+      "max_lods": 4,
+      "default_anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+      "armed_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+      "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+      "default_weapon_mesh": "/Game/ShipArt/Weapons/SM_Weapon_AR7C",
+      "active_sockets": [
+        "hand_r_weapon",
+        "hand_r_pistol",
+        "spine_03_holster",
+        "head_helmet",
+        "spine_03_armor",
+        "head_headset"
+      ],
+      "palette_rgba": {
+        "primary": [0.15, 0.16, 0.16, 1.0],
+        "accent": [0.82, 0.16, 0.16, 1.0]
+      },
+      "archetypes": [
+        "helios.npc.rebel.rifleman",
+        "helios.npc.rebel.marksman",
+        "helios.npc.rebel.gunner",
+        "helios.npc.rebel.operative",
+        "helios.npc.rebel.engineer",
+        "helios.npc.rebel.medic"
+      ]
+    },
+    {
+      "faction_id": "elite_units",
+      "display_name": "Elite Units",
+      "role_profile": "boss",
+      "hostility": "boss",
+      "skeletal_meshes": [
+        "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple"
+      ],
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_EliteBoss",
+      "variant_materials": [],
+      "physics_asset": "/Game/Characters/Mannequins/Rigs/PA_Mannequin",
+      "lod_group": "boss_npc",
+      "max_lods": 4,
+      "default_anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+      "armed_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+      "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+      "default_weapon_mesh": "/Game/ShipArt/Weapons/SM_Weapon_HMG556",
+      "active_sockets": [
+        "hand_r_weapon",
+        "hand_r_pistol",
+        "spine_03_holster",
+        "head_helmet",
+        "spine_03_armor",
+        "head_headset"
+      ],
+      "palette_rgba": {
+        "primary": [0.09, 0.10, 0.12, 1.0],
+        "accent": [0.96, 0.56, 0.12, 1.0]
+      },
+      "archetypes": [
+        "helios.npc.elite.operator",
+        "helios.npc.elite.breacher",
+        "helios.npc.elite.vanguard",
+        "helios.npc.elite.infiltrator",
+        "helios.npc.elite.commander"
+      ]
+    }
+  ],
+  "quadruped_drones": [
+    {
+      "archetype_id": "helios.npc.drone.qd1_watcher",
+      "name": "SM_Drone_QD1_Watcher",
+      "mesh_type": "StaticMesh",
+      "package": "/Game/ShipArt/Drones/SM_Drone_QD1_Watcher",
+      "primary_material": "/Game/ShipArt/Materials/M_ShipClean",
+      "bounds_cm": {
+        "min": [-52.5, -26.6, 0.0],
+        "max": [57.5, 26.6, 95.5]
+      },
+      "static_sockets": [
+        {
+          "name": "optic_sensor",
+          "relative_location": [38.0, 0.0, 86.0],
+          "relative_rotation": [0.0, 0.0, 0.0],
+          "relative_scale": [1.0, 1.0, 1.0]
+        }
+      ],
+      "rigging_notes": "StaticMesh quadruped with box collision and Z=0 deck contact; procedural chassis bob/yaw driven at actor level unless later upgraded to articulated skeletal drone."
+    },
+    {
+      "archetype_id": "helios.npc.drone.qd2_warden",
+      "name": "SM_Drone_QD2_Warden",
+      "mesh_type": "StaticMesh",
+      "package": "/Game/ShipArt/Drones/SM_Drone_QD2_Warden",
+      "primary_material": "/Game/ShipArt/Materials/M_ShipHull",
+      "bounds_cm": {
+        "min": [-53.5, -29.4, 0.0],
+        "max": [62.0, 29.4, 99.0]
+      },
+      "static_sockets": [
+        {
+          "name": "turret_mount",
+          "relative_location": [12.0, 0.0, 88.0],
+          "relative_rotation": [0.0, 0.0, 0.0],
+          "relative_scale": [1.0, 1.0, 1.0]
+        },
+        {
+          "name": "muzzle_fx",
+          "relative_location": [62.0, 0.0, 86.0],
+          "relative_rotation": [0.0, 0.0, 0.0],
+          "relative_scale": [1.0, 1.0, 1.0]
+        }
+      ],
+      "rigging_notes": "Combat StaticMesh quadruped with dorsal turret mount socket and forward muzzle FX anchor."
+    },
+    {
+      "archetype_id": "helios.npc.drone.qd3_carrier",
+      "name": "SM_Drone_QD3_Carrier",
+      "mesh_type": "StaticMesh",
+      "package": "/Game/ShipArt/Drones/SM_Drone_QD3_Carrier",
+      "primary_material": "/Game/ShipArt/Materials/M_ShipSafety",
+      "bounds_cm": {
+        "min": [-53.2, -29.4, 0.0],
+        "max": [57.2, 29.4, 103.8]
+      },
+      "static_sockets": [
+        {
+          "name": "cargo_rack",
+          "relative_location": [-4.0, 0.0, 92.0],
+          "relative_rotation": [0.0, 0.0, 0.0],
+          "relative_scale": [1.0, 1.0, 1.0]
+        }
+      ],
+      "rigging_notes": "Utility StaticMesh quadruped with dorsal cargo crate attachment socket."
+    }
+  ],
+  "animation_contracts": {
+    "anim_blueprints": {
+      "unarmed": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed"
+    },
+    "existing_blendspaces_and_aim_offsets": {
+      "unarmed_locomotion": "/Game/Characters/Mannequins/Anims/Unarmed/BS_Idle_Walk_Run",
+      "rifle_aim_offset": "/Game/Characters/Mannequins/Anims/Rifle/AIM/AO_Rifle",
+      "pistol_aim_offset": "/Game/Characters/Mannequins/Anims/Pistol/Aim/AO_Pistol"
+    },
+    "generated_blendspaces": [
+      {
+        "name": "BS_Rifle_Idle_Walk_Run",
+        "package": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+        "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin",
+        "preview_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "axis_x": {
+          "display_name": "Direction",
+          "min": -180.0,
+          "max": 180.0,
+          "grid_num": 8,
+          "wrap_input": true
+        },
+        "axis_y": {
+          "display_name": "Speed",
+          "min": 0.0,
+          "max": 600.0,
+          "grid_num": 4,
+          "wrap_input": false
+        },
+        "samples": [
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS", "x": 0.0, "y": 0.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS", "x": -180.0, "y": 0.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS", "x": 180.0, "y": 0.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd", "x": 0.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd_Right", "x": 45.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Right", "x": 90.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Bwd_Right", "x": 135.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Bwd", "x": 180.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Bwd", "x": -180.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Bwd_Left", "x": -135.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Left", "x": -90.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd_Left", "x": -45.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd", "x": 0.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd_Right", "x": 45.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Right", "x": 90.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Bwd_Right", "x": 135.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Bwd", "x": 180.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Bwd", "x": -180.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Bwd_Left", "x": -135.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Left", "x": -90.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd_Left", "x": -45.0, "y": 520.0, "rate_scale": 1.0}
+        ]
+      },
+      {
+        "name": "BS_Pistol_Idle_Walk_Run",
+        "package": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+        "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin",
+        "preview_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple",
+        "axis_x": {
+          "display_name": "Direction",
+          "min": -180.0,
+          "max": 180.0,
+          "grid_num": 8,
+          "wrap_input": true
+        },
+        "axis_y": {
+          "display_name": "Speed",
+          "min": 0.0,
+          "max": 600.0,
+          "grid_num": 4,
+          "wrap_input": false
+        },
+        "samples": [
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS", "x": 0.0, "y": 0.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS", "x": -180.0, "y": 0.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS", "x": 180.0, "y": 0.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Fwd", "x": 0.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Fwd_Right", "x": 45.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Right", "x": 90.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Bwd_Right", "x": 135.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Bwd", "x": 180.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Bwd", "x": -180.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Bwd_Left", "x": -135.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Left", "x": -90.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Fwd_Left", "x": -45.0, "y": 220.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Fwd", "x": 0.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Fwd_Right", "x": 45.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Right", "x": 90.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Bwd_Right", "x": 135.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Bwd", "x": 180.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Bwd", "x": -180.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Bwd_Left", "x": -135.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Left", "x": -90.0, "y": 520.0, "rate_scale": 1.0},
+          {"animation": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Fwd_Left", "x": -45.0, "y": 520.0, "rate_scale": 1.0}
+        ]
+      }
+    ],
+    "generated_montages": [
+      {
+        "name": "MM_Rifle_Fire_Montage",
+        "package": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Fire_Montage",
+        "source_sequence": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Fire",
+        "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin",
+        "preview_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "slot_name": "DefaultSlot"
+      },
+      {
+        "name": "MM_Rifle_Reload_Montage",
+        "package": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload_Montage",
+        "source_sequence": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload",
+        "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin",
+        "preview_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "slot_name": "DefaultSlot"
+      },
+      {
+        "name": "MM_Rifle_Equip_Montage",
+        "package": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip_Montage",
+        "source_sequence": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip",
+        "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin",
+        "preview_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+        "slot_name": "DefaultSlot"
+      }
+    ],
+    "state_mappings": {
+      "Idle": {
+        "status": "ready",
+        "unarmed": "/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle",
+        "rifle": "/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS",
+        "pistol": "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS"
+      },
+      "Walk": {
+        "status": "ready",
+        "unarmed": "/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Fwd",
+        "rifle": "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd",
+        "pistol": "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Fwd",
+        "rifle_8way": [
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd",
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd_Left",
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd_Right",
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Left",
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Right",
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Bwd",
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Bwd_Left",
+          "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Bwd_Right"
+        ]
+      },
+      "Run": {
+        "status": "ready",
+        "unarmed": "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd",
+        "rifle": "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd",
+        "pistol": "/Game/Characters/Mannequins/Anims/Pistol/Jog/MF_Pistol_Jog_Fwd",
+        "rifle_8way": [
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd",
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd_Left",
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd_Right",
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Left",
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Right",
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Bwd",
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Bwd_Left",
+          "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Bwd_Right"
+        ]
+      },
+      "Crouch": {
+        "status": "procedural_fallback",
+        "unarmed": "/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle",
+        "rifle": "/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS",
+        "pistol": "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS",
+        "fallback_strategy": "No native crouch AnimSequence exists in CharactersHigh pack; apply procedural pelvis Z-offset (-38 cm) + CR_Mannequin_FootIK knee bend with 0.55x Walk play rate until dedicated SK_Mannequin crouch pack is authored."
+      },
+      "Prone": {
+        "status": "procedural_fallback",
+        "unarmed": "/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle",
+        "rifle": "/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS",
+        "pistol": "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS",
+        "fallback_strategy": "No approved SK_Mannequin prone/crawl AnimSequence exists (accad-crew-retarget-v2 is rejected face-up prototype-only data); runtime uses capsule stance shift until dedicated SK_Mannequin prone animations are authored."
+      },
+      "Fire": {
+        "status": "ready",
+        "unarmed": "/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01",
+        "rifle": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Fire",
+        "rifle_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Fire_Montage",
+        "rifle_dry_fire": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_DryFire",
+        "pistol": "/Game/Characters/Mannequins/Anims/Pistol/MM_Pistol_Fire",
+        "pistol_montage": "/Game/Characters/Mannequins/Anims/Pistol/MM_Pistol_Fire_Montage",
+        "pistol_dry_fire": "/Game/Characters/Mannequins/Anims/Pistol/MM_Pistol_DryFire"
+      },
+      "Reload": {
+        "status": "ready",
+        "unarmed": null,
+        "rifle": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload",
+        "rifle_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload_Montage",
+        "pistol": "/Game/Characters/Mannequins/Anims/Pistol/MM_Pistol_Reload"
+      },
+      "HitReact": {
+        "status": "ready",
+        "variants": [
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Front_Lgt_01",
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Front_Lgt_02",
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Front_Lgt_03",
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Front_Lgt_04",
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Front_Med_01",
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Front_Med_02",
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Front_Hvy_01",
+          "/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_Back_Med_01"
+        ]
+      },
+      "Death": {
+        "status": "ready",
+        "variants": [
+          "/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_01",
+          "/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_02",
+          "/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_03",
+          "/Game/Characters/Mannequins/Anims/Death/MM_Death_Back_01",
+          "/Game/Characters/Mannequins/Anims/Death/MM_Death_Left_01",
+          "/Game/Characters/Mannequins/Anims/Death/MM_Death_Right_01"
+        ]
+      }
+    },
+    "role_reference_profiles": {
+      "third_person_operator": {
+        "anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+        "primary_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+        "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+        "aim_offset": "/Game/Characters/Mannequins/Anims/Rifle/AIM/AO_Rifle",
+        "fire_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Fire_Montage",
+        "reload_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload_Montage",
+        "equip_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip_Montage",
+        "weapon_socket": "hand_r_weapon",
+        "sidearm_socket": "hand_r_pistol",
+        "holster_socket": "spine_03_holster"
+      },
+      "guard": {
+        "anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+        "primary_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+        "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+        "aim_offset": "/Game/Characters/Mannequins/Anims/Rifle/AIM/AO_Rifle",
+        "fire_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Fire_Montage",
+        "reload_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload_Montage",
+        "equip_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip_Montage",
+        "weapon_socket": "hand_r_weapon",
+        "sidearm_socket": "hand_r_pistol",
+        "holster_socket": "spine_03_holster"
+      },
+      "boss": {
+        "anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+        "primary_blendspace": "/Game/Characters/Mannequins/Anims/Rifle/BS_Rifle_Idle_Walk_Run",
+        "sidearm_blendspace": "/Game/Characters/Mannequins/Anims/Pistol/BS_Pistol_Idle_Walk_Run",
+        "aim_offset": "/Game/Characters/Mannequins/Anims/Rifle/AIM/AO_Rifle",
+        "fire_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Fire_Montage",
+        "reload_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Reload_Montage",
+        "equip_montage": "/Game/Characters/Mannequins/Anims/Rifle/MM_Rifle_Equip_Montage",
+        "weapon_socket": "hand_r_weapon",
+        "sidearm_socket": "hand_r_pistol",
+        "holster_socket": "spine_03_holster"
+      },
+      "civilian": {
+        "anim_blueprint": "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed",
+        "primary_blendspace": "/Game/Characters/Mannequins/Anims/Unarmed/BS_Idle_Walk_Run",
+        "sidearm_blendspace": null,
+        "aim_offset": null,
+        "fire_montage": null,
+        "reload_montage": null,
+        "equip_montage": null,
+        "weapon_socket": null,
+        "sidearm_socket": null,
+        "holster_socket": null
+      }
+    }
+  },
+  "prototype_characters": {
+    "status": "legacy_non_retargeted",
+    "retargeted_to_mannequin": false,
+    "recommendation": "Use SKM_Manny_Simple / SKM_Quinn_Simple on SK_Mannequin for all Helios Arc production characters. PrototypeCharacters use separate 12-bone skeletons lacking hands, feet, clavicles, and neck joints; use IKR_PrototypeToMannequin only as an optional compatibility bridge.",
+    "assets": [
+      {
+        "role": "Player",
+        "skeletal_mesh": "/Game/PrototypeCharacters/SK_Player",
+        "skeleton": "/Game/PrototypeCharacters/SK_Player_Skeleton",
+        "anim_sequence": "/Game/PrototypeCharacters/SK_Player_Anim"
+      },
+      {
+        "role": "Enemy",
+        "skeletal_mesh": "/Game/PrototypeCharacters/SK_Enemy",
+        "skeleton": "/Game/PrototypeCharacters/SK_Enemy_Skeleton",
+        "anim_sequence": "/Game/PrototypeCharacters/SK_Enemy_Anim"
+      },
+      {
+        "role": "Civilian",
+        "skeletal_mesh": "/Game/PrototypeCharacters/SK_Civilian",
+        "skeleton": "/Game/PrototypeCharacters/SK_Civilian_Skeleton",
+        "anim_sequence": "/Game/PrototypeCharacters/SK_Civilian_Anim"
+      }
+    ],
+    "prototype_bones": [
+      "root",
+      "pelvis",
+      "spine",
+      "head",
+      "upperarm_l",
+      "forearm_l",
+      "upperarm_r",
+      "forearm_r",
+      "thigh_l",
+      "shin_l",
+      "thigh_r",
+      "shin_r"
+    ],
+    "missing_mannequin_bones": [
+      "spine_01",
+      "spine_02",
+      "spine_03",
+      "spine_04",
+      "spine_05",
+      "neck_01",
+      "neck_02",
+      "clavicle_l",
+      "hand_l",
+      "clavicle_r",
+      "hand_r",
+      "foot_l",
+      "ball_l",
+      "foot_r",
+      "ball_r",
+      "weapon_r",
+      "weapon_l"
+    ],
+    "ik_retarget_bridge": {
+      "source_ik_rig": "/Game/PrototypeCharacters/Rigs/IK_Prototype",
+      "target_ik_rig": "/Game/Characters/Mannequins/Rigs/IK_Mannequin",
+      "retargeter": "/Game/PrototypeCharacters/Rigs/IKR_PrototypeToMannequin",
+      "source_preview_mesh": "/Game/PrototypeCharacters/SK_Player",
+      "target_preview_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple",
+      "retarget_root": "pelvis",
+      "chains": [
+        {"name": "Spine", "source_start": "spine", "source_end": "spine", "target_start": "spine_01", "target_end": "spine_05"},
+        {"name": "Head", "source_start": "head", "source_end": "head", "target_start": "neck_01", "target_end": "head"},
+        {"name": "LeftArm", "source_start": "upperarm_l", "source_end": "forearm_l", "target_start": "upperarm_l", "target_end": "lowerarm_l"},
+        {"name": "RightArm", "source_start": "upperarm_r", "source_end": "forearm_r", "target_start": "upperarm_r", "target_end": "lowerarm_r"},
+        {"name": "LeftLeg", "source_start": "thigh_l", "source_end": "shin_l", "target_start": "thigh_l", "target_end": "calf_l"},
+        {"name": "RightLeg", "source_start": "thigh_r", "source_end": "shin_r", "target_start": "thigh_r", "target_end": "calf_r"}
+      ]
+    }
+  }
+}

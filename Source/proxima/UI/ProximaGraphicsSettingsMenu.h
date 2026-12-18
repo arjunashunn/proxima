@@ -98,8 +98,28 @@ public:
 	bool IsOpen() const { return bOpen; }
 
 private:
+	enum class EProximaSettingsHitKind : uint8
+	{
+		RowLeft,
+		RowRight,
+		RowToggle,
+		RowSlider,
+		RowBody,
+		ApplyButton,
+		ResetButton,
+		CloseButton
+	};
+
+	struct FProximaSettingsHitRegion
+	{
+		FBox2D Bounds;
+		EProximaSettingsHitKind Kind = EProximaSettingsHitKind::RowBody;
+		EProximaGraphicsMenuRow Row = EProximaGraphicsMenuRow::VSync;
+	};
+
 	friend class FProximaGraphicsMenuInputTest;
 	friend class FProximaFrontendModeInputTest;
+	friend class FProximaUiMouseAndHoverTest;
 
 	void RefreshInput();
 	void RemoveInput();
@@ -109,6 +129,8 @@ private:
 	void DismissEscape();
 	void Dismiss();
 	void PointerClick();
+	bool HandleCanvasClick(const FVector2D& CanvasPos);
+	void ResetPendingChanges();
 	void Close();
 	bool RequestClose();
 	void CancelDiscardConfirmation();
@@ -116,6 +138,8 @@ private:
 	void Down();
 	void Left();
 	void Right();
+	void ScrollUp();
+	void ScrollDown();
 	void Accept();
 	void CancelHeldRunInput() const;
 	UProximaPlayerSettingsSubsystem* GetSettings() const;
@@ -127,7 +151,11 @@ private:
 	TWeakObjectPtr<APlayerController> InputOwner;
 	FProximaGraphicsMenuState State;
 	FText Feedback;
+	mutable TArray<FProximaSettingsHitRegion> HitRegions;
+	mutable FVector2D LastCanvasSize = FVector2D::ZeroVector;
 	bool bOpen = false;
 	bool bAvailable = false;
 	bool bDiscardConfirmationPending = false;
+	bool bPreviousMouseCursor = false;
+	bool bSavedMouseCursor = false;
 };

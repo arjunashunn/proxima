@@ -8,11 +8,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / "content" / "game" / "icons" / "icon-manifest.json"
 SANDBOX_ROOT = ROOT / "tools" / "first-raid-level" / "editor-sandbox"
-MANIFEST_SHA256 = "7eb939c97da4be65da4fe3a4f4574fb7aecde23a6b22c4b4c413a20cec8ecaa7"
-KEY = re.compile(r"icon\.shipboard\.([a-z][a-z0-9_]*)\.v1\Z")
-DEFINITION = re.compile(r"shipboard\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\Z")
+MANIFEST_SHA256 = "a18a34985a6346c0365b819c12a51a4697e0075e435739566f9cedfc81082f16"
+KEY = re.compile(r"icon\.shipboard\.([a-z0-9][a-z0-9_]*)\.v1\Z")
+DEFINITION = re.compile(r"(?:shipboard|helios)\.[a-z][a-z0-9_]*(?:\.[a-z0-9][a-z0-9_]*)+\Z")
 SOURCE = re.compile(r"content/game/icons/shipboard/[A-Za-z0-9_.-]+\.png\Z")
-PACKAGE = re.compile(r"/Game/ShipArt/ItemIcons/Shipboard/T_Icon_[A-Za-z0-9]+\Z")
+PACKAGE = re.compile(r"/Game/(?:ShipArt/ItemIcons/Shipboard/T_Icon_|UI/Equipment/T_Gear_|UI/Lootables/T_Loot_)[A-Za-z0-9_]+\Z")
 SHA = re.compile(r"[a-f0-9]{64}\Z")
 
 
@@ -25,10 +25,10 @@ def validate_entries(root, document):
             "proxima.shipboard.first_playable", "1.0.0", "source_only_not_imported"):
         raise ValueError("Unexpected manifest identity or status")
     if document.get("iconless_definition_ids") != []:
-        raise ValueError("Locked manifest must cover all eleven items")
+        raise ValueError("Locked manifest must cover all canonical items")
     assets = document.get("assets")
-    if not isinstance(assets, list) or len(assets) != 11:
-        raise ValueError("Locked manifest must contain eleven assets")
+    if not isinstance(assets, list) or len(assets) != 27:
+        raise ValueError("Locked manifest must contain twenty-seven assets")
     source_dir = (root / "content/game/icons/shipboard").resolve(strict=True)
     if not source_dir.is_relative_to(root):
         raise ValueError("Source directory escapes repository")

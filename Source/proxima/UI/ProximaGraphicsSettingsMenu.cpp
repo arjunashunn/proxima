@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
@@ -398,6 +399,8 @@ void UProximaGraphicsSettingsMenu::RefreshInput()
 	Bind(EKeys::Escape, &UProximaGraphicsSettingsMenu::DismissEscape, false);
 	Bind(EKeys::Gamepad_FaceButton_Right, &UProximaGraphicsSettingsMenu::Dismiss, false);
 	Bind(EKeys::LeftMouseButton, &UProximaGraphicsSettingsMenu::PointerClick, false);
+	Bind(EKeys::MouseScrollUp, &UProximaGraphicsSettingsMenu::ScrollUp, false);
+	Bind(EKeys::MouseScrollDown, &UProximaGraphicsSettingsMenu::ScrollDown, false);
 	Bind(EKeys::Up, &UProximaGraphicsSettingsMenu::Up, false);
 	Bind(EKeys::Down, &UProximaGraphicsSettingsMenu::Down, false);
 	Bind(EKeys::Left, &UProximaGraphicsSettingsMenu::Left, false);
@@ -483,6 +486,18 @@ void UProximaGraphicsSettingsMenu::Toggle()
 	bOpen = true;
 	bDiscardConfirmationPending = false;
 	MenuInput->bBlockInput = true;
+	if (APlayerController* OpenController = InputOwner.Get())
+	{
+		if (!bSavedMouseCursor)
+		{
+			bPreviousMouseCursor = OpenController->bShowMouseCursor;
+			bSavedMouseCursor = true;
+		}
+		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+		{
+			HUD->ApplyUiMouseInputMode(OpenController, true);
+		}
+	}
 	FProximaPlayerGraphicsSettings Current;
 	UProximaPlayerSettingsSubsystem* Settings = GetSettings();
 	const bool bGraphicsAvailable = Settings && Settings->ReadGraphicsSettings(Current);
@@ -652,19 +667,168 @@ void UProximaGraphicsSettingsMenu::PointerClick()
 			{
 				HUD->HandlePauseMenuClick();
 			}
+			else if (HUD->IsLootViewOpen())
+			{
+				HUD->HandleLootViewClick();
+			}
+		}
+		return;
+	}
+
+	APlayerController* Controller = InputOwner.Get();
+	ULocalPlayer* LocalPlayer = Controller ? Controller->GetLocalPlayer() : nullptr;
+	if (!Controller || !LocalPlayer || LastCanvasSize.X <= 0.0 || LastCanvasSize.Y <= 0.0)
+	{
+		return;
+	}
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	int32 ViewportX = 0;
+	int32 ViewportY = 0;
+	Controller->GetViewportSize(ViewportX, ViewportY);
+	FVector2D Local;
+	if (!Controller->GetMousePosition(MouseX, MouseY) ||
+		!FProximaFrontendLayout::ViewportToCanvas(
+			FVector2D(MouseX, MouseY), FVector2D(ViewportX, ViewportY),
+			LocalPlayer->Origin, LocalPlayer->Size, LastCanvasSize, Local))
+	{
+		return;
+	}
+	HandleCanvasClick(Local);
+}
+
+bool UProximaGraphicsSettingsMenu::HandleCanvasClick(const FVector2D& CanvasPos)
+{
+	if (!bOpen)
+	{
+		return false;
+	}
+	for (int32 i = HitRegions.Num() - 1; i >= 0; --i)
+	{
+		if (!HitRegions[i].Bounds.IsInside(CanvasPos))
+		{
+			continue;
+		}
+		const FProximaSettingsHitRegion Hit = HitRegions[i];
+		switch (Hit.Kind)
+		{
+		case EProximaSettingsHitKind::RowLeft:
+			if (bAvailable)
+			{
+				CancelDiscardConfirmation();
+				State.Selected = Hit.Row;
+				State.Adjust(-1);
+				Feedback = FText::GetEmpty();
+			}
+			return true;
+		case EProximaSettingsHitKind::RowRight:
+			if (bAvailable)
+			{
+				CancelDiscardConfirmation();
+				State.Selected = Hit.Row;
+				State.Adjust(1);
+				Feedback = FText::GetEmpty();
+			}
+			return true;
+		case EProximaSettingsHitKind::RowToggle:
+			if (bAvailable)
+			{
+				CancelDiscardConfirmation();
+				State.Selected = Hit.Row;
+				State.Adjust(1);
+				Feedback = FText::GetEmpty();
+			}
+			return true;
+		case EProximaSettingsHitKind::RowSlider:
+			if (bAvailable && State.bAudioAvailable)
+			{
+				CancelDiscardConfirmation();
+				State.Selected = Hit.Row;
+				const float TrackW = FMath::Max(1.0f, static_cast<float>(Hit.Bounds.Max.X - Hit.Bounds.Min.X));
+				const float Ratio = FMath::Clamp(static_cast<float>(CanvasPos.X - Hit.Bounds.Min.X) / TrackW, 0.0f, 1.0f);
+				const float Snapped = FMath::Clamp(FMath::RoundToInt(Ratio * 10.0f), 0, 10) / 10.0f;
+				if (Hit.Row == EProximaGraphicsMenuRow::MasterVolume) { State.EditedAudio.Master = Snapped; }
+				else if (Hit.Row == EProximaGraphicsMenuRow::UIVolume) { State.EditedAudio.UI = Snapped; }
+				else if (Hit.Row == EProximaGraphicsMenuRow::WorldVolume) { State.EditedAudio.World = Snapped; }
+				Feedback = FText::GetEmpty();
+			}
+			return true;
+		case EProximaSettingsHitKind::RowBody:
+			if (bAvailable)
+			{
+				CancelDiscardConfirmation();
+				State.Selected = Hit.Row;
+				if (Hit.Row == EProximaGraphicsMenuRow::Apply)
+				{
+					Accept();
+				}
+			}
+			return true;
+		case EProximaSettingsHitKind::ApplyButton:
+			if (bAvailable)
+			{
+				State.Selected = EProximaGraphicsMenuRow::Apply;
+				Accept();
+			}
+			return true;
+		case EProximaSettingsHitKind::ResetButton:
+			ResetPendingChanges();
+			return true;
+		case EProximaSettingsHitKind::CloseButton:
+			Dismiss();
+			return true;
+		default:
+			return false;
 		}
 	}
+	return false;
+}
+
+void UProximaGraphicsSettingsMenu::ResetPendingChanges()
+{
+	if (!bOpen || !bAvailable)
+	{
+		return;
+	}
+	CancelDiscardConfirmation();
+	State.Edited = State.Original;
+	State.EditedAudio = State.OriginalAudio;
+	State.EditedMenuTextScale = State.OriginalMenuTextScale;
+	State.bEditedCaptions = State.bOriginalCaptions;
+	State.EditedColorblindMode = State.OriginalColorblindMode;
+	State.bEditedHighContrast = State.bOriginalHighContrast;
+	State.EditedFieldOfView = State.OriginalFieldOfView;
+	State.EditedMouseSensitivity = State.OriginalMouseSensitivity;
+	State.EditedLanguage = State.OriginalLanguage;
+	Feedback = LOCTEXT("ResetDone", "Pending changes reset to current saved values.");
 }
 
 void UProximaGraphicsSettingsMenu::Close()
 {
+	const bool bWasOpen = bOpen;
 	bOpen = false;
 	bAvailable = false;
 	bDiscardConfirmationPending = false;
+	HitRegions.Reset();
 	if (MenuInput)
 	{
 		const AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner());
 		MenuInput->bBlockInput = HUD && (HUD->IsLootViewOpen() || HUD->IsPauseMenuOpen());
+	}
+	if (bWasOpen && bSavedMouseCursor)
+	{
+		bSavedMouseCursor = false;
+		if (APlayerController* Controller = InputOwner.Get())
+		{
+			if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+			{
+				if (!HUD->IsAnyUiOverlayOpen())
+				{
+					Controller->bShowMouseCursor = bPreviousMouseCursor;
+					HUD->ApplyUiMouseInputMode(Controller, false);
+				}
+			}
+		}
 	}
 }
 
@@ -726,6 +890,40 @@ void UProximaGraphicsSettingsMenu::Right()
 	CancelDiscardConfirmation();
 	if (bOpen && bAvailable) { State.Adjust(1); Feedback = FText::GetEmpty(); }
 	else if (!bOpen) { if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner())) { HUD->MoveLootRecoveryPage(1); } }
+}
+void UProximaGraphicsSettingsMenu::ScrollUp()
+{
+	if (bOpen && bAvailable)
+	{
+		CancelDiscardConfirmation();
+		State.Move(-1);
+		return;
+	}
+	if (!bOpen)
+	{
+		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+		{
+			if (HUD->IsLootViewOpen()) { HUD->MoveLootSelection(-1); }
+			else if (HUD->IsPauseMenuOpen()) { HUD->MovePauseMenu(-1); }
+		}
+	}
+}
+void UProximaGraphicsSettingsMenu::ScrollDown()
+{
+	if (bOpen && bAvailable)
+	{
+		CancelDiscardConfirmation();
+		State.Move(1);
+		return;
+	}
+	if (!bOpen)
+	{
+		if (AProximaRaidHUD* HUD = Cast<AProximaRaidHUD>(GetOwner()))
+		{
+			if (HUD->IsLootViewOpen()) { HUD->MoveLootSelection(1); }
+			else if (HUD->IsPauseMenuOpen()) { HUD->MovePauseMenu(1); }
+		}
+	}
 }
 
 void UProximaGraphicsSettingsMenu::Accept()
@@ -902,199 +1100,336 @@ void UProximaGraphicsSettingsMenu::Draw(AProximaRaidHUD& HUD, UCanvas& Canvas) c
 	}
 
 	UFont* Font = GEngine->GetMediumFont();
-	const FLinearColor Primary(0.92f, 0.96f, 0.96f, 1.0f);
-	const FLinearColor Muted(0.64f, 0.72f, 0.75f, 1.0f);
-	const FLinearColor Accent(0.95f, 0.63f, 0.24f, 1.0f);
-	const FLinearColor Cyan(0.32f, 0.78f, 0.90f, 1.0f);
+	UFont* SmallFont = GEngine->GetSmallFont() ? GEngine->GetSmallFont() : Font;
+	const float W = Canvas.SizeX;
+	const float H = Canvas.SizeY;
+	if (W <= 64.0f || H <= 64.0f)
+	{
+		return;
+	}
 
-	TArray<FText> Lines;
-	Lines.Add(LOCTEXT("Title", "SETTINGS & CONTROLS"));
-	Lines.Add(LOCTEXT("Controls", "Arrows / D-pad: select and change"));
-	Lines.Add(LOCTEXT("Actions", "Enter / South: apply   Esc / East: close"));
+	HitRegions.Reset();
+	LastCanvasSize = FVector2D(W, H);
+
+	const float UiScale = FMath::Clamp(W / 1600.0f, 0.84f, 1.28f);
+	const float PreferredScale = (bAvailable ? State.EditedMenuTextScale : ProximaAccessibility::ReadMenuTextScale()) / 100.0f;
+	const float TextScale = FMath::Clamp(UiScale * (0.86f + (PreferredScale - 1.0f) * 0.25f), 0.78f, 1.20f);
+
+	const FLinearColor Primary(0.945f, 0.961f, 0.976f, 1.0f);       // #F1F5F9
+	const FLinearColor Muted(0.580f, 0.680f, 0.745f, 1.0f);         // #94ADC0
+	const FLinearColor Emerald(0.220f, 0.878f, 0.557f, 1.0f);       // #38E08E
+	const FLinearColor Cyan(0.294f, 0.886f, 0.961f, 1.0f);          // #4BE2F5
+	const FLinearColor Amber(0.95f, 0.63f, 0.24f, 1.0f);
+	const FLinearColor GlassBg(0.039f, 0.090f, 0.133f, 0.94f);      // #0A1722
+	const FLinearColor Hairline(0.129f, 0.259f, 0.322f, 0.92f);     // #214252
+
+	auto DrawFit = [&HUD](UFont* InFont, const FString& Text, const FLinearColor& Color,
+		float X, float Y, float MaxW, float DesiredScale, bool bCenterX = false)
+	{
+		if (Text.IsEmpty() || !InFont) { return; }
+		float Tw = 0.0f, Th = 0.0f;
+		HUD.GetTextSize(Text, Tw, Th, InFont);
+		const float FitScale = (Tw > 0.0f && MaxW > 8.0f) ? FMath::Min(DesiredScale, MaxW / Tw) : DesiredScale;
+		const float DrawX = bCenterX ? (X + FMath::Max(0.0f, (MaxW - Tw * FitScale) * 0.5f)) : X;
+		HUD.DrawText(Text, Color, DrawX, Y, InFont, FitScale);
+	};
+
+	// Deep-space translucent vignette backdrop
+	HUD.DrawRect(FLinearColor(0.014f, 0.032f, 0.052f, 0.76f), 0.0f, 0.0f, W, H);
+	HUD.DrawRect(FLinearColor(0.008f, 0.018f, 0.030f, 0.38f), 0.0f, 0.0f, W, H * 0.07f);
+	HUD.DrawRect(FLinearColor(0.008f, 0.018f, 0.030f, 0.44f), 0.0f, H * 0.93f, W, H * 0.07f);
+
+	const float LeftX = W * 0.045f;
+	const float TopY = H * 0.055f;
+	const float LeftW = W * 0.535f;
+	const float PanelH = H * 0.890f;
+
+	FProximaFrontendLayout::DrawHeliosPanel(HUD, LeftX, TopY, LeftW, PanelH, GlassBg, Hairline, Emerald, true);
+	HUD.DrawRect(Emerald, LeftX, TopY, 3.0f, PanelH);
+
+	// Header
+	const float InnerX = LeftX + 18.0f;
+	const float InnerW = LeftW - 36.0f;
+	DrawFit(Font, LOCTEXT("Title", "SETTINGS & CONTROLS").ToString(), Primary,
+		InnerX, TopY + 14.0f, InnerW * 0.68f, UiScale * 1.24f);
+	DrawFit(SmallFont, TEXT("Click controls, scroll, or use Arrows / D-Pad   |   Esc / F1: Close"), Muted,
+		InnerX, TopY + 46.0f * UiScale, InnerW, UiScale * 0.86f);
+	HUD.DrawRect(Hairline, InnerX, TopY + 68.0f * UiScale, InnerW, 1.0f);
+
+	// Bottom action buttons bar: APPLY CHANGES | RESET | CLOSE
+	const float BtnBarH = FMath::Clamp(40.0f * UiScale, 34.0f, 48.0f);
+	const float BtnBarY = TopY + PanelH - BtnBarH - 16.0f;
+	const float BtnGap = 10.0f;
+	const float ApplyW = InnerW * 0.44f;
+	const float ResetW = InnerW * 0.26f;
+	const float CloseW = InnerW - ApplyW - ResetW - BtnGap * 2.0f;
+
+	const float StatusBandY = BtnBarY - 38.0f * UiScale;
+	const float RowsTopY = TopY + 78.0f * UiScale;
+	const float RowsAvailH = FMath::Max(120.0f, StatusBandY - RowsTopY - 8.0f);
+
 	if (bAvailable)
 	{
 		UProximaLocalizationSubsystem* Localization = GetLocalization();
 		FText LanguageLabel = Localization ? Localization->GetLocalizedText(TEXT("menu.language")) : LOCTEXT("LanguageLabel", "Language");
 		if (LanguageLabel.ToString() == TEXT("menu.language")) { LanguageLabel = LOCTEXT("LanguageFallback", "Language"); }
-		const FText Values[] = {
-			State.bGraphicsAvailable ? FText::Format(LOCTEXT("VSyncValue", "VSync: {0}"), State.Edited.bVSync ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off")) : LOCTEXT("VSyncUnavailable", "VSync: unavailable"),
-			State.bGraphicsAvailable ? FText::Format(LOCTEXT("FrameValue", "Frame limit: {0}"),
-				!FMath::IsFinite(State.Edited.FrameRateLimit) || State.Edited.FrameRateLimit < 0.0f ||
-				(State.Edited.FrameRateLimit > 0.0f && State.Edited.FrameRateLimit < 1.0f)
-				? LOCTEXT("InvalidFrameLimit", "Invalid - change to repair")
-				: State.Edited.FrameRateLimit == 0.0f ? LOCTEXT("Unlimited", "Unlimited")
-				: FText::Format(LOCTEXT("FramesPerSecond", "{0} FPS"), FText::AsNumber(State.Edited.FrameRateLimit))) : LOCTEXT("FrameUnavailable", "Frame limit: unavailable"),
-			State.bGraphicsAvailable ? FText::Format(LOCTEXT("QualityValue", "Quality: {0}"), QualityText(State.Edited.OverallQuality)) : LOCTEXT("QualityUnavailable", "Quality: unavailable"),
-			State.bAudioAvailable ? FText::Format(LOCTEXT("MasterValue", "Audio master: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.Master * 100.0f))) : LOCTEXT("MasterUnavailable", "Audio master: unavailable"),
-			State.bAudioAvailable ? FText::Format(LOCTEXT("UIValue", "Audio UI: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.UI * 100.0f))) : LOCTEXT("UIUnavailable", "Audio UI: unavailable"),
-			State.bAudioAvailable ? FText::Format(LOCTEXT("WorldValue", "Audio world: {0}%"), FText::AsNumber(FMath::RoundToInt(State.EditedAudio.World * 100.0f))) : LOCTEXT("WorldUnavailable", "Audio world: unavailable"),
-			FText::Format(LOCTEXT("FOVValue", "First-person field of view: {0}"), State.EditedFieldOfView == 0
-				? LOCTEXT("DefaultFOV", "Default") : FText::AsNumber(State.EditedFieldOfView)),
-			FText::Format(LOCTEXT("MouseSensValue", "Mouse sensitivity: {0}%"), FText::AsNumber(State.EditedMouseSensitivity)),
-			State.bCaptionsAvailable ? FText::Format(LOCTEXT("CaptionsValue", "Sound captions: {0}"),
-				State.bEditedCaptions ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off"))
-				: LOCTEXT("CaptionsValueUnavailable", "Sound captions: unavailable"),
-			FText::Format(LOCTEXT("ColorblindValue", "Colorblind palette: {0}"), ColorblindModeText(State.EditedColorblindMode)),
-			FText::Format(LOCTEXT("HighContrastValue", "High contrast UI: {0}"),
-				State.bEditedHighContrast ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off")),
-			FText::Format(LOCTEXT("TextScaleValue", "Text size (supported screens): {0}%"), FText::AsNumber(State.EditedMenuTextScale)),
-			FText::Format(LOCTEXT("LanguageValue", "{0}: {1}"), LanguageLabel,
-				LanguageText(Localization, State.EditedLanguage)),
-			LOCTEXT("Apply", "[ APPLY CHANGES ]")
-		};
-		static_assert(UE_ARRAY_COUNT(Values) == static_cast<int32>(EProximaGraphicsMenuRow::Count),
-			"Every settings row needs a display value");
-		for (int32 I = 0; I < UE_ARRAY_COUNT(Values); ++I)
+
+		const int32 SettingRowCount = static_cast<int32>(EProximaGraphicsMenuRow::Apply); // 13 rows before Apply
+		const float RowGap = FMath::Clamp(4.0f * UiScale, 2.5f, 6.0f);
+		const float RowH = FMath::Clamp((RowsAvailH - RowGap * (SettingRowCount - 1)) / static_cast<float>(SettingRowCount), 22.0f, 44.0f);
+
+		auto DrawSliderRow = [&](EProximaGraphicsMenuRow RowEnum, float Ry, const FString& Label, float Value01, bool bEnabled)
 		{
-			Lines.Add(FText::Format(LOCTEXT("Selection", "{0} {1}"),
-				I == static_cast<int32>(State.Selected) ? LOCTEXT("Selected", ">") : LOCTEXT("NotSelected", " "), Values[I]));
-			if (I == static_cast<int32>(State.Selected) && !Feedback.IsEmpty())
+			const bool bSelected = (State.Selected == RowEnum);
+			const bool bRowHovered = HUD.IsCanvasRectHovered(InnerX, Ry, InnerW, RowH);
+			const FLinearColor RowBg = !bEnabled ? FLinearColor(0.031f, 0.066f, 0.098f, 0.78f)
+				: bSelected ? FLinearColor(0.055f, 0.188f, 0.204f, 0.94f)
+				: bRowHovered ? FLinearColor(0.055f, 0.133f, 0.188f, 0.92f)
+				: FLinearColor(0.035f, 0.078f, 0.118f, 0.88f);
+			HUD.DrawRect(RowBg, InnerX, Ry, InnerW, RowH);
+			const FLinearColor RowBorder = bSelected ? Emerald : (bRowHovered ? Cyan : Hairline);
+			HUD.DrawRect(RowBorder, InnerX, Ry, InnerW, 1.0f);
+			HUD.DrawRect(RowBorder, InnerX, Ry + RowH - 1.0f, InnerW, 1.0f);
+			HUD.DrawRect(bSelected ? Emerald : (bRowHovered ? Cyan : Hairline), InnerX, Ry, (bSelected || bRowHovered) ? 3.5f : 2.0f, RowH);
+
+			const float LabelW = InnerW * 0.44f;
+			const float LabelY = Ry + (RowH - Font->GetMaxCharHeight() * TextScale) * 0.44f;
+			DrawFit(Font, Label, !bEnabled ? Muted : (bSelected ? Emerald : Primary), InnerX + 12.0f, LabelY, LabelW - 14.0f, TextScale);
+
+			const float CtrlX = InnerX + LabelW + 6.0f;
+			const float CtrlW = InnerW - LabelW - 14.0f;
+			const float CtrlH = FMath::Max(16.0f, RowH - 6.0f);
+			const float CtrlY = Ry + (RowH - CtrlH) * 0.5f;
+			const float ChevW = FMath::Clamp(CtrlH * 1.0f, 22.0f, 30.0f);
+			const float PctW = 48.0f * UiScale;
+
+			const float StepLeftX = CtrlX;
+			const float StepRightX = CtrlX + CtrlW - ChevW;
+			const float TrackX = StepLeftX + ChevW + 6.0f;
+			const float TrackW = FMath::Max(32.0f, StepRightX - TrackX - PctW - 10.0f);
+			const float PctX = TrackX + TrackW + 6.0f;
+
+			const FBox2D LeftBox(FVector2D(StepLeftX, CtrlY), FVector2D(StepLeftX + ChevW, CtrlY + CtrlH));
+			const FBox2D RightBox(FVector2D(StepRightX, CtrlY), FVector2D(StepRightX + ChevW, CtrlY + CtrlH));
+			const FBox2D TrackBox(FVector2D(TrackX, CtrlY), FVector2D(TrackX + TrackW, CtrlY + CtrlH));
+
+			const bool bLeftHov = bEnabled && HUD.IsCanvasBoxHovered(LeftBox);
+			const bool bRightHov = bEnabled && HUD.IsCanvasBoxHovered(RightBox);
+			const bool bTrackHov = bEnabled && HUD.IsCanvasBoxHovered(TrackBox);
+
+			// < and > chevrons
+			auto DrawStep = [&](const FBox2D& Box, const TCHAR* Glyph, bool bHov)
 			{
-				Lines.Add(Feedback);
+				const float Bx = static_cast<float>(Box.Min.X);
+				const float By = static_cast<float>(Box.Min.Y);
+				const float Bw = static_cast<float>(Box.Max.X - Box.Min.X);
+				const float Bh = static_cast<float>(Box.Max.Y - Box.Min.Y);
+				if (bHov)
+				{
+					HUD.DrawRect(FLinearColor(Emerald.R, Emerald.G, Emerald.B, 0.28f), Bx - 2.0f, By - 2.0f, Bw + 4.0f, Bh + 4.0f);
+				}
+				HUD.DrawRect(bHov ? FLinearColor(0.070f, 0.384f, 0.282f, 0.98f) : FLinearColor(0.043f, 0.102f, 0.149f, 0.94f), Bx, By, Bw, Bh);
+				HUD.DrawRect(bHov ? Emerald : Hairline, Bx, By, Bw, 1.0f);
+				HUD.DrawRect(bHov ? Emerald : Hairline, Bx, By + Bh - 1.0f, Bw, 1.0f);
+				DrawFit(Font, Glyph, !bEnabled ? Muted : (bHov ? Primary : Cyan), Bx, By + (Bh - Font->GetMaxCharHeight() * TextScale) * 0.44f, Bw, TextScale, true);
+			};
+			DrawStep(LeftBox, TEXT("<"), bLeftHov);
+			DrawStep(RightBox, TEXT(">"), bRightHov);
+
+			// Slider track + filled bar + bright thumb knob
+			const float BarH = FMath::Clamp(CtrlH * 0.38f, 6.0f, 10.0f);
+			const float BarY = CtrlY + (CtrlH - BarH) * 0.5f;
+			const float Clamped = FMath::Clamp(Value01, 0.0f, 1.0f);
+			HUD.DrawRect(FLinearColor(0.024f, 0.055f, 0.086f, 0.96f), TrackX, BarY, TrackW, BarH);
+			HUD.DrawRect(bTrackHov ? Cyan : Hairline, TrackX, BarY, TrackW, 1.0f);
+			HUD.DrawRect(bTrackHov ? Cyan : Hairline, TrackX, BarY + BarH - 1.0f, TrackW, 1.0f);
+			if (bEnabled && Clamped > 0.0f)
+			{
+				HUD.DrawRect(bSelected || bTrackHov ? Emerald : Cyan, TrackX, BarY, TrackW * Clamped, BarH);
 			}
-		}
-		Lines.Add(State.HasChanges() ? LOCTEXT("Unsaved", "Changes not applied.") : LOCTEXT("Unchanged", "No pending changes."));
-		if (!State.OriginalLanguage.IsEmpty())
-		{
-			Lines.Add(LOCTEXT("LanguagePreview", "Language changes apply immediately across shipboard HUD and terminal screens."));
-		}
-	}
-	if (!bAvailable && !Feedback.IsEmpty())
-	{
-		Lines.Add(Feedback);
-	}
-	Lines.Add(LOCTEXT("CloseHint", "F1 / Menu button also closes without applying."));
-
-	// Cinematic translucent vignette backdrop so the live 3D ship interior breathes behind settings & controls.
-	const FLinearColor AmberAccent(0.910f, 0.627f, 0.208f, 1.0f);   // #E8A035
-	const FLinearColor TacticalCyan(0.220f, 0.776f, 0.910f, 1.0f);  // #38C6E8
-	const FLinearColor FrostedSteel(0.05f, 0.075f, 0.105f, 0.90f);
-	const FLinearColor DropShadow(0.004f, 0.008f, 0.014f, 0.58f);
-	const FLinearColor SteelBorder(0.18f, 0.28f, 0.35f, 0.88f);
-	HUD.DrawRect(FLinearColor(0.02f, 0.03f, 0.045f, 0.68f), 0.0f, 0.0f, Canvas.SizeX, Canvas.SizeY);
-	HUD.DrawRect(FLinearColor(0.01f, 0.015f, 0.024f, 0.36f), 0.0f, 0.0f, Canvas.SizeX, Canvas.SizeY * 0.08f);
-	HUD.DrawRect(FLinearColor(0.01f, 0.015f, 0.024f, 0.42f), 0.0f, Canvas.SizeY * 0.92f, Canvas.SizeX, Canvas.SizeY * 0.08f);
-
-	const float LeftX = Canvas.SizeX * 0.05f;
-	const float AvailableWidth = Canvas.SizeX * 0.51f;
-	const float AvailableHeight = Canvas.SizeY * 0.88f;
-	const float TopY = Canvas.SizeY * 0.06f;
-
-	float LineHeight = 0.0f;
-	for (const FText& Line : Lines)
-	{
-		float Width = 0.0f;
-		float Height = 0.0f;
-		HUD.GetTextSize(Line.ToString(), Width, Height, Font);
-		LineHeight = FMath::Max(LineHeight, Height);
-	}
-	if (LineHeight <= 0.0f || AvailableWidth <= 16.0f || AvailableHeight <= 16.0f)
-	{
-		return;
-	}
-	const float UiScale = FMath::Clamp(Canvas.SizeX / 1600.0f, 0.90f, 1.35f);
-	const float PreferredScale = (bAvailable ? State.EditedMenuTextScale : ProximaAccessibility::ReadMenuTextScale()) / 100.0f;
-	const float Scale = FMath::Max(0.95f, UiScale * PreferredScale);
-	const float RowPitch = LineHeight * Scale + 6.0f * UiScale;
-	const int32 VisibleLines = FMath::FloorToInt((AvailableHeight - 36.0f) / RowPitch);
-	if (VisibleLines < 1)
-	{
-		return;
-	}
-	TArray<FString> Wrapped;
-	int32 SelectedLine = 0;
-	for (int32 LineIndex = 0; LineIndex < Lines.Num(); ++LineIndex)
-	{
-		if (bAvailable && LineIndex == 3 + static_cast<int32>(State.Selected))
-		{
-			SelectedLine = Wrapped.Num();
-		}
-		TArray<FString> Words;
-		Lines[LineIndex].ToString().ParseIntoArrayWS(Words);
-		FString CurrentLine;
-		for (const FString& Word : Words)
-		{
-			const FString Candidate = CurrentLine.IsEmpty() ? Word : CurrentLine + TEXT(" ") + Word;
-			float Width = 0.0f, Height = 0.0f;
-			HUD.GetTextSize(Candidate, Width, Height, Font);
-			if (!CurrentLine.IsEmpty() && Width * Scale > AvailableWidth - 32.0f)
+			if (bEnabled)
 			{
-				Wrapped.Add(CurrentLine);
-				CurrentLine = Word;
+				const float KnobW = 8.0f;
+				const float KnobH = CtrlH * 0.72f;
+				const float KnobX = FMath::Clamp(TrackX + TrackW * Clamped - KnobW * 0.5f, TrackX, TrackX + TrackW - KnobW);
+				const float KnobY = CtrlY + (CtrlH - KnobH) * 0.5f;
+				HUD.DrawRect(bTrackHov || bSelected ? Primary : Emerald, KnobX, KnobY, KnobW, KnobH);
+			}
+
+			// Percentage label
+			const FString PctText = bEnabled
+				? FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Clamped * 100.0f))
+				: TEXT("N/A");
+			DrawFit(SmallFont, PctText, !bEnabled ? Muted : (bSelected ? Emerald : Cyan),
+				PctX, CtrlY + (CtrlH - SmallFont->GetMaxCharHeight() * TextScale * 0.92f) * 0.44f, PctW, TextScale * 0.92f, true);
+
+			HitRegions.Add({ FBox2D(FVector2D(InnerX, Ry), FVector2D(InnerX + InnerW, Ry + RowH)), EProximaSettingsHitKind::RowBody, RowEnum });
+			if (bEnabled)
+			{
+				HitRegions.Add({ TrackBox, EProximaSettingsHitKind::RowSlider, RowEnum });
+				HitRegions.Add({ LeftBox, EProximaSettingsHitKind::RowLeft, RowEnum });
+				HitRegions.Add({ RightBox, EProximaSettingsHitKind::RowRight, RowEnum });
+			}
+		};
+
+		auto DrawSelectorRow = [&](EProximaGraphicsMenuRow RowEnum, float Ry, const FString& Label, const FString& ValueText, bool bEnabled)
+		{
+			const bool bSelected = (State.Selected == RowEnum);
+			const bool bRowHovered = HUD.IsCanvasRectHovered(InnerX, Ry, InnerW, RowH);
+			const float LabelW = InnerW * 0.48f;
+			const float CtrlX = InnerX + LabelW + 6.0f;
+			const float CtrlW = InnerW - LabelW - 14.0f;
+			const float CtrlH = FMath::Max(16.0f, RowH - 6.0f);
+			const float CtrlY = Ry + (RowH - CtrlH) * 0.5f;
+			const float ChevW = FMath::Clamp(CtrlH * 1.05f, 22.0f, 34.0f);
+			int32 HoverSide = 0;
+			if (bEnabled && HUD.IsCanvasRectHovered(CtrlX, CtrlY, ChevW, CtrlH)) { HoverSide = -1; }
+			else if (bEnabled && HUD.IsCanvasRectHovered(CtrlX + CtrlW - ChevW, CtrlY, ChevW, CtrlH)) { HoverSide = 1; }
+
+			FBox2D LeftHit, RightHit;
+			FProximaFrontendLayout::DrawHeliosSelector(HUD, *Font, InnerX, Ry, InnerW, RowH,
+				Label, ValueText, TextScale, bSelected, bRowHovered, HoverSide, LeftHit, RightHit, bEnabled);
+			HitRegions.Add({ FBox2D(FVector2D(InnerX, Ry), FVector2D(InnerX + InnerW, Ry + RowH)), EProximaSettingsHitKind::RowBody, RowEnum });
+			if (bEnabled)
+			{
+				if (LeftHit.bIsValid) { HitRegions.Add({ LeftHit, EProximaSettingsHitKind::RowLeft, RowEnum }); }
+				if (RightHit.bIsValid) { HitRegions.Add({ RightHit, EProximaSettingsHitKind::RowRight, RowEnum }); }
+			}
+		};
+
+		auto DrawToggleRow = [&](EProximaGraphicsMenuRow RowEnum, float Ry, const FString& Label, bool bOn, bool bEnabled)
+		{
+			const bool bSelected = (State.Selected == RowEnum);
+			const bool bRowHovered = HUD.IsCanvasRectHovered(InnerX, Ry, InnerW, RowH);
+			FBox2D ToggleHit;
+			FProximaFrontendLayout::DrawHeliosToggle(HUD, *Font, InnerX, Ry, InnerW, RowH,
+				Label, bOn, TextScale, bSelected, bRowHovered, ToggleHit, bEnabled);
+			if (bEnabled)
+			{
+				HitRegions.Add({ FBox2D(FVector2D(InnerX, Ry), FVector2D(InnerX + InnerW, Ry + RowH)), EProximaSettingsHitKind::RowToggle, RowEnum });
 			}
 			else
 			{
-				CurrentLine = Candidate;
+				HitRegions.Add({ FBox2D(FVector2D(InnerX, Ry), FVector2D(InnerX + InnerW, Ry + RowH)), EProximaSettingsHitKind::RowBody, RowEnum });
 			}
-		}
-		Wrapped.Add(CurrentLine);
+		};
+
+		const FString FrameVal = !State.bGraphicsAvailable ? TEXT("Unavailable")
+			: (!FMath::IsFinite(State.Edited.FrameRateLimit) || State.Edited.FrameRateLimit < 0.0f ||
+				(State.Edited.FrameRateLimit > 0.0f && State.Edited.FrameRateLimit < 1.0f))
+			? TEXT("Invalid - change to repair")
+			: State.Edited.FrameRateLimit == 0.0f ? TEXT("Unlimited")
+			: FString::Printf(TEXT("%d FPS"), FMath::RoundToInt(State.Edited.FrameRateLimit));
+
+		const FString FovVal = State.EditedFieldOfView == 0
+			? TEXT("Default") : FString::Printf(TEXT("%d deg"), State.EditedFieldOfView);
+
+		float CurY = RowsTopY;
+		DrawToggleRow(EProximaGraphicsMenuRow::VSync, CurY, TEXT("VSync"), State.Edited.bVSync, State.bGraphicsAvailable);
+		CurY += RowH + RowGap;
+		DrawSelectorRow(EProximaGraphicsMenuRow::FrameLimit, CurY, TEXT("Frame Rate Limit"), FrameVal, State.bGraphicsAvailable);
+		CurY += RowH + RowGap;
+		DrawSelectorRow(EProximaGraphicsMenuRow::Quality, CurY, TEXT("Graphics Quality"),
+			State.bGraphicsAvailable ? QualityText(State.Edited.OverallQuality).ToString() : TEXT("Unavailable"), State.bGraphicsAvailable);
+		CurY += RowH + RowGap;
+		DrawSliderRow(EProximaGraphicsMenuRow::MasterVolume, CurY, TEXT("Audio Master"), State.EditedAudio.Master, State.bAudioAvailable);
+		CurY += RowH + RowGap;
+		DrawSliderRow(EProximaGraphicsMenuRow::UIVolume, CurY, TEXT("Audio UI"), State.EditedAudio.UI, State.bAudioAvailable);
+		CurY += RowH + RowGap;
+		DrawSliderRow(EProximaGraphicsMenuRow::WorldVolume, CurY, TEXT("Audio World"), State.EditedAudio.World, State.bAudioAvailable);
+		CurY += RowH + RowGap;
+		DrawSelectorRow(EProximaGraphicsMenuRow::FieldOfView, CurY, TEXT("First-Person FOV"), FovVal, true);
+		CurY += RowH + RowGap;
+		DrawSelectorRow(EProximaGraphicsMenuRow::MouseSensitivity, CurY, TEXT("Mouse Sensitivity"),
+			FString::Printf(TEXT("%d%%"), State.EditedMouseSensitivity), true);
+		CurY += RowH + RowGap;
+		DrawToggleRow(EProximaGraphicsMenuRow::Captions, CurY, TEXT("Sound Captions"), State.bEditedCaptions, State.bCaptionsAvailable);
+		CurY += RowH + RowGap;
+		DrawSelectorRow(EProximaGraphicsMenuRow::ColorblindMode, CurY, TEXT("Colorblind Palette"),
+			ColorblindModeText(State.EditedColorblindMode).ToString(), true);
+		CurY += RowH + RowGap;
+		DrawToggleRow(EProximaGraphicsMenuRow::HighContrast, CurY, TEXT("High Contrast UI"), State.bEditedHighContrast, true);
+		CurY += RowH + RowGap;
+		DrawSelectorRow(EProximaGraphicsMenuRow::MenuTextSize, CurY, TEXT("Menu Text Size"),
+			FString::Printf(TEXT("%d%%"), State.EditedMenuTextScale), true);
+		CurY += RowH + RowGap;
+		DrawSelectorRow(EProximaGraphicsMenuRow::Language, CurY, LanguageLabel.ToString(),
+			LanguageText(Localization, State.EditedLanguage).ToString(), !State.AvailableLanguages.IsEmpty());
+
+		// Status / feedback band above buttons
+		const FString StatusMsg = !Feedback.IsEmpty()
+			? Feedback.ToString()
+			: (State.HasChanges() ? TEXT("Unsaved changes pending. Click APPLY CHANGES to commit.") : TEXT("All settings match current saved configuration."));
+		const FLinearColor StatusColor = bDiscardConfirmationPending ? Amber
+			: (!Feedback.IsEmpty() ? Cyan : (State.HasChanges() ? Emerald : Muted));
+		HUD.DrawRect(FLinearColor(0.024f, 0.055f, 0.082f, 0.88f), InnerX, StatusBandY, InnerW, 30.0f * UiScale);
+		HUD.DrawRect(StatusColor, InnerX, StatusBandY, 3.0f, 30.0f * UiScale);
+		DrawFit(SmallFont, StatusMsg, StatusColor, InnerX + 10.0f,
+			StatusBandY + (30.0f * UiScale - SmallFont->GetMaxCharHeight() * UiScale * 0.88f) * 0.44f,
+			InnerW - 20.0f, UiScale * 0.88f);
 	}
-	const int32 LastPage = FMath::Max(0, Wrapped.Num() - VisibleLines);
-	const int32 Start = bAvailable && State.Selected == EProximaGraphicsMenuRow::Apply
-		? FMath::Min(SelectedLine, LastPage)
-		: FMath::Clamp(SelectedLine - VisibleLines / 2, 0, LastPage);
-	const int32 End = FMath::Min(Start + VisibleLines, Wrapped.Num());
-	const float PanelH = FMath::Max(RowPitch * (End - Start) + 40.0f, Canvas.SizeY * 0.80f);
-
-	// Left Settings frosted-steel panel with drop-shadow & 2px amber top accent bar.
-	HUD.DrawRect(DropShadow, LeftX + 5.0f, TopY + 6.0f, AvailableWidth, PanelH);
-	HUD.DrawRect(SteelBorder, LeftX - 1.0f, TopY - 1.0f, AvailableWidth + 2.0f, PanelH + 2.0f);
-	HUD.DrawRect(FrostedSteel, LeftX, TopY, AvailableWidth, PanelH);
-	HUD.DrawRect(AmberAccent, LeftX, TopY, AvailableWidth, 2.0f);
-	HUD.DrawRect(AmberAccent, LeftX, TopY, 3.0f, PanelH);
-
-	for (int32 I = Start; I < End; ++I)
+	else
 	{
-		float Width = 0.0f, Height = 0.0f;
-		HUD.GetTextSize(Wrapped[I], Width, Height, Font);
-		const float DesiredLineScale = I == 0 ? FMath::Max(Scale * 1.25f, UiScale * 1.30f) : Scale;
-		const float LineScale = Width > 0.0f ? FMath::Min(DesiredLineScale, (AvailableWidth - 32.0f) / Width) : DesiredLineScale;
-		const bool bIsSelectedLine = bAvailable && I == SelectedLine;
-		const float RowY = TopY + 18.0f + (I - Start) * RowPitch;
-		if (bIsSelectedLine)
-		{
-			HUD.DrawRect(FLinearColor(0.24f, 0.15f, 0.05f, 0.92f), LeftX + 8.0f, RowY - 3.0f, AvailableWidth - 16.0f, RowPitch - 2.0f);
-			HUD.DrawRect(AmberAccent, LeftX + 8.0f, RowY - 3.0f, 3.0f, RowPitch - 2.0f);
-		}
-		const FLinearColor RowColor = I == 0 ? AmberAccent : (bIsSelectedLine ? AmberAccent : Primary);
-		HUD.DrawText(Wrapped[I], RowColor, LeftX + 18.0f, RowY, Font, LineScale);
+		DrawFit(Font, Feedback.IsEmpty() ? TEXT("Settings unavailable. Close and try again.") : Feedback.ToString(),
+			Amber, InnerX, RowsTopY + 12.0f, InnerW, UiScale * 0.98f);
 	}
 
-	// Right-hand Controls Reference frosted-steel panel with 2px cyan top accent bar.
-	const float CtrlX = Canvas.SizeX * 0.58f;
-	const float CtrlW = Canvas.SizeX * 0.37f;
+	// Bottom buttons: APPLY CHANGES | RESET | CLOSE
+	const bool bCanApply = bAvailable && State.HasChanges();
+	const bool bApplySelected = bAvailable && State.Selected == EProximaGraphicsMenuRow::Apply;
+	const FBox2D ApplyBox(FVector2D(InnerX, BtnBarY), FVector2D(InnerX + ApplyW, BtnBarY + BtnBarH));
+	FProximaFrontendLayout::DrawHeliosButton(HUD, *Font, InnerX, BtnBarY, ApplyW, BtnBarH,
+		TEXT("APPLY CHANGES"), UiScale * 0.92f, bApplySelected, bAvailable && HUD.IsCanvasBoxHovered(ApplyBox),
+		bCanApply, bAvailable, true);
+	if (bAvailable)
+	{
+		HitRegions.Add({ ApplyBox, EProximaSettingsHitKind::ApplyButton, EProximaGraphicsMenuRow::Apply });
+	}
+
+	const float ResetX = InnerX + ApplyW + BtnGap;
+	const FBox2D ResetBox(FVector2D(ResetX, BtnBarY), FVector2D(ResetX + ResetW, BtnBarY + BtnBarH));
+	FProximaFrontendLayout::DrawHeliosButton(HUD, *Font, ResetX, BtnBarY, ResetW, BtnBarH,
+		TEXT("RESET"), UiScale * 0.92f, false, bCanApply && HUD.IsCanvasBoxHovered(ResetBox),
+		false, bCanApply, true);
+	if (bCanApply)
+	{
+		HitRegions.Add({ ResetBox, EProximaSettingsHitKind::ResetButton, EProximaGraphicsMenuRow::VSync });
+	}
+
+	const float CloseX = ResetX + ResetW + BtnGap;
+	const FBox2D CloseBox(FVector2D(CloseX, BtnBarY), FVector2D(CloseX + CloseW, BtnBarY + BtnBarH));
+	FProximaFrontendLayout::DrawHeliosButton(HUD, *Font, CloseX, BtnBarY, CloseW, BtnBarH,
+		bDiscardConfirmationPending ? TEXT("DISCARD") : TEXT("CLOSE"), UiScale * 0.92f,
+		false, HUD.IsCanvasBoxHovered(CloseBox), false, true, true);
+	HitRegions.Add({ CloseBox, EProximaSettingsHitKind::CloseButton, EProximaGraphicsMenuRow::Apply });
+
+	// Right-hand Controls Reference Helios Arc glassmorphic panel
+	const float CtrlX = W * 0.595f;
+	const float CtrlW = W * 0.360f;
 	const float CtrlH = PanelH;
-	HUD.DrawRect(DropShadow, CtrlX + 5.0f, TopY + 6.0f, CtrlW, CtrlH);
-	HUD.DrawRect(SteelBorder, CtrlX - 1.0f, TopY - 1.0f, CtrlW + 2.0f, CtrlH + 2.0f);
-	HUD.DrawRect(FrostedSteel, CtrlX, TopY, CtrlW, CtrlH);
-	HUD.DrawRect(TacticalCyan, CtrlX, TopY, CtrlW, 2.0f);
+	FProximaFrontendLayout::DrawHeliosPanel(HUD, CtrlX, TopY, CtrlW, CtrlH, GlassBg, Hairline, Cyan, true);
 
-	auto DrawFit = [&HUD, Font](const FString& Text, const FLinearColor& Color, float X, float Y, float MaxW, float DesiredScale)
-	{
-		float Tw = 0.0f, Th = 0.0f;
-		HUD.GetTextSize(Text, Tw, Th, Font);
-		const float FitScale = (Tw > 0.0f && MaxW > 8.0f) ? FMath::Min(DesiredScale, MaxW / Tw) : DesiredScale;
-		HUD.DrawText(Text, Color, X, Y, Font, FitScale);
-	};
+	DrawFit(Font, TEXT("CONTROLS REFERENCE"), Cyan, CtrlX + 18.0f, TopY + 14.0f, CtrlW - 36.0f, UiScale * 1.18f);
+	DrawFit(SmallFont, TEXT("KEYBOARD / MOUSE  &  GAMEPAD CONTROLLER"), Muted, CtrlX + 18.0f, TopY + 46.0f * UiScale, CtrlW - 36.0f, UiScale * 0.88f);
+	HUD.DrawRect(Hairline, CtrlX + 16.0f, TopY + 68.0f * UiScale, CtrlW - 32.0f, 1.0f);
 
-	DrawFit(TEXT("CONTROLS REFERENCE"), TacticalCyan, CtrlX + 16.0f, TopY + 14.0f, CtrlW - 32.0f, UiScale * 1.25f);
-	DrawFit(TEXT("KEYBOARD / MOUSE  &  GAMEPAD CONTROLLER"), Muted, CtrlX + 16.0f, TopY + 46.0f * UiScale, CtrlW - 32.0f, UiScale * 0.95f);
-	HUD.DrawRect(FLinearColor(0.18f, 0.30f, 0.38f, 0.85f), CtrlX + 14.0f, TopY + 72.0f * UiScale, CtrlW - 28.0f, 1.5f);
-
-	float Cy = TopY + 84.0f * UiScale;
-	const float RowStep = FMath::Min(38.0f * UiScale, (CtrlH - 98.0f * UiScale) / static_cast<float>(UE_ARRAY_COUNT(ShipboardControls)));
-	const float KeyColW = CtrlW * 0.36f;
-	const float ActionColX = CtrlX + CtrlW * 0.41f;
-	const float ActionColW = CtrlW * 0.55f;
+	float Cy = TopY + 80.0f * UiScale;
+	const float RowStep = FMath::Min(38.0f * UiScale, (CtrlH - 96.0f * UiScale) / static_cast<float>(UE_ARRAY_COUNT(ShipboardControls)));
+	const float KeyColW = CtrlW * 0.38f;
+	const float ActionColX = CtrlX + CtrlW * 0.43f;
+	const float ActionColW = CtrlW * 0.53f;
 	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(ShipboardControls); ++Idx)
 	{
 		if (Cy + RowStep > TopY + CtrlH - 10.0f) { break; }
 		if (Idx % 2 == 0)
 		{
-			HUD.DrawRect(FLinearColor(0.032f, 0.052f, 0.072f, 0.72f), CtrlX + 10.0f, Cy - 3.0f, CtrlW - 20.0f, RowStep - 2.0f);
+			HUD.DrawRect(FLinearColor(0.024f, 0.055f, 0.082f, 0.72f), CtrlX + 12.0f, Cy - 3.0f, CtrlW - 24.0f, RowStep - 2.0f);
 		}
-		DrawFit(ShipboardControls[Idx].Key, AmberAccent, CtrlX + 16.0f, Cy, KeyColW, UiScale * 0.98f);
-		DrawFit(ShipboardControls[Idx].Action, Primary, ActionColX, Cy, ActionColW, UiScale * 0.98f);
+		// Subtle keycap pill background
+		HUD.DrawRect(FLinearColor(0.045f, 0.110f, 0.155f, 0.88f), CtrlX + 16.0f, Cy - 1.0f, KeyColW - 8.0f, RowStep - 6.0f);
+		HUD.DrawRect(Emerald, CtrlX + 16.0f, Cy - 1.0f, 2.0f, RowStep - 6.0f);
+		DrawFit(SmallFont, ShipboardControls[Idx].Key, Emerald, CtrlX + 24.0f, Cy + 2.0f, KeyColW - 20.0f, UiScale * 0.90f);
+		DrawFit(SmallFont, ShipboardControls[Idx].Action, Primary, ActionColX, Cy + 2.0f, ActionColW, UiScale * 0.92f);
 		Cy += RowStep;
 	}
 }

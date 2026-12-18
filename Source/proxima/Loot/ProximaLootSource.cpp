@@ -13,8 +13,83 @@
 
 namespace
 {
+	const TCHAR* HeliosFootLockerPackage = TEXT("/Game/ShipArt/Containers/SM_Container_FootLocker");
+	const TCHAR* HeliosFootLockerAsset = TEXT("/Game/ShipArt/Containers/SM_Container_FootLocker.SM_Container_FootLocker");
+	const TCHAR* HeliosWeaponCratePackage = TEXT("/Game/ShipArt/Containers/SM_Container_WeaponCrate");
+	const TCHAR* HeliosWeaponCrateAsset = TEXT("/Game/ShipArt/Containers/SM_Container_WeaponCrate.SM_Container_WeaponCrate");
+	const TCHAR* HeliosMedicalStoragePackage = TEXT("/Game/ShipArt/Containers/SM_Container_MedicalStorage");
+	const TCHAR* HeliosMedicalStorageAsset = TEXT("/Game/ShipArt/Containers/SM_Container_MedicalStorage.SM_Container_MedicalStorage");
+	const TCHAR* HeliosBiometricCasePackage = TEXT("/Game/ShipArt/Containers/SM_Container_BiometricCase");
+	const TCHAR* HeliosBiometricCaseAsset = TEXT("/Game/ShipArt/Containers/SM_Container_BiometricCase.SM_Container_BiometricCase");
+	const TCHAR* HeliosToolChestPackage = TEXT("/Game/ShipArt/Containers/SM_Container_ToolChest");
+	const TCHAR* HeliosToolChestAsset = TEXT("/Game/ShipArt/Containers/SM_Container_ToolChest.SM_Container_ToolChest");
 	const TCHAR* DefaultLootCratePackage = TEXT("/Game/ShipArt/Props/SM_ShipLootCrate");
 	const TCHAR* DefaultLootCrateAsset = TEXT("/Game/ShipArt/Props/SM_ShipLootCrate.SM_ShipLootCrate");
+
+	void ResolveLootContainerMeshPaths(const UProximaInventoryContainerComponent* Contents, const bool bIsCorpseLoot,
+		const TCHAR*& OutPackagePath, const TCHAR*& OutAssetPath)
+	{
+		if (bIsCorpseLoot)
+		{
+			OutPackagePath = HeliosWeaponCratePackage;
+			OutAssetPath = HeliosWeaponCrateAsset;
+			return;
+		}
+		if (IsValid(Contents))
+		{
+			bool bHasWeaponOrAmmo = false;
+			bool bHasMission = false;
+			bool bHasMedical = false;
+			bool bHasSalvage = false;
+			for (const FProximaInventoryItem& Item : Contents->GetItems())
+			{
+				const FString Def = Item.DefinitionId.ToString().ToLower();
+				if (Def.Contains(TEXT(".weapon.")) || Def.Contains(TEXT(".ammo.")))
+				{
+					bHasWeaponOrAmmo = true;
+				}
+				else if (Def.Contains(TEXT(".mission.")) || Def.Contains(TEXT("manifest")) || Def.Contains(TEXT("record")))
+				{
+					bHasMission = true;
+				}
+				else if (Def.Contains(TEXT(".medical.")) || Def.Contains(TEXT("patch")) || Def.Contains(TEXT("med")))
+				{
+					bHasMedical = true;
+				}
+				else if (Def.Contains(TEXT(".salvage.")) || Def.Contains(TEXT("cable")) || Def.Contains(TEXT("filter")) ||
+					Def.Contains(TEXT("rivet")) || Def.Contains(TEXT("cell")))
+				{
+					bHasSalvage = true;
+				}
+			}
+			if (bHasWeaponOrAmmo)
+			{
+				OutPackagePath = HeliosWeaponCratePackage;
+				OutAssetPath = HeliosWeaponCrateAsset;
+				return;
+			}
+			if (bHasMission)
+			{
+				OutPackagePath = HeliosBiometricCasePackage;
+				OutAssetPath = HeliosBiometricCaseAsset;
+				return;
+			}
+			if (bHasMedical)
+			{
+				OutPackagePath = HeliosMedicalStoragePackage;
+				OutAssetPath = HeliosMedicalStorageAsset;
+				return;
+			}
+			if (bHasSalvage)
+			{
+				OutPackagePath = HeliosToolChestPackage;
+				OutAssetPath = HeliosToolChestAsset;
+				return;
+			}
+		}
+		OutPackagePath = HeliosFootLockerPackage;
+		OutAssetPath = HeliosFootLockerAsset;
+	}
 
 	bool AreInventoryItemsEqual(const FProximaInventoryItem& Left, const FProximaInventoryItem& Right)
 	{
@@ -69,16 +144,37 @@ void AProximaLootSource::BeginPlay()
 
 void AProximaLootSource::EnsureLootCrateMeshLoaded()
 {
-	if (IsRunningDedicatedServer() || !IsValid(LootMesh) || LootMesh->GetStaticMesh() != nullptr)
+	if (IsRunningDedicatedServer() || !IsValid(LootMesh))
 	{
 		return;
 	}
-	if (FPackageName::DoesPackageExist(DefaultLootCratePackage))
+	const TCHAR* PreferredPackage = nullptr;
+	const TCHAR* PreferredAsset = nullptr;
+	ResolveLootContainerMeshPaths(Contents, LootEventId.IsValid(), PreferredPackage, PreferredAsset);
+
+	UStaticMesh* CrateMesh = nullptr;
+	if (PreferredPackage && FPackageName::DoesPackageExist(PreferredPackage))
 	{
-		if (UStaticMesh* CrateMesh = LoadObject<UStaticMesh>(nullptr, DefaultLootCrateAsset))
+		CrateMesh = LoadObject<UStaticMesh>(nullptr, PreferredAsset);
+	}
+	if (!CrateMesh && FPackageName::DoesPackageExist(HeliosFootLockerPackage))
+	{
+		CrateMesh = LoadObject<UStaticMesh>(nullptr, HeliosFootLockerAsset);
+	}
+	if (!CrateMesh && FPackageName::DoesPackageExist(DefaultLootCratePackage))
+	{
+		CrateMesh = LoadObject<UStaticMesh>(nullptr, DefaultLootCrateAsset);
+	}
+	if (CrateMesh)
+	{
+		if (LootMesh->GetStaticMesh() != CrateMesh)
 		{
 			LootMesh->SetStaticMesh(CrateMesh);
 		}
+		const float CollisionRadius = IsValid(LootCollision) ? LootCollision->GetUnscaledSphereRadius() : 35.0f;
+		const FBox Bounds = CrateMesh->GetBoundingBox();
+		const float BottomOffsetZ = Bounds.IsValid ? -Bounds.Min.Z : 0.0f;
+		LootMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -CollisionRadius + BottomOffsetZ));
 	}
 }
 

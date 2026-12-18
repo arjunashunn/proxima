@@ -1,0 +1,419 @@
+{
+  "schema_version": 1,
+  "manifest_id": "helios_arc.wearables_manifest",
+  "manifest_version": "1.0.0",
+  "engine_target": "UE 5.8",
+  "reference_sheet": "docs/art/helios_arc_player_equipment_asset_sheet.png",
+  "rig_manifest": "content/ship-art/characters/rig-manifest.json",
+  "mtl_file": "content/ship-art/wearables/HeliosWearables.mtl",
+  "coordinate_system": {
+    "units": "centimetres",
+    "socket_up_axis": "+X",
+    "socket_forward_axis": "+Y",
+    "socket_right_axis": "+Z",
+    "uv_scale": "1 UV unit = 100 cm",
+    "handedness_note": "Authored as right-handed OBJ matching SK_Mannequin bone local space (+X up, +Y forward, +Z right); import_helios_wearables.py stages through prepare_ue_obj.mirror_obj() for exact UE 5.8 FbxFactory import."
+  },
+  "sockets": {
+    "head_helmet": {
+      "bone_name": "head",
+      "relative_location": [
+        10.5,
+        0,
+        0
+      ],
+      "relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "relative_scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "spine_03_armor": {
+      "bone_name": "spine_03",
+      "relative_location": [
+        2,
+        0,
+        0
+      ],
+      "relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "relative_scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "head_headset": {
+      "bone_name": "head",
+      "relative_location": [
+        6.2,
+        0,
+        -1.2
+      ],
+      "relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "relative_scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "items": [
+    {
+      "name": "SM_Helmet_Base",
+      "asset_id": "helios.helmet.base",
+      "category": "headgear",
+      "socket_name": "head_helmet",
+      "bone_name": "head",
+      "socket_relative_location": [
+        10.5,
+        0,
+        0
+      ],
+      "socket_relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "source_file": "content/ship-art/wearables/SM_Helmet_Base.obj",
+      "ue_package": "/Game/ShipArt/Wearables/SM_Helmet_Base",
+      "collision": "none",
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Player",
+      "vertices": 4332,
+      "triangles": 1748,
+      "degenerate_triangles": 0,
+      "open_boundary_edges": 0,
+      "watertight": true,
+      "signed_volume_cm3": 1471.42,
+      "dims_cm": [
+        24.95,
+        26.6,
+        24.4
+      ],
+      "max_dim_cm": 26.6,
+      "bounds_min_cm": [
+        -13.75,
+        -13.45,
+        -12.2
+      ],
+      "bounds_max_cm": [
+        11.2,
+        13.15,
+        12.2
+      ],
+      "materials": [
+        "WearableShell",
+        "WearableFabric",
+        "WearableHardware",
+        "WearableAccent"
+      ]
+    },
+    {
+      "name": "SM_Helmet_Tactical",
+      "asset_id": "helios.helmet.tactical",
+      "category": "headgear",
+      "socket_name": "head_helmet",
+      "bone_name": "head",
+      "socket_relative_location": [
+        10.5,
+        0,
+        0
+      ],
+      "socket_relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "source_file": "content/ship-art/wearables/SM_Helmet_Tactical.obj",
+      "ue_package": "/Game/ShipArt/Wearables/SM_Helmet_Tactical",
+      "collision": "none",
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Player",
+      "vertices": 4408,
+      "triangles": 1756,
+      "degenerate_triangles": 0,
+      "open_boundary_edges": 0,
+      "watertight": true,
+      "signed_volume_cm3": 2280.92,
+      "dims_cm": [
+        26.95,
+        27.75,
+        26.2
+      ],
+      "max_dim_cm": 27.75,
+      "bounds_min_cm": [
+        -14.25,
+        -13.8,
+        -12.95
+      ],
+      "bounds_max_cm": [
+        12.7,
+        13.95,
+        13.25
+      ],
+      "materials": [
+        "WearableShell",
+        "WearableFabric",
+        "WearableHardware",
+        "WearableAccent"
+      ]
+    },
+    {
+      "name": "SM_Helmet_Heavy",
+      "asset_id": "helios.helmet.heavy",
+      "category": "headgear",
+      "socket_name": "head_helmet",
+      "bone_name": "head",
+      "socket_relative_location": [
+        10.5,
+        0,
+        0
+      ],
+      "socket_relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "source_file": "content/ship-art/wearables/SM_Helmet_Heavy.obj",
+      "ue_package": "/Game/ShipArt/Wearables/SM_Helmet_Heavy",
+      "collision": "none",
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Player",
+      "vertices": 5412,
+      "triangles": 2056,
+      "degenerate_triangles": 0,
+      "open_boundary_edges": 0,
+      "watertight": true,
+      "signed_volume_cm3": 4517.85,
+      "dims_cm": [
+        27.55,
+        28,
+        27.2
+      ],
+      "max_dim_cm": 28,
+      "bounds_min_cm": [
+        -14.6,
+        -14.1,
+        -13.6
+      ],
+      "bounds_max_cm": [
+        12.95,
+        13.9,
+        13.6
+      ],
+      "materials": [
+        "WearableShell",
+        "WearableFabric",
+        "WearableHardware",
+        "WearableAccent",
+        "WearableVisor"
+      ]
+    },
+    {
+      "name": "SM_Armor_LightRig",
+      "asset_id": "helios.armor.light_rig",
+      "category": "body_armor",
+      "socket_name": "spine_03_armor",
+      "bone_name": "spine_03",
+      "socket_relative_location": [
+        2,
+        0,
+        0
+      ],
+      "socket_relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "source_file": "content/ship-art/wearables/SM_Armor_LightRig.obj",
+      "ue_package": "/Game/ShipArt/Wearables/SM_Armor_LightRig",
+      "collision": "none",
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Player",
+      "vertices": 3316,
+      "triangles": 1540,
+      "degenerate_triangles": 0,
+      "open_boundary_edges": 0,
+      "watertight": true,
+      "signed_volume_cm3": 6988.91,
+      "dims_cm": [
+        43.08,
+        30.85,
+        41.2
+      ],
+      "max_dim_cm": 43.08,
+      "bounds_min_cm": [
+        -11.5,
+        -13.85,
+        -20.6
+      ],
+      "bounds_max_cm": [
+        31.58,
+        17,
+        20.6
+      ],
+      "materials": [
+        "WearableFabric",
+        "WearableShell",
+        "WearableAccent",
+        "WearableHardware"
+      ]
+    },
+    {
+      "name": "SM_Armor_MediumCarrier",
+      "asset_id": "helios.armor.medium_carrier",
+      "category": "body_armor",
+      "socket_name": "spine_03_armor",
+      "bone_name": "spine_03",
+      "socket_relative_location": [
+        2,
+        0,
+        0
+      ],
+      "socket_relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "source_file": "content/ship-art/wearables/SM_Armor_MediumCarrier.obj",
+      "ue_package": "/Game/ShipArt/Wearables/SM_Armor_MediumCarrier",
+      "collision": "none",
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Player",
+      "vertices": 2936,
+      "triangles": 1404,
+      "degenerate_triangles": 0,
+      "open_boundary_edges": 0,
+      "watertight": true,
+      "signed_volume_cm3": 16182.87,
+      "dims_cm": [
+        44.96,
+        34,
+        44
+      ],
+      "max_dim_cm": 44.96,
+      "bounds_min_cm": [
+        -12,
+        -16.2,
+        -22
+      ],
+      "bounds_max_cm": [
+        32.96,
+        17.8,
+        22
+      ],
+      "materials": [
+        "WearableShell",
+        "WearableFabric",
+        "WearableAccent",
+        "WearableHardware"
+      ]
+    },
+    {
+      "name": "SM_Armor_HeavyCarrier",
+      "asset_id": "helios.armor.heavy_carrier",
+      "category": "body_armor",
+      "socket_name": "spine_03_armor",
+      "bone_name": "spine_03",
+      "socket_relative_location": [
+        2,
+        0,
+        0
+      ],
+      "socket_relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "source_file": "content/ship-art/wearables/SM_Armor_HeavyCarrier.obj",
+      "ue_package": "/Game/ShipArt/Wearables/SM_Armor_HeavyCarrier",
+      "collision": "none",
+      "primary_material": "/Game/Characters/ShipCrew/MI_Crew_Player",
+      "vertices": 4752,
+      "triangles": 2056,
+      "degenerate_triangles": 0,
+      "open_boundary_edges": 0,
+      "watertight": true,
+      "signed_volume_cm3": 22146.65,
+      "dims_cm": [
+        50.24,
+        35.9,
+        49.6
+      ],
+      "max_dim_cm": 50.24,
+      "bounds_min_cm": [
+        -15,
+        -17.5,
+        -24.8
+      ],
+      "bounds_max_cm": [
+        35.24,
+        18.4,
+        24.8
+      ],
+      "materials": [
+        "WearableShell",
+        "WearableHardware",
+        "WearableAccent",
+        "WearableFabric"
+      ]
+    },
+    {
+      "name": "SM_Headset_Comms",
+      "asset_id": "helios.hearing.comms_headset",
+      "category": "hearing_protection",
+      "socket_name": "head_headset",
+      "bone_name": "head",
+      "socket_relative_location": [
+        6.2,
+        0,
+        -1.2
+      ],
+      "socket_relative_rotation": [
+        0,
+        0,
+        0
+      ],
+      "source_file": "content/ship-art/wearables/SM_Headset_Comms.obj",
+      "ue_package": "/Game/ShipArt/Wearables/SM_Headset_Comms",
+      "collision": "none",
+      "primary_material": "/Game/ShipArt/Materials/M_ShipWeapon",
+      "vertices": 3260,
+      "triangles": 1436,
+      "degenerate_triangles": 0,
+      "open_boundary_edges": 0,
+      "watertight": true,
+      "signed_volume_cm3": 547.44,
+      "dims_cm": [
+        20.86,
+        17.88,
+        21.55
+      ],
+      "max_dim_cm": 21.55,
+      "bounds_min_cm": [
+        -7.4,
+        -4.2,
+        -10.85
+      ],
+      "bounds_max_cm": [
+        13.46,
+        13.68,
+        10.7
+      ],
+      "materials": [
+        "WearableFabric",
+        "WearableShell",
+        "WearableHardware",
+        "WearableAccent"
+      ]
+    }
+  ]
+}

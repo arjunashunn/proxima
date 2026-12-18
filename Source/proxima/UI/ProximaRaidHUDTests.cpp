@@ -61,6 +61,16 @@ bool FProximaFrontendHitTest::RunTest(const FString& Parameters)
 	Hit = Layout.HitTest(FVector2D(20.0, 20.0));
 	TestTrue(TEXT("Uncovered slot is selectable"), Hit && Hit->Action == EProximaFrontendHitAction::Slot && Hit->Index == 4);
 	TestNull(TEXT("Outside and zero-sized controls do not hit"), Layout.HitTest(FVector2D(5.0, 15.0)));
+
+	// Live hover tracking
+	TestFalse(TEXT("Unset mouse position reports no hover"), Layout.IsHoveredRect(10.0f, 10.0f, 90.0f, 90.0f));
+	Layout.SetMousePosition(FVector2D(60.0, 60.0));
+	TestTrue(TEXT("Valid mouse position detects hovered rect"), Layout.IsHoveredRect(50.0f, 50.0f, 40.0f, 40.0f));
+	TestFalse(TEXT("Non-overlapping rect is not hovered"), Layout.IsHoveredRect(200.0f, 200.0f, 40.0f, 40.0f));
+	TestTrue(TEXT("Valid mouse position detects hovered box"), Layout.IsHovered(FBox2D(FVector2D(50.0, 50.0), FVector2D(90.0, 90.0))));
+	Layout.ClearMousePosition();
+	TestFalse(TEXT("Cleared mouse position reports no hover"), Layout.IsHoveredRect(50.0f, 50.0f, 40.0f, 40.0f));
+
 	Layout.Reset();
 	TestNull(TEXT("Reset invalidates prior hit regions"), Layout.HitTest(FVector2D(60.0, 60.0)));
 	TestTrue(TEXT("Reset invalidates canvas and page/mode tags"),
@@ -967,8 +977,8 @@ bool FProximaExtendedArtSheetIconsTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// 1. Canonical 11 shipboard.* allowlist entries remain 100% intact.
-	TestEqual(TEXT("Canonical 11 shipboard allowlist entries remain intact"), Registry->GetAllowlistCount(), 11);
+	// 1. Canonical 27 catalog allowlist entries (9 Helios weapons, 7 Helios ammo, 11 legacy shipboard items) remain intact.
+	TestEqual(TEXT("Canonical 27 catalog allowlist entries remain intact"), Registry->GetAllowlistCount(), 27);
 
 	// 2. Canonical helios.* equipment path mappings.
 	TestEqual(TEXT("Canonical helios weapon maps to /Game/UI/Equipment/T_Gear_Weapon_AR7C"),
@@ -1007,10 +1017,10 @@ bool FProximaExtendedArtSheetIconsTest::RunTest(const FString& Parameters)
 	// 4. Lootables & containers prioritize /Game/UI/Lootables/T_Loot_* with /Game/UI/Equipment/ fallback.
 	const TArray<FString> MedLootPaths = UProximaFrontendIconRegistry::ResolveExtendedItemIconCandidatePaths(
 		TEXT("proxima.item.medical.trauma_kit_01"), TEXT("medical"));
-	TestTrue(TEXT("Medical lootable resolves primary /Game/UI/Lootables/T_Loot_Medical and equipment fallback"),
-		MedLootPaths.Num() == 2 &&
-		MedLootPaths[0] == TEXT("/Game/UI/Lootables/T_Loot_Medical.T_Loot_Medical") &&
-		MedLootPaths[1].StartsWith(TEXT("/Game/UI/Equipment/T_Gear_")));
+	TestTrue(TEXT("Medical lootable resolves primary /Game/UI/Lootables/T_Loot_Medkit or T_Loot_Medical with equipment fallback"),
+		MedLootPaths.Num() >= 2 &&
+		MedLootPaths[0].StartsWith(TEXT("/Game/UI/Lootables/T_Loot_")) &&
+		MedLootPaths.Last().StartsWith(TEXT("/Game/UI/Equipment/T_Gear_")));
 	TestEqual(TEXT("Container item resolves primary /Game/UI/Lootables/T_Loot_Container"),
 		UProximaFrontendIconRegistry::ResolveExtendedItemIconPath(TEXT("proxima.container.supply_crate")),
 		FString(TEXT("/Game/UI/Lootables/T_Loot_Container.T_Loot_Container")));

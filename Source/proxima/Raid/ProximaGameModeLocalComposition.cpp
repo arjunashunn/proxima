@@ -4,6 +4,7 @@
 #include "AI/ProximaGuardActor.h"
 #include "AI/ProximaNpcEncounter.h"
 #include "Combat/ProximaHealthComponent.h"
+#include "Core/ProximaLog.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -77,6 +78,16 @@ bool AProximaGameMode::StartLocalRaidForParticipant(AProximaCharacter* Character
 		!RuntimeCatalog->ConfigureExtractionEndpoints(GetWorld(), MapId, OutFailureReason))
 	{
 		if (OutFailureReason.IsEmpty()) OutFailureReason = TEXT("Local raid composition is unavailable or already started.");
+		if (GIsAutomationTesting)
+		{
+			UE_LOG(LogProxima, Display, TEXT("StartLocalRaidForParticipant rejected (Map=%s): %s"),
+				*MapId.ToString(), *OutFailureReason);
+		}
+		else
+		{
+			UE_LOG(LogProxima, Error, TEXT("StartLocalRaidForParticipant rejected (Map=%s): %s"),
+				*MapId.ToString(), *OutFailureReason);
+		}
 		if (AProximaGameState* MutableState = GetProximaGameState())
 			MutableState->SetAuthoritativeFrontendMode(EProximaFrontendMode::Rejected, OutFailureReason);
 		Completion.ExecuteIfBound(false, FProximaParticipantId(), OutFailureReason);
@@ -142,32 +153,56 @@ bool AProximaGameMode::IsPendingLocalRaidStartupParticipant(const AProximaCharac
 
 bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Character, FName MapId, FString& OutFailure)
 {
+	auto FailComposition = [&](const FString& Reason) -> bool
+	{
+		OutFailure = Reason;
+		if (GIsAutomationTesting)
+		{
+			UE_LOG(LogProxima, Display, TEXT("ComposeAdmittedLocalParticipant failed (Map=%s): %s"),
+				*MapId.ToString(), *OutFailure);
+		}
+		else
+		{
+			UE_LOG(LogProxima, Error, TEXT("ComposeAdmittedLocalParticipant failed (Map=%s): %s"),
+				*MapId.ToString(), *OutFailure);
+		}
+		return false;
+	};
+
 	OutFailure = TEXT("Committed loadout could not be composed from the canonical catalog.");
 	FGuid RaidId;
 	if (!HasAuthority() || !RuntimeCatalog.IsValid() || !IsValid(Character) ||
-		!ServiceAdmittedRaidInstanceId.TryToGuid(RaidId) || !AdmittedPrimaryWeaponId.IsValid()) return false;
-	if (!RuntimeCatalog->CanComposeEncounters(MapId, bServiceAdmissionResumed, OutFailure)) return false;
+		!ServiceAdmittedRaidInstanceId.TryToGuid(RaidId) || !AdmittedPrimaryWeaponId.IsValid())
+	{
+		return FailComposition(TEXT("Committed loadout prerequisites (authority, catalog, pawn, raid ID, or weapon ID) are invalid."));
+	}
+	if (!RuntimeCatalog->CanComposeEncounters(MapId, bServiceAdmissionResumed, OutFailure))
+	{
+		return FailComposition(OutFailure);
+	}
 	if (!bServiceWeaponStateVerified)
 	{
-		OutFailure = TEXT("Durable weapon magazine custody is unavailable; raid admission remains reserved.");
-		return false;
+		return FailComposition(TEXT("Durable weapon magazine custody is unavailable; raid admission remains reserved."));
 	}
 	if (bServiceAdmissionResumed && IsRunningDedicatedServer())
 	{
-		OutFailure = TEXT("Resumed player health requires a verified recovered state on dedicated servers.");
-		return false;
+		return FailComposition(TEXT("Resumed player health requires a verified recovered state on dedicated servers."));
 	}
 	UProximaHealthComponent* PlayerHealth = Character->FindComponentByClass<UProximaHealthComponent>();
 	if (!IsValid(PlayerHealth) || PlayerHealth->HasAuthoritativeHealthPolicy())
 	{
-		OutFailure = TEXT("Player health is missing or was already initialized for another admission.");
-		return false;
+		return FailComposition(TEXT("Player health is missing or was already initialized for another admission."));
 	}
 	const FProximaInventoryItem* SelectedWeapon = AdmittedLoadoutItems.FindByPredicate(
 		[this](const FProximaInventoryItem& Item) { return Item.InstanceId == AdmittedPrimaryWeaponId; });
 	const FProximaCatalogWeapon* Weapon = SelectedWeapon ? RuntimeCatalog->Weapons.Find(SelectedWeapon->DefinitionId) : nullptr;
 	UProximaWeaponComponent* WeaponComponent = Character->GetWeaponComponent();
-	if (!SelectedWeapon || SelectedWeapon->Quantity != 1 || !Weapon || !IsValid(WeaponComponent)) return false;
+	if (!SelectedWeapon || SelectedWeapon->Quantity != 1 || !Weapon || !IsValid(WeaponComponent))
+	{
+		return FailComposition(FString::Printf(
+			TEXT("Admitted primary weapon '%s' is missing from the runtime weapon catalog or pawn has no WeaponComponent."),
+			SelectedWeapon ? *SelectedWeapon->DefinitionId.ToString() : TEXT("None")));
+	}
 	const FGuid WeaponId = SelectedWeapon->InstanceId;
 	const FName DefinitionId = SelectedWeapon->DefinitionId;
 	const int32 VerifiedLoadedRounds = AdmittedWeaponLoadedRounds >= 0
@@ -206,16 +241,22 @@ bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Charac
 	if (!WeaponComponent->SetDurableAmmoAuthorityVerifiedOnServer(true) ||
 		!WeaponComponent->ConfigureWeapon(RaidId, WeaponId, DefinitionId, Weapon->Capacity, VerifiedLoadedRounds,
 		Weapon->FireInterval, Weapon->ReloadDuration, Weapon->AmmoDefinitionId, EProximaBallisticPolicy::ServerTrace))
-		return false;
+	{
+		return FailComposition(FString::Printf(
+			TEXT("Failed to configure WeaponComponent for '%s' (Capacity=%d, Loaded=%d, Ammo=%s)."),
+			*DefinitionId.ToString(), Weapon->Capacity, VerifiedLoadedRounds, *Weapon->AmmoDefinitionId.ToString()));
+	}
 	const FProximaPlayerHealthPolicy& HealthPolicy = RuntimeCatalog->PlayerHealthPolicy;
 	if (!PlayerHealth->InitializeHealthFromPolicyOnServer(
 		HealthPolicy.InitialHealth, HealthPolicy.MaxHealth, HealthPolicy.MaxAcceptedDamage))
 	{
-		OutFailure = TEXT("Explicit local player-health policy could not be initialized.");
-		return false;
+		return FailComposition(TEXT("Explicit local player-health policy could not be initialized."));
 	}
 	if (!BootstrapAuthenticatedParticipant(Character, ServiceAdmittedParticipantId, WeaponId,
-		MakeCurrentServiceAdmissionPolicy(), WeaponPolicy, ShotPolicy, ExtractionPolicy, AdmittedLoadoutItems)) return false;
+		MakeCurrentServiceAdmissionPolicy(), WeaponPolicy, ShotPolicy, ExtractionPolicy, AdmittedLoadoutItems))
+	{
+		return FailComposition(TEXT("BootstrapAuthenticatedParticipant failed for admitted local participant."));
+	}
 
 	UProximaHitscanComponent* Hitscan = NewObject<UProximaHitscanComponent>(Character);
 	Character->AddInstanceComponent(Hitscan);
@@ -241,10 +282,15 @@ bool AProximaGameMode::ComposeAdmittedLocalParticipant(AProximaCharacter* Charac
 		ECC_Visibility, Weapon->MaxTransactions, true, true, Character->MakeRaidShotValidator(), TargetPolicy))
 	{
 		Hitscan->DestroyComponent();
-		return false;
+		return FailComposition(FString::Printf(
+			TEXT("Failed to configure HitscanComponent for weapon '%s' (Range=%.1f, Damage=%.1f)."),
+			*DefinitionId.ToString(), Weapon->Range, Weapon->Damage));
 	}
 	if (!ProximaNpcEncounter::ConfigureEncountersFromCatalogOnServer(
-		this, RuntimeCatalog->Document, MapId, RaidId, OutFailure)) return false;
+		this, RuntimeCatalog->Document, MapId, RaidId, OutFailure))
+	{
+		return FailComposition(OutFailure);
+	}
 	OutFailure.Reset();
 	return true;
 }
